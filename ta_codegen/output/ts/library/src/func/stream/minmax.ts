@@ -14,6 +14,8 @@ import type { minmax } from '../batch/minmax.ts';
 
 /* Using minmax_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live MINMAX stream: one value per closed bar, bit-identical to {@link minmax}
  * over the same series. Open it with {@link minmaxOpen} or
@@ -34,8 +36,6 @@ export class MinmaxStream {
   /** @internal */
   lowestIdx: number = 0;
   /** @internal */
-  i: number = 0;
-  /** @internal */
   today: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -45,10 +45,13 @@ export class MinmaxStream {
   cur_outMin: number = 0;
   /** @internal */
   cur_outMax: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -63,7 +66,7 @@ export class MinmaxStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -74,10 +77,10 @@ export class MinmaxStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MINMAX advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -93,17 +96,12 @@ export class MinmaxStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(real: number, out?: MinmaxOut): MinmaxOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MINMAX update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('MINMAX update', 'MinmaxOut');
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('MINMAX update', 'real');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
+      return minmaxUpdateEvent(this, real, out);
     }
     minmaxStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new MinmaxOut();
     }
@@ -230,14 +228,14 @@ export class MinmaxStream {
     c.trailingIdx = this.trailingIdx;
     c.highestIdx = this.highestIdx;
     c.lowestIdx = this.lowestIdx;
-    c.i = this.i;
     c.today = this.today;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outMin = this.cur_outMin;
     c.cur_outMax = this.cur_outMax;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -255,46 +253,72 @@ export class MinmaxOut {
   outMax: number = NaN;
 }
 
-function minmaxStepImpl(sp: MinmaxStream, inReal: number): void {
-  let tmpHigh = 0;
-  let tmpLow = 0;
-  sp.x_inReal[sp.today & sp.xMask] = inReal;
-  tmpHigh = inReal;
-  tmpLow = tmpHigh;
-  if (sp.highestIdx < sp.trailingIdx) {
-    sp.highestIdx = sp.trailingIdx;
-    sp.highest = sp.x_inReal[sp.highestIdx & sp.xMask];
-    sp.i = sp.highestIdx;
-    while (++sp.i <= sp.today) {
-      tmpHigh = sp.x_inReal[sp.i & sp.xMask];
-      if (tmpHigh > sp.highest) {
-        sp.highestIdx = sp.i;
-        sp.highest = tmpHigh;
-      }
-    }
-  } else if (tmpHigh >= sp.highest) {
-    sp.highestIdx = sp.today;
-    sp.highest = tmpHigh;
+function minmaxUpdateEvent(sp: MinmaxStream, real: number, out?: MinmaxOut): MinmaxOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MINMAX update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  if (sp.lowestIdx < sp.trailingIdx) {
-    sp.lowestIdx = sp.trailingIdx;
-    sp.lowest = sp.x_inReal[sp.lowestIdx & sp.xMask];
-    sp.i = sp.lowestIdx;
-    while (++sp.i <= sp.today) {
-      tmpLow = sp.x_inReal[sp.i & sp.xMask];
-      if (tmpLow < sp.lowest) {
-        sp.lowestIdx = sp.i;
-        sp.lowest = tmpLow;
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('MINMAX update', 'MinmaxOut');
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('MINMAX update', 'real');
+  }
+  minmaxStepImpl(sp, real);
+  sp.left--;
+  if (out === undefined) {
+    out = new MinmaxOut();
+  }
+  out.outMin = sp.cur_outMin;
+  out.outMax = sp.cur_outMax;
+  return out;
+}
+
+function minmaxStepImpl(sp: MinmaxStream, inReal: number): void {
+  const x_inReal = sp.x_inReal;
+  const today = sp.today;
+  const xMask = sp.xMask;
+  x_inReal[today & xMask] = inReal;
+  const trailingIdx = sp.trailingIdx;
+  if (sp.highestIdx < trailingIdx) {
+    const highest_ = x_inReal[trailingIdx & xMask];
+    let highest = highest_;
+    let highestIdx = trailingIdx;
+    let i = trailingIdx;
+    while (++i <= today) {
+      const tmpHigh = x_inReal[i & xMask];
+      if (tmpHigh > highest) {
+        highestIdx = i;
+        highest = tmpHigh;
       }
     }
-  } else if (tmpLow <= sp.lowest) {
-    sp.lowestIdx = sp.today;
-    sp.lowest = tmpLow;
+    sp.highest = highest;
+    sp.highestIdx = highestIdx;
+  } else if (inReal >= sp.highest) {
+    sp.highestIdx = today;
+    sp.highest = inReal;
+  }
+  if (sp.lowestIdx < trailingIdx) {
+    const lowest_ = x_inReal[trailingIdx & xMask];
+    let i_ = trailingIdx;
+    let lowest = lowest_;
+    let lowestIdx = trailingIdx;
+    while (++i_ <= today) {
+      const tmpLow = x_inReal[i_ & xMask];
+      if (tmpLow < lowest) {
+        lowestIdx = i_;
+        lowest = tmpLow;
+      }
+    }
+    sp.lowest = lowest;
+    sp.lowestIdx = lowestIdx;
+  } else if (inReal <= sp.lowest) {
+    sp.lowestIdx = today;
+    sp.lowest = inReal;
   }
   sp.cur_outMax = sp.highest;
   sp.cur_outMin = sp.lowest;
-  sp.trailingIdx += 1;
-  sp.today += 1;
+  sp.trailingIdx = trailingIdx + 1;
+  sp.today = today + 1;
 }
 
 function minmaxOpenImpl(
@@ -440,7 +464,6 @@ function minmaxOpenImpl(
   sp.trailingIdx = trailingIdx;
   sp.highestIdx = highestIdx;
   sp.lowestIdx = lowestIdx;
-  sp.i = i;
   sp.today = today;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;
@@ -463,7 +486,8 @@ export function minmaxOpenAndFillInternal(
   const sp = MinmaxStream.of();
   const retCode = minmaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -490,7 +514,8 @@ export function minmaxOpenInternal(
   const sink_outMax = new Float64Array(1);
   const retCode = minmaxOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outMin, sink_outMax, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

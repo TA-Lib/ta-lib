@@ -38,7 +38,7 @@ const TESTS: Record<string, number> = {
   'engineLoader.test.ts': 11,
   'engineParity.test.ts': 7,
   'engineRouting.test.ts': 2,
-  'engineTraps.test.ts': 3,
+  'engineTraps.test.ts': 2,
   'inputForms.test.ts': 2,
   'mavpBank.test.ts': 2,
   'options.test.ts': 11,
@@ -46,7 +46,7 @@ const TESTS: Record<string, number> = {
   'publicApi.test.ts': 6,
   'runtime.test.ts': 15,
   'scratchPool.test.ts': 1,
-  'stream.test.ts': 6,
+  'stream.test.ts': 11,
   'streamContract.test.ts': 13,
   'suite.test.ts': 2,
 };

@@ -12,6 +12,8 @@ import type { ultosc } from '../batch/ultosc.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ULTOSC stream: one value per closed bar, bit-identical to {@link ultosc}
  * over the same series. Open it with {@link ultoscOpen} or
@@ -59,10 +61,13 @@ export class UltoscStream {
   cb_term_trueRange: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -77,7 +82,7 @@ export class UltoscStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -88,10 +93,10 @@ export class UltoscStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ULTOSC advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -106,14 +111,13 @@ export class UltoscStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ULTOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ULTOSC update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +ultoscUpdateEvent(this, high, low, close);
     }
     ultoscStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -221,33 +225,37 @@ export class UltoscStream {
     c.cb_term_closeMinusTrueLow = this.cb_term_closeMinusTrueLow.slice();
     c.cb_term_trueRange = this.cb_term_trueRange.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function ultoscUpdateEvent(sp: UltoscStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ULTOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('ULTOSC update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  ultoscStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function ultoscStepImpl(sp: UltoscStream, inHigh: number, inLow: number, inClose: number): void {
-  let trueLow = 0;
-  let trueRange = 0;
-  let closeMinusTrueLow = 0;
-  let tempDouble = 0;
   let output = 0;
-  let tempHT = 0;
-  let tempLT = 0;
-  let tempCY = 0;
-  let lowest = 0;
   let i = 0;
   let j = 0;
-  let live = 0;
   /* Add on today's terms */
-  tempLT = inLow;
-  tempHT = inHigh;
-  tempCY = sp.lag1_inClose;
-  trueLow = (tempLT < tempCY ? tempLT : tempCY);
-  closeMinusTrueLow = inClose - trueLow;
-  trueRange = tempHT - tempLT;
-  tempDouble = Math.abs(tempCY - tempHT);
+  let tempLT = inLow;
+  let tempHT = inHigh;
+  let tempCY = sp.lag1_inClose;
+  let trueLow = (tempLT < tempCY ? tempLT : tempCY);
+  let closeMinusTrueLow = inClose - trueLow;
+  let trueRange = tempHT - tempLT;
+  let tempDouble = Math.abs(tempCY - tempHT);
   if (tempDouble > trueRange) {
     trueRange = tempDouble;
   }
@@ -257,7 +265,7 @@ function ultoscStepImpl(sp: UltoscStream, inHigh: number, inLow: number, inClose
   }
   sp.cb_term_closeMinusTrueLow[sp.term_Idx] = closeMinusTrueLow;
   sp.cb_term_trueRange[sp.term_Idx] = trueRange;
-  live = +(!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0));
+  let live = +(!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (live - 1);
   /* Once a whole window of no-contribution bars has gone by, every slot it
    * spans is 0.0, so its totals are known to be exactly zero and the
@@ -353,37 +361,41 @@ function ultoscStepImpl(sp: UltoscStream, inHigh: number, inLow: number, inClose
    * so a1 <= a2 <= a3 and either select stays predictable should a
    * compiler emit it as a branch.
    */
-  lowest = (sp.a1Total < sp.a2Total) ? sp.a1Total : sp.a2Total;
+  let lowest = (sp.a1Total < sp.a2Total) ? sp.a1Total : sp.a2Total;
   lowest = (sp.a3Total < lowest) ? sp.a3Total : lowest;
   if ((lowest < 0.0) && (sp.negSlot === sp.term_Idx || sp.cb_term_closeMinusTrueLow[sp.negSlot] >= 0.0)) {
-    sp.a1Total = 0.0;
-    sp.b1Total = 0.0;
-    sp.a2Total = 0.0;
-    sp.b2Total = 0.0;
-    sp.a3Total = 0.0;
-    sp.b3Total = 0.0;
-    for (i = 1; i < sp.optInTimePeriod3; i += 1) {
-      j = sp.term_Idx + i;
-      if (j >= sp.optInTimePeriod3) {
-        j -= sp.optInTimePeriod3;
-      }
-      if (i > sp.optInTimePeriod3 - sp.optInTimePeriod1) {
-        sp.a1Total += sp.cb_term_closeMinusTrueLow[j];
-        sp.b1Total += sp.cb_term_trueRange[j];
-      }
-      if (i > sp.optInTimePeriod3 - sp.optInTimePeriod2) {
-        sp.a2Total += sp.cb_term_closeMinusTrueLow[j];
-        sp.b2Total += sp.cb_term_trueRange[j];
-      }
-      sp.a3Total += sp.cb_term_closeMinusTrueLow[j];
-      sp.b3Total += sp.cb_term_trueRange[j];
-      if (sp.cb_term_closeMinusTrueLow[j] < 0.0) {
-        sp.negSlot = j;
-      }
-    }
+    ultoscCold0(sp, i, j);
   }
   /* Increment indexes */
   sp.lag1_inClose = inClose;
+}
+
+function ultoscCold0(sp: UltoscStream, i: number, j: number): void {
+  sp.a1Total = 0.0;
+  sp.b1Total = 0.0;
+  sp.a2Total = 0.0;
+  sp.b2Total = 0.0;
+  sp.a3Total = 0.0;
+  sp.b3Total = 0.0;
+  for (i = 1; i < sp.optInTimePeriod3; i += 1) {
+    j = sp.term_Idx + i;
+    if (j >= sp.optInTimePeriod3) {
+      j -= sp.optInTimePeriod3;
+    }
+    if (i > sp.optInTimePeriod3 - sp.optInTimePeriod1) {
+      sp.a1Total += sp.cb_term_closeMinusTrueLow[j];
+      sp.b1Total += sp.cb_term_trueRange[j];
+    }
+    if (i > sp.optInTimePeriod3 - sp.optInTimePeriod2) {
+      sp.a2Total += sp.cb_term_closeMinusTrueLow[j];
+      sp.b2Total += sp.cb_term_trueRange[j];
+    }
+    sp.a3Total += sp.cb_term_closeMinusTrueLow[j];
+    sp.b3Total += sp.cb_term_trueRange[j];
+    if (sp.cb_term_closeMinusTrueLow[j] < 0.0) {
+      sp.negSlot = j;
+    }
+  }
 }
 
 function ultoscOpenImpl(
@@ -794,7 +806,8 @@ export function ultoscOpenAndFillInternal(
   const sp = UltoscStream.of();
   const retCode = ultoscOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -824,7 +837,8 @@ export function ultoscOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = ultoscOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

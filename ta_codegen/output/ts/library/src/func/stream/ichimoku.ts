@@ -14,6 +14,8 @@ import type { ichimoku } from '../batch/ichimoku.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ICHIMOKU stream: one value per closed bar, bit-identical to
  * {@link ichimoku} over the same series. Open it with {@link ichimokuOpen} or
@@ -39,10 +41,13 @@ export class IchimokuStream {
   sub2!: MidpriceStream;
   /** @internal */
   sub3!: MedpriceStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +62,7 @@ export class IchimokuStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +73,10 @@ export class IchimokuStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ICHIMOKU advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -88,17 +93,13 @@ export class IchimokuStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, out?: IchimokuOut): IchimokuOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ICHIMOKU update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('ICHIMOKU update', 'IchimokuOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('ICHIMOKU update', !Number.isFinite(high) ? 'high' : 'low');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
+      return ichimokuUpdateEvent(this, high, low, out);
     }
     ichimokuStepImpl(this, high, low);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new IchimokuOut();
     }
@@ -191,8 +192,9 @@ export class IchimokuStream {
     c.sub1 = this.sub1.clone();
     c.sub2 = this.sub2.clone();
     c.sub3 = this.sub3.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -214,21 +216,35 @@ export class IchimokuOut {
   outSenkouSpanB: number = NaN;
 }
 
+function ichimokuUpdateEvent(sp: IchimokuStream, high: number, low: number, out?: IchimokuOut): IchimokuOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ICHIMOKU update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('ICHIMOKU update', 'IchimokuOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('ICHIMOKU update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  ichimokuStepImpl(sp, high, low);
+  sp.left--;
+  if (out === undefined) {
+    out = new IchimokuOut();
+  }
+  out.outTenkanSen = sp.cur_outTenkanSen;
+  out.outKijunSen = sp.cur_outKijunSen;
+  out.outSenkouSpanA = sp.cur_outSenkouSpanA;
+  out.outSenkouSpanB = sp.cur_outSenkouSpanB;
+  return out;
+}
+
 function ichimokuStepImpl(sp: IchimokuStream, inHigh: number, inLow: number): void {
-  let cur_tempT = 0;
-  let cur_tempK = 0;
-  let cur_outSenkouSpanB = 0;
-  let cur_outSenkouSpanA = 0;
-  let cur_outTenkanSen = 0;
-  let cur_outKijunSen = 0;
-  cur_tempT = sp.sub0.update(inHigh, inLow);
-  cur_tempK = sp.sub1.update(inHigh, inLow);
-  cur_outSenkouSpanB = sp.sub2.update(inHigh, inLow);
-  cur_outSenkouSpanA = sp.sub3.update(cur_tempT, cur_tempK);
-  cur_outTenkanSen = cur_tempT;
-  cur_outKijunSen = cur_tempK;
-  sp.cur_outTenkanSen = cur_outTenkanSen;
-  sp.cur_outKijunSen = cur_outKijunSen;
+  const cur_tempT = sp.sub0.step(inHigh, inLow);
+  const cur_tempK = sp.sub1.step(inHigh, inLow);
+  const cur_outSenkouSpanB = sp.sub2.step(inHigh, inLow);
+  const cur_outSenkouSpanA = sp.sub3.update(cur_tempT, cur_tempK);
+  sp.cur_outTenkanSen = cur_tempT;
+  sp.cur_outKijunSen = cur_tempK;
   sp.cur_outSenkouSpanA = cur_outSenkouSpanA;
   sp.cur_outSenkouSpanB = cur_outSenkouSpanB;
 }
@@ -377,7 +393,8 @@ export function ichimokuOpenAndFillInternal(
   const sp = IchimokuStream.of();
   const retCode = ichimokuOpenImpl(sp, core, inHigh, inLow, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -409,7 +426,8 @@ export function ichimokuOpenInternal(
   const sink_outSenkouSpanB = new Float64Array(1);
   const retCode = ichimokuOpenImpl(sp, core, inHigh, inLow, startIdx, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, sink_outTenkanSen, sink_outKijunSen, sink_outSenkouSpanA, sink_outSenkouSpanB, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

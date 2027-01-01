@@ -16,6 +16,8 @@ import type { mavp } from '../batch/mavp.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live MAVP stream: one value per closed bar, bit-identical to {@link mavp} over
  * the same series. Open it with {@link mavpOpen} or {@link mavpOpenAndFill}; there
@@ -46,10 +48,13 @@ export class MavpStream {
   // Bank steps left before one lands on a maTapeEvent; 0 is always safe.
   /** @internal */
   bankEventCountdown: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor(core: Core) {
     this.core = core;
@@ -66,7 +71,7 @@ export class MavpStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -77,10 +82,10 @@ export class MavpStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MAVP advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -94,14 +99,13 @@ export class MavpStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number, periods: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MAVP update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real) || !Number.isFinite(periods)) {
-      throw nonFiniteBar('MAVP update', !Number.isFinite(real) ? 'real' : 'periods');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(real) || !isNumber(periods)) {
+      return +mavpUpdateEvent(this, real, periods);
     }
     mavpStepImpl(this, real, periods);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -157,10 +161,23 @@ export class MavpStream {
       c.bank.push(this.bank[bankIdx].clone());
     }
     c.bankEventCountdown = this.bankEventCountdown;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
+}
+
+function mavpUpdateEvent(sp: MavpStream, real: number, periods: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MAVP update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real) || !Number.isFinite(periods)) {
+    throw nonFiniteBar('MAVP update', !Number.isFinite(real) ? 'real' : 'periods');
+  }
+  mavpStepImpl(sp, real, periods);
+  sp.left--;
+  return sp.cur_outReal;
 }
 
 function mavpStepImpl(sp: MavpStream, inReal: number, inPeriods: number): void {
@@ -323,7 +340,8 @@ function mavpOpenImpl(
     maPositional(historyLen - 1, historyLen - 1, inReal, cp, optInMAType as MAType, out1, core);
     sp.cur_outReal = out1[0];
     sp.outRangeBegIdx = subStart;
-    sp.outRangeCount = historyLen - subStart;
+    sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+    sp.left = sp.nextEvent - (historyLen - subStart);
     return RetCode.SUCCESS;
   }
   const bank: MaStream[] = [];
@@ -349,7 +367,8 @@ function mavpOpenImpl(
   mavpTapeOpen(sp, inReal, historyLen, reach);
   sp.cur_outReal = bank[cp - optInMinPeriod].cur_outReal;
   sp.outRangeBegIdx = subStart;
-  sp.outRangeCount = historyLen - subStart;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - (historyLen - subStart);
   return RetCode.SUCCESS;
 }
 
@@ -568,7 +587,8 @@ export function mavpOpenAndFillPositional(
   const outNBElement = new MInteger();
   const retCode = mavpOpenAndFillImpl(sp, inRealF64, inPeriodsF64, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

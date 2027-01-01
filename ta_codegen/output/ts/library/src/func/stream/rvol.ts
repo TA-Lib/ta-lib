@@ -14,6 +14,8 @@ import type { rvol } from '../batch/rvol.ts';
 
 /* Using rvol_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live RVOL stream: one value per closed bar, bit-identical to {@link rvol} over
  * the same series. Open it with {@link rvolOpen} or {@link rvolOpenAndFill}; there
@@ -45,14 +47,14 @@ export class RvolStream {
   ring_trailingIdx_inVolume: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: the step
-  // to it lands on a re-sum, or it is the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: the
+  // step to it lands on a re-sum, or it is the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -67,7 +69,7 @@ export class RvolStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -78,13 +80,14 @@ export class RvolStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('RVOL advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
     this.advancedCount++;
     if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
       this.nextEvent++;
+    } else {
+      this.left--;
     }
   }
 
@@ -98,15 +101,29 @@ export class RvolStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(volume: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(volume)) {
       return +rvolUpdateEvent(this, volume);
     }
-    if (!Number.isFinite(volume)) {
-      throw nonFiniteBar('RVOL update', 'volume');
+    const ring_trailingIdx_inVolume = this.ring_trailingIdx_inVolume;
+    const trailingVolume = ring_trailingIdx_inVolume[this.ringPos_trailingIdx];
+    this.trailingVolume = trailingVolume;
+    const optInTimePeriod = this.optInTimePeriod;
+    const baseline = optInTimePeriod === 1 ? trailingVolume : this.periodTotal / this.periodReal;
+    const cur_outReal = volume / baseline;
+    this.cur_outReal = cur_outReal;
+    this.periodTotal = this.periodTotal + (volume - trailingVolume);
+    const nullRun = (this.nullRun + 1) & (+(!(Math.abs(volume) <= 0.0)) - 1);
+    this.nullRun = nullRun;
+    if (nullRun >= optInTimePeriod) {
+      this.periodTotal = 0.0;
     }
-    rvolStepImpl(this, volume);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const ringPosL_trailingIdx = this.ringPos_trailingIdx;
+    ring_trailingIdx_inVolume[ringPosL_trailingIdx] = volume;
+    const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+    this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -161,32 +178,34 @@ export class RvolStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function rvolRunEvents(sp: RvolStream): void {
+  const count = sp.nextEvent - sp.left;
   let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
-  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+  if (((count - sp.advancedCount) & sp.resumIntervalMask) === 0) {
     sp.periodTotal = rvolRefresh(sp);
   }
-  const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+  const next = count + ((sp.advancedCount - count - 1) & sp.resumIntervalMask);
   if (next < nextEvent) {
     nextEvent = next;
   }
   sp.nextEvent = nextEvent;
+  sp.left = nextEvent - count;
 }
 
 function rvolUpdateEvent(sp: RvolStream, volume: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('RVOL update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(volume)) {
     throw nonFiniteBar('RVOL update', 'volume');
   }
   rvolStepImpl(sp, volume);
-  sp.outRangeCount++;
+  sp.left--;
   rvolRunEvents(sp);
   return sp.cur_outReal;
 }
@@ -220,28 +239,22 @@ function rvolRefresh(sp: RvolStream): number {
 }
 
 function rvolStepImpl(sp: RvolStream, inVolume: number): void {
-  let baseline = 0;
-  let todayVolume = 0;
-  let liveIn = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  baseline = sp.periodTotal / sp.periodReal;
-  sp.trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-  baseline = (sp.optInTimePeriod === 1) ? sp.trailingVolume : baseline;
-  todayVolume = inVolume;
-  sp.cur_outReal = todayVolume / baseline;
-  sp.periodTotal += todayVolume - sp.trailingVolume;
-  liveIn = +(!(Math.abs(todayVolume) <= 0.0));
-  sp.nullRun = (sp.nullRun + 1) & (liveIn - 1);
-  if (sp.nullRun >= sp.optInTimePeriod) {
+  const ring_trailingIdx_inVolume = sp.ring_trailingIdx_inVolume;
+  const trailingVolume = ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
+  sp.trailingVolume = trailingVolume;
+  const optInTimePeriod = sp.optInTimePeriod;
+  const baseline = optInTimePeriod === 1 ? trailingVolume : sp.periodTotal / sp.periodReal;
+  sp.cur_outReal = inVolume / baseline;
+  sp.periodTotal = sp.periodTotal + (inVolume - trailingVolume);
+  const nullRun = (sp.nullRun + 1) & (+(!(Math.abs(inVolume) <= 0.0)) - 1);
+  sp.nullRun = nullRun;
+  if (nullRun >= optInTimePeriod) {
     sp.periodTotal = 0.0;
   }
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
+  const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
 }
 
 function rvolOpenImpl(
@@ -408,7 +421,7 @@ export function rvolOpenAndFillInternal(
   const sp = RvolStream.of();
   const retCode = rvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     rvolRunEvents(sp);
     return sp;
@@ -435,7 +448,7 @@ export function rvolOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = rvolOpenImpl(sp, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     rvolRunEvents(sp);
     return sp;

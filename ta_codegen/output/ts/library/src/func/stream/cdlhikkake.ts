@@ -12,6 +12,8 @@ import type { cdlhikkake } from '../batch/cdlhikkake.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLHIKKAKE stream: one value per closed bar, bit-identical to
  * {@link cdlhikkake} over the same series. Open it with {@link cdlhikkakeOpen} or
@@ -39,10 +41,13 @@ export class CdlhikkakeStream {
   lag2_inLow: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +62,7 @@ export class CdlhikkakeStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +73,10 @@ export class CdlhikkakeStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLHIKKAKE advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -87,14 +92,13 @@ export class CdlhikkakeStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLHIKKAKE update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLHIKKAKE update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlhikkakeUpdateEvent(this, open, high, low, close);
     }
     cdlhikkakeStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -166,40 +170,46 @@ export class CdlhikkakeStream {
     c.lag1_inLow = this.lag1_inLow;
     c.lag2_inLow = this.lag2_inLow;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlhikkakeUpdateEvent(sp: CdlhikkakeStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLHIKKAKE update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLHIKKAKE update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlhikkakeStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlhikkakeStepImpl(sp: CdlhikkakeStream, _inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  if (sp.lag1_inHigh < sp.lag2_inHigh &&
-      sp.lag1_inLow > sp.lag2_inLow &&   /* 1st + 2nd: lower high and higher low */
-      (inHigh < sp.lag1_inHigh &&
-        inLow < sp.lag1_inLow ||         /* (bull) 3rd: lower high and lower low */
-       inHigh > sp.lag1_inHigh &&
-        inLow > sp.lag1_inLow))          /* (bear) 3rd: higher high and higher low */
-  {
-    sp.patternResult = ((100 * ((inHigh < sp.lag1_inHigh) ? 1 : -1)) | 0);
-    sp.savedHigh = sp.lag1_inHigh;
+  const lag1_inHigh = sp.lag1_inHigh;
+  if (lag1_inHigh < sp.lag2_inHigh && sp.lag1_inLow > sp.lag2_inLow && ((inHigh < lag1_inHigh && inLow < sp.lag1_inLow) || (inHigh > lag1_inHigh && inLow > sp.lag1_inLow))) {
+    const patternResult = (100 * (inHigh < lag1_inHigh ? 1 : -1)) | 0;
+    sp.patternResult = patternResult;
+    sp.savedHigh = lag1_inHigh;
     sp.savedLow = sp.lag1_inLow;
     sp.cd = 4;
-    sp.cur_outInteger = sp.patternResult;
-  } else if (sp.cd > 0 &&
-      (sp.patternResult > 0 &&    /* search for confirmation if hikkake was no more than 3 bars ago */
-        inClose > sp.savedHigh || /* close higher than the high of 2nd */
-       sp.patternResult < 0 &&
-        inClose < sp.savedLow))   /* close lower than the low of 2nd */
-  {
-    sp.cur_outInteger = sp.patternResult + ((100 * ((sp.patternResult > 0) ? 1 : -1)) | 0);
+    sp.cur_outInteger = patternResult;
+  } else if (sp.cd > 0 && ((sp.patternResult > 0 && inClose > sp.savedHigh) || (sp.patternResult < 0 && inClose < sp.savedLow))) {
+    const patternResult2 = sp.patternResult;
+    const cur_outInteger_ = patternResult2 + ((100 * (patternResult2 > 0 ? 1 : -1)) | 0);
+    sp.cur_outInteger = cur_outInteger_;
     sp.cd = 0;
   } else {
     sp.cur_outInteger = 0;
   }
   if (sp.cd > 0) {
-    sp.cd -= 1;
+    sp.cd = sp.cd - 1;
   }
-  sp.lag2_inHigh = sp.lag1_inHigh;
+  sp.lag2_inHigh = lag1_inHigh;
   sp.lag1_inHigh = inHigh;
   sp.lag2_inLow = sp.lag1_inLow;
   sp.lag1_inLow = inLow;
@@ -358,7 +368,8 @@ export function cdlhikkakeOpenAndFillInternal(
   const sp = CdlhikkakeStream.of();
   const retCode = cdlhikkakeOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -383,7 +394,8 @@ export function cdlhikkakeOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlhikkakeOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

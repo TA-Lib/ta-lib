@@ -12,6 +12,8 @@ import type { cdlengulfing } from '../batch/cdlengulfing.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLENGULFING stream: one value per closed bar, bit-identical to
  * {@link cdlengulfing} over the same series. Open it with {@link cdlengulfingOpen}
@@ -27,10 +29,13 @@ export class CdlengulfingStream {
   lag1_inClose: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -45,7 +50,7 @@ export class CdlengulfingStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -56,10 +61,10 @@ export class CdlengulfingStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLENGULFING advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -75,15 +80,25 @@ export class CdlengulfingStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLENGULFING update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlengulfingUpdateEvent(this, open, high, low, close);
     }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLENGULFING update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const term: number = close >= open ? 1 : -1;
+    let answer = 0;
+    if ((term === 1 && (this.lag1_inClose >= this.lag1_inOpen ? 1 : -1) === -1 && ((close >= this.lag1_inOpen && open < this.lag1_inClose) || (close > this.lag1_inOpen && open <= this.lag1_inClose))) || (term === -1 && (this.lag1_inClose >= this.lag1_inOpen ? 1 : -1) === 1 && ((open >= this.lag1_inClose && close < this.lag1_inOpen) || (open > this.lag1_inClose && close <= this.lag1_inOpen)))) {
+      if (open !== this.lag1_inClose && close !== this.lag1_inOpen) {
+        answer = (term * 100) | 0;
+      } else {
+        answer = (term * 80) | 0;
+      }
     }
-    cdlengulfingStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
-    return this.cur_outInteger;
+    this.lag1_inOpen = open;
+    this.lag1_inClose = close;
+    this.cur_outInteger = answer;
+    this.left = left - 1;
+    return answer;
   }
 
   /**
@@ -145,30 +160,32 @@ export class CdlengulfingStream {
     c.lag1_inOpen = this.lag1_inOpen;
     c.lag1_inClose = this.lag1_inClose;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlengulfingUpdateEvent(sp: CdlengulfingStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLENGULFING update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLENGULFING update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlengulfingStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlengulfingStepImpl(sp: CdlengulfingStream, inOpen: number, _inHigh: number, _inLow: number, inClose: number): void {
-  if (((inClose >= inOpen) ? 1 : -1) === 1 &&
-       ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* white engulfs black */
-       (inClose >= sp.lag1_inOpen &&
-         inOpen < sp.lag1_inClose ||
-        inClose > sp.lag1_inOpen &&
-         inOpen <= sp.lag1_inClose) ||
-      ((inClose >= inOpen) ? 1 : -1) === -1 &&
-       ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === 1 &&  /* black engulfs white */
-       (inOpen >= sp.lag1_inClose &&
-         inClose < sp.lag1_inOpen ||
-        inOpen > sp.lag1_inClose &&
-         inClose <= sp.lag1_inOpen))
-  {
+  const term: number = inClose >= inOpen ? 1 : -1;
+  if ((term === 1 && (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) === -1 && ((inClose >= sp.lag1_inOpen && inOpen < sp.lag1_inClose) || (inClose > sp.lag1_inOpen && inOpen <= sp.lag1_inClose))) || (term === -1 && (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) === 1 && ((inOpen >= sp.lag1_inClose && inClose < sp.lag1_inOpen) || (inOpen > sp.lag1_inClose && inClose <= sp.lag1_inOpen)))) {
     if (inOpen !== sp.lag1_inClose && inClose !== sp.lag1_inOpen) {
-      sp.cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
+      sp.cur_outInteger = (term * 100) | 0;
     } else {
-      sp.cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 80) | 0);
+      sp.cur_outInteger = (term * 80) | 0;
     }
   } else {
     sp.cur_outInteger = 0;
@@ -370,7 +387,8 @@ export function cdlengulfingOpenAndFillInternal(
   const sp = CdlengulfingStream.of();
   const retCode = cdlengulfingOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -395,7 +413,8 @@ export function cdlengulfingOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlengulfingOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

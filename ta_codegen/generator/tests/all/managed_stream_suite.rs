@@ -567,7 +567,7 @@ fn every_delay_line_push_stores_its_position_once_after_the_wrap() {
             continue;
         };
         for lang in ["c", "rust", "java", "csharp", "ts", "go"] {
-            let text = render_stream(&func, &enums, lang);
+            let text = backends::ts_peek::as_rendered(|| render_stream(&func, &enums, lang));
             // Go ends no statement with `;`.
             let semi = if lang == "go" { "" } else { ";" };
             let lines: Vec<&str> = text.lines().map(str::trim).collect();
@@ -618,7 +618,7 @@ fn every_ring_position_advances_in_a_local() {
     for name in streaming_funcs() {
         let (func, enums) = load(&name);
         for (li, lang) in LANGS.into_iter().enumerate() {
-            let text = render_stream(&func, &enums, lang);
+            let text = backends::ts_peek::as_rendered(|| render_stream(&func, &enums, lang));
             let lines: Vec<&str> = text.lines().map(str::trim).collect();
             for (i, l) in lines.iter().enumerate() {
                 let advance = if lang == "go" { Some(*l) } else { l.strip_suffix(';') }.and_then(|s| s.split_once(" = "));

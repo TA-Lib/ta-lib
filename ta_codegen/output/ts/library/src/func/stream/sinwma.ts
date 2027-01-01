@@ -12,6 +12,8 @@ import type { sinwma } from '../batch/sinwma.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live SINWMA stream: one value per closed bar, bit-identical to {@link sinwma}
  * over the same series. Open it with {@link sinwmaOpen} or
@@ -39,14 +41,14 @@ export class SinwmaStream {
   cb_window: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: 0 where a
-  // period of 1 leaves the step, else the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -61,7 +63,7 @@ export class SinwmaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -72,10 +74,10 @@ export class SinwmaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SINWMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -88,14 +90,12 @@ export class SinwmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +sinwmaUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('SINWMA update', 'real');
-    }
     sinwmaFastStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -166,81 +166,97 @@ export class SinwmaStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function sinwmaUpdateEvent(sp: SinwmaStream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('SINWMA update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('SINWMA update', 'real');
   }
   sinwmaStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 
 function sinwmaFastStepImpl(sp: SinwmaStream, inReal: number): void {
-  let sum = 0;
-  let newest = 0;
+  const cb_window = sp.cb_window;
+  const oldest = sp.oldest;
+  const term = oldest + sp.midOffset;
+  let sum = sp.midWeight * cb_window[term];
   let j = 0;
-  newest = inReal;
-  sum = sp.midWeight * sp.cb_window[sp.oldest + sp.midOffset];
   for (j = 0; j < sp.halfPeriod - 1; j += 1) {
-    sum += sp.cb_weights[j] * (sp.cb_window[sp.oldest + sp.halfPeriod - 1 - j] + sp.cb_window[sp.oldest + sp.midOffset + 1 + j]);
+    sum += sp.cb_weights[j] * (cb_window[oldest + sp.halfPeriod - 1 - j] + cb_window[term + 1 + j]);
   }
-  sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[sp.oldest] + newest);
-  if (sp.cb_window[sp.oldest] === newest) {
-    j = 1;
-    while (j < sp.lookbackTotal && sp.cb_window[sp.oldest + j] === newest) {
-      j += 1;
-    }
-    if (j === sp.lookbackTotal) {
-      sum = newest;
-    }
+  let sum2 = sum + sp.cb_weights[sp.halfPeriod - 1] * (cb_window[oldest] + inReal);
+  if (cb_window[oldest] === inReal) {
+    sum2 = +sinwmaFastCold0(sp, sum2, inReal);
   }
-  sp.cb_window[sp.oldest] = newest;
-  sp.cb_window[sp.oldest + sp.lookbackTotal] = newest;
-  sp.oldest += 1;
-  if (sp.oldest >= sp.lookbackTotal) {
+  const oldest2 = sp.oldest;
+  const cb_window2 = sp.cb_window;
+  cb_window2[oldest2] = inReal;
+  cb_window2[oldest2 + sp.lookbackTotal] = inReal;
+  const oldest3 = oldest2 + 1;
+  sp.oldest = oldest3;
+  if (oldest3 >= sp.lookbackTotal) {
     sp.oldest = 0;
   }
-  sp.cur_outReal = sum;
+  sp.cur_outReal = sum2;
+}
+
+function sinwmaFastCold0(sp: SinwmaStream, sum: number, newest: number): number {
+  let j = 1;
+  while (j < sp.lookbackTotal && sp.cb_window[sp.oldest + j] === newest) {
+    j += 1;
+  }
+  if (j === sp.lookbackTotal) {
+    sum = newest;
+  }
+  return sum;
 }
 
 function sinwmaStepImpl(sp: SinwmaStream, inReal: number): void {
-  let sum = 0;
-  let newest = 0;
-  let j = 0;
   if (sp.optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
-    return;
-  }
-  newest = inReal;
-  sum = sp.midWeight * sp.cb_window[sp.oldest + sp.midOffset];
-  for (j = 0; j < sp.halfPeriod - 1; j += 1) {
-    sum += sp.cb_weights[j] * (sp.cb_window[sp.oldest + sp.halfPeriod - 1 - j] + sp.cb_window[sp.oldest + sp.midOffset + 1 + j]);
-  }
-  sum += sp.cb_weights[sp.halfPeriod - 1] * (sp.cb_window[sp.oldest] + newest);
-  if (sp.cb_window[sp.oldest] === newest) {
-    j = 1;
-    while (j < sp.lookbackTotal && sp.cb_window[sp.oldest + j] === newest) {
-      j += 1;
+  } else {
+    const cb_window = sp.cb_window;
+    const oldest = sp.oldest;
+    const term = oldest + sp.midOffset;
+    let sum = sp.midWeight * cb_window[term];
+    let j = 0;
+    for (j = 0; j < sp.halfPeriod - 1; j += 1) {
+      sum += sp.cb_weights[j] * (cb_window[oldest + sp.halfPeriod - 1 - j] + cb_window[term + 1 + j]);
     }
-    if (j === sp.lookbackTotal) {
-      sum = newest;
+    let sum2 = sum + sp.cb_weights[sp.halfPeriod - 1] * (cb_window[oldest] + inReal);
+    if (cb_window[oldest] === inReal) {
+      sum2 = +sinwmaCold0(sp, sum2, inReal);
     }
+    const oldest2 = sp.oldest;
+    const cb_window2 = sp.cb_window;
+    cb_window2[oldest2] = inReal;
+    cb_window2[oldest2 + sp.lookbackTotal] = inReal;
+    const oldest3 = oldest2 + 1;
+    sp.oldest = oldest3;
+    if (oldest3 >= sp.lookbackTotal) {
+      sp.oldest = 0;
+    }
+    sp.cur_outReal = sum2;
   }
-  sp.cb_window[sp.oldest] = newest;
-  sp.cb_window[sp.oldest + sp.lookbackTotal] = newest;
-  sp.oldest += 1;
-  if (sp.oldest >= sp.lookbackTotal) {
-    sp.oldest = 0;
+}
+
+function sinwmaCold0(sp: SinwmaStream, sum: number, newest: number): number {
+  let j = 1;
+  while (j < sp.lookbackTotal && sp.cb_window[sp.oldest + j] === newest) {
+    j += 1;
   }
-  sp.cur_outReal = sum;
+  if (j === sp.lookbackTotal) {
+    sum = newest;
+  }
+  return sum;
 }
 
 function sinwmaOpenImpl(
@@ -427,8 +443,8 @@ export function sinwmaOpenAndFillInternal(
   const sp = SinwmaStream.of();
   const retCode = sinwmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -454,8 +470,8 @@ export function sinwmaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = sinwmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

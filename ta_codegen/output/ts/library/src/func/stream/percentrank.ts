@@ -12,6 +12,8 @@ import type { percentrank } from '../batch/percentrank.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live PERCENTRANK stream: one value per closed bar, bit-identical to
  * {@link percentrank} over the same series. Open it with {@link percentrankOpen}
@@ -31,10 +33,13 @@ export class PercentrankStream {
   win_i_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -49,7 +54,7 @@ export class PercentrankStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -60,10 +65,10 @@ export class PercentrankStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('PERCENTRANK advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -76,14 +81,12 @@ export class PercentrankStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('PERCENTRANK update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('PERCENTRANK update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +percentrankUpdateEvent(this, real);
     }
     percentrankStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -139,29 +142,40 @@ export class PercentrankStream {
     c.winCap_i = this.winCap_i;
     c.win_i_inReal = this.win_i_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function percentrankStepImpl(sp: PercentrankStream, inReal: number): void {
-  let i = 0;
-  let count = 0;
-  let current = 0;
-  sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
-  current = inReal;
-  count = 0;
-  for (i = sp.optInTimePeriod; i >= 1; i -= 1) {
-    count += +(sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] < current);
+function percentrankUpdateEvent(sp: PercentrankStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('PERCENTRANK update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  /* Divide, then scale. (count/N)*100 and 100*count/N are different
-   * doubles and the reference implementations round the first way.
-   */
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('PERCENTRANK update', 'real');
+  }
+  percentrankStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function percentrankStepImpl(sp: PercentrankStream, inReal: number): void {
+  const winPos_i = sp.winPos_i;
+  const win_i_inReal = sp.win_i_inReal;
+  const term = winPos_i + sp.winCap_i;
+  win_i_inReal[term] = inReal;
+  let count = 0;
+  let i = 0;
+  for (i = sp.optInTimePeriod; i >= 1; i -= 1) {
+    count += +(win_i_inReal[term - i] < inReal);
+  }
   sp.cur_outReal = count / sp.optInTimePeriod * 100.0;
-  sp.win_i_inReal[sp.winPos_i] = inReal;
-  sp.winPos_i = sp.winPos_i + 1;
-  if (sp.winPos_i >= sp.winCap_i) {
+  win_i_inReal[winPos_i] = inReal;
+  const winPos_i2 = winPos_i + 1;
+  sp.winPos_i = winPos_i2;
+  if (winPos_i2 >= sp.winCap_i) {
     sp.winPos_i = 0;
   }
 }
@@ -252,7 +266,8 @@ export function percentrankOpenAndFillInternal(
   const sp = PercentrankStream.of();
   const retCode = percentrankOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -278,7 +293,8 @@ export function percentrankOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = percentrankOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

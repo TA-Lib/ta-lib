@@ -13,6 +13,8 @@ import type { cdlladderbottom } from '../batch/cdlladderbottom.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLLADDERBOTTOM stream: one value per closed bar, bit-identical to
  * {@link cdlladderbottom} over the same series. Open it with
@@ -61,10 +63,13 @@ export class CdlladderbottomStream {
   cs_ShadowVeryShort_factor: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -79,7 +84,7 @@ export class CdlladderbottomStream {
    * and each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -90,10 +95,10 @@ export class CdlladderbottomStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLLADDERBOTTOM advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -109,14 +114,13 @@ export class CdlladderbottomStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLLADDERBOTTOM update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLLADDERBOTTOM update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlladderbottomUpdateEvent(this, open, high, low, close);
     }
     cdlladderbottomStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -181,14 +185,26 @@ export class CdlladderbottomStream {
     c.cs_ShadowVeryShort_avgPeriod = this.cs_ShadowVeryShort_avgPeriod;
     c.cs_ShadowVeryShort_factor = this.cs_ShadowVeryShort_factor;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlladderbottomUpdateEvent(sp: CdlladderbottomStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLLADDERBOTTOM update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLLADDERBOTTOM update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlladderbottomStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlladderbottomStepImpl(sp: CdlladderbottomStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let ringPosL_ShadowVeryShortTrailingIdx = 0;
   const ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
   const ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
   const ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
@@ -224,7 +240,7 @@ function cdlladderbottomStepImpl(sp: CdlladderbottomStream, inOpen: number, inHi
   sp.lag3_inClose = sp.lag2_inClose;
   sp.lag2_inClose = sp.lag1_inClose;
   sp.lag1_inClose = inClose;
-  ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
+  let ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
   ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx + 1;
   ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx & (ringPosL_ShadowVeryShortTrailingIdx - sp.ringCap_ShadowVeryShortTrailingIdx >> 31);
   sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
@@ -509,7 +525,8 @@ export function cdlladderbottomOpenAndFillInternal(
   const sp = CdlladderbottomStream.of();
   const retCode = cdlladderbottomOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -534,7 +551,8 @@ export function cdlladderbottomOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlladderbottomOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

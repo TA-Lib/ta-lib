@@ -21,7 +21,6 @@ import { EMAVariation, MAType, MATypes } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
@@ -229,36 +228,22 @@ export function kstextImpl(
   tempBegIdx.value = _xr5.begIdx;
   legNb.value = _xr5.count;
   for (i = 0; i < kstNb.value; i += 1) {
-    {
-      const _a: number = 3.0, _b: number = tempBuffer[i], _c: number = kstBuffer[i];
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      kstBuffer[i] = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    kstBuffer[i] = kstBuffer[i] + 3.0 * tempBuffer[i];
   }
-  const _xr7 = rocPositional(rocStart4, endIdx, inReal, optInROC4Period, tempBuffer, core);
+  const _xr6 = rocPositional(rocStart4, endIdx, inReal, optInROC4Period, tempBuffer, core);
+  tempBegIdx.value = _xr6.begIdx;
+  rocNb.value = _xr6.count;
+  const _xr7 = maPositional(sigStart - rocStart4, rocNb.value - 1, tempBuffer, optInMA4Period, (optInROCMAType as MAType), tempBuffer, core);
   tempBegIdx.value = _xr7.begIdx;
-  rocNb.value = _xr7.count;
-  const _xr8 = maPositional(sigStart - rocStart4, rocNb.value - 1, tempBuffer, optInMA4Period, (optInROCMAType as MAType), tempBuffer, core);
-  tempBegIdx.value = _xr8.begIdx;
-  legNb.value = _xr8.count;
+  legNb.value = _xr7.count;
   for (i = 0; i < kstNb.value; i += 1) {
     kstBuffer[i] = kstBuffer[i] + 4.0 * tempBuffer[i];
   }
   /* Every read of inReal is done: an output may alias it. */
   outKST.set(kstBuffer.subarray(lookbackSignal, lookbackSignal + (endIdx - startIdx + 1)), 0);
-  const _xr9 = maPositional(0, kstNb.value - 1, kstBuffer, optInSignalPeriod, (optInSignalMAType as MAType), outKSTSignal, core);
-  tempBegIdx.value = _xr9.begIdx;
-  sigNb.value = _xr9.count;
+  const _xr8 = maPositional(0, kstNb.value - 1, kstBuffer, optInSignalPeriod, (optInSignalMAType as MAType), outKSTSignal, core);
+  tempBegIdx.value = _xr8.begIdx;
+  sigNb.value = _xr8.count;
   kstext_kstBuffer_slot = keepScratch(kstext_kstBuffer_slot, kstBuffer);
   kstext_tempBuffer_slot = keepScratch(kstext_tempBuffer_slot, tempBuffer);
   outBegIdx.value = startIdx;

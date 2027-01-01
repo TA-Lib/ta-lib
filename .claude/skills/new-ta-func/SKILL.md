@@ -259,8 +259,10 @@ scripts/build.py refdata         # the page's reference CSV + chart (then regene
 scripts/build.py servers         # note: this runs generate-servers only, not generate
 scripts/build.py libraries       # the jar asserts your function is on the packaged Core
 cd bin && ./ta_regtest --function=<NAME>              # your hand-written legs
-cd bin && ./ta_regtest --codegen --function=<NAME>    # + the sweep and server_verify, all four languages
+cd bin && ./ta_regtest --codegen --function=<NAME>    # + the sweep and server_verify, every language
+cd bin && ./ta_regtest_unfused --codegen --function=<NAME> # the sweep of TypeScript, bit for bit
 cd bin && ./ta_regtest --xlang-hash --function=<NAME> # the same compare over the seeded fuzz corpus
+cd bin && ./ta_regtest_unfused --xlang-hash --function=<NAME> # and of TypeScript, bit for bit
 scripts/sync.py                  # ABI.manifest + sources digest; regen-check skips it, abi.py check gates it
 scripts/build.py check-source-lists
 scripts/build.py regen-check     # THE PR GATE: regenerating must change nothing

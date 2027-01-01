@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, efiLookbackPositional, efiOptionsOf } from '../shared/efi.ts';
@@ -13,6 +12,8 @@ import type { EfiOptions, EfiResult } from '../shared/efi.ts';
 import type { efi } from '../batch/efi.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live EFI stream: one value per closed bar, bit-identical to {@link efi} over
@@ -23,8 +24,8 @@ import type { efi } from '../batch/efi.ts';
  * [ta-lib.org/functions/efi](https://ta-lib.org/functions/efi).
  */
 export class EfiStream {
-  // The first outRangeCount `update` cannot take its fast path at: 0 where a
-  // period of 1 leaves the step, else the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
@@ -42,7 +43,7 @@ export class EfiStream {
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +58,7 @@ export class EfiStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +69,10 @@ export class EfiStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('EFI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -85,15 +86,22 @@ export class EfiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(close: number, volume: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(close) || !isNumber(volume)) {
       return +efiUpdateEvent(this, close, volume);
     }
-    if (!Number.isFinite(close) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('EFI update', !Number.isFinite(close) ? 'close' : 'volume');
-    }
-    efiFastStepImpl(this, close, volume);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const tempReal = (close - this.prevClose) * volume;
+    this.prevClose = close;
+    const emaK = this.emaK;
+    const newMA = this.held + emaK * tempReal;
+    const emaBeta2 = this.emaBeta2;
+    this.held = (1.0 - emaBeta2 - emaK) * tempReal;
+    const newMA2 = emaBeta2 * this.backMA + newMA;
+    this.backMA = this.cur_outReal;
+    this.cur_outReal = newMA2;
+    this.left = left - 1;
+    return newMA2;
   }
 
   /**
@@ -124,7 +132,7 @@ export class EfiStream {
       let tempReal = (inClose - prevClose) * inVolume;
       let tempK = sp.emaK * tempReal;
       let newMA = held + tempK;
-      newMA = fma(sp.emaBeta2, backMA, newMA);
+      newMA = sp.emaBeta2 * backMA + newMA;
       cur_outReal = newMA;
     }
     return cur_outReal;
@@ -151,55 +159,38 @@ export class EfiStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function efiUpdateEvent(sp: EfiStream, close: number, volume: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('EFI update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(close) || !Number.isFinite(volume)) {
     throw nonFiniteBar('EFI update', !Number.isFinite(close) ? 'close' : 'volume');
   }
   efiStepImpl(sp, close, volume);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
-}
-
-function efiFastStepImpl(sp: EfiStream, inClose: number, inVolume: number): void {
-  let tempReal = 0;
-  let tempK = 0;
-  let newMA = 0;
-  tempReal = (inClose - sp.prevClose) * inVolume;
-  sp.prevClose = inClose;
-  tempK = sp.emaK * tempReal;
-  newMA = sp.held + tempK;
-  sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
-  newMA = fma(sp.emaBeta2, sp.backMA, newMA);
-  sp.backMA = sp.cur_outReal;
-  sp.cur_outReal = newMA;
 }
 
 function efiStepImpl(sp: EfiStream, inClose: number, inVolume: number): void {
   if (sp.nextEvent === 0) {
-    let force = 0;
-    force = (inClose - sp.prevClose) * inVolume;
+    const force = (inClose - sp.prevClose) * inVolume;
     sp.prevClose = inClose;
     sp.cur_outReal = force;
   } else {
-    let tempReal = 0;
-    let tempK = 0;
-    let newMA = 0;
-    tempReal = (inClose - sp.prevClose) * inVolume;
+    const tempReal = (inClose - sp.prevClose) * inVolume;
     sp.prevClose = inClose;
-    tempK = sp.emaK * tempReal;
-    newMA = sp.held + tempK;
-    sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
-    newMA = fma(sp.emaBeta2, sp.backMA, newMA);
+    const emaK = sp.emaK;
+    const newMA = sp.held + emaK * tempReal;
+    const emaBeta2 = sp.emaBeta2;
+    sp.held = (1.0 - emaBeta2 - emaK) * tempReal;
+    const newMA2 = emaBeta2 * sp.backMA + newMA;
     sp.backMA = sp.cur_outReal;
-    sp.cur_outReal = newMA;
+    sp.cur_outReal = newMA2;
   }
 }
 
@@ -406,7 +397,7 @@ function efiOpenImpl(
       tempK = emaK * tempReal;
       newMA = held + tempK;
       held = emaBackK * tempReal;
-      newMA = fma(emaBeta2, backMA, newMA);
+      newMA = emaBeta2 * backMA + newMA;
       backMA = prevMA;
       prevMA = newMA;
       today = today + 1;
@@ -419,7 +410,7 @@ function efiOpenImpl(
       tempK = emaK * tempReal;
       newMA = held + tempK;
       held = emaBackK * tempReal;
-      newMA = fma(emaBeta2, backMA, newMA);
+      newMA = emaBeta2 * backMA + newMA;
       backMA = prevMA;
       prevMA = newMA;
       outReal[((outIdx * outStride) | 0)] = prevMA;
@@ -451,8 +442,8 @@ export function efiOpenAndFillInternal(
   const sp = EfiStream.of();
   const retCode = efiOpenImpl(sp, core, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -479,8 +470,8 @@ export function efiOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = efiOpenImpl(sp, core, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

@@ -12,6 +12,8 @@ import type { sortino } from '../batch/sortino.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live SORTINO stream: one value per closed bar, bit-identical to
  * {@link sortino} over the same series. Open it with {@link sortinoOpen} or
@@ -52,8 +54,6 @@ export class SortinoStream {
   /** @internal */
   j: number = 0;
   /** @internal */
-  windowStart: number = 0;
-  /** @internal */
   i: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -61,10 +61,13 @@ export class SortinoStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -79,7 +82,7 @@ export class SortinoStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -90,10 +93,10 @@ export class SortinoStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SORTINO advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -107,14 +110,12 @@ export class SortinoStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SORTINO update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('SORTINO update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +sortinoUpdateEvent(this, real);
     }
     sortinoStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -218,134 +219,126 @@ export class SortinoStream {
     c.nbBelow = this.nbBelow;
     c.nbAbove = this.nbAbove;
     c.j = this.j;
-    c.windowStart = this.windowStart;
     c.i = this.i;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function sortinoUpdateEvent(sp: SortinoStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('SORTINO update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('SORTINO update', 'real');
+  }
+  sortinoStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function sortinoStepImpl(sp: SortinoStream, inReal: number): void {
-  let windowTotal = 0;
-  let windowDown = 0;
-  let windowAbs = 0;
-  let price = 0;
-  let trailingPrevPrice = 0;
-  let windowPrevPrice = 0;
-  let ret = 0;
-  let dev = 0;
-  let excess = 0;
-  let ratio = 0;
-  let windowBelow = 0;
-  let windowAbove = 0;
-  sp.x_inReal[sp.i & sp.xMask] = inReal;
-  price = inReal;
-  ret = 0.0;
-  if (sp.prevPrice !== 0.0) {
-    ret = (price - sp.prevPrice) / sp.prevPrice;
+  const x_inReal = sp.x_inReal;
+  const i = sp.i;
+  const xMask = sp.xMask;
+  x_inReal[i & xMask] = inReal;
+  const prevPrice = sp.prevPrice;
+  let ret = 0.0;
+  if (prevPrice !== 0.0) {
+    ret = (inReal - prevPrice) / prevPrice;
   }
-  sp.prevPrice = price;
-  sp.periodTotal += ret;
-  sp.absTotal += Math.abs(ret);
-  dev = ret - sp.optInMAR;
+  sp.prevPrice = inReal;
+  const periodTotal = sp.periodTotal + ret;
+  const abs = Math.abs;
+  const absTotal = sp.absTotal + abs(ret);
+  const optInMAR = sp.optInMAR;
+  const dev = ret - optInMAR;
   if (dev < 0.0) {
-    sp.downTotal += dev * dev;
-    sp.nbBelow += 1;
+    sp.downTotal = sp.downTotal + dev * dev;
+    sp.nbBelow = sp.nbBelow + 1;
   } else {
-    sp.nbAbove += +(dev > 0.0);
+    sp.nbAbove = sp.nbAbove + +(dev > 0.0);
   }
-  sp.peakDown = (sp.downTotal > sp.peakDown) ? sp.downTotal : sp.peakDown;
-  sp.peakAbs = (sp.absTotal > sp.peakAbs) ? sp.absTotal : sp.peakAbs;
-  windowTotal = sp.periodTotal;
-  windowDown = sp.downTotal;
-  windowAbs = sp.absTotal;
-  windowBelow = sp.nbBelow;
-  windowAbove = sp.nbAbove;
-  /* inReal and outReal may be the same buffer, and the trailing prices
-   * sit in slots the output reaches: every read of the window happens
-   * before this bar's write.
-   */
-  trailingPrevPrice = sp.x_inReal[sp.trailingIdx & sp.xMask];
-  sp.trailingIdx += 1;
-  price = sp.x_inReal[sp.trailingIdx & sp.xMask];
-  ret = 0.0;
+  const downTotal = sp.downTotal;
+  const peakDown = downTotal > sp.peakDown ? downTotal : sp.peakDown;
+  sp.peakDown = peakDown;
+  const peakAbs = absTotal > sp.peakAbs ? absTotal : sp.peakAbs;
+  sp.peakAbs = peakAbs;
+  let windowTotal = periodTotal;
+  let windowDown = downTotal;
+  const windowBelow = sp.nbBelow;
+  const windowAbove = sp.nbAbove;
+  const trailingIdx = sp.trailingIdx;
+  const trailingPrevPrice = x_inReal[trailingIdx & xMask];
+  const trailingIdx2 = trailingIdx + 1;
+  sp.trailingIdx = trailingIdx2;
+  let price = x_inReal[trailingIdx2 & xMask];
+  let ret2 = 0.0;
   if (trailingPrevPrice !== 0.0) {
-    ret = (price - trailingPrevPrice) / trailingPrevPrice;
+    ret2 = (price - trailingPrevPrice) / trailingPrevPrice;
   }
-  sp.periodTotal -= ret;
-  sp.absTotal -= Math.abs(ret);
-  dev = ret - sp.optInMAR;
-  if (dev < 0.0) {
-    sp.downTotal -= dev * dev;
-    sp.nbBelow -= 1;
-  } else if (dev > 0.0) {
-    sp.nbAbove -= 1;
+  sp.periodTotal = periodTotal - ret2;
+  sp.absTotal = absTotal - abs(ret2);
+  let dev2 = ret2 - optInMAR;
+  if (dev2 < 0.0) {
+    sp.downTotal = sp.downTotal - dev2 * dev2;
+    sp.nbBelow = sp.nbBelow - 1;
+  } else if (dev2 > 0.0) {
+    sp.nbAbove = sp.nbAbove - 1;
   }
-  /* Rebuild when the downside sum, or the sum of absolute returns, has
-   * shrunk below 1% of the largest one held since the last rebuild, or at
-   * least every 32 windows. The rounding a running sum carries scales
-   * with that peak, so once a large return leaves, the mean or the
-   * divisor can be all rounding.
-   */
-  sp.barsSinceReseed -= 1;
-  if (windowDown < 0.01 * sp.peakDown || windowAbs < 0.01 * sp.peakAbs || sp.barsSinceReseed <= 0) {
-    sp.barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
-    sp.windowStart = sp.i - sp.optInTimePeriod + 1;
-    windowPrevPrice = sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
+  const barsSinceReseed = sp.barsSinceReseed - 1;
+  sp.barsSinceReseed = barsSinceReseed;
+  if (downTotal < 0.01 * peakDown || absTotal < 0.01 * peakAbs || barsSinceReseed <= 0) {
+    sp.barsSinceReseed = (32 * sp.optInTimePeriod) | 0;
+    const windowStart = i - sp.optInTimePeriod + 1;
+    const term = (windowStart - 1) & xMask;
+    let windowPrevPrice = x_inReal[term];
     windowTotal = 0.0;
     windowDown = 0.0;
-    windowAbs = 0.0;
-    for (sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1) {
-      price = sp.x_inReal[sp.j & sp.xMask];
-      ret = 0.0;
+    let j = sp.j;
+    let windowAbs = 0.0;
+    for (j = windowStart; j <= i; j += 1) {
+      price = x_inReal[j & xMask];
+      ret2 = 0.0;
       if (windowPrevPrice !== 0.0) {
-        ret = (price - windowPrevPrice) / windowPrevPrice;
+        ret2 = (price - windowPrevPrice) / windowPrevPrice;
       }
       windowPrevPrice = price;
-      windowTotal += ret;
-      windowAbs += Math.abs(ret);
-      dev = ret - sp.optInMAR;
-      if (dev < 0.0) {
-        windowDown += dev * dev;
+      windowTotal += ret2;
+      windowAbs += abs(ret2);
+      dev2 = ret2 - optInMAR;
+      if (dev2 < 0.0) {
+        windowDown += dev2 * dev2;
       }
     }
+    sp.j = j;
     sp.peakDown = windowDown;
     sp.peakAbs = windowAbs;
-    /* Re-remove the trailing return so the carried state matches the
-     * path without a rebuild; the counts never drift.
-     */
-    price = sp.x_inReal[sp.windowStart & sp.xMask];
-    ret = 0.0;
-    if (sp.x_inReal[(sp.windowStart - 1) & sp.xMask] !== 0.0) {
-      ret = (price - sp.x_inReal[(sp.windowStart - 1) & sp.xMask]) / sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
+    price = x_inReal[windowStart & xMask];
+    ret2 = 0.0;
+    if (x_inReal[term] !== 0.0) {
+      ret2 = (price - x_inReal[term]) / x_inReal[term];
     }
-    sp.periodTotal = windowTotal - ret;
-    sp.absTotal = windowAbs - Math.abs(ret);
+    sp.periodTotal = windowTotal - ret2;
+    sp.absTotal = windowAbs - abs(ret2);
     sp.downTotal = windowDown;
-    dev = ret - sp.optInMAR;
-    if (dev < 0.0) {
-      sp.downTotal -= dev * dev;
+    dev2 = ret2 - optInMAR;
+    if (dev2 < 0.0) {
+      sp.downTotal = windowDown - dev2 * dev2;
     }
   }
-  /* No downside is the plain quotient (ruled on #572): the mean excess
-   * is then positive exactly when some return beats the MAR, giving
-   * +Inf, and zero when every return equals it, giving NaN. The count
-   * stands in for the mean so rounding cannot flip either case.
-   * Annualize the per-bar ratio last, so an annualization of 1 is that
-   * ratio bit for bit.
-   */
-  excess = windowTotal * sp.invPeriod - sp.optInMAR;
+  let excess = windowTotal * sp.invPeriod - optInMAR;
   if (windowBelow === 0) {
     windowDown = 0.0;
     excess = windowAbove;
   }
-  ratio = excess / Math.sqrt(windowDown * sp.invPeriod);
-  sp.cur_outReal = sp.sqrtAnnual * ratio;
-  sp.i += 1;
+  sp.cur_outReal = sp.sqrtAnnual * (excess / Math.sqrt(windowDown * sp.invPeriod));
+  sp.i = i + 1;
 }
 
 function sortinoOpenImpl(
@@ -593,7 +586,6 @@ function sortinoOpenImpl(
   sp.nbBelow = nbBelow;
   sp.nbAbove = nbAbove;
   sp.j = j;
-  sp.windowStart = windowStart;
   sp.i = i;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;
@@ -949,7 +941,6 @@ function sortinoOpenSinkFrame(
   sp.nbBelow = nbBelow;
   sp.nbAbove = nbAbove;
   sp.j = j;
-  sp.windowStart = windowStart;
   sp.i = i;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;
@@ -972,7 +963,8 @@ export function sortinoOpenAndFillInternal(
   const sp = SortinoStream.of();
   const retCode = sortinoOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1000,7 +992,8 @@ export function sortinoOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = sortinoOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, sink_outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

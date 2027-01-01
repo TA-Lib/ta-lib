@@ -12,6 +12,8 @@ import type { mom } from '../batch/mom.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live MOM stream: one value per closed bar, bit-identical to {@link mom} over
  * the same series. Open it with {@link momOpen} or {@link momOpenAndFill}; there
@@ -29,10 +31,13 @@ export class MomStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -47,7 +52,7 @@ export class MomStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -58,10 +63,10 @@ export class MomStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MOM advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -74,15 +79,19 @@ export class MomStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MOM update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +momUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('MOM update', 'real');
-    }
-    momStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const ring_trailingIdx_inReal = this.ring_trailingIdx_inReal;
+    const cur_outReal = real - ring_trailingIdx_inReal[this.ringPos_trailingIdx];
+    this.cur_outReal = cur_outReal;
+    const ringPosL_trailingIdx = this.ringPos_trailingIdx;
+    ring_trailingIdx_inReal[ringPosL_trailingIdx] = real;
+    const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+    this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -121,22 +130,33 @@ export class MomStream {
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function momUpdateEvent(sp: MomStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MOM update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('MOM update', 'real');
+  }
+  momStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function momStepImpl(sp: MomStream, inReal: number): void {
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  sp.cur_outReal = inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+  const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+  const cur_outReal = inReal - ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  sp.cur_outReal = cur_outReal;
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
 }
 
 function momOpenImpl(
@@ -250,7 +270,8 @@ export function momOpenAndFillInternal(
   const sp = MomStream.of();
   const retCode = momOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -278,7 +299,8 @@ export function momOpenInternal(
   if (retCode === RetCode.SUCCESS) {
     const begIdx = momLookbackPositional(optInTimePeriod, core);
     sp.outRangeBegIdx = begIdx < startIdx ? startIdx : begIdx;
-    sp.outRangeCount = inReal.length - sp.outRangeBegIdx;
+    sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+    sp.left = sp.nextEvent - (inReal.length - sp.outRangeBegIdx);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

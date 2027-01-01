@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, foscLookbackPositional, foscOptionsOf } from '../shared/fosc.ts';
@@ -12,6 +11,8 @@ import type { FoscOptions, FoscResult } from '../shared/fosc.ts';
 import type { fosc } from '../batch/fosc.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live FOSC stream: one value per closed bar, bit-identical to {@link fosc} over
@@ -52,10 +53,13 @@ export class FoscStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -70,7 +74,7 @@ export class FoscStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -81,10 +85,10 @@ export class FoscStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('FOSC advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -97,14 +101,12 @@ export class FoscStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('FOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('FOSC update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +foscUpdateEvent(this, real);
     }
     foscStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -152,7 +154,7 @@ export class FoscStream {
     }
     let cur_outReal = 0;
     if (real !== 0.0) {
-      cur_outReal = 100.0 * (real - fma(sp.slopeScale, optInTimePeriod * SumXY - sp.SumX * SumY2, SumY2 / optInTimePeriod)) / real;
+      cur_outReal = 100.0 * (real - (SumY2 / optInTimePeriod + sp.slopeScale * (optInTimePeriod * SumXY - sp.SumX * SumY2))) / real;
     }
     return cur_outReal;
   }
@@ -185,50 +187,73 @@ export class FoscStream {
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function foscStepImpl(sp: FoscStream, inReal: number): void {
-  let fit = 0;
-  let closeValue = 0;
-  let windowStart = 0;
-  let tempValue1 = 0;
-  let tempValue2 = 0;
-  let weightedTrailing = 0;
-  sp.x_inReal[sp.today & sp.xMask] = inReal;
-  weightedTrailing = sp.optInTimePeriod * sp.trailingValue;
-  sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
-  sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[(sp.today - 1) & sp.xMask];
-  sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(sp.x_inReal[(sp.today - 1) & sp.xMask]);
-  sp.barsSinceReseed -= 1;
-  if (sp.barsSinceReseed <= 0 || Math.abs(weightedTrailing) > 100.0 * sp.sumAbs) {
-    sp.barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
-    windowStart = sp.today - sp.lookbackTotal;
-    sp.SumY = 0;
-    sp.SumXY = 0;
-    sp.sumAbs = 0;
-    tempValue2 = (sp.optInTimePeriod - 1);
-    for (sp.j = windowStart; sp.j < sp.today; sp.j += 1) {
-      tempValue1 = sp.x_inReal[sp.j & sp.xMask];
-      sp.SumY += tempValue1;
-      sp.SumXY += tempValue2 * tempValue1;
-      sp.sumAbs += Math.abs(tempValue1);
-      tempValue2 -= 1.0;
-    }
+function foscUpdateEvent(sp: FoscStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('FOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  fit = fma(sp.slopeScale, sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / sp.optInTimePeriod);
-  sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
-  sp.trailingIdx += 1;
-  closeValue = inReal;
-  if (closeValue !== 0.0) {
-    sp.cur_outReal = 100.0 * (closeValue - fit) / closeValue;
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('FOSC update', 'real');
+  }
+  foscStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function foscStepImpl(sp: FoscStream, inReal: number): void {
+  const today = sp.today;
+  const x_inReal = sp.x_inReal;
+  const xMask = sp.xMask;
+  x_inReal[today & xMask] = inReal;
+  const trailingValue = sp.trailingValue;
+  const weightedTrailing = sp.optInTimePeriod * trailingValue;
+  const SumY = sp.SumY;
+  sp.SumXY = sp.SumXY + SumY - weightedTrailing;
+  const term = today - 1;
+  const SumY2 = SumY - trailingValue + x_inReal[term & xMask];
+  sp.SumY = SumY2;
+  const abs = Math.abs;
+  const sumAbs = sp.sumAbs - abs(trailingValue) + abs(x_inReal[term & xMask]);
+  sp.sumAbs = sumAbs;
+  const barsSinceReseed = sp.barsSinceReseed - 1;
+  sp.barsSinceReseed = barsSinceReseed;
+  if (barsSinceReseed <= 0 || abs(weightedTrailing) > 100.0 * sumAbs) {
+    foscCold0(sp, 0);
+  }
+  const trailingIdx = sp.trailingIdx;
+  const trailingValue2 = sp.x_inReal[trailingIdx & sp.xMask];
+  sp.trailingValue = trailingValue2;
+  sp.trailingIdx = trailingIdx + 1;
+  if (inReal !== 0.0) {
+    const optInTimePeriod = sp.optInTimePeriod;
+    const SumY3 = sp.SumY;
+    sp.cur_outReal = 100.0 * (inReal - (SumY3 / optInTimePeriod + sp.slopeScale * (optInTimePeriod * sp.SumXY - sp.SumX * SumY3))) / inReal;
   } else {
     sp.cur_outReal = 0.0;
   }
-  sp.today += 1;
+  sp.today = sp.today + 1;
+}
+
+function foscCold0(sp: FoscStream, tempValue1: number): void {
+  sp.barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
+  let windowStart = sp.today - sp.lookbackTotal;
+  sp.SumY = 0;
+  sp.SumXY = 0;
+  sp.sumAbs = 0;
+  let tempValue2 = (sp.optInTimePeriod - 1);
+  for (sp.j = windowStart; sp.j < sp.today; sp.j += 1) {
+    tempValue1 = sp.x_inReal[sp.j & sp.xMask];
+    sp.SumY += tempValue1;
+    sp.SumXY += tempValue2 * tempValue1;
+    sp.sumAbs += Math.abs(tempValue1);
+    tempValue2 -= 1.0;
+  }
 }
 
 function foscOpenImpl(
@@ -320,7 +345,7 @@ function foscOpenImpl(
     SumXY += i * tempValue1;
     sumAbs += Math.abs(tempValue1);
   }
-  fit = fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / optInTimePeriod);
+  fit = SumY / optInTimePeriod + slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
   barsSinceReseed = ((32 * optInTimePeriod) | 0);
   trailingValue = inReal[trailingIdx];
   trailingIdx += 1;
@@ -352,21 +377,7 @@ function foscOpenImpl(
         tempValue2 -= 1.0;
       }
     }
-    {
-      const _a: number = slopeScale, _b: number = optInTimePeriod * SumXY - SumX * SumY, _c: number = SumY / optInTimePeriod;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      fit = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    fit = SumY / optInTimePeriod + slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
     trailingValue = inReal[trailingIdx];
     trailingIdx += 1;
     closeValue = inReal[today];
@@ -422,7 +433,8 @@ export function foscOpenAndFillInternal(
   const sp = FoscStream.of();
   const retCode = foscOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -448,7 +460,8 @@ export function foscOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = foscOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

@@ -8,12 +8,14 @@ import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
-import { MaStream, maOpenAndFillInternal } from '../stream/ma.ts';
+import { MaStream, maOpenAndFillInternal, maStepTarget } from '../stream/ma.ts';
 import { PARAM_RANGES, maenvLookbackPositional, maenvOptionsOf } from '../shared/maenv.ts';
 import type { MaenvOptions, MaenvResult } from '../shared/maenv.ts';
 import type { maenv } from '../batch/maenv.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live MAENV stream: one value per closed bar, bit-identical to {@link maenv}
@@ -36,10 +38,13 @@ export class MaenvStream {
   upFactor: number = 0;
   /** @internal */
   sub0!: MaStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -54,7 +59,7 @@ export class MaenvStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -65,10 +70,10 @@ export class MaenvStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MAENV advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -84,17 +89,12 @@ export class MaenvStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(real: number, out?: MaenvOut): MaenvOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MAENV update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('MAENV update', 'MaenvOut');
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('MAENV update', 'real');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
+      return maenvUpdateEvent(this, real, out);
     }
     maenvStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new MaenvOut();
     }
@@ -178,8 +178,9 @@ export class MaenvStream {
     c.dnFactor = this.dnFactor;
     c.upFactor = this.upFactor;
     c.sub0 = this.sub0.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -199,20 +200,32 @@ export class MaenvOut {
   outLowerBand: number = NaN;
 }
 
+function maenvUpdateEvent(sp: MaenvStream, real: number, out?: MaenvOut): MaenvOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MAENV update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('MAENV update', 'MaenvOut');
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('MAENV update', 'real');
+  }
+  maenvStepImpl(sp, real);
+  sp.left--;
+  if (out === undefined) {
+    out = new MaenvOut();
+  }
+  out.outUpperBand = sp.cur_outRealUpperBand;
+  out.outMiddleBand = sp.cur_outRealMiddleBand;
+  out.outLowerBand = sp.cur_outRealLowerBand;
+  return out;
+}
+
 function maenvStepImpl(sp: MaenvStream, inReal: number): void {
-  let middle = 0;
-  let cur_outRealMiddleBand = 0;
-  let cur_outRealUpperBand = 0;
-  let cur_outRealLowerBand = 0;
-  cur_outRealMiddleBand = sp.sub0.update(inReal);
-  let dnFactor = sp.dnFactor;
-  let upFactor = sp.upFactor;
-  middle = cur_outRealMiddleBand;
-  cur_outRealUpperBand = middle * upFactor;
-  cur_outRealLowerBand = middle * dnFactor;
-  sp.cur_outRealUpperBand = cur_outRealUpperBand;
+  const cur_outRealMiddleBand = sp.sub0.step(inReal);
+  sp.cur_outRealUpperBand = cur_outRealMiddleBand * sp.upFactor;
   sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
-  sp.cur_outRealLowerBand = cur_outRealLowerBand;
+  sp.cur_outRealLowerBand = cur_outRealMiddleBand * sp.dnFactor;
 }
 
 function maenvOpenImpl(
@@ -287,7 +300,7 @@ function maenvOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.sub0 = sub0;
+  sp.sub0 = maStepTarget(sub0);
   sp.dnFactor = dnFactor;
   sp.upFactor = upFactor;
   sp.cur_outRealUpperBand = sc_outRealUpperBand[outNBElement.value - 1];
@@ -314,7 +327,8 @@ export function maenvOpenAndFillInternal(
   const sp = MaenvStream.of();
   const retCode = maenvOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -345,7 +359,8 @@ export function maenvOpenInternal(
   const sink_outRealLowerBand = new Float64Array(1);
   const retCode = maenvOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

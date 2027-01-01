@@ -13,6 +13,8 @@ import type { cdlhikkakemod } from '../batch/cdlhikkakemod.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLHIKKAKEMOD stream: one value per closed bar, bit-identical to
  * {@link cdlhikkakemod} over the same series. Open it with
@@ -69,10 +71,13 @@ export class CdlhikkakemodStream {
   cs_Near_factor: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -87,7 +92,7 @@ export class CdlhikkakemodStream {
    * and each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -98,10 +103,10 @@ export class CdlhikkakemodStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLHIKKAKEMOD advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -117,14 +122,13 @@ export class CdlhikkakemodStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLHIKKAKEMOD update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLHIKKAKEMOD update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlhikkakemodUpdateEvent(this, open, high, low, close);
     }
     cdlhikkakemodStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -196,14 +200,26 @@ export class CdlhikkakemodStream {
     c.cs_Near_avgPeriod = this.cs_Near_avgPeriod;
     c.cs_Near_factor = this.cs_Near_factor;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlhikkakemodUpdateEvent(sp: CdlhikkakemodStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLHIKKAKEMOD update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLHIKKAKEMOD update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlhikkakemodStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlhikkakemodStepImpl(sp: CdlhikkakemodStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let ringPosL_NearTrailingIdx = 0;
   const Near_rangeType = sp.cs_Near_rangeType;
   const Near_avgPeriod = sp.cs_Near_avgPeriod;
   const Near_factor = sp.cs_Near_factor;
@@ -249,7 +265,7 @@ function cdlhikkakemodStepImpl(sp: CdlhikkakemodStream, inOpen: number, inHigh: 
   sp.lag1_inLow = inLow;
   sp.lag2_inClose = sp.lag1_inClose;
   sp.lag1_inClose = inClose;
-  ringPosL_NearTrailingIdx = sp.ringPos_NearTrailingIdx;
+  let ringPosL_NearTrailingIdx = sp.ringPos_NearTrailingIdx;
   ringPosL_NearTrailingIdx = ringPosL_NearTrailingIdx + 1;
   ringPosL_NearTrailingIdx = ringPosL_NearTrailingIdx & (ringPosL_NearTrailingIdx - sp.ringCap_NearTrailingIdx >> 31);
   sp.ringPos_NearTrailingIdx = ringPosL_NearTrailingIdx;
@@ -459,7 +475,8 @@ export function cdlhikkakemodOpenAndFillInternal(
   const sp = CdlhikkakemodStream.of();
   const retCode = cdlhikkakemodOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -484,7 +501,8 @@ export function cdlhikkakemodOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlhikkakemodOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

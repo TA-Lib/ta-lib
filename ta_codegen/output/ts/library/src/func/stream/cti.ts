@@ -12,6 +12,8 @@ import type { cti } from '../batch/cti.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CTI stream: one value per closed bar, bit-identical to {@link cti} over
  * the same series. Open it with {@link ctiOpen} or {@link ctiOpenAndFill}; there
@@ -57,10 +59,13 @@ export class CtiStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -75,7 +80,7 @@ export class CtiStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -86,10 +91,10 @@ export class CtiStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CTI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -102,14 +107,12 @@ export class CtiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CTI update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('CTI update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +ctiUpdateEvent(this, real);
     }
     ctiStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -216,107 +219,95 @@ export class CtiStream {
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function ctiStepImpl(sp: CtiStream, inReal: number): void {
-  let x = 0;
-  let trailingX = 0;
-  let ssX = 0;
-  let spXY = 0;
-  let tempReal = 0;
-  let windowStart = 0;
-  sp.x_inReal[sp.today & sp.xMask] = inReal;
-  /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
-   * leaves sumXY alone.
-   */
-  x = inReal - sp.shift;
-  sp.sumX += x;
-  sp.sumX2 += x * x;
-  sp.peakX2 = (sp.sumX2 > sp.peakX2) ? sp.sumX2 : sp.peakX2;
-  ssX = sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod;
-  spXY = sp.sumXY - sp.sumX * sp.sumY * sp.invPeriod;
-  /* Re-anchor and rebuild when the shift has gone stale: the price sum of
-   * squares has shrunk below 1e-6 of the LARGEST sumX2 held since the last
-   * rebuild, OR at least every 32 windows. Measure against that peak, not
-   * the current sumX2: the rounding the running sums carry scales with the
-   * peak, and a series that decays back onto the shift leaves a current
-   * sumX2 made of nothing but that rounding. Only the price side is
-   * watched -- the ramp side is exact constants and cannot drift.
-   *
-   * A vanishing spXY is NOT a trigger. It is a legitimate answer, a window
-   * with no linear trend, and reseeding on it would rebuild on every bar of
-   * ordinary sideways data.
-   */
-  sp.barsSinceReseed -= 1;
-  if (ssX < 1e-6 * sp.peakX2 || sp.barsSinceReseed <= 0) {
-    sp.barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
-    windowStart = sp.today - sp.lookbackTotal;
-    tempReal = 0.0;
-    for (sp.j = windowStart; sp.j <= sp.today; sp.j += 1) {
-      tempReal += sp.x_inReal[sp.j & sp.xMask];
-    }
-    sp.shift = tempReal * sp.invPeriod;
-    sp.sumXY = 0.0;
-    sp.sumX2 = sp.sumXY;
-    sp.sumX = sp.sumX2;
-    for (sp.j = windowStart; sp.j <= sp.today; sp.j += 1) {
-      x = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
-      sp.sumX += x;
-      sp.sumX2 += x * x;
-      sp.sumXY += x * (sp.today - sp.j);
-    }
-    /* A window flat to within the rounding of its own mean leaves ssX at
-     * that rounding, which would fire the trigger again on every bar.
-     * Anchored on one of its own values instead, ssX is at least half the
-     * squared range and sumX2 at most n times it, so it cannot, short of
-     * squares that underflow.
-     */
-    if (sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod < 1e-6 * sp.sumX2) {
-      sp.shift = inReal;
-      sp.sumXY = 0.0;
-      sp.sumX2 = sp.sumXY;
-      sp.sumX = sp.sumX2;
-      for (sp.j = windowStart; sp.j <= sp.today; sp.j += 1) {
-        x = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
-        sp.sumX += x;
-        sp.sumX2 += x * x;
-        sp.sumXY += x * (sp.today - sp.j);
-      }
-    }
-    sp.peakX2 = sp.sumX2;
-    ssX = sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod;
-    spXY = sp.sumXY - sp.sumX * sp.sumY * sp.invPeriod;
+function ctiUpdateEvent(sp: CtiStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CTI update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  /* Save the trailing value before writing the output, since the input and
-   * output might be the same array.
-   */
-  trailingX = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
-  sp.trailingIdx += 1;
-  /* THE SIGN. y here is BARS AGO, so it runs backward in time and a rising
-   * series correlates NEGATIVELY with it. Ehlers' listing counts the same
-   * way and takes Y = -count, the positively-sloped line the indicator is
-   * defined against; negating the coefficient once is the same thing, and
-   * keeps the slide below in its bars-ago form. Without it every value is
-   * reversed and every magnitude kept.
-   *
-   * ssY is a positive constant, so only ssX can make the window degenerate.
-   * It is tested against its own scale because an absolute band would
-   * reject a well-defined correlation on small-valued data. The product is
-   * tested too, since at n = 2 the smallest subnormal ssX rounds it to
-   * zero.
-   *
-   * An all-flat window therefore emits exactly 0.0 rather than NaN, which
-   * is correl.c's precedent and what #112 requires of a successful call.
-   */
-  if (ssX > 1e-14 * sp.sumX2 && ssX * sp.ssY > 0.0) {
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('CTI update', 'real');
+  }
+  ctiStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function ctiStepImpl(sp: CtiStream, inReal: number): void {
+  const today = sp.today;
+  const x_inReal = sp.x_inReal;
+  const xMask = sp.xMask;
+  x_inReal[today & xMask] = inReal;
+  let x = inReal - sp.shift;
+  const sumX__ = sp.sumX + x;
+  sp.sumX = sumX__;
+  const sumX2__ = sp.sumX2 + x * x;
+  sp.sumX2 = sumX2__;
+  const peakX2 = sumX2__ > sp.peakX2 ? sumX2__ : sp.peakX2;
+  sp.peakX2 = peakX2;
+  const invPeriod = sp.invPeriod;
+  let ssX = sumX2__ - sumX__ * sumX__ * invPeriod;
+  let spXY = sp.sumXY - sumX__ * sp.sumY * invPeriod;
+  const barsSinceReseed = sp.barsSinceReseed - 1;
+  sp.barsSinceReseed = barsSinceReseed;
+  let tempReal = 0;
+  if (ssX < 1e-6 * peakX2 || barsSinceReseed <= 0) {
+    sp.barsSinceReseed = (32 * sp.optInTimePeriod) | 0;
+    const windowStart = today - sp.lookbackTotal;
+    let j = sp.j;
+    for (j = windowStart; j <= today; j += 1) {
+      tempReal += x_inReal[j & xMask];
+    }
+    const shift = tempReal * invPeriod;
+    sp.shift = shift;
+    let j_ = j;
+    let sumX = 0.0;
+    let sumX2 = 0.0;
+    let sumXY = 0.0;
+    for (j_ = windowStart; j_ <= today; j_ += 1) {
+      x = x_inReal[j_ & xMask] - shift;
+      sumX += x;
+      sumX2 += x * x;
+      sumXY += x * (today - j_);
+    }
+    sp.j = j_;
+    sp.sumX = sumX;
+    sp.sumX2 = sumX2;
+    sp.sumXY = sumXY;
+    if (sumX2 - sumX * sumX * invPeriod < 1e-6 * sumX2) {
+      sp.shift = inReal;
+      let j__ = j_;
+      let sumX_ = 0.0;
+      let sumX2_ = 0.0;
+      let sumXY_ = 0.0;
+      for (j__ = windowStart; j__ <= today; j__ += 1) {
+        x = x_inReal[j__ & xMask] - inReal;
+        sumX_ += x;
+        sumX2_ += x * x;
+        sumXY_ += x * (today - j__);
+      }
+      sp.j = j__;
+      sp.sumX = sumX_;
+      sp.sumX2 = sumX2_;
+      sp.sumXY = sumXY_;
+    }
+    const sumX2_2 = sp.sumX2;
+    sp.peakX2 = sumX2_2;
+    const sumX3 = sp.sumX;
+    ssX = sumX2_2 - sumX3 * sumX3 * invPeriod;
+    spXY = sp.sumXY - sumX3 * sp.sumY * invPeriod;
+  }
+  const trailingIdx = sp.trailingIdx;
+  const trailingX = x_inReal[trailingIdx & xMask] - sp.shift;
+  sp.trailingIdx = trailingIdx + 1;
+  const sumX2_3 = sp.sumX2;
+  if (ssX > 1e-14 * sumX2_3 && ssX * sp.ssY > 0.0) {
     tempReal = -spXY / Math.sqrt(ssX * sp.ssY);
-    /* A correlation coefficient cannot leave [-1,1]; rounding in the
-     * three sums can still put it slightly outside.
-     */
     if (tempReal > 1.0) {
       tempReal = 1.0;
     } else if (tempReal < -1.0) {
@@ -326,18 +317,11 @@ function ctiStepImpl(sp: CtiStream, inReal: number): void {
   } else {
     sp.cur_outReal = 0.0;
   }
-  /* Slide the window one bar in O(1). Advancing it ages every retained
-   * value by one bar, which raises each of their weights by 1 and so adds
-   * the whole deviation sum; the departing value leaves at the full weight
-   * optInTimePeriod-1 and also loses its place in that sum, which is the
-   * remaining -1. The two together are exactly -optInTimePeriod*trailingX,
-   * and sumX must still be the COMPLETE window's sum when it is read here
-   * -- it is decremented on the line below, not above.
-   */
-  sp.sumXY = sp.sumXY + sp.sumX - sp.dPeriod * trailingX;
-  sp.sumX -= trailingX;
-  sp.sumX2 -= trailingX * trailingX;
-  sp.today += 1;
+  const sumX4 = sp.sumX;
+  sp.sumXY = sp.sumXY + sumX4 - sp.dPeriod * trailingX;
+  sp.sumX = sumX4 - trailingX;
+  sp.sumX2 = sumX2_3 - trailingX * trailingX;
+  sp.today = today + 1;
 }
 
 function ctiOpenImpl(
@@ -595,7 +579,8 @@ export function ctiOpenAndFillInternal(
   const sp = CtiStream.of();
   const retCode = ctiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -621,7 +606,8 @@ export function ctiOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = ctiOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

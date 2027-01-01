@@ -3871,6 +3871,20 @@ impl ComposedPlan<'_> {
             .collect()
     }
 
+    /// Whether a sub-stream of one output steps on the caller's own bar alone, no
+    /// value computed from it: what the caller checked of the bar holds for it.
+    #[must_use]
+    pub fn sub_takes_bars(&self, sub_idx: usize) -> bool {
+        let own = input_array_names(self.func);
+        let sub = &self.subs[sub_idx];
+        sub.dsts.len() == 1
+            && self.sub_src_taps(sub_idx).is_empty()
+            && (0..sub.srcs.len()).all(|i| {
+                let edge = self.edge_of(&|c| matches!(c, Consumer::SubSrc { sub_idx: s, input } if *s == sub_idx && *input == i));
+                own.contains(&self.def_storage(edge.def))
+            })
+    }
+
     /// The tap an Align step reads, when its edge is a Tap.
     #[must_use]
     pub fn align_tap(&self, si: usize) -> Option<(usize, usize)> {
@@ -5654,6 +5668,35 @@ pub(crate) fn load_resolved(base_dir: &std::path::Path, dir: &str, lang: crate::
     let parsed = crate::parser::c_source::parse_c_source(&src);
     crate::parser::c_source::wire_parsed_source(&mut func, &parsed);
     Some(func.resolved_for(lang).into_owned())
+}
+
+/// Every function, by dir-name, whose stream another feeds its own bar and reads one
+/// output of: as a dispatcher's arm, or where [`ComposedPlan::sub_takes_bars`]. Each
+/// holder is resolved for `lang`.
+#[must_use]
+pub fn bar_fed_subs(
+    base_dir: &std::path::Path,
+    dirs: &[String],
+    lookup: &dyn CalleeLookup,
+    lang: crate::ir::Lang,
+) -> BTreeSet<String> {
+    let mut set = BTreeSet::new();
+    for dir in dirs.iter().filter(|d| lookup.callee(d).is_some_and(|s| s.streaming)) {
+        let Some(func) = load_resolved(base_dir, dir, lang) else { continue };
+        if find_indicator_calls(func.stream_source(), lookup).is_empty() {
+            continue;
+        }
+        match validate_streamable(&func, lookup) {
+            Ok(StreamPlan::Composed(cp)) => {
+                set.extend((0..cp.subs.len()).filter(|&i| cp.sub_takes_bars(i)).map(|i| cp.subs[i].callee.to_lowercase()));
+            }
+            Ok(StreamPlan::Dispatch(dp)) => {
+                set.extend(dp.arms.iter().filter(|a| a.supported && a.out_map.len() == 1).map(|a| a.callee.to_lowercase()));
+            }
+            _ => {}
+        }
+    }
+    set
 }
 
 /// Every composed stream, by dir-name, that steps a function with a

@@ -12,6 +12,8 @@ import type { cdlbreakaway } from '../batch/cdlbreakaway.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLBREAKAWAY stream: one value per closed bar, bit-identical to
  * {@link cdlbreakaway} over the same series. Open it with {@link cdlbreakawayOpen}
@@ -71,10 +73,13 @@ export class CdlbreakawayStream {
   cs_BodyLong_factor: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -89,7 +94,7 @@ export class CdlbreakawayStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -100,10 +105,10 @@ export class CdlbreakawayStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLBREAKAWAY advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -119,14 +124,13 @@ export class CdlbreakawayStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLBREAKAWAY update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLBREAKAWAY update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlbreakawayUpdateEvent(this, open, high, low, close);
     }
     cdlbreakawayStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -201,48 +205,49 @@ export class CdlbreakawayStream {
     c.cs_BodyLong_avgPeriod = this.cs_BodyLong_avgPeriod;
     c.cs_BodyLong_factor = this.cs_BodyLong_factor;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlbreakawayUpdateEvent(sp: CdlbreakawayStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLBREAKAWAY update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLBREAKAWAY update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlbreakawayStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlbreakawayStepImpl(sp: CdlbreakawayStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let ringPosL_BodyLongTrailingIdx = 0;
   const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
   const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
-  const BodyLong_factor = sp.cs_BodyLong_factor;
-  sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx] = ((BodyLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyLong_rangeType === 1) ? (inHigh - inLow) : ((BodyLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  if (((sp.lag4_inClose >= sp.lag4_inOpen) ? 1 : -1) === ((sp.lag3_inClose >= sp.lag3_inOpen) ? 1 : -1) && /* 1st, 2nd, 4th same color, 5th opposite */
-      ((sp.lag3_inClose >= sp.lag3_inOpen) ? 1 : -1) === ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) &&
-      ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === (-((inClose >= inOpen) ? 1 : -1) | 0) &&
-      Math.abs(sp.lag4_inClose - sp.lag4_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag4_inClose - sp.lag4_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag4_inHigh - sp.lag4_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag4_inHigh - (((sp.lag4_inClose) >= (sp.lag4_inOpen)) ? (sp.lag4_inClose) : (sp.lag4_inOpen))) + ((((sp.lag4_inClose) >= (sp.lag4_inOpen)) ? (sp.lag4_inOpen) : (sp.lag4_inClose)) - sp.lag4_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st long */
-      (((sp.lag4_inClose >= sp.lag4_inOpen) ? 1 : -1) === -1 && /* when 1st is black: */
-        ((sp.lag3_inOpen > sp.lag3_inClose ? sp.lag3_inOpen : sp.lag3_inClose) < (sp.lag4_inOpen < sp.lag4_inClose ? sp.lag4_inOpen : sp.lag4_inClose)) && /* 2nd gaps down */
-        sp.lag2_inHigh < sp.lag3_inHigh &&
-        sp.lag2_inLow < sp.lag3_inLow &&                        /* 3rd has lower high and low than 2nd */
-        sp.lag1_inHigh < sp.lag2_inHigh &&
-        sp.lag1_inLow < sp.lag2_inLow &&                        /* 4th has lower high and low than 3rd */
-        inClose > sp.lag3_inOpen &&
-        inClose < sp.lag4_inClose ||                            /* 5th closes inside the gap */
-       ((sp.lag4_inClose >= sp.lag4_inOpen) ? 1 : -1) === 1 &&  /* when 1st is white: */
-        ((sp.lag3_inOpen < sp.lag3_inClose ? sp.lag3_inOpen : sp.lag3_inClose) > (sp.lag4_inOpen > sp.lag4_inClose ? sp.lag4_inOpen : sp.lag4_inClose)) && /* 2nd gaps up */
-        sp.lag2_inHigh > sp.lag3_inHigh &&
-        sp.lag2_inLow > sp.lag3_inLow &&                        /* 3rd has higher high and low than 2nd */
-        sp.lag1_inHigh > sp.lag2_inHigh &&
-        sp.lag1_inLow > sp.lag2_inLow &&                        /* 4th has higher high and low than 3rd */
-        inClose < sp.lag3_inOpen &&
-        inClose > sp.lag4_inClose))                             /* 5th closes inside the gap */
-  {
-    sp.cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
+  const ringPos_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx;
+  const ring_BodyLongTrailingIdx_derived = sp.ring_BodyLongTrailingIdx_derived;
+  const test = BodyLong_rangeType === 0;
+  ring_BodyLongTrailingIdx_derived[ringPos_BodyLongTrailingIdx] = test ? Math.abs(inClose - inOpen) : BodyLong_rangeType === 1 ? inHigh - inLow : BodyLong_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const lag4_inClose = sp.lag4_inClose;
+  const lag4_inOpen = sp.lag4_inOpen;
+  const test2 = lag4_inClose >= lag4_inOpen;
+  const term: number = test2 ? 1 : -1;
+  const lag3_inOpen = sp.lag3_inOpen;
+  const lag3_inClose = sp.lag3_inClose;
+  const term2: number = lag3_inClose >= lag3_inOpen ? 1 : -1;
+  if (term === term2 && term2 === (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) && (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) === (-(inClose >= inOpen ? 1 : -1) | 0) && Math.abs(lag4_inClose - lag4_inOpen) > sp.cs_BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal / BodyLong_avgPeriod : test ? Math.abs(lag4_inClose - lag4_inOpen) : BodyLong_rangeType === 1 ? sp.lag4_inHigh - sp.lag4_inLow : BodyLong_rangeType === 2 ? sp.lag4_inHigh - (test2 ? lag4_inClose : lag4_inOpen) + ((test2 ? lag4_inOpen : lag4_inClose) - sp.lag4_inLow) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && ((term === -1 && (lag3_inOpen > lag3_inClose ? lag3_inOpen : lag3_inClose) < (lag4_inOpen < lag4_inClose ? lag4_inOpen : lag4_inClose) && sp.lag2_inHigh < sp.lag3_inHigh && sp.lag2_inLow < sp.lag3_inLow && sp.lag1_inHigh < sp.lag2_inHigh && sp.lag1_inLow < sp.lag2_inLow && inClose > lag3_inOpen && inClose < lag4_inClose) || (term === 1 && (lag3_inOpen < lag3_inClose ? lag3_inOpen : lag3_inClose) > (lag4_inOpen > lag4_inClose ? lag4_inOpen : lag4_inClose) && sp.lag2_inHigh > sp.lag3_inHigh && sp.lag2_inLow > sp.lag3_inLow && sp.lag1_inHigh > sp.lag2_inHigh && sp.lag1_inLow > sp.lag2_inLow && inClose < lag3_inOpen && inClose > lag4_inClose))) {
+    const cur_outInteger = ((inClose >= inOpen ? 1 : -1) * 100) | 0;
+    sp.cur_outInteger = cur_outInteger;
   } else {
     sp.cur_outInteger = 0;
   }
-  /* add the current range and subtract the first range: this is done after the pattern recognition
-   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-   */
-  sp.BodyLongPeriodTotal += ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag4_inClose - sp.lag4_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag4_inHigh - sp.lag4_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag4_inHigh - (((sp.lag4_inClose) >= (sp.lag4_inOpen)) ? (sp.lag4_inClose) : (sp.lag4_inOpen))) + ((((sp.lag4_inClose) >= (sp.lag4_inOpen)) ? (sp.lag4_inOpen) : (sp.lag4_inClose)) - sp.lag4_inLow)) : 0.0))) - sp.ring_BodyLongTrailingIdx_derived[(((sp.ringPos_BodyLongTrailingIdx + sp.ringCap_BodyLongTrailingIdx - sp.ringLag_BodyLongTrailingIdx - 4) % sp.ringCap_BodyLongTrailingIdx) | 0)];
-  sp.lag4_inOpen = sp.lag3_inOpen;
+  const ringCap_BodyLongTrailingIdx = sp.ringCap_BodyLongTrailingIdx;
+  const BodyLongPeriodTotal = sp.BodyLongPeriodTotal + ((test ? Math.abs(lag4_inClose - lag4_inOpen) : BodyLong_rangeType === 1 ? sp.lag4_inHigh - sp.lag4_inLow : BodyLong_rangeType === 2 ? sp.lag4_inHigh - (test2 ? lag4_inClose : lag4_inOpen) + ((test2 ? lag4_inOpen : lag4_inClose) - sp.lag4_inLow) : 0.0) - ring_BodyLongTrailingIdx_derived[((ringPos_BodyLongTrailingIdx + ringCap_BodyLongTrailingIdx - sp.ringLag_BodyLongTrailingIdx - 4) % ringCap_BodyLongTrailingIdx) | 0]);
+  sp.BodyLongPeriodTotal = BodyLongPeriodTotal;
+  sp.lag4_inOpen = lag3_inOpen;
   sp.lag3_inOpen = sp.lag2_inOpen;
   sp.lag2_inOpen = sp.lag1_inOpen;
   sp.lag1_inOpen = inOpen;
@@ -254,14 +259,12 @@ function cdlbreakawayStepImpl(sp: CdlbreakawayStream, inOpen: number, inHigh: nu
   sp.lag3_inLow = sp.lag2_inLow;
   sp.lag2_inLow = sp.lag1_inLow;
   sp.lag1_inLow = inLow;
-  sp.lag4_inClose = sp.lag3_inClose;
+  sp.lag4_inClose = lag3_inClose;
   sp.lag3_inClose = sp.lag2_inClose;
   sp.lag2_inClose = sp.lag1_inClose;
   sp.lag1_inClose = inClose;
-  ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx;
-  ringPosL_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx + 1;
-  ringPosL_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx & (ringPosL_BodyLongTrailingIdx - sp.ringCap_BodyLongTrailingIdx >> 31);
-  sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx;
+  const ringPosL_BodyLongTrailingIdx = ringPos_BodyLongTrailingIdx + 1;
+  sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx & ((ringPosL_BodyLongTrailingIdx - ringCap_BodyLongTrailingIdx) >> 31);
 }
 
 function cdlbreakawayOpenImpl(
@@ -575,7 +578,8 @@ export function cdlbreakawayOpenAndFillInternal(
   const sp = CdlbreakawayStream.of();
   const retCode = cdlbreakawayOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -600,7 +604,8 @@ export function cdlbreakawayOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlbreakawayOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

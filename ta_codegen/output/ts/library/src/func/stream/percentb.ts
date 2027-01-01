@@ -5,10 +5,10 @@ import { MAType, MATypes } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { MaStream, maOpenAndFillInternal } from '../stream/ma.ts';
+import { MaStream, maOpenAndFillInternal, maStepTarget } from '../stream/ma.ts';
+import { SmaStream, smaPeekTape, smaStepTape, smaTapeDetach, smaTapeEvent } from '../stream/sma.ts';
 import { VarStream, varOpenAndFillInternal } from '../stream/var.ts';
 import { PARAM_RANGES, percentbLookbackPositional, percentbOptionsOf } from '../shared/percentb.ts';
 import type { PercentbOptions, PercentbResult } from '../shared/percentb.ts';
@@ -17,6 +17,8 @@ import type { percentb } from '../batch/percentb.ts';
 /**** Streaming API *****/
 
 /* Using percentb_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
+const finite = Number.isFinite;
 
 /**
  * A live PERCENTB stream: one value per closed bar, bit-identical to
@@ -37,10 +39,16 @@ export class PercentbStream {
   sub0!: MaStream;
   /** @internal */
   sub1!: VarStream;
+  // `sub0` where it averages over a window another sub keeps.
+  /** @internal */
+  tap: SmaStream | null = null;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -55,7 +63,7 @@ export class PercentbStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -66,10 +74,10 @@ export class PercentbStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('PERCENTB advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -82,14 +90,12 @@ export class PercentbStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('PERCENTB update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('PERCENTB update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +percentbUpdateEvent(this, real);
     }
     percentbStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -117,7 +123,13 @@ export class PercentbStream {
     let cur_tempMA = 0;
     let cur_outReal = 0;
     cur_tempX = inReal;
-    cur_tempMA = sp.sub0.peek(inReal);
+    const win = sp.sub1;
+    const tap = sp.tap;
+    if (tap !== null) {
+      cur_tempMA = smaPeekTape(tap, win.x_inReal, win.i, win.xMask, inReal);
+    } else {
+      cur_tempMA = sp.sub0.peek(inReal);
+    }
     cur_outReal = sp.sub1.peek(inReal);
     if (sp.optInNbDevUp === sp.optInNbDevDn) {
       middle = cur_tempMA;
@@ -132,7 +144,7 @@ export class PercentbStream {
     } else {
       middle = cur_tempMA;
       deviation = Math.sqrt(cur_outReal);
-      upper = fma(deviation, sp.optInNbDevUp, middle);
+      upper = middle + deviation * sp.optInNbDevUp;
       lower = middle - deviation * sp.optInNbDevDn;
       den = upper - lower;
       cur_outReal = (cur_tempX - lower) / den;
@@ -161,42 +173,55 @@ export class PercentbStream {
     c.cur_outReal = this.cur_outReal;
     c.sub0 = this.sub0.clone();
     c.sub1 = this.sub1.clone();
+    c.tap = this.tap === null ? null : c.sub0 as unknown as SmaStream;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function percentbUpdateEvent(sp: PercentbStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('PERCENTB update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('PERCENTB update', 'real');
+  }
+  percentbStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function percentbWindowEvent(tap: SmaStream, win: VarStream): void {
+  const count = tap.nextEvent - tap.left;
+  const left = smaTapeEvent(tap, win.x_inReal, win.i, win.xMask);
+  tap.nextEvent = count + left;
+  tap.left = left;
+}
+
 function percentbStepImpl(sp: PercentbStream, inReal: number): void {
-  let den = 0;
-  let deviation = 0;
-  let lower = 0;
-  let middle = 0;
-  let tempReal = 0;
-  let upper = 0;
-  let cur_tempX = 0;
-  let cur_tempMA = 0;
-  let cur_outReal = 0;
-  cur_tempX = inReal;
-  cur_tempMA = sp.sub0.update(inReal);
-  cur_outReal = sp.sub1.update(inReal);
-  if (sp.optInNbDevUp === sp.optInNbDevDn) {
-    middle = cur_tempMA;
-    tempReal = Math.sqrt(cur_outReal) * sp.optInNbDevUp;
-    upper = middle + tempReal;
-    lower = middle - tempReal;
-    den = upper - lower;
-    cur_outReal = (cur_tempX - lower) / den;
+  const win = sp.sub1;
+  const tap = sp.tap;
+  const cur_tempMA = tap !== null ? smaStepTape(tap, win.x_inReal, win.i, win.xMask, inReal) : sp.sub0.step(inReal);
+  let cur_outReal = win.step(inReal);
+  if (tap !== null && tap.left < 0) {
+    percentbWindowEvent(tap, win);
+  }
+  const optInNbDevUp = sp.optInNbDevUp;
+  if (optInNbDevUp === sp.optInNbDevDn) {
+    const tempReal = Math.sqrt(cur_outReal) * optInNbDevUp;
+    const lower = cur_tempMA - tempReal;
+    const den = cur_tempMA + tempReal - lower;
+    cur_outReal = (inReal - lower) / den;
     if (den === 0.0) {
       cur_outReal = 0.5;
     }
   } else {
-    middle = cur_tempMA;
-    deviation = Math.sqrt(cur_outReal);
-    upper = fma(deviation, sp.optInNbDevUp, middle);
-    lower = middle - deviation * sp.optInNbDevDn;
-    den = upper - lower;
-    cur_outReal = (cur_tempX - lower) / den;
+    const deviation = Math.sqrt(cur_outReal);
+    const lower = cur_tempMA - deviation * sp.optInNbDevDn;
+    const den = cur_tempMA + deviation * optInNbDevUp - lower;
+    cur_outReal = (inReal - lower) / den;
     if (den === 0.0) {
       cur_outReal = 0.5;
     }
@@ -322,7 +347,7 @@ function percentbOpenImpl(
     for (i = 0; i < outNBElement.value; i += 1) {
       middle = tempMA[i + offset];
       deviation = Math.sqrt(sc_outReal[i]);
-      upper = fma(deviation, optInNbDevUp, middle);
+      upper = middle + deviation * optInNbDevUp;
       lower = middle - deviation * optInNbDevDn;
       den = upper - lower;
       sc_outReal[i] = (tempX[i] - lower) / den;
@@ -336,8 +361,15 @@ function percentbOpenImpl(
   }
   sp.optInNbDevUp = optInNbDevUp;
   sp.optInNbDevDn = optInNbDevDn;
-  sp.sub0 = sub0;
+  sp.sub0 = maStepTarget(sub0);
   sp.sub1 = sub1;
+  const average: object = sp.sub0;
+  if (average instanceof SmaStream) {
+    if (smaTapeDetach(average) > sp.sub1.xMask + 1) {
+      return RetCode.INTERNAL_ERROR;
+    }
+    sp.tap = average;
+  }
   sp.cur_outReal = sc_outReal[outNBElement.value - 1];
   return RetCode.SUCCESS;
 }
@@ -358,7 +390,8 @@ export function percentbOpenAndFillInternal(
   const sp = PercentbStream.of();
   const retCode = percentbOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -387,7 +420,8 @@ export function percentbOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = percentbOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

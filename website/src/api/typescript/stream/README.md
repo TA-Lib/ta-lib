@@ -42,6 +42,26 @@ const provisional = s.peek(formingClose); // state left unchanged
 
 `open` returns the stream directly; its `value()` starts at the last history bar's value. After a successful `open`, what `update` and `peek` reject is invalid input such as NaN or ±Inf; `update` also rejects a bar past `Core.INDEX_MAX`, the last index the batch API addresses. A rejection changes nothing at all: no state, no value, and no range. To count a rejected bar rather than re-feed it, call `advance()`; `value()` then answers the value(s) at the last bar the stream counted (see [Utility Calls](#utility-calls)).
 
+A feed that starts without history collects it first, then streams:
+
+```ts
+import { smaLookback, smaOpen, type SmaStream } from 'ta-lib';
+
+const options = { timePeriod: 30 };
+const warmup: number[] = [];
+let stream: SmaStream | null = null;
+
+function onClosed(close: number): number | undefined {
+  if (stream !== null) return stream.update(close);
+  warmup.push(close);
+  if (warmup.length <= smaLookback(options)) return undefined;   // not enough history yet
+  stream = smaOpen(warmup, options);
+  return stream.value();
+}
+```
+
+Test `stream !== null` there rather than `if (stream)`: it is cheaper, and shows on the shortest updates.
+
 ## Rules
 
 - **Warm-up.** `open` succeeds only if `history.length >= <name>Lookback(options) + 1`: with fewer bars there is no defined value yet. Too little history, an empty one included, throws `TALibError` with `code` `'TA_INSUFFICIENT_HISTORY'` (see [Error model](#error-model)). After `open`, the history can be discarded: the stream keeps everything it needs.

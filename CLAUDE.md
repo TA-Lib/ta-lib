@@ -42,9 +42,10 @@ declares (`scripts/go_toolchain.py 1.22`), and again on the Go on `PATH` when th
 is another.
 
 Correctness is verified against three baselines: the in-process C library, which
-`ta_regtest --codegen` and `--xlang-hash` diff every language server against; the
-frozen releases in `ta_ref/` (`scripts/build.py ref`); and the hardcoded
-`ta_regtest` expected values. `scripts/synth_gate.py` (nightly, and runnable locally)
+`ta_regtest --codegen` and `--xlang-hash` diff every language server against
+(TypeScript within 1e-10, as it never fuses a multiply and an add, and bit for bit
+by `ta_regtest_unfused`, over C that does not either); the frozen releases in `ta_ref/`
+(`scripts/build.py ref`); and the hardcoded `ta_regtest` expected values. `scripts/synth_gate.py` (nightly, and runnable locally)
 covers generator constructs no shipped indicator uses.
 
 Every request `ta_regtest` or `ta_bench` sends a language server, correctness or

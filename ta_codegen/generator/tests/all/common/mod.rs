@@ -756,6 +756,14 @@ pub fn as_counting_up(lang: &str, text: &str) -> String {
             r"(?:left := sp\.left\n\t)?if (?:sp\.)?left <= 0",
             "if sp.outRangeCount >= sp.nextEvent",
         ),
+        "ts" => (
+            r"(this|sp)\.outRangeBegIdx \+ (?:this|sp)\.nextEvent - (?:this|sp)\.left >",
+            "${1}.outRangeBegIdx + ${1}.outRangeCount >",
+            r"(this|sp)\.left(?:--| = left - 1)",
+            "${1}.outRangeCount++",
+            r"const left = this\.left;\n +if \(left <= 0",
+            "if (this.outRangeCount >= this.nextEvent",
+        ),
         _ => return text.to_string(),
     };
     let mut out = text.to_string();

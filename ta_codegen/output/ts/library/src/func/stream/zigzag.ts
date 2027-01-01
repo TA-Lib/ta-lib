@@ -12,6 +12,8 @@ import type { zigzag } from '../batch/zigzag.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ZIGZAG stream: one value per closed bar, bit-identical to {@link zigzag}
  * over the same series. Open it with {@link zigzagOpen} or
@@ -41,10 +43,13 @@ export class ZigzagStream {
   cur_outTrend: number = 0;
   /** @internal */
   cur_outPivotIdx: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -59,7 +64,7 @@ export class ZigzagStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -70,10 +75,10 @@ export class ZigzagStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ZIGZAG advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -90,17 +95,13 @@ export class ZigzagStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, out?: ZigzagOut): ZigzagOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ZIGZAG update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('ZIGZAG update', 'ZigzagOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('ZIGZAG update', !Number.isFinite(high) ? 'high' : 'low');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
+      return zigzagUpdateEvent(this, high, low, out);
     }
     zigzagStepImpl(this, high, low);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new ZigzagOut();
     }
@@ -227,8 +228,9 @@ export class ZigzagStream {
     c.cur_outZigZag = this.cur_outZigZag;
     c.cur_outTrend = this.cur_outTrend;
     c.cur_outPivotIdx = this.cur_outPivotIdx;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -248,47 +250,58 @@ export class ZigzagOut {
   outPivotIdx: number = NaN;
 }
 
+function zigzagUpdateEvent(sp: ZigzagStream, high: number, low: number, out?: ZigzagOut): ZigzagOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ZIGZAG update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('ZIGZAG update', 'ZigzagOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('ZIGZAG update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  zigzagStepImpl(sp, high, low);
+  sp.left--;
+  if (out === undefined) {
+    out = new ZigzagOut();
+  }
+  out.outZigZag = sp.cur_outZigZag;
+  out.outTrend = sp.cur_outTrend;
+  out.outPivotIdx = sp.cur_outPivotIdx;
+  return out;
+}
+
 function zigzagStepImpl(sp: ZigzagStream, inHigh: number, inLow: number): void {
+  const barsSincePivot = sp.barsSincePivot + 1;
+  const barIdx = sp.barIdx + 1;
+  sp.barIdx = barIdx;
   let isExt = 0;
-  /* The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
-   * has no cursor to read a bar number from.
-   */
-  sp.barsSincePivot = sp.barsSincePivot + 1;
-  sp.barIdx = sp.barIdx + 1;
-  /* Reversal is tested BEFORE extension. On an outside bar that both makes
-   * a new extreme and clears the threshold, the leg reverses and the old
-   * pivot stays where it was; testing extension first would move the pivot
-   * and lose the reversal, which is a whole leg of difference rather than a
-   * rounding.
-   */
   if (sp.trend === -1) {
-    if (inHigh >= sp.pivot * sp.up && sp.barsSincePivot >= sp.optInMinTrendLength) {
+    if (inHigh >= sp.pivot * sp.up && barsSincePivot >= sp.optInMinTrendLength) {
       sp.trend = 1;
       sp.pivot = inHigh;
       sp.barsSincePivot = 0;
     } else {
-      /* Ties extend: at an equal price the pivot moves to the later bar,
-       * which only outPivotIdx shows.
-       *
-       * A select, not a branch: on moving prices the extension is taken
-       * on a share of the bars no predictor follows.
-       */
-      isExt = +(inLow <= sp.pivot);
-      sp.pivot = (sp.pivot < inLow) ? sp.pivot : inLow;
-      sp.barsSincePivot = sp.barsSincePivot - ((isExt * sp.barsSincePivot) | 0);
+      const pivot = sp.pivot;
+      isExt = +(inLow <= pivot);
+      const pivot2 = pivot < inLow ? pivot : inLow;
+      sp.pivot = pivot2;
+      sp.barsSincePivot = barsSincePivot - ((isExt * barsSincePivot) | 0);
     }
-  } else if (inLow <= sp.pivot * sp.dn && sp.barsSincePivot >= sp.optInMinTrendLength) {
+  } else if (inLow <= sp.pivot * sp.dn && barsSincePivot >= sp.optInMinTrendLength) {
     sp.trend = -1;
     sp.pivot = inLow;
     sp.barsSincePivot = 0;
   } else {
-    isExt = +(inHigh >= sp.pivot);
-    sp.pivot = (sp.pivot > inHigh) ? sp.pivot : inHigh;
-    sp.barsSincePivot = sp.barsSincePivot - ((isExt * sp.barsSincePivot) | 0);
+    const pivot3 = sp.pivot;
+    isExt = +(inHigh >= pivot3);
+    const pivot_ = pivot3 > inHigh ? pivot3 : inHigh;
+    sp.pivot = pivot_;
+    sp.barsSincePivot = barsSincePivot - ((isExt * barsSincePivot) | 0);
   }
   sp.cur_outZigZag = sp.pivot;
   sp.cur_outTrend = sp.trend;
-  sp.cur_outPivotIdx = sp.barIdx - sp.barsSincePivot;
+  sp.cur_outPivotIdx = barIdx - sp.barsSincePivot;
 }
 
 function zigzagOpenImpl(
@@ -445,7 +458,8 @@ export function zigzagOpenAndFillInternal(
   const sp = ZigzagStream.of();
   const retCode = zigzagOpenImpl(sp, core, inHigh, inLow, startIdx, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outZigZag, outTrend, outPivotIdx, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -475,7 +489,8 @@ export function zigzagOpenInternal(
   const sink_outPivotIdx = new Int32Array(1);
   const retCode = zigzagOpenImpl(sp, core, inHigh, inLow, startIdx, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, sink_outZigZag, sink_outTrend, sink_outPivotIdx, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

@@ -19,6 +19,8 @@ import type { kc } from '../batch/kc.ts';
 
 /* Using kc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live KC stream: one value per closed bar, bit-identical to {@link kc} over the
  * same series. Open it with {@link kcOpen} or {@link kcOpenAndFill}; there is
@@ -42,10 +44,13 @@ export class KcStream {
   sub1!: AtrStream;
   /** @internal */
   sub2!: EmaStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -60,7 +65,7 @@ export class KcStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -71,10 +76,10 @@ export class KcStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('KC advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -92,17 +97,13 @@ export class KcStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: KcOut): KcOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('KC update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('KC update', 'KcOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('KC update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return kcUpdateEvent(this, high, low, close, out);
     }
     kcStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new KcOut();
     }
@@ -200,8 +201,9 @@ export class KcStream {
     c.sub0 = this.sub0.clone();
     c.sub1 = this.sub1.clone();
     c.sub2 = this.sub2.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -221,21 +223,34 @@ export class KcOut {
   outLowerBand: number = NaN;
 }
 
+function kcUpdateEvent(sp: KcStream, high: number, low: number, close: number, out?: KcOut): KcOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('KC update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('KC update', 'KcOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('KC update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  kcStepImpl(sp, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new KcOut();
+  }
+  out.outUpperBand = sp.cur_outRealUpperBand;
+  out.outMiddleBand = sp.cur_outRealMiddleBand;
+  out.outLowerBand = sp.cur_outRealLowerBand;
+  return out;
+}
+
 function kcStepImpl(sp: KcStream, inHigh: number, inLow: number, inClose: number): void {
-  let middle = 0;
-  let tempReal = 0;
-  let cur_tempTP = 0;
-  let cur_tempATR = 0;
-  let cur_outRealMiddleBand = 0;
-  let cur_outRealUpperBand = 0;
-  let cur_outRealLowerBand = 0;
-  cur_tempTP = sp.sub0.update(inHigh, inLow, inClose);
-  cur_tempATR = sp.sub1.update(inHigh, inLow, inClose);
-  cur_outRealMiddleBand = sp.sub2.update(cur_tempTP);
-  middle = cur_outRealMiddleBand;
-  tempReal = cur_tempATR * sp.optInNbDev;
-  cur_outRealUpperBand = middle + tempReal;
-  cur_outRealLowerBand = middle - tempReal;
+  const cur_tempTP = sp.sub0.step(inHigh, inLow, inClose);
+  const cur_tempATR = sp.sub1.step(inHigh, inLow, inClose);
+  let cur_outRealMiddleBand = sp.sub2.update(cur_tempTP);
+  const tempReal = cur_tempATR * sp.optInNbDev;
+  let cur_outRealUpperBand = cur_outRealMiddleBand + tempReal;
+  let cur_outRealLowerBand = cur_outRealMiddleBand - tempReal;
   if (cur_outRealUpperBand === cur_outRealLowerBand && cur_tempATR <= 1e-14 * Math.abs(cur_outRealMiddleBand) && Math.abs(cur_outRealMiddleBand - inClose) <= 4e-12 * Math.abs(inClose)) {
     cur_outRealUpperBand = inClose;
     cur_outRealMiddleBand = inClose;
@@ -420,7 +435,8 @@ export function kcOpenAndFillInternal(
   const sp = KcStream.of();
   const retCode = kcOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -452,7 +468,8 @@ export function kcOpenInternal(
   const sink_outRealLowerBand = new Float64Array(1);
   const retCode = kcOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

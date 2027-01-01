@@ -41,6 +41,17 @@ combination** (`TA_REGTEST_BAD_USER_PARAM`): the self-contained ones `return` fr
 the rest while reading as if it had run both. `scripts/regtest.py` accepts
 neither: they are their own runs (`scripts/build.py xlang-hash` / `ref`).
 
+**TypeScript never fuses a multiply and an add**, so two programs hold its two
+servers, and a change needs both green:
+
+- `ta_regtest` holds them to the shipped C at `CODEGEN_UNFUSED_TOL`: `ts` on the
+  hand-written cases, both in `--xlang-hash`. It alone sees a wrong value in a body
+  written for TypeScript.
+- `bin/ta_regtest_unfused` (`scripts/build.py ta_regtest_unfused`) holds them bit for
+  bit, over the sweep of `--codegen` and in `--xlang-hash`, to C rendered from
+  TypeScript's own bodies with a plain product and sum for every `fma`. It runs no
+  hand-written case, and a fault those bodies share with the C passes it.
+
 ## Key Files
 
 | File | Purpose |

@@ -123,6 +123,7 @@ impl Core {
     ) -> RetCode {
         self.cvi_impl_scalar(startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(not(ta_lib_npm))]
     #[inline(always)]
     fn cvi_impl_scalar(
         &self,
@@ -246,6 +247,212 @@ impl Core {
         while today <= endIdx {
             tempReal = inHigh[today] - inLow[today];
             prevEMA = fmadd!(emaBeta, prevEMA @ prevEMA_c, (optInK_1 as f64) * tempReal);
+            today += 1;
+            laggedEMA = emaRing[emaRing_Idx];
+            emaRing[emaRing_Idx] = prevEMA;
+            emaRing_Idx += 1;
+            if emaRing_Idx >= emaRing.len() { emaRing_Idx = 0; }
+            // In a flat run the EMA decays to a subnormal floor, where the ROC is
+            // rounding noise: below the smallest normal double it answers 0. A NaN
+            // still reaches the divide.
+            if !(laggedEMA.abs() < 2.2250738585072014e-308) {
+                outReal[outIdx] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = 0.0;
+                outIdx += 1;
+            }
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
+    #[cfg(ta_lib_npm)]
+    #[inline(always)]
+    fn cvi_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        mut optInTimePeriod: i32,
+        mut optInROCPeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 10;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        if optInROCPeriod == i32::MIN {
+            optInROCPeriod = 10;
+        } else if optInROCPeriod < 1 || optInROCPeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.cvi_lookback(optInTimePeriod, optInROCPeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut prevEMA: f64 = 0.0_f64;
+        let mut laggedEMA: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut optInK_1: f64 = 0.0_f64;
+        let mut emaBeta: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut prevEMANew: f64 = 0.0_f64;
+        let mut prevEMAHeld: f64 = 0.0_f64;
+        let mut prevEMABack: f64 = 0.0_f64;
+        let mut emaBeta2: f64 = 0.0_f64;
+        let mut emaBetaNowK: f64 = 0.0_f64;
+        let mut emaBetaBackK: f64 = 0.0_f64;
+        let mut local_emaRing: [f64; 32] = [0.0_f64; 32];
+        let mut heap_emaRing: Vec<f64> = Vec::new();
+        let mut emaRing: &mut [f64] = &mut [];
+        let mut emaRing_Idx: usize = 0;
+        // CVI[t] = 100 * (E[t] - E[t-optInROCPeriod]) / E[t-optInROCPeriod], with E
+        // an EMA of the high-low spread. The spread is never materialised and the
+        // EMA is anchored optInROCPeriod bars behind startIdx.
+        //
+        // The seed and the unstable period are TA_EMA's, so this agrees, to
+        // rounding, with composing TA_SUB, TA_EMA and TA_ROCP. The
+        // guard stays an exact `!= 0.0` and never TA_IS_ZERO -- an epsilon band
+        // carries the quote unit and would zero the indicator for anything priced
+        // under it (issue #253).
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.ema_lookback(optInTimePeriod).unwrap_or(usize::MAX) + self.rocp_lookback(optInROCPeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        if optInROCPeriod < 1 { return RetCode::InternalError; }
+        if optInROCPeriod as usize <= 32usize {
+            emaRing = &mut local_emaRing[..optInROCPeriod as usize];
+        } else {
+            heap_emaRing = vec![0.0_f64; (optInROCPeriod) as usize];
+            emaRing = &mut heap_emaRing;
+        }
+        emaRing_Idx = 0;
+        emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
+        optInK_1 = 1.0 - emaBeta;
+        if emaBeta < 0.5 {
+            guard_arm!();
+            emaBeta = 1.0 - (optInK_1 as f64);
+        }
+        emaBeta2 = emaBeta * emaBeta;
+        emaBetaBackK = 1.0 - emaBeta2;
+        emaBetaNowK = settled!(emaBetaBackK / (1.0 + emaBeta));
+        emaBetaBackK = emaBetaBackK - emaBetaNowK;
+        if self.ema_variation == EMAVariation::FirstBarSeed {
+            prevEMA = inHigh[0] - inLow[0];
+            prevEMAHeld = emaBetaBackK * prevEMA;
+            prevEMABack = prevEMA;
+            today = 1;
+        } else {
+            today = startIdx - lookbackTotal;
+            i = optInTimePeriod as usize;
+            tempReal = 0.0;
+            if i > 0 {
+                let _wn: usize = i;
+                let _w0 = &inHigh[today..][.._wn];
+                let _w1 = &inLow[today..][.._wn];
+                for _wk in 0.._wn {
+                    tempReal += _w0[_wk] - _w1[_wk];
+                    today += 1;
+                }
+            }
+            prevEMA = tempReal / (optInTimePeriod as f64);
+            prevEMAHeld = emaBetaBackK * prevEMA;
+            prevEMABack = prevEMA;
+        }
+        // The ring keeps only the newest optInROCPeriod values, so pushing every EMA
+        // value from the seed bar on leaves exactly the lagged terms the output
+        // loop reads.
+        emaRing[emaRing_Idx] = prevEMA;
+        emaRing_Idx += 1;
+        if emaRing_Idx >= emaRing.len() { emaRing_Idx = 0; }
+        while today < startIdx {
+            tempReal = inHigh[today] - inLow[today];
+            prevEMANew = fmadd!(emaBetaNowK, tempReal, prevEMAHeld);
+            prevEMAHeld = emaBetaBackK * tempReal;
+            prevEMANew = fmadd!(emaBeta2, prevEMABack, prevEMANew);
+            prevEMABack = prevEMA;
+            prevEMA = prevEMANew;
+            today += 1;
+            emaRing[emaRing_Idx] = prevEMA;
+            emaRing_Idx += 1;
+            if emaRing_Idx >= emaRing.len() { emaRing_Idx = 0; }
+        }
+        // Read the expiring slot before overwriting it: that is what makes the lag
+        // exactly optInROCPeriod rather than one less.
+        outIdx = 0;
+        carry!(let prevEMABack_c = prevEMABack);
+        carry!(let prevEMA_c = prevEMA);
+        while today < endIdx {
+            tempReal = inHigh[today] - inLow[today];
+            prevEMANew = fmadd!(emaBetaNowK, tempReal, prevEMAHeld);
+            prevEMAHeld = emaBetaBackK * tempReal;
+            prevEMABack = fmadd!(emaBeta2, prevEMABack @ prevEMABack_c, prevEMANew);
+            today += 1;
+            laggedEMA = emaRing[emaRing_Idx];
+            emaRing[emaRing_Idx] = prevEMABack;
+            emaRing_Idx += 1;
+            if emaRing_Idx >= emaRing.len() { emaRing_Idx = 0; }
+            // In a flat run the EMA decays to a subnormal floor, where the ROC is
+            // rounding noise: below the smallest normal double it answers 0. A NaN
+            // still reaches the divide.
+            if !(laggedEMA.abs() < 2.2250738585072014e-308) {
+                outReal[outIdx] = 100.0 * ((prevEMABack - laggedEMA) / laggedEMA);
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = 0.0;
+                outIdx += 1;
+            }
+            tempReal = inHigh[today] - inLow[today];
+            prevEMANew = fmadd!(emaBetaNowK, tempReal, prevEMAHeld);
+            prevEMAHeld = emaBetaBackK * tempReal;
+            prevEMA = fmadd!(emaBeta2, prevEMA @ prevEMA_c, prevEMANew);
+            today += 1;
+            laggedEMA = emaRing[emaRing_Idx];
+            emaRing[emaRing_Idx] = prevEMA;
+            emaRing_Idx += 1;
+            if emaRing_Idx >= emaRing.len() { emaRing_Idx = 0; }
+            // In a flat run the EMA decays to a subnormal floor, where the ROC is
+            // rounding noise: below the smallest normal double it answers 0. A NaN
+            // still reaches the divide.
+            if !(laggedEMA.abs() < 2.2250738585072014e-308) {
+                outReal[outIdx] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = 0.0;
+                outIdx += 1;
+            }
+        }
+        while today <= endIdx {
+            tempReal = inHigh[today] - inLow[today];
+            prevEMANew = fmadd!(emaBetaNowK, tempReal, prevEMAHeld);
+            prevEMAHeld = emaBetaBackK * tempReal;
+            prevEMANew = fmadd!(emaBeta2, prevEMABack, prevEMANew);
+            prevEMABack = prevEMA;
+            prevEMA = prevEMANew;
             today += 1;
             laggedEMA = emaRing[emaRing_Idx];
             emaRing[emaRing_Idx] = prevEMA;
@@ -399,7 +606,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 

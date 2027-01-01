@@ -242,7 +242,7 @@ fn periodic_event(name: &str, lang: &str, upper: &str, src: &str, hot: &str) -> 
         .trim_start_matches(['{', '\n'])
         .lines()
         .map(str::trim)
-        .find(|l| !l.is_empty() && *l != "if( !stream ) return TA_BAD_PARAM;")?;
+        .find(|l| !l.is_empty() && !matches!(*l, "if( !stream ) return TA_BAD_PARAM;" | "const isNumber = finite;"))?;
     if !first.contains("nextEvent") && !first.contains("next_event") {
         assert!(!hot.contains("nextEvent") && !hot.contains("next_event"), "{name}/{lang}: the event count is not tested first:\n{hot}");
         return None;
@@ -471,6 +471,7 @@ fn only_an_accepted_bar_advances_the_range() {
     .unwrap();
     let whole_opens = regex::Regex::new(r"\bsp\.outRangeBegIdx = (?:fillLb;\n +sp\.left = INDEX_MAX \+ 1 - sp\.outRangeBegIdx - \(historyLen - fillLb\)|outBegIdx\.value;\n +sp\.left = INDEX_MAX \+ 1 - sp\.outRangeBegIdx - outNBElement\.value|sub\.outRange\(\)\.begIdx\(\);\n +sp\.left = INDEX_MAX \+ 1 - sp\.outRangeBegIdx - sub\.outRange\(\)\.count\(\));").unwrap();
     let (mut tested_once, mut signed, mut by_product, mut whole) = (0usize, 0usize, 0usize, 0usize);
+    let mut left_whole = 0usize;
     for name in streaming_funcs() {
         let upper = name.to_uppercase();
         let (func, _) = load(&name);
@@ -553,7 +554,31 @@ fn only_an_accepted_bar_advances_the_range() {
             let event = if inline.is_some() { None } else { periodic_event(&name, lang, &upper, &s, &hot) };
             let upd = event.clone().unwrap_or_else(|| hot.clone());
             let scalar = finite_test(lang, &bars, &s);
-            if event.is_some() && lang != "java" {
+            // TypeScript's one test sends a refused bar to the event too.
+            let held = lang == "ts" && hot.contains("    const isNumber = finite;\n");
+            let short = scalar.replace("Number.isFinite(", if held { "isNumber(" } else { "finite(" });
+            let hot = if held { hot.replacen("    const isNumber = finite;\n", "", 1) } else { hot };
+            let leaves = lang == "ts" && event.is_some() && hot.lines().nth(1).is_some_and(|l| l.contains(&short));
+            if leaves {
+                assert!(s.contains("\nconst finite = Number.isFinite;\n"), "{name}: ts names another test `finite`");
+                let leave = hot.lines().nth(2).unwrap_or_default().trim();
+                assert!(leave.starts_with("return ") && leave.contains("UpdateEvent(this, "), "{name}: ts keeps a refused bar:\n{hot}");
+                assert!(hot.lines().nth(3).is_some_and(|l| l == "    }"), "{name}: ts does more for a refused bar than leave:\n{hot}");
+                // A dispatcher counts it in each arm it steps itself; its step counts the others.
+                let counts = if hot.contains("    switch (this.arm) {\n") {
+                    let arms: Vec<&str> = hot.split("      case ").skip(1).collect();
+                    let (last, default) = arms[arms.len() - 1].split_once("      default:\n").expect("ts dispatches every arm");
+                    let own = |arm: &str| positions(arm, advance).len() == 1 && arm.trim_end().ends_with("break;");
+                    assert!(arms[..arms.len() - 1].iter().chain([&last]).all(|arm| own(arm)), "{name}: a ts arm counts the bar other than once:\n{hot}");
+                    assert!(default.contains("StepImpl(this);") && positions(default, advance).is_empty(), "{name}: {hot}");
+                    arms.len()
+                } else {
+                    1
+                };
+                assert_eq!(positions(&hot, advance).len(), counts, "{name}: ts counts the accepted bar once:\n{hot}");
+                left_whole += 1;
+            }
+            if event.is_some() && lang != "java" && !leaves {
                 no_advance_on_any_reject(&format!("{name}/{lang} Update"), &hot, &scalar, advance, reject);
             }
             // Rust's event hands back its code beside the value.
@@ -612,6 +637,9 @@ fn only_an_accepted_bar_advances_the_range() {
             }
             if lang == "ts" && event.is_some() {
                 assert!(s.contains("    c.nextEvent = this.nextEvent;\n"), "{name}: ts's count is not cloned");
+                // Left at 0 it changes no value: every bar takes the slow path.
+                let (counts, events) = (s.matches("sp.left = ").count(), s.matches("sp.nextEvent = ").count());
+                assert!(counts > 0 && events >= if leaves { counts } else { 1 }, "{name}: ts opens a handle without its first event");
                 if let Some(sink) = upd.find("throw badSink(") {
                     assert!(sink < upd.find(&scalar).expect("the finite test"), "{name}: ts's event tests the bar before the sink:\n{upd}");
                 }
@@ -666,6 +694,7 @@ fn only_an_accepted_bar_advances_the_range() {
          — decide what rU3 means for them and widen the sweep rather than leaving a hole: \
          {no_bars:?}"
     );
+    assert!(common::sweep_filtered() || left_whole >= 200, "only {left_whole} TypeScript updates leave on one test");
     // Own counters: a refactor that stops reaching these entry points has to
     // fail here rather than pass by checking nothing.
     assert!(

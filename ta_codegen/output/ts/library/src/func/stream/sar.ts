@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, sarLookbackPositional, sarOptionsOf } from '../shared/sar.ts';
@@ -12,6 +11,8 @@ import type { SarOptions, SarResult } from '../shared/sar.ts';
 import type { sar } from '../batch/sar.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live SAR stream: one value per closed bar, bit-identical to {@link sar} over
@@ -40,10 +41,13 @@ export class SarStream {
   sar: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -58,7 +62,7 @@ export class SarStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -69,10 +73,10 @@ export class SarStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SAR advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -86,14 +90,13 @@ export class SarStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SAR update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('SAR update', !Number.isFinite(high) ? 'high' : 'low');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
+      return +sarUpdateEvent(this, high, low);
     }
     sarStepImpl(this, high, low);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -107,35 +110,109 @@ export class SarStream {
    *   finite.
    */
   peek(high: number, low: number): number {
-    const finite = Number.isFinite;
-    if (!finite(high) || !finite(low)) {
-      throw nonFiniteBar('SAR peek', !finite(high) ? 'high' : 'low');
+    if (!Number.isFinite(high) || !Number.isFinite(low)) {
+      throw nonFiniteBar('SAR peek', !Number.isFinite(high) ? 'high' : 'low');
     }
     const sp = this;
-    const ep = sp.ep;
-    const newHigh = sp.newHigh;
-    const newLow = sp.newLow;
+    const inHigh = high;
+    const inLow = low;
+    let prevHigh = 0;
+    let prevLow = 0;
+    let af = sp.af;
+    let cur_outReal = 0;
+    let ep = sp.ep;
+    let isLong = sp.isLong;
+    let newHigh = sp.newHigh;
+    let newLow = sp.newLow;
     let sar = sp.sar;
-    if (sp.isLong === 1) {
-      if (low <= sar) {
+    prevLow = newLow;
+    prevHigh = newHigh;
+    newLow = inLow;
+    newHigh = inHigh;
+    if (isLong === 1) {
+      /* Switch to short if the low penetrates the SAR value. */
+      if (newLow <= sar) {
+        /* Switch and Overide the SAR with the ep */
         sar = ep;
-        if (ep < newHigh) {
+        /* Make sure the overide SAR is within
+         * yesterday's and today's range.
+         */
+        if (sar < prevHigh) {
+          sar = prevHigh;
+        }
+        if (sar < newHigh) {
           sar = newHigh;
         }
-        if (sar < high) {
-          sar = high;
+        /* Output the overide SAR */
+        cur_outReal = sar;
+        /* Adjust af and ep */
+        af = sp.optInAcceleration;
+        ep = newLow;
+        /* Calculate the new SAR */
+        sar = sar + af * (ep - sar);
+        /* Make sure the new SAR is within
+         * yesterday's and today's range.
+         */
+      } else {
+        /* No switch */
+        /* Output the SAR (was calculated in the previous iteration) */
+        cur_outReal = sar;
+        /* Adjust af and ep. */
+        if (newHigh > ep) {
+          ep = newHigh;
+          af += sp.optInAcceleration;
+          if (af > sp.optInMaximum) {
+            af = sp.optInMaximum;
+          }
         }
+        /* Calculate the new SAR */
+        sar = sar + af * (ep - sar);
+        /* Make sure the new SAR is within
+         * yesterday's and today's range.
+         */
       }
-    } else if (high >= sar) {
+    /* Switch to long if the high penetrates the SAR value. */
+    } else if (newHigh >= sar) {
+      /* Switch and Overide the SAR with the ep */
       sar = ep;
-      if (ep > newLow) {
+      /* Make sure the overide SAR is within
+       * yesterday's and today's range.
+       */
+      if (sar > prevLow) {
+        sar = prevLow;
+      }
+      if (sar > newLow) {
         sar = newLow;
       }
-      if (sar > low) {
-        sar = low;
+      /* Output the overide SAR */
+      cur_outReal = sar;
+      /* Adjust af and ep */
+      af = sp.optInAcceleration;
+      ep = newHigh;
+      /* Calculate the new SAR */
+      sar = sar + af * (ep - sar);
+      /* Make sure the new SAR is within
+       * yesterday's and today's range.
+       */
+    } else {
+      /* No switch */
+      /* Output the SAR (was calculated in the previous iteration) */
+      cur_outReal = sar;
+      /* Adjust af and ep. */
+      if (newLow < ep) {
+        ep = newLow;
+        af += sp.optInAcceleration;
+        if (af > sp.optInMaximum) {
+          af = sp.optInMaximum;
+        }
       }
+      /* Calculate the new SAR */
+      sar = sar + af * (ep - sar);
+      /* Make sure the new SAR is within
+       * yesterday's and today's range.
+       */
     }
-    return sar;
+    return cur_outReal;
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -160,17 +237,28 @@ export class SarStream {
     c.ep = this.ep;
     c.sar = this.sar;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function sarUpdateEvent(sp: SarStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('SAR update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('SAR update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  sarStepImpl(sp, high, low);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function sarStepImpl(sp: SarStream, inHigh: number, inLow: number): void {
-  let prevHigh = 0;
-  let prevLow = 0;
-  prevLow = sp.newLow;
-  prevHigh = sp.newHigh;
+  let prevLow = sp.newLow;
+  let prevHigh = sp.newHigh;
   sp.newLow = inLow;
   sp.newHigh = inHigh;
   if (sp.isLong === 1) {
@@ -194,21 +282,7 @@ function sarStepImpl(sp: SarStream, inHigh: number, inLow: number): void {
       sp.af = sp.optInAcceleration;
       sp.ep = sp.newLow;
       /* Calculate the new SAR */
-      {
-        const _a: number = sp.af, _b: number = sp.ep - sp.sar, _c: number = sp.sar;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        sp.sar = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      sp.sar = sp.sar + sp.af * (sp.ep - sp.sar);
       /* Make sure the new SAR is within
        * yesterday's and today's range.
        */
@@ -231,21 +305,7 @@ function sarStepImpl(sp: SarStream, inHigh: number, inLow: number): void {
         }
       }
       /* Calculate the new SAR */
-      {
-        const _a: number = sp.af, _b: number = sp.ep - sp.sar, _c: number = sp.sar;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        sp.sar = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      sp.sar = sp.sar + sp.af * (sp.ep - sp.sar);
       /* Make sure the new SAR is within
        * yesterday's and today's range.
        */
@@ -276,21 +336,7 @@ function sarStepImpl(sp: SarStream, inHigh: number, inLow: number): void {
     sp.af = sp.optInAcceleration;
     sp.ep = sp.newHigh;
     /* Calculate the new SAR */
-    {
-      const _a: number = sp.af, _b: number = sp.ep - sp.sar, _c: number = sp.sar;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      sp.sar = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    sp.sar = sp.sar + sp.af * (sp.ep - sp.sar);
     /* Make sure the new SAR is within
      * yesterday's and today's range.
      */
@@ -313,21 +359,7 @@ function sarStepImpl(sp: SarStream, inHigh: number, inLow: number): void {
       }
     }
     /* Calculate the new SAR */
-    {
-      const _a: number = sp.af, _b: number = sp.ep - sp.sar, _c: number = sp.sar;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      sp.sar = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    sp.sar = sp.sar + sp.af * (sp.ep - sp.sar);
     /* Make sure the new SAR is within
      * yesterday's and today's range.
      */
@@ -506,21 +538,7 @@ function sarOpenImpl(
         af = optInAcceleration;
         ep = newLow;
         /* Calculate the new SAR */
-        {
-          const _a: number = af, _b: number = ep - sar, _c: number = sar;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          sar = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        sar = sar + af * (ep - sar);
         /* Make sure the new SAR is within
          * yesterday's and today's range.
          */
@@ -543,21 +561,7 @@ function sarOpenImpl(
           }
         }
         /* Calculate the new SAR */
-        {
-          const _a: number = af, _b: number = ep - sar, _c: number = sar;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          sar = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        sar = sar + af * (ep - sar);
         /* Make sure the new SAR is within
          * yesterday's and today's range.
          */
@@ -588,21 +592,7 @@ function sarOpenImpl(
       af = optInAcceleration;
       ep = newHigh;
       /* Calculate the new SAR */
-      {
-        const _a: number = af, _b: number = ep - sar, _c: number = sar;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        sar = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      sar = sar + af * (ep - sar);
       /* Make sure the new SAR is within
        * yesterday's and today's range.
        */
@@ -625,21 +615,7 @@ function sarOpenImpl(
         }
       }
       /* Calculate the new SAR */
-      {
-        const _a: number = af, _b: number = ep - sar, _c: number = sar;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        sar = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      sar = sar + af * (ep - sar);
       /* Make sure the new SAR is within
        * yesterday's and today's range.
        */
@@ -679,7 +655,8 @@ export function sarOpenAndFillInternal(
   const sp = SarStream.of();
   const retCode = sarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -707,7 +684,8 @@ export function sarOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = sarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

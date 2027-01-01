@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, vidyaLookbackPositional, vidyaOptionsOf } from '../shared/vidya.ts';
@@ -12,6 +11,8 @@ import type { VidyaOptions, VidyaResult } from '../shared/vidya.ts';
 import type { vidya } from '../batch/vidya.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live VIDYA stream: one value per closed bar, bit-identical to {@link vidya}
@@ -48,14 +49,14 @@ export class VidyaStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: 0 where a
-  // period of 1 leaves the step, else the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -70,7 +71,7 @@ export class VidyaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -81,10 +82,10 @@ export class VidyaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('VIDYA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -97,14 +98,18 @@ export class VidyaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +vidyaUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('VIDYA update', 'real');
-    }
     vidyaFastStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
+    return this.cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    vidyaStepImpl(this, real);
     return this.cur_outReal;
   }
 
@@ -150,7 +155,7 @@ export class VidyaStream {
     } else if (upSum + downSum > 0.0) {
       k = sp.alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
     }
-    prevVIDYA = fma(prevValue - prevVIDYA, k, prevVIDYA);
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
     cur_outReal = prevVIDYA;
     return cur_outReal;
   }
@@ -183,105 +188,97 @@ export class VidyaStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function vidyaUpdateEvent(sp: VidyaStream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('VIDYA update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('VIDYA update', 'real');
   }
   vidyaStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 
 function vidyaFastStepImpl(sp: VidyaStream, inReal: number): void {
-  let live = 0;
-  let diff = 0;
-  let up = 0;
-  let tempReal = 0;
-  let k = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  tempReal = inReal;
-  diff = tempReal - sp.prevValue;
-  sp.prevValue = tempReal;
-  up = (diff + Math.abs(diff)) * 0.5;
-  sp.upSum += up;
-  sp.downSum += up - diff;
-  live = +(!(Math.abs(diff) <= 0.0));
-  sp.nullRun = (sp.nullRun + 1) & (live - 1);
-  k = 0.0;
-  if (sp.nullRun >= sp.optInCMOPeriod) {
+  const diff = inReal - sp.prevValue;
+  sp.prevValue = inReal;
+  const abs = Math.abs;
+  const term = abs(diff);
+  const up = (diff + term) * 0.5;
+  const upSum = sp.upSum + up;
+  sp.upSum = upSum;
+  const downSum = sp.downSum + (up - diff);
+  sp.downSum = downSum;
+  const nullRun = (sp.nullRun + 1) & (+(!(term <= 0.0)) - 1);
+  sp.nullRun = nullRun;
+  let k = 0.0;
+  if (nullRun >= sp.optInCMOPeriod) {
     sp.nullRun = sp.optInCMOPeriod;
     sp.upSum = 0.0;
     sp.downSum = 0.0;
-  } else if (sp.upSum + sp.downSum > 0.0) {
-    k = sp.alpha * (Math.abs(sp.upSum - sp.downSum) / (Math.abs(sp.upSum) + Math.abs(sp.downSum)));
+  } else if (upSum + downSum > 0.0) {
+    k = sp.alpha * (abs(upSum - downSum) / (abs(upSum) + abs(downSum)));
   }
-  sp.prevVIDYA = fma(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
-  sp.cur_outReal = sp.prevVIDYA;
-  tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  diff = tempReal - sp.trailingValue;
+  const prevVIDYA = (inReal - sp.prevVIDYA) * k + sp.prevVIDYA;
+  sp.prevVIDYA = prevVIDYA;
+  sp.cur_outReal = prevVIDYA;
+  const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+  const tempReal = ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  const diff2 = tempReal - sp.trailingValue;
   sp.trailingValue = tempReal;
-  up = (diff + Math.abs(diff)) * 0.5;
-  sp.upSum -= up;
-  sp.downSum -= up - diff;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+  const up2 = (diff2 + abs(diff2)) * 0.5;
+  sp.upSum = sp.upSum - up2;
+  sp.downSum = sp.downSum - (up2 - diff2);
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
 }
 
 function vidyaStepImpl(sp: VidyaStream, inReal: number): void {
-  let live = 0;
-  let diff = 0;
-  let up = 0;
-  let tempReal = 0;
-  let k = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
   if (sp.optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
-    return;
+  } else {
+    const diff = inReal - sp.prevValue;
+    sp.prevValue = inReal;
+    const abs = Math.abs;
+    const term = abs(diff);
+    const up = (diff + term) * 0.5;
+    const upSum = sp.upSum + up;
+    sp.upSum = upSum;
+    const downSum = sp.downSum + (up - diff);
+    sp.downSum = downSum;
+    const nullRun = (sp.nullRun + 1) & (+(!(term <= 0.0)) - 1);
+    sp.nullRun = nullRun;
+    let k = 0.0;
+    if (nullRun >= sp.optInCMOPeriod) {
+      sp.nullRun = sp.optInCMOPeriod;
+      sp.upSum = 0.0;
+      sp.downSum = 0.0;
+    } else if (upSum + downSum > 0.0) {
+      k = sp.alpha * (abs(upSum - downSum) / (abs(upSum) + abs(downSum)));
+    }
+    const prevVIDYA = (inReal - sp.prevVIDYA) * k + sp.prevVIDYA;
+    sp.prevVIDYA = prevVIDYA;
+    sp.cur_outReal = prevVIDYA;
+    const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+    const tempReal = ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+    const diff2 = tempReal - sp.trailingValue;
+    sp.trailingValue = tempReal;
+    const up2 = (diff2 + abs(diff2)) * 0.5;
+    sp.upSum = sp.upSum - up2;
+    sp.downSum = sp.downSum - (up2 - diff2);
+    const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+    ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+    const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+    sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
   }
-  tempReal = inReal;
-  diff = tempReal - sp.prevValue;
-  sp.prevValue = tempReal;
-  up = (diff + Math.abs(diff)) * 0.5;
-  sp.upSum += up;
-  sp.downSum += up - diff;
-  live = +(!(Math.abs(diff) <= 0.0));
-  sp.nullRun = (sp.nullRun + 1) & (live - 1);
-  k = 0.0;
-  if (sp.nullRun >= sp.optInCMOPeriod) {
-    sp.nullRun = sp.optInCMOPeriod;
-    sp.upSum = 0.0;
-    sp.downSum = 0.0;
-  } else if (sp.upSum + sp.downSum > 0.0) {
-    k = sp.alpha * (Math.abs(sp.upSum - sp.downSum) / (Math.abs(sp.upSum) + Math.abs(sp.downSum)));
-  }
-  sp.prevVIDYA = fma(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
-  sp.cur_outReal = sp.prevVIDYA;
-  tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  diff = tempReal - sp.trailingValue;
-  sp.trailingValue = tempReal;
-  up = (diff + Math.abs(diff)) * 0.5;
-  sp.upSum -= up;
-  sp.downSum -= up - diff;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
 }
 
 function vidyaOpenImpl(
@@ -409,21 +406,7 @@ function vidyaOpenImpl(
     } else {
       k = 0.0;
     }
-    {
-      const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevVIDYA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
   }
   /* Each bar below drops the change that leaves the window after its own
    * update, ready for the next bar, as in TA_CMOU.
@@ -454,21 +437,7 @@ function vidyaOpenImpl(
     } else if (upSum + downSum > 0.0) {
       k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
     }
-    {
-      const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevVIDYA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
     tempReal = inReal[trailingIdx];
     diff = tempReal - trailingValue;
     trailingValue = tempReal;
@@ -497,21 +466,7 @@ function vidyaOpenImpl(
     } else if (upSum + downSum > 0.0) {
       k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
     }
-    {
-      const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevVIDYA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
     outReal[((outIdx++ * outStride) | 0)] = prevVIDYA;
     tempReal = inReal[trailingIdx];
     diff = tempReal - trailingValue;
@@ -561,8 +516,8 @@ export function vidyaOpenAndFillInternal(
   const sp = VidyaStream.of();
   const retCode = vidyaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -589,8 +544,8 @@ export function vidyaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = vidyaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -724,20 +679,15 @@ export function vidyaOpenAndFill(real: ArrayLike<number>, options?: VidyaOptions
 
 /** @internal */
 export function vidyaStepTape(sp: VidyaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
-  let live = 0;
-  let diff = 0;
-  let up = 0;
-  let tempReal = 0;
-  let k = 0;
-  tempReal = inReal;
-  diff = tempReal - sp.prevValue;
+  let tempReal = inReal;
+  let diff = tempReal - sp.prevValue;
   sp.prevValue = tempReal;
-  up = (diff + Math.abs(diff)) * 0.5;
+  let up = (diff + Math.abs(diff)) * 0.5;
   sp.upSum += up;
   sp.downSum += up - diff;
-  live = +(!(Math.abs(diff) <= 0.0));
+  let live = +(!(Math.abs(diff) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (live - 1);
-  k = 0.0;
+  let k = 0.0;
   if (sp.nullRun >= sp.optInCMOPeriod) {
     sp.nullRun = sp.optInCMOPeriod;
     sp.upSum = 0.0;
@@ -745,7 +695,7 @@ export function vidyaStepTape(sp: VidyaStream, tape: Float64Array, tapeBase: num
   } else if (sp.upSum + sp.downSum > 0.0) {
     k = sp.alpha * (Math.abs(sp.upSum - sp.downSum) / (Math.abs(sp.upSum) + Math.abs(sp.downSum)));
   }
-  sp.prevVIDYA = fma(sp.prevValue - sp.prevVIDYA, k, sp.prevVIDYA);
+  sp.prevVIDYA = (sp.prevValue - sp.prevVIDYA) * k + sp.prevVIDYA;
   sp.cur_outReal = sp.prevVIDYA;
   tempReal = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
   diff = tempReal - sp.trailingValue;
@@ -753,7 +703,7 @@ export function vidyaStepTape(sp: VidyaStream, tape: Float64Array, tapeBase: num
   up = (diff + Math.abs(diff)) * 0.5;
   sp.upSum -= up;
   sp.downSum -= up - diff;
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 
@@ -783,7 +733,7 @@ export function vidyaPeekTape(sp: VidyaStream, _tape: Float64Array, _tapeBase: n
   } else if (upSum + downSum > 0.0) {
     k = sp.alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
   }
-  prevVIDYA = fma(prevValue - prevVIDYA, k, prevVIDYA);
+  prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
   cur_outReal = prevVIDYA;
   return cur_outReal;
 }

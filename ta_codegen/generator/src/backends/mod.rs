@@ -74,6 +74,8 @@ pub mod rust_enums;
 pub mod rust_lang;
 mod rust_lanes;
 pub mod rust_phantom_io;
+pub mod rust_npm;
+pub mod rust_pairs;
 pub mod rust_prune;
 pub mod rust_respell;
 pub mod lockstep;
@@ -96,6 +98,7 @@ pub mod ts_prune;
 pub mod ts_stream;
 pub mod meta_frame;
 pub mod variant_frame;
+pub(crate) mod two_bars_back;
 pub mod wasm;
 
 use crate::helper_registry::HelperRegistry;

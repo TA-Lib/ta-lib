@@ -14,6 +14,8 @@ import type { plusDm } from '../batch/plusDm.ts';
 
 /* Using plus_dm_ALT1 for TA_ALT={ALL_API,TS} */
 
+const finite = Number.isFinite;
+
 /**
  * A live PLUS_DM stream: one value per closed bar, bit-identical to {@link plusDm}
  * over the same series. Open it with {@link plusDmOpen} or
@@ -35,10 +37,14 @@ export class PlusDmStream {
   prevPlusDM: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -53,7 +59,7 @@ export class PlusDmStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -64,10 +70,10 @@ export class PlusDmStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('PLUS_DM advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -81,15 +87,21 @@ export class PlusDmStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('PLUS_DM update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
+      return +plusDmUpdateEvent(this, high, low);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('PLUS_DM update', !Number.isFinite(high) ? 'high' : 'low');
-    }
-    plusDmStepImpl(this, high, low);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const diffP = high - this.prevHigh;
+    this.prevHigh = high;
+    const diffM = this.prevLow - low;
+    this.prevLow = low;
+    const plusDM1: number = diffP > diffM && diffP > 0.0 ? diffP : 0.0;
+    const prevPlusDM_ = this.prevPlusDM * this.kept + plusDM1;
+    this.prevPlusDM = prevPlusDM_;
+    this.cur_outReal = prevPlusDM_;
+    this.left = left - 1;
+    return prevPlusDM_;
   }
 
   /**
@@ -169,49 +181,45 @@ export class PlusDmStream {
     c.kept = this.kept;
     c.prevPlusDM = this.prevPlusDM;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function plusDmUpdateEvent(sp: PlusDmStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('PLUS_DM update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('PLUS_DM update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  plusDmStepImpl(sp, high, low);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function plusDmStepImpl(sp: PlusDmStream, inHigh: number, inLow: number): void {
   if (sp.optInTimePeriod <= 1) {
-    let price = 0;
-    let diffP = 0;
-    let diffM = 0;
-    let plusDM1 = 0;
-    price = inHigh;
-    diffP = price - sp.prevHigh;
-    /* Plus Delta */
-    sp.prevHigh = price;
-    price = inLow;
-    diffM = sp.prevLow - price;
-    /* Minus Delta */
-    sp.prevLow = price;
-    plusDM1 = (diffP > 0.0) ? diffP : 0.0;
-    plusDM1 = (diffP > diffM) ? plusDM1 : 0.0;
-    sp.cur_outReal = plusDM1;
+    const diffP = inHigh - sp.prevHigh;
+    sp.prevHigh = inHigh;
+    const diffM = sp.prevLow - inLow;
+    sp.prevLow = inLow;
+    const plusDM1: number = diffP > 0.0 ? diffP : 0.0;
+    const plusDM1_2: number = diffP > diffM ? plusDM1 : 0.0;
+    sp.cur_outReal = plusDM1_2;
   } else {
-    let price = 0;
-    let tempReal = 0;
-    let diffP = 0;
-    let diffM = 0;
-    let plusDM1 = 0;
-    price = inHigh;
-    diffP = price - sp.prevHigh;
-    /* Plus Delta */
-    sp.prevHigh = price;
-    price = inLow;
-    diffM = sp.prevLow - price;
-    /* Minus Delta */
-    sp.prevLow = price;
-    tempReal = diffP - diffM;
-    plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-    tempReal = sp.prevPlusDM * sp.kept;
-    sp.prevPlusDM = tempReal + plusDM1;
-    sp.prevPlusDM = (tempReal > sp.prevPlusDM) ? tempReal : sp.prevPlusDM;
-    sp.cur_outReal = sp.prevPlusDM;
+    const diffP2 = inHigh - sp.prevHigh;
+    sp.prevHigh = inHigh;
+    const diffM2 = sp.prevLow - inLow;
+    sp.prevLow = inLow;
+    const plusDM1_3: number = diffP2 > diffM2 ? diffP2 : 0.0;
+    const tempReal = sp.prevPlusDM * sp.kept;
+    const prevPlusDM = tempReal + plusDM1_3;
+    const prevPlusDM_ = tempReal > prevPlusDM ? tempReal : prevPlusDM;
+    sp.prevPlusDM = prevPlusDM_;
+    sp.cur_outReal = prevPlusDM_;
   }
 }
 
@@ -546,7 +554,8 @@ export function plusDmOpenAndFillInternal(
   const sp = PlusDmStream.of();
   const retCode = plusDmOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod <= 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -573,7 +582,8 @@ export function plusDmOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = plusDmOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = sp.optInTimePeriod <= 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

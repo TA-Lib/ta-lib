@@ -14,6 +14,8 @@ import type { ac } from '../batch/ac.ts';
 
 /* Using ac_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live AC stream: one value per closed bar, bit-identical to {@link ac} over the
  * same series. Open it with {@link acOpen} or {@link acOpenAndFill}; there is
@@ -67,14 +69,14 @@ export class AcStream {
   cb_oscBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: the step
-  // to it lands on a re-sum, or it is the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: the
+  // step to it lands on a re-sum, or it is the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -89,7 +91,7 @@ export class AcStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -100,13 +102,14 @@ export class AcStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('AC advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
     this.advancedCount++;
     if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
       this.nextEvent++;
+    } else {
+      this.left--;
     }
   }
 
@@ -121,15 +124,42 @@ export class AcStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
       return +acUpdateEvent(this, high, low);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('AC update', !Number.isFinite(high) ? 'high' : 'low');
+    const medianPrice = (high + low) / 2.0;
+    const ring_trailingFastIdx_derived = this.ring_trailingFastIdx_derived;
+    const fast = this.sumFast + (medianPrice - ring_trailingFastIdx_derived[this.ringPos_trailingFastIdx]);
+    const ring_trailingSlowIdx_derived = this.ring_trailingSlowIdx_derived;
+    const slow = this.sumSlow + (medianPrice - ring_trailingSlowIdx_derived[this.ringPos_trailingSlowIdx]);
+    this.sumFast = fast;
+    this.sumSlow = slow;
+    const osc = fast / this.optInFastPeriod - slow / this.optInSlowPeriod;
+    const oscBuffer_Idx = this.oscBuffer_Idx;
+    const cb_oscBuffer = this.cb_oscBuffer;
+    const trailingOsc = cb_oscBuffer[oscBuffer_Idx];
+    cb_oscBuffer[oscBuffer_Idx] = osc;
+    const signalSum = this.sumSignal + (osc - trailingOsc);
+    this.sumSignal = signalSum;
+    const cur_outReal = osc - signalSum / this.optInSignalPeriod;
+    this.cur_outReal = cur_outReal;
+    const oscBuffer_Idx2 = oscBuffer_Idx + 1;
+    this.oscBuffer_Idx = oscBuffer_Idx2;
+    if (oscBuffer_Idx2 > this.maxIdx_oscBuffer) {
+      this.oscBuffer_Idx = 0;
     }
-    acStepImpl(this, high, low);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const ringPosL_trailingFastIdx = this.ringPos_trailingFastIdx;
+    ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice;
+    const ringPosL_trailingFastIdx2 = ringPosL_trailingFastIdx + 1;
+    this.ringPos_trailingFastIdx = ringPosL_trailingFastIdx2 & ((ringPosL_trailingFastIdx2 - this.ringCap_trailingFastIdx) >> 31);
+    const ringPosL_trailingSlowIdx = this.ringPos_trailingSlowIdx;
+    ring_trailingSlowIdx_derived[ringPosL_trailingSlowIdx] = medianPrice;
+    const ringPosL_trailingSlowIdx2 = ringPosL_trailingSlowIdx + 1;
+    this.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx2 & ((ringPosL_trailingSlowIdx2 - this.ringCap_trailingSlowIdx) >> 31);
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -207,46 +237,48 @@ export class AcStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function acRunEvents(sp: AcStream): void {
+  const count = sp.nextEvent - sp.left;
   let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
-  if (((sp.outRangeCount - sp.advancedCount) & sp.fastIntervalMask) === sp.barsUntilFastResidue) {
+  if (((count - sp.advancedCount) & sp.fastIntervalMask) === sp.barsUntilFastResidue) {
     sp.sumFast = acRefresh(sp);
   }
-  let next = sp.outRangeCount + ((sp.barsUntilFastResidue + sp.advancedCount - sp.outRangeCount - 1) & sp.fastIntervalMask);
+  let next = count + ((sp.barsUntilFastResidue + sp.advancedCount - count - 1) & sp.fastIntervalMask);
   if (next < nextEvent) {
     nextEvent = next;
   }
-  if (((sp.outRangeCount - sp.advancedCount) & sp.slowIntervalMask) === sp.barsUntilSlowResidue) {
+  if (((count - sp.advancedCount) & sp.slowIntervalMask) === sp.barsUntilSlowResidue) {
     sp.sumSlow = acRefresh2(sp);
   }
-  next = sp.outRangeCount + ((sp.barsUntilSlowResidue + sp.advancedCount - sp.outRangeCount - 1) & sp.slowIntervalMask);
+  next = count + ((sp.barsUntilSlowResidue + sp.advancedCount - count - 1) & sp.slowIntervalMask);
   if (next < nextEvent) {
     nextEvent = next;
   }
-  if (((sp.outRangeCount - sp.advancedCount) & sp.signalIntervalMask) === 0) {
+  if (((count - sp.advancedCount) & sp.signalIntervalMask) === 0) {
     sp.sumSignal = acRefresh3(sp);
   }
-  next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.signalIntervalMask);
+  next = count + ((sp.advancedCount - count - 1) & sp.signalIntervalMask);
   if (next < nextEvent) {
     nextEvent = next;
   }
   sp.nextEvent = nextEvent;
+  sp.left = nextEvent - count;
 }
 
 function acUpdateEvent(sp: AcStream, high: number, low: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('AC update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('AC update', !Number.isFinite(high) ? 'high' : 'low');
   }
   acStepImpl(sp, high, low);
-  sp.outRangeCount++;
+  sp.left--;
   acRunEvents(sp);
   return sp.cur_outReal;
 }
@@ -356,45 +388,34 @@ function acRefresh3(sp: AcStream): number {
 }
 
 function acStepImpl(sp: AcStream, inHigh: number, inLow: number): void {
-  let fast = 0;
-  let slow = 0;
-  let signalSum = 0;
-  let medianPrice = 0;
-  let trailingOsc = 0;
-  let osc = 0;
-  let tempReal = 0;
-  let ringPosL_trailingFastIdx = 0;
-  let ringPosL_trailingSlowIdx = 0;
-  let ringCapL_trailingFastIdx = 0;
-  let ringCapL_trailingSlowIdx = 0;
-  medianPrice = (inHigh + inLow) / 2.0;
-  fast = sp.sumFast + (medianPrice - sp.ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
-  slow = sp.sumSlow + (medianPrice - sp.ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
+  const medianPrice = (inHigh + inLow) / 2.0;
+  const ring_trailingFastIdx_derived = sp.ring_trailingFastIdx_derived;
+  const fast = sp.sumFast + (medianPrice - ring_trailingFastIdx_derived[sp.ringPos_trailingFastIdx]);
+  const ring_trailingSlowIdx_derived = sp.ring_trailingSlowIdx_derived;
+  const slow = sp.sumSlow + (medianPrice - ring_trailingSlowIdx_derived[sp.ringPos_trailingSlowIdx]);
   sp.sumFast = fast;
   sp.sumSlow = slow;
-  osc = fast / sp.optInFastPeriod - slow / sp.optInSlowPeriod;
-  trailingOsc = sp.cb_oscBuffer[sp.oscBuffer_Idx];
-  sp.cb_oscBuffer[sp.oscBuffer_Idx] = osc;
-  signalSum = sp.sumSignal + (osc - trailingOsc);
+  const osc = fast / sp.optInFastPeriod - slow / sp.optInSlowPeriod;
+  const oscBuffer_Idx = sp.oscBuffer_Idx;
+  const cb_oscBuffer = sp.cb_oscBuffer;
+  const trailingOsc = cb_oscBuffer[oscBuffer_Idx];
+  cb_oscBuffer[oscBuffer_Idx] = osc;
+  const signalSum = sp.sumSignal + (osc - trailingOsc);
   sp.sumSignal = signalSum;
-  tempReal = osc - signalSum / sp.optInSignalPeriod;
-  sp.cur_outReal = tempReal;
-  sp.oscBuffer_Idx = sp.oscBuffer_Idx + 1;
-  if (sp.oscBuffer_Idx > sp.maxIdx_oscBuffer) {
+  sp.cur_outReal = osc - signalSum / sp.optInSignalPeriod;
+  const oscBuffer_Idx2 = oscBuffer_Idx + 1;
+  sp.oscBuffer_Idx = oscBuffer_Idx2;
+  if (oscBuffer_Idx2 > sp.maxIdx_oscBuffer) {
     sp.oscBuffer_Idx = 0;
   }
-  ringCapL_trailingFastIdx = sp.ringCap_trailingFastIdx;
-  ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx;
-  sp.ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice;
-  ringPosL_trailingFastIdx = ringPosL_trailingFastIdx + 1;
-  ringPosL_trailingFastIdx = ringPosL_trailingFastIdx & (ringPosL_trailingFastIdx - ringCapL_trailingFastIdx >> 31);
-  sp.ringPos_trailingFastIdx = ringPosL_trailingFastIdx;
-  ringCapL_trailingSlowIdx = sp.ringCap_trailingSlowIdx;
-  ringPosL_trailingSlowIdx = sp.ringPos_trailingSlowIdx;
-  sp.ring_trailingSlowIdx_derived[ringPosL_trailingSlowIdx] = medianPrice;
-  ringPosL_trailingSlowIdx = ringPosL_trailingSlowIdx + 1;
-  ringPosL_trailingSlowIdx = ringPosL_trailingSlowIdx & (ringPosL_trailingSlowIdx - ringCapL_trailingSlowIdx >> 31);
-  sp.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx;
+  const ringPosL_trailingFastIdx = sp.ringPos_trailingFastIdx;
+  ring_trailingFastIdx_derived[ringPosL_trailingFastIdx] = medianPrice;
+  const ringPosL_trailingFastIdx2 = ringPosL_trailingFastIdx + 1;
+  sp.ringPos_trailingFastIdx = ringPosL_trailingFastIdx2 & ((ringPosL_trailingFastIdx2 - sp.ringCap_trailingFastIdx) >> 31);
+  const ringPosL_trailingSlowIdx = sp.ringPos_trailingSlowIdx;
+  ring_trailingSlowIdx_derived[ringPosL_trailingSlowIdx] = medianPrice;
+  const ringPosL_trailingSlowIdx2 = ringPosL_trailingSlowIdx + 1;
+  sp.ringPos_trailingSlowIdx = ringPosL_trailingSlowIdx2 & ((ringPosL_trailingSlowIdx2 - sp.ringCap_trailingSlowIdx) >> 31);
 }
 
 function acOpenImpl(
@@ -756,7 +777,7 @@ export function acOpenAndFillInternal(
   const sp = AcStream.of();
   const retCode = acOpenImpl(sp, core, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     acRunEvents(sp);
     return sp;
@@ -786,7 +807,7 @@ export function acOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = acOpenImpl(sp, core, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     acRunEvents(sp);
     return sp;

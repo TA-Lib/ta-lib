@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-"""Fails unless a WebAssembly module imports nothing, uses f64x2.relaxed_madd
-in the indicator code and no other relaxed-SIMD instruction anywhere, carries
-no custom section and no path of the machine that built it.
+"""Fails unless a WebAssembly module imports nothing, holds no
+relaxed-SIMD instruction, whose answers vary by engine, and carries no custom
+section and no path of the machine that built it.
 
 Decodes every instruction of every function body rather than searching for
 byte patterns, which immediates and constants would match. An opcode it does
-not know fails the check instead of being skipped. The fused instruction is
-counted outside the body of the `fma_probe` export, which holds one whatever
-the indicator code compiles to.
+not know fails the check instead of being skipped.
 
 Usage: check_wasm_module.py <module.wasm>
 """
@@ -36,16 +34,6 @@ RELAXED = {
     0x112: 'i16x8.relaxed_dot_i8x16_i7x16_s',
     0x113: 'i32x4.relaxed_dot_i8x16_i7x16_add_s',
 }
-ALLOWED = 0x107
-# f64x2.relaxed_min to f64x2.pmin and f64x2.relaxed_max to f64x2.pmax, same length.
-MIN_MAX = {0x10f: (b'\xfd\x8f\x02', b'\xfd\xf6\x01'), 0x110: (b'\xfd\x90\x02', b'\xfd\xf7\x01')}
-# i8x16.shuffle taking lane 0 of its first operand twice, and drop, f64x2.extract_lane 0,
-# f64x2.splat and nops, same length.
-LANE_COPY = (b'\xfd\x0d' + bytes(range(8)) * 2, b'\x1a\xfd\x21\x00\xfd\x14' + b'\x01' * 12)
-PROBE_EXPORT = 'fma_probe'
-# Fewer bodies than this using the fused instruction means fmadd! no longer
-# compiles to it; the shipped module has several times as many.
-MIN_FUSED_BODIES = 20
 # Custom sections the shipped module may carry. Its release profile strips
 # them all, so a non-empty list is a deliberate change.
 ALLOWED_CUSTOM = ()
@@ -110,7 +98,7 @@ class Reader:
         self.u()
 
 
-def instruction(r, relaxed):
+def instruction(r, relaxed, shuffles):
     at = r.pos
     op = r.byte()
     if op in (0x02, 0x03, 0x04, 0x06):
@@ -155,6 +143,8 @@ def instruction(r, relaxed):
             r.memarg()
         elif sub in (12, 13):
             r.skip(16)
+            if sub == 13:
+                shuffles.append((at, r.data[r.pos - 16:r.pos]))
         elif 21 <= sub <= 34:
             r.byte()
         elif 0x54 <= sub <= 0x5b:
@@ -179,13 +169,12 @@ def instruction(r, relaxed):
 
 
 def scan(data):
-    """{'imports', 'func_imports', 'exports' {name: (kind, index)}, 'custom'
-    [names], 'bodies' [{relaxed opcode: [offset]}] in code-section order,
-    'lane_copies' [offset]}."""
+    """{'imports', 'custom' [names], 'bodies' [{relaxed opcode: [offset]}] in code-section order,
+    'shuffles' [(offset, mask)]}."""
     if data[:8] != b'\0asm\x01\0\0\0':
         raise ValueError('not a WebAssembly 1.0 binary module')
     r = Reader(data, 8)
-    found = {'imports': 0, 'func_imports': 0, 'exports': {}, 'custom': [], 'bodies': [], 'lane_copies': []}
+    found = {'imports': 0, 'custom': [], 'bodies': [], 'shuffles': []}
     while r.pos < r.end:
         sid = r.byte()
         size = r.u()
@@ -200,7 +189,6 @@ def scan(data):
                 sec.name()
                 kind = sec.byte()
                 if kind == 0:
-                    found['func_imports'] += 1
                     sec.u()
                 elif kind == 1:
                     sec.byte()
@@ -215,11 +203,6 @@ def scan(data):
                     sec.u()
                 else:
                     raise ValueError(f'unknown import kind {kind:#x} at offset {sec.pos}')
-        elif sid == 7:
-            for _ in range(sec.u()):
-                name = sec.name()
-                kind = sec.byte()
-                found['exports'][name] = (kind, sec.u())
         elif sid == 10:
             for _ in range(sec.u()):
                 body_size = sec.u()
@@ -229,47 +212,11 @@ def scan(data):
                     body.byte()
                 relaxed = {}
                 while body.pos < body.end:
-                    at = body.pos
-                    instruction(body, relaxed)
-                    if data[at:body.pos] == LANE_COPY[0]:
-                        found['lane_copies'].append(at)
+                    instruction(body, relaxed, found['shuffles'])
                 sec.pos = body.end
                 found['bodies'].append(relaxed)
         r.pos = start + size
     return found
-
-
-def exact_min_max(data):
-    """The module with each relaxed min and max of two f64 lanes made the exact
-    pseudo-minimum or -maximum, in place, and how many there were.
-
-    LLVM emits both for a comparison on < or >, with the operands in one order, so
-    the exact one returns the scalar code's bits. For a select on <= or >= it does
-    not when the operands are zeros of opposite sign.
-    """
-    out = bytearray(data)
-    n = 0
-    for body in scan(data)['bodies']:
-        for relaxed, (was, now) in MIN_MAX.items():
-            for at in body.get(relaxed, ()):
-                if out[at:at + 3] != was:
-                    raise ValueError(f'{RELAXED[relaxed]} at offset {at} is not in its shortest encoding')
-                out[at:at + 3] = now
-                n += 1
-    return bytes(out), n
-
-
-def splat_lane_copies(data):
-    """The module with each shuffle that copies lane 0 to both lanes made a splat, in place.
-
-    On ARM64 V8 before 14.3 (Node 22 and 24) compiles the shuffle to inserts of
-    part of a register, and a recurrence through it runs slower.
-    """
-    out = bytearray(data)
-    was, now = LANE_COPY
-    for at in scan(data)['lane_copies']:
-        out[at:at + len(was)] = now
-    return bytes(out)
 
 
 def build_paths():
@@ -311,16 +258,7 @@ def main():
         for op, n in body.items():
             relaxed[op] = relaxed.get(op, 0) + len(n)
     for op, n in sorted(relaxed.items()):
-        if op != ALLOWED:
-            errors.append(f'{n} x {RELAXED[op]}; only {RELAXED[ALLOWED]} may appear')
-    probe = found['exports'].get(PROBE_EXPORT)
-    probe_body = None if probe is None or probe[0] != 0 else probe[1] - found['func_imports']
-    if probe_body is None or not 0 <= probe_body < len(found['bodies']):
-        errors.append(f'no function export {PROBE_EXPORT}')
-    fused = [i for i, body in enumerate(found['bodies']) if body.get(ALLOWED) and i != probe_body]
-    if len(fused) < MIN_FUSED_BODIES:
-        errors.append(f'{len(fused)} function bodies besides {PROBE_EXPORT} use {RELAXED[ALLOWED]}, '
-                      f'fewer than {MIN_FUSED_BODIES}: the fused sites are not using it')
+        errors.append(f'{n} x {RELAXED[op]}: no relaxed-SIMD instruction may appear')
     for name in found['custom']:
         if name not in ALLOWED_CUSTOM:
             errors.append(f"custom section '{name}': the release profile must strip it")
@@ -332,8 +270,7 @@ def main():
             print(f'Error: {path}: {e}')
         return 1
     print(f"{path}: {len(found['bodies'])} function bodies, no imports, no custom section, "
-          f'{relaxed[ALLOWED]} x {RELAXED[ALLOWED]} in {len(fused)} bodies besides {PROBE_EXPORT}, '
-          f'no other relaxed-SIMD instruction. OK.')
+          f'no relaxed-SIMD instruction. OK.')
     return 0
 
 

@@ -700,35 +700,55 @@ fn ts_resolve_call_agrees_with_the_emitted_function_names() {
     }
 }
 
-/// TS fuses through the runtime `fma`, called or with its body copied in (whose
-/// one call is `fmaSlow`), at the sites `fma.rs` picks for every backend but an
-/// exact product: the modules that do either are exactly the inventory but
-/// WCLPRICE and SWMA, whose only sites are exact, and SMA, whose sites sit
-/// in a batch alternate TS does not claim, its fma being software.
+/// WAVETREND alone divides by how far a price stands from its average, so it alone
+/// holds the average there, and only where nothing fuses.
 #[test]
-fn ts_fma_calls_fire_for_exactly_the_fusing_functions() {
+fn ts_never_fuses_and_only_wavetrend_holds_its_average() {
     let registry = make_registry();
     let helpers = make_helpers();
-    let mut fused: Vec<String> = Vec::new();
+    let mut held = Vec::new();
     for name in discover_indicators() {
         let (func, enums) = load_indicator(&name);
         let src = backends::ts::generate(&func, &enums, registry, helpers);
-        let calls = ["fma(", "fmaSlow("].iter().any(|needle| {
-            src.match_indices(needle)
-                .any(|(i, _)| !src[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.'))
-        });
-        if calls {
-            fused.push(name);
+        assert!(!src.contains("fma(") && !src.contains("/fma"), "{name}: TS fuses");
+        if src.contains("if (ap !== esa) {") {
+            held.push(name);
         }
     }
-    fused.sort();
-    let mut want: Vec<String> = backends::fma::FUSING_INVENTORY
-        .iter()
-        .filter(|s| common::swept(s) && !matches!(**s, "wclprice" | "swma" | "sma"))
-        .map(|s| (*s).to_string())
-        .collect();
-    want.sort();
-    assert_eq!(fused, want);
+    assert_eq!(held, ["wavetrend"].into_iter().filter(|n| common::swept(n)).collect::<Vec<_>>());
+    let (func, enums) = load_indicator("wavetrend");
+    assert!(!backends::c::generate(&func, &enums, registry, helpers).contains("ap != esa"));
+}
+
+/// A step from two bars back rounds differently, so it may reach no backend that
+/// fuses, and TypeScript and the WASM engine have to take it together.
+#[test]
+fn only_ts_and_wasm_step_several_averages_from_two_bars_back() {
+    let registry = make_registry();
+    let helpers = make_helpers();
+    let (mut ts, mut wasm) = (Vec::new(), Vec::new());
+    let steps = |src: &str| {
+        src.split(|c: char| !c.is_alphanumeric() && c != '_')
+            .filter_map(|word| word.strip_suffix("Held"))
+            .any(|avg| !avg.is_empty() && src.contains(&format!("{avg}Back")) && src.contains(&format!("{avg}New")))
+    };
+    for name in discover_indicators() {
+        let (func, enums) = load_indicator(&name);
+        let batch = backends::ts::generate(&func, &enums, registry, helpers);
+        if steps(&batch) {
+            ts.push(name.clone());
+        }
+        let rust = backends::rust_lang::generate(&func, &enums, registry, helpers);
+        if steps(&rust) {
+            assert!(rust.contains("#[cfg(ta_lib_npm)]"), "{name}: the crate steps from two bars back");
+            wasm.push(name.clone());
+        }
+        let c = backends::c::generate(&func, &enums, registry, helpers);
+        assert!(!steps(&c), "{name}: C steps from two bars back");
+    }
+    assert_eq!(ts, wasm);
+    let listed = ["apo", "cvi", "dema", "ppo", "pvo", "tema", "trix"];
+    assert_eq!(ts, listed.into_iter().filter(|n| common::swept(n)).collect::<Vec<_>>());
 }
 
 /// Issue #156: the runtime FMA dispatch trio (public dispatcher +
@@ -747,7 +767,8 @@ fn rust_fma_dispatch_fires_for_exactly_the_fusing_functions() {
     let mut checked = 0usize;
     for name in discover_indicators() {
         let (func, enums) = load_indicator(&name);
-        let out = backends::rust_lang::generate(&func, &enums, registry, helpers);
+        // `generate` adds the engine's own body, which repeats the trio behind its `cfg`.
+        let out = backends::rust_prune::tidy(&backends::rust_lang::generate_untidied(&func, &enums, registry, helpers));
         checked += 1;
         if out.contains("ta_lib_dispatch::dispatch_fma!") {
             // Every dispatcher must come with exactly one clone: the

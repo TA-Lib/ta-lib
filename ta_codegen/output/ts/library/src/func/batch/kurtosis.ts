@@ -20,7 +20,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -143,23 +142,7 @@ export function kurtosisImpl(
     residue = total1 * invPeriod;
     residueSq = residue * residue;
     moment2 = total2 - dPeriod * residueSq;
-    let _fma0: number;
-    {
-      const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma0 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    moment4 = _fma0 - 3.0 * dPeriod * residueSq * residueSq;
+    moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
     /* Rebuild once either central moment falls below 1% of the largest
      * shifted sum of its power held since the last rebuild. That catches a
      * shift several sigma stale, where the expansion above cancels as
@@ -191,23 +174,7 @@ export function kurtosisImpl(
       residue = total1 * invPeriod;
       residueSq = residue * residue;
       moment2 = total2 - dPeriod * residueSq;
-      let _fma1: number;
-      {
-        const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _fma1 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      moment4 = _fma1 - 3.0 * dPeriod * residueSq * residueSq;
+      moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
       /* The left-to-right sum misses the mean by many ulps at a long
        * period, and a window whose spread is under that miss would fire a
        * trigger again on every bar. The residue just measured is the
@@ -231,23 +198,7 @@ export function kurtosisImpl(
         residue = total1 * invPeriod;
         residueSq = residue * residue;
         moment2 = total2 - dPeriod * residueSq;
-        let _fma2: number;
-        {
-          const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _fma2 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        moment4 = _fma2 - 3.0 * dPeriod * residueSq * residueSq;
+        moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
       }
       peak2 = total2;
       peak4 = total4;

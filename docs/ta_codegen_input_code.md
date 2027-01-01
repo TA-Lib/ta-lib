@@ -284,7 +284,7 @@ decorations:
 TA_RetCode <name>_ALT<n>( /* the same parameters as <name> */ )
 
 <api>  ::= BATCH | STREAM | ALL_API
-<lang> ::= C | RUST | JAVA | CSHARP | TS | GO | ALL_LANGUAGES
+<lang> ::= C | RUST | JAVA | CSHARP | TS | GO | WASM | ALL_LANGUAGES
 ```
 
 An alternate claims the union of its decorations, so `{ALL_API,JAVA}` plus
@@ -298,6 +298,10 @@ already cover, or one a later alternate overrides), a second claim on one line, 
 claim with no `=`, an unrecognized directive name, a `PRAGMA TA_ALT` on the base,
 an `_ALT<n>` with no decoration, numbering that is not ascending and contiguous
 from 1 in file order, and a signature that differs from the base's.
+
+`{BATCH,WASM}` claims the npm package's WASM engine, which otherwise runs the RUST
+body and which `ALL_LANGUAGES` does not reach. It is for a TS body that does not give
+C's bits: the two engines of one package must agree, so claim both.
 
 An alternate must be **strictly functionally identical** to the base (some may
 differ within `TA_STABLE_EPSILON`; none may compute something else), and the

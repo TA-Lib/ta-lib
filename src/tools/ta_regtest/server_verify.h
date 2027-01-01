@@ -74,6 +74,11 @@ int server_verify_value_comparisons(void);
  * skipped; a server that does not acknowledge the float path fails. */
 void server_verify_set_float(int on);
 
+/* The bound held to a language that never fuses, where the caller's data leaves
+ * mostly rounding: about 3x the largest deviation measured. 0 restores
+ * CODEGEN_UNFUSED_TOL. */
+void server_verify_set_unfused_tol(double tol);
+
 /* 1 if a live pipe serves the single-precision tier. A float-mode call asserts
  * it compared something only under this, not under server_verify_active(). */
 int server_verify_float_active(void);

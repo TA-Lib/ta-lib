@@ -12,6 +12,8 @@ import type { cg } from '../batch/cg.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CG stream: one value per closed bar, bit-identical to {@link cg} over the
  * same series. Open it with {@link cgOpen} or {@link cgOpenAndFill}; there is
@@ -87,10 +89,13 @@ export class CgStream {
   win_j_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -105,7 +110,7 @@ export class CgStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -116,10 +121,10 @@ export class CgStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CG advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -132,14 +137,12 @@ export class CgStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CG update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('CG update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +cgUpdateEvent(this, real);
     }
     cgStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -450,57 +453,55 @@ export class CgStream {
     c.winCap_j = this.winCap_j;
     c.win_j_inReal = this.win_j_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cgUpdateEvent(sp: CgStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CG update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('CG update', 'real');
+  }
+  cgStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function cgStepImpl(sp: CgStream, inReal: number): void {
-  let j = 0;
-  let k = 0;
-  let fits = 0;
-  let maxAt = 0;
-  let failAt = 0;
-  let fit2Mid = 0;
-  let fit2Lo = 0;
-  let fit3Mid = 0;
-  let value = 0;
-  let maxAbs = 0;
-  let scale2Mid = 0;
-  let scale2Lo = 0;
-  let scale3Mid = 0;
-  let scale3Lo = 0;
-  let x = 0;
-  let y = 0;
+  const winPos_j = sp.winPos_j;
+  const win_j_inReal = sp.win_j_inReal;
+  win_j_inReal[winPos_j] = inReal;
+  let y = inReal * sp.scale;
+  const limbs = sp.limbs;
   let a = 0;
   let b = 0;
   let c = 0;
   let q = 0;
   let t = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  sp.win_j_inReal[sp.winPos_j] = inReal;
-  /* Between bars the sums hold the window less its oldest value. */
-  fits = 0;
-  x = inReal;
-  y = x * sp.scale;
-  if (sp.limbs === 2) {
-    if (Math.abs(y) < sp.ylim && (y !== 0.0 || x === 0.0)) {
+  let fits = 0;
+  if (limbs === 2) {
+    if (Math.abs(y) < sp.ylim && (y !== 0.0 || inReal === 0.0)) {
       t = y * sp.invWidth;
       a = t + 6755399441055744.0 - 6755399441055744.0;
       t = a * sp.width;
       c = y - t;
       if (c + 6755399441055744.0 - 6755399441055744.0 === c) {
-        sp.denA += a;
-        sp.denC += c;
-        sp.numA += sp.denA;
-        sp.numC += sp.denC;
+        const denA__ = sp.denA + a;
+        sp.denA = denA__;
+        const denC__ = sp.denC + c;
+        sp.denC = denC__;
+        sp.numA = sp.numA + denA__;
+        sp.numC = sp.numC + denC__;
         fits = 1;
       }
     }
-  } else if (sp.limbs === 3) {
-    if (Math.abs(y) < sp.ylim && (y !== 0.0 || x === 0.0)) {
+  } else if (limbs === 3) {
+    if (Math.abs(y) < sp.ylim && (y !== 0.0 || inReal === 0.0)) {
       t = y * sp.invWidthSq;
       a = t + 6755399441055744.0 - 6755399441055744.0;
       t = a * sp.widthSq;
@@ -510,113 +511,112 @@ function cgStepImpl(sp: CgStream, inReal: number): void {
       t = b * sp.width;
       c = q - t;
       if (c + 6755399441055744.0 - 6755399441055744.0 === c) {
-        sp.denA += a;
-        sp.denB += b;
-        sp.denC += c;
-        sp.numA += sp.denA;
-        sp.numB += sp.denB;
-        sp.numC += sp.denC;
+        const denA___ = sp.denA + a;
+        sp.denA = denA___;
+        const denB_ = sp.denB + b;
+        sp.denB = denB_;
+        const denC___ = sp.denC + c;
+        sp.denC = denC___;
+        sp.numA = sp.numA + denA___;
+        sp.numB = sp.numB + denB_;
+        sp.numC = sp.numC + denC___;
         fits = 1;
       }
     }
   }
-  if (fits === 0 && sp.limbs === 0 && sp.stickyBars > 0) {
-    /* Both witnesses of the last failed fit are still in the window, so
-     * it cannot fit either: its largest value can only be larger, which
-     * only coarsens the scale the failing value already missed.
-     */
-    sp.stickyBars -= 1;
-    sp.num = 0.0;
-    sp.den = 0.0;
+  let j = 0;
+  if (fits === 0 && limbs === 0 && sp.stickyBars > 0) {
+    sp.stickyBars = sp.stickyBars - 1;
+    let den = 0.0;
+    let num = 0.0;
     for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-      sp.den += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-      sp.num += sp.den;
+      const winCap_j = sp.winCap_j;
+      const term = winPos_j + winCap_j - j;
+      den += win_j_inReal[term >= winCap_j ? term - winCap_j : term];
+      num += den;
     }
+    sp.den = den;
+    sp.num = num;
   } else if (fits === 0) {
-    /* The incoming value does not fit the scale: pick one from the
-     * window alone.
-     */
-    maxAbs = 0.0;
-    maxAt = 0;
-    k = 0;
-    for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-      x = Math.abs(sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j]);
+    const lookbackTotal = sp.lookbackTotal;
+    let k = 0;
+    let maxAt = 0;
+    let maxAbs = 0;
+    for (j = lookbackTotal; j >= 0; j -= 1) {
+      const winCap_j2 = sp.winCap_j;
+      const term2 = winPos_j + winCap_j2 - j;
+      const x = Math.abs(win_j_inReal[term2 >= winCap_j2 ? term2 - winCap_j2 : term2]);
       if (x >= maxAbs) {
         maxAbs = x;
         maxAt = k;
       }
       k += 1;
     }
-    /* The largest power of two not above the window's largest
-     * magnitude. The search may start from any finite power of two, so
-     * it starts from the last window's; keep it uncapped, or a start far
-     * from the answer stops short and the fit then depends on the
-     * previous window. A window with an infinite magnitude fails the fit
-     * at any scale, so it keeps the last one.
-     */
     if (maxAbs > 0.0 && maxAbs <= 1.7976931348623157e308) {
-      while (sp.half * 65536.0 <= maxAbs) {
-        sp.half *= 65536.0;
+      let half = sp.half;
+      while (half * 65536.0 <= maxAbs) {
+        half *= 65536.0;
       }
-      while (sp.half * 2.0 <= maxAbs) {
-        sp.half *= 2.0;
+      let half_ = half;
+      while (half_ * 2.0 <= maxAbs) {
+        half_ *= 2.0;
       }
-      while (sp.half > maxAbs * 65536.0) {
-        sp.half *= 1.52587890625e-5;
+      let half__ = half_;
+      while (half__ > maxAbs * 65536.0) {
+        half__ *= 1.52587890625e-5;
       }
-      while (sp.half > maxAbs) {
-        sp.half *= 0.5;
+      let half___ = half__;
+      while (half___ > maxAbs) {
+        half___ *= 0.5;
       }
+      sp.half = half___;
     }
-    /* The largest scale each limb count allows, and the same with
-     * headroom, at most 2^1022 so that the scale itself is finite. The
-     * largest 3-limb scale is the most permissive there is: the window
-     * fits some scale only if every value is an integer at that one. A
-     * scale below 1 can round a small value to 0, which is not a fit.
-     */
-    scale2Lo = sp.ylim2 * 0.5 / sp.half;
+    const ylim2 = sp.ylim2;
+    let scale2Lo = ylim2 * 0.5 / sp.half;
     if (scale2Lo > 4.49423283715579e307) {
       scale2Lo = 4.49423283715579e307;
     }
-    scale2Mid = scale2Lo / sp.head2;
-    scale3Lo = sp.ylim3 * 0.5 / sp.half;
+    const scale2Mid = scale2Lo / sp.head2;
+    const ylim3 = sp.ylim3;
+    let scale3Lo = ylim3 * 0.5 / sp.half;
     if (scale3Lo > 4.49423283715579e307) {
       scale3Lo = 4.49423283715579e307;
     }
-    scale3Mid = scale3Lo / sp.head3;
-    /* The same pass sums the window as it stands, oldest first, for when
-     * nothing fits: non-finite values, bits below 2^-1022, or too wide a
-     * span of magnitudes.
-     */
-    fit2Mid = 1;
-    fit2Lo = 1;
-    fit3Mid = 1;
-    failAt = -1;
-    sp.num = 0.0;
-    sp.den = 0.0;
+    const scale3Mid = scale3Lo / sp.head3;
+    let failAt = -1;
     k = 0;
-    for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-      x = sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-      sp.den += x;
-      sp.num += sp.den;
-      y = Math.abs(x * scale2Mid);
-      if (!(y < sp.ylim2) || y < 4503599627370496.0 && y + 4503599627370496.0 - 4503599627370496.0 !== y || y === 0.0 && x !== 0.0) {
+    let den_ = 0.0;
+    let num_ = 0.0;
+    let fit2Mid = 1;
+    let fit2Lo = 1;
+    let fit3Mid = 1;
+    for (j = lookbackTotal; j >= 0; j -= 1) {
+      const winCap_j3 = sp.winCap_j;
+      const term3 = winPos_j + winCap_j3 - j;
+      const x = win_j_inReal[term3 >= winCap_j3 ? term3 - winCap_j3 : term3];
+      den_ += x;
+      num_ += den_;
+      const abs = Math.abs;
+      y = abs(x * scale2Mid);
+      if (!(y < ylim2) || (y < 4503599627370496.0 && y + 4503599627370496.0 - 4503599627370496.0 !== y) || (y === 0.0 && x !== 0.0)) {
         fit2Mid = 0;
       }
-      y = Math.abs(x * scale2Lo);
-      if (!(y < sp.ylim2) || y < 4503599627370496.0 && y + 4503599627370496.0 - 4503599627370496.0 !== y || y === 0.0 && x !== 0.0) {
+      y = abs(x * scale2Lo);
+      if (!(y < ylim2) || (y < 4503599627370496.0 && y + 4503599627370496.0 - 4503599627370496.0 !== y) || (y === 0.0 && x !== 0.0)) {
         fit2Lo = 0;
       }
-      y = Math.abs(x * scale3Mid);
-      if (!(y < sp.ylim3) || y < 4503599627370496.0 && y + 4503599627370496.0 - 4503599627370496.0 !== y || y === 0.0 && x !== 0.0) {
+      y = abs(x * scale3Mid);
+      if (!(y < ylim3) || (y < 4503599627370496.0 && y + 4503599627370496.0 - 4503599627370496.0 !== y) || (y === 0.0 && x !== 0.0)) {
         fit3Mid = 0;
       }
-      y = Math.abs(x * scale3Lo);
-      if (!(y < sp.ylim3) || y < 4503599627370496.0 && y + 4503599627370496.0 - 4503599627370496.0 !== y || y === 0.0 && x !== 0.0) {
+      y = abs(x * scale3Lo);
+      if (!(y < ylim3) || (y < 4503599627370496.0 && y + 4503599627370496.0 - 4503599627370496.0 !== y) || (y === 0.0 && x !== 0.0)) {
         failAt = k;
       }
       k += 1;
     }
+    sp.den = den_;
+    sp.num = num_;
     sp.limbs = 0;
     if (failAt >= 0) {
       if (failAt < maxAt) {
@@ -628,7 +628,7 @@ function cgStepImpl(sp: CgStream, inReal: number): void {
       if (fit2Mid === 1 || fit2Lo === 1) {
         sp.limbs = 2;
         sp.width = sp.width2;
-        sp.ylim = sp.ylim2;
+        sp.ylim = ylim2;
         if (fit2Mid === 1) {
           sp.scale = scale2Mid;
         } else {
@@ -637,114 +637,133 @@ function cgStepImpl(sp: CgStream, inReal: number): void {
       } else {
         sp.limbs = 3;
         sp.width = sp.width3;
-        sp.ylim = sp.ylim3;
+        sp.ylim = ylim3;
         if (fit3Mid === 1) {
           sp.scale = scale3Mid;
         } else {
           sp.scale = scale3Lo;
         }
       }
-      sp.invWidth = 1.0 / sp.width;
-      sp.widthSq = sp.width * sp.width;
-      sp.invWidthSq = sp.invWidth * sp.invWidth;
-      sp.denA = 0.0;
+      const width = sp.width;
+      const invWidth = 1.0 / width;
+      sp.invWidth = invWidth;
+      const widthSq = width * width;
+      sp.widthSq = widthSq;
+      const invWidthSq = invWidth * invWidth;
+      sp.invWidthSq = invWidthSq;
       sp.denB = 0.0;
-      sp.denC = 0.0;
-      sp.numA = 0.0;
       sp.numB = 0.0;
-      sp.numC = 0.0;
       if (sp.limbs === 2) {
-        for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-          y = sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] * sp.scale;
-          t = y * sp.invWidth;
+        let denA = 0.0;
+        let denC = 0.0;
+        let numA = 0.0;
+        let numC = 0.0;
+        for (j = lookbackTotal; j >= 0; j -= 1) {
+          const winCap_j4 = sp.winCap_j;
+          const term4 = winPos_j + winCap_j4 - j;
+          y = win_j_inReal[term4 >= winCap_j4 ? term4 - winCap_j4 : term4] * sp.scale;
+          t = y * invWidth;
           a = t + 6755399441055744.0 - 6755399441055744.0;
-          t = a * sp.width;
+          t = a * width;
           c = y - t;
-          sp.denA += a;
-          sp.denC += c;
-          sp.numA += sp.denA;
-          sp.numC += sp.denC;
+          denA += a;
+          denC += c;
+          numA += denA;
+          numC += denC;
         }
+        sp.denA = denA;
+        sp.denC = denC;
+        sp.numA = numA;
+        sp.numC = numC;
       } else {
-        for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-          y = sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] * sp.scale;
-          t = y * sp.invWidthSq;
+        let denA_ = 0.0;
+        let denB = 0.0;
+        let denC_ = 0.0;
+        let numA_ = 0.0;
+        let numB = 0.0;
+        let numC_ = 0.0;
+        for (j = lookbackTotal; j >= 0; j -= 1) {
+          const winCap_j5 = sp.winCap_j;
+          const term5 = winPos_j + winCap_j5 - j;
+          y = win_j_inReal[term5 >= winCap_j5 ? term5 - winCap_j5 : term5] * sp.scale;
+          t = y * invWidthSq;
           a = t + 6755399441055744.0 - 6755399441055744.0;
-          t = a * sp.widthSq;
+          t = a * widthSq;
           q = y - t;
-          t = q * sp.invWidth;
+          t = q * invWidth;
           b = t + 6755399441055744.0 - 6755399441055744.0;
-          t = b * sp.width;
+          t = b * width;
           c = q - t;
-          sp.denA += a;
-          sp.denB += b;
-          sp.denC += c;
-          sp.numA += sp.denA;
-          sp.numB += sp.denB;
-          sp.numC += sp.denC;
+          denA_ += a;
+          denB += b;
+          denC_ += c;
+          numA_ += denA_;
+          numB += denB;
+          numC_ += denC_;
         }
+        sp.denA = denA_;
+        sp.denB = denB;
+        sp.denC = denC_;
+        sp.numA = numA_;
+        sp.numB = numB;
+        sp.numC = numC_;
       }
     }
   }
-  /* One rounding each: the limbs are carried into range first, so the
-   * last add sees two exact values.
-   */
-  if (sp.limbs === 2) {
+  const limbs2 = sp.limbs;
+  if (limbs2 === 2) {
     t = sp.denA * sp.width;
     sp.den = t + sp.denC;
     t = sp.numA * sp.width;
     sp.num = t + sp.numC;
-  } else if (sp.limbs === 3) {
-    t = sp.denC * sp.invWidth;
+  } else if (limbs2 === 3) {
+    const denC2 = sp.denC;
+    const invWidth2 = sp.invWidth;
+    t = denC2 * invWidth2;
     q = t + 6755399441055744.0 - 6755399441055744.0;
     b = sp.denB + q;
-    t = q * sp.width;
-    c = sp.denC - t;
-    t = b * sp.invWidth;
+    const width2 = sp.width;
+    t = q * width2;
+    c = denC2 - t;
+    t = b * invWidth2;
     q = t + 6755399441055744.0 - 6755399441055744.0;
-    t = q * sp.width;
+    t = q * width2;
     b = b - t;
-    t = b * sp.width;
+    t = b * width2;
     c = t + c;
     t = sp.denA + q;
     t = t * sp.widthSq;
     sp.den = t + c;
-    t = sp.numC * sp.invWidth;
+    const numC2 = sp.numC;
+    t = numC2 * invWidth2;
     q = t + 6755399441055744.0 - 6755399441055744.0;
     b = sp.numB + q;
-    t = q * sp.width;
-    c = sp.numC - t;
-    t = b * sp.invWidth;
+    t = q * width2;
+    c = numC2 - t;
+    t = b * invWidth2;
     q = t + 6755399441055744.0 - 6755399441055744.0;
-    t = q * sp.width;
+    t = q * width2;
     b = b - t;
-    t = b * sp.width;
+    t = b * width2;
     c = t + c;
     t = sp.numA + q;
     t = t * sp.widthSq;
     sp.num = t + c;
   }
-  /* The denominator is a signed sum, so only an exact zero is degenerate.
-   * It is answered with the flat-window value, which keeps every output a
-   * function of its own window; an epsilon band would carry the quote unit
-   * (#253).
-   */
-  if (sp.den !== 0.0) {
-    value = -sp.num / sp.den;
-  } else {
-    value = sp.flatValue;
-  }
-  if (sp.limbs === 2) {
+  const den2 = sp.den;
+  const value = den2 !== 0.0 ? -sp.num / den2 : sp.flatValue;
+  if (limbs2 === 2) {
     y = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.scale;
     t = y * sp.invWidth;
     a = t + 6755399441055744.0 - 6755399441055744.0;
     t = a * sp.width;
     c = y - t;
-    sp.denA -= a;
-    sp.denC -= c;
-    sp.numA -= sp.periodDouble * a;
-    sp.numC -= sp.periodDouble * c;
-  } else if (sp.limbs === 3) {
+    sp.denA = sp.denA - a;
+    sp.denC = sp.denC - c;
+    const periodDouble = sp.periodDouble;
+    sp.numA = sp.numA - periodDouble * a;
+    sp.numC = sp.numC - periodDouble * c;
+  } else if (limbs2 === 3) {
     y = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * sp.scale;
     t = y * sp.invWidthSq;
     a = t + 6755399441055744.0 - 6755399441055744.0;
@@ -754,23 +773,22 @@ function cgStepImpl(sp: CgStream, inReal: number): void {
     b = t + 6755399441055744.0 - 6755399441055744.0;
     t = b * sp.width;
     c = q - t;
-    sp.denA -= a;
-    sp.denB -= b;
-    sp.denC -= c;
-    sp.numA -= sp.periodDouble * a;
-    sp.numB -= sp.periodDouble * b;
-    sp.numC -= sp.periodDouble * c;
+    sp.denA = sp.denA - a;
+    sp.denB = sp.denB - b;
+    sp.denC = sp.denC - c;
+    const periodDouble2 = sp.periodDouble;
+    sp.numA = sp.numA - periodDouble2 * a;
+    sp.numB = sp.numB - periodDouble2 * b;
+    sp.numC = sp.numC - periodDouble2 * c;
   }
-  /* After the trailing value is read: outReal may be inReal. */
   sp.cur_outReal = value;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
-  sp.winPos_j = sp.winPos_j + 1;
-  if (sp.winPos_j >= sp.winCap_j) {
+  const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
+  const winPos_j2 = winPos_j + 1;
+  sp.winPos_j = winPos_j2;
+  if (winPos_j2 >= sp.winCap_j) {
     sp.winPos_j = 0;
   }
 }
@@ -1273,7 +1291,8 @@ export function cgOpenAndFillInternal(
   const sp = CgStream.of();
   const retCode = cgOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1299,7 +1318,8 @@ export function cgOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = cgOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

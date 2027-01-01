@@ -12,6 +12,8 @@ import type { cmo } from '../batch/cmo.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CMO stream: one value per closed bar, bit-identical to {@link cmo} over
  * the same series. Open it with {@link cmoOpen} or {@link cmoOpenAndFill}; there
@@ -31,10 +33,13 @@ export class CmoStream {
   prevValue: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -49,7 +54,7 @@ export class CmoStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -60,10 +65,10 @@ export class CmoStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CMO advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -76,15 +81,22 @@ export class CmoStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CMO update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +cmoUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('CMO update', 'real');
-    }
-    cmoStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const tempValue2 = real - this.prevValue;
+    this.prevValue = real;
+    const gainDelta: number = tempValue2 > 0.0 ? tempValue2 : 0.0;
+    const prevGain = this.prevGain * this.kept + gainDelta;
+    this.prevGain = prevGain;
+    const prevLoss = this.prevLoss * this.kept + (gainDelta - tempValue2);
+    this.prevLoss = prevLoss;
+    const tempValue1 = prevGain + prevLoss;
+    const answer: number = tempValue1 >= 2.2250738585072014e-308 ? 100.0 * ((prevGain - prevLoss) / tempValue1) : 0.0;
+    this.cur_outReal = answer;
+    this.left = left - 1;
+    return answer;
   }
 
   /**
@@ -145,30 +157,36 @@ export class CmoStream {
     c.kept = this.kept;
     c.prevValue = this.prevValue;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cmoUpdateEvent(sp: CmoStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CMO update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('CMO update', 'real');
+  }
+  cmoStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function cmoStepImpl(sp: CmoStream, inReal: number): void {
-  let gainDelta = 0;
-  let price = 0;
-  let tempValue1 = 0;
-  let tempValue2 = 0;
-  let heldGain = 0;
-  let heldLoss = 0;
-  price = inReal;
-  tempValue2 = price - sp.prevValue;
-  sp.prevValue = price;
-  gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-  heldLoss = sp.prevLoss * sp.kept;
-  heldGain = sp.prevGain * sp.kept;
-  sp.prevGain = heldGain + gainDelta;
-  sp.prevLoss = heldLoss + (gainDelta - tempValue2);
-  tempValue1 = sp.prevGain + sp.prevLoss;
+  const tempValue2 = inReal - sp.prevValue;
+  sp.prevValue = inReal;
+  const gainDelta: number = tempValue2 > 0.0 ? tempValue2 : 0.0;
+  const prevGain = sp.prevGain * sp.kept + gainDelta;
+  sp.prevGain = prevGain;
+  const prevLoss = sp.prevLoss * sp.kept + (gainDelta - tempValue2);
+  sp.prevLoss = prevLoss;
+  const tempValue1 = prevGain + prevLoss;
   if (tempValue1 >= 2.2250738585072014e-308) {
-    sp.cur_outReal = 100.0 * ((sp.prevGain - sp.prevLoss) / tempValue1);
+    sp.cur_outReal = 100.0 * ((prevGain - prevLoss) / tempValue1);
   } else {
     sp.cur_outReal = 0.0;
   }
@@ -328,7 +346,8 @@ export function cmoOpenAndFillInternal(
   const sp = CmoStream.of();
   const retCode = cmoOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -354,7 +373,8 @@ export function cmoOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = cmoOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

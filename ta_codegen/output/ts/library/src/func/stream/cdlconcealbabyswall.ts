@@ -12,6 +12,8 @@ import type { cdlconcealbabyswall } from '../batch/cdlconcealbabyswall.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLCONCEALBABYSWALL stream: one value per closed bar, bit-identical to
  * {@link cdlconcealbabyswall} over the same series. Open it with
@@ -72,10 +74,13 @@ export class CdlconcealbabyswallStream {
   cs_ShadowVeryShort_factor: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -90,7 +95,7 @@ export class CdlconcealbabyswallStream {
    * `update` and each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -101,10 +106,10 @@ export class CdlconcealbabyswallStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLCONCEALBABYSWALL advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -120,14 +125,13 @@ export class CdlconcealbabyswallStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLCONCEALBABYSWALL update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLCONCEALBABYSWALL update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlconcealbabyswallUpdateEvent(this, open, high, low, close);
     }
     cdlconcealbabyswallStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -200,47 +204,51 @@ export class CdlconcealbabyswallStream {
     c.cs_ShadowVeryShort_avgPeriod = this.cs_ShadowVeryShort_avgPeriod;
     c.cs_ShadowVeryShort_factor = this.cs_ShadowVeryShort_factor;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlconcealbabyswallUpdateEvent(sp: CdlconcealbabyswallStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLCONCEALBABYSWALL update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLCONCEALBABYSWALL update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlconcealbabyswallStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlconcealbabyswallStepImpl(sp: CdlconcealbabyswallStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let ShadowVeryShortPeriodTotalRange1 = 0;
-  let ShadowVeryShortPeriodTotalTrailRange1 = 0;
-  let ringPosL_ShadowVeryShortTrailingIdx = 0;
   const ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
   const ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
   const ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
-  sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx] = ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  if (((sp.lag3_inClose >= sp.lag3_inOpen) ? 1 : -1) === -1 && /* 1st black */
-      ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === -1 && /* 2nd black */
-      ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* 3rd black */
-      ((inClose >= inOpen) ? 1 : -1) === -1 &&                 /* 4th black */
-      (((sp.lag3_inClose >= sp.lag3_inOpen) ? sp.lag3_inOpen : sp.lag3_inClose) - sp.lag3_inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[3] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag3_inClose - sp.lag3_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag3_inHigh - sp.lag3_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag3_inHigh - (((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inClose) : (sp.lag3_inOpen))) + ((((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inOpen) : (sp.lag3_inClose)) - sp.lag3_inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) && /* 1st: marubozu */
-      (sp.lag3_inHigh - ((sp.lag3_inClose >= sp.lag3_inOpen) ? sp.lag3_inClose : sp.lag3_inOpen)) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[3] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag3_inClose - sp.lag3_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag3_inHigh - sp.lag3_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag3_inHigh - (((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inClose) : (sp.lag3_inOpen))) + ((((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inOpen) : (sp.lag3_inClose)) - sp.lag3_inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) &&
-      (((sp.lag2_inClose >= sp.lag2_inOpen) ? sp.lag2_inOpen : sp.lag2_inClose) - sp.lag2_inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[2] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) && /* 2nd: marubozu */
-      (sp.lag2_inHigh - ((sp.lag2_inClose >= sp.lag2_inOpen) ? sp.lag2_inClose : sp.lag2_inOpen)) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[2] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) &&
-      ((sp.lag1_inOpen > sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) < (sp.lag2_inOpen < sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) && /* 3rd: opens gapping down */
-      (sp.lag1_inHigh - ((sp.lag1_inClose >= sp.lag1_inOpen) ? sp.lag1_inClose : sp.lag1_inOpen)) > ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[1] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) && /* and HAS an upper shadow */
-      sp.lag1_inHigh > sp.lag2_inClose &&                      /* that extends into the prior body */
-      inHigh > sp.lag1_inHigh &&
-      inLow < sp.lag1_inLow)                                   /* 4th: engulfs the 3rd including the shadows */
-  {
+  const ringPos_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
+  const test = ShadowVeryShort_rangeType === 0;
+  const ring_ShadowVeryShortTrailingIdx_derived = sp.ring_ShadowVeryShortTrailingIdx_derived;
+  ring_ShadowVeryShortTrailingIdx_derived[ringPos_ShadowVeryShortTrailingIdx] = test ? Math.abs(inClose - inOpen) : ShadowVeryShort_rangeType === 1 ? inHigh - inLow : ShadowVeryShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const lag3_inClose = sp.lag3_inClose;
+  const lag3_inOpen = sp.lag3_inOpen;
+  const test2 = lag3_inClose >= lag3_inOpen;
+  const term: number = -1;
+  if ((test2 ? 1 : term) === term && (sp.lag2_inClose >= sp.lag2_inOpen ? 1 : term) === term && (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : term) === term && (inClose >= inOpen ? 1 : term) === term && (test2 ? lag3_inOpen : lag3_inClose) - sp.lag3_inLow < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[3] / ShadowVeryShort_avgPeriod : test ? Math.abs(lag3_inClose - lag3_inOpen) : ShadowVeryShort_rangeType === 1 ? sp.lag3_inHigh - sp.lag3_inLow : ShadowVeryShort_rangeType === 2 ? sp.lag3_inHigh - (test2 ? lag3_inClose : lag3_inOpen) + ((test2 ? lag3_inOpen : lag3_inClose) - sp.lag3_inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && sp.lag3_inHigh - (test2 ? lag3_inClose : lag3_inOpen) < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[3] / ShadowVeryShort_avgPeriod : test ? Math.abs(lag3_inClose - lag3_inOpen) : ShadowVeryShort_rangeType === 1 ? sp.lag3_inHigh - sp.lag3_inLow : ShadowVeryShort_rangeType === 2 ? sp.lag3_inHigh - (test2 ? lag3_inClose : lag3_inOpen) + ((test2 ? lag3_inOpen : lag3_inClose) - sp.lag3_inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && (sp.lag2_inClose >= sp.lag2_inOpen ? sp.lag2_inOpen : sp.lag2_inClose) - sp.lag2_inLow < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[2] / ShadowVeryShort_avgPeriod : test ? Math.abs(sp.lag2_inClose - sp.lag2_inOpen) : ShadowVeryShort_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : ShadowVeryShort_rangeType === 2 ? sp.lag2_inHigh - (sp.lag2_inClose >= sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) + ((sp.lag2_inClose >= sp.lag2_inOpen ? sp.lag2_inOpen : sp.lag2_inClose) - sp.lag2_inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && sp.lag2_inHigh - (sp.lag2_inClose >= sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[2] / ShadowVeryShort_avgPeriod : test ? Math.abs(sp.lag2_inClose - sp.lag2_inOpen) : ShadowVeryShort_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : ShadowVeryShort_rangeType === 2 ? sp.lag2_inHigh - (sp.lag2_inClose >= sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) + ((sp.lag2_inClose >= sp.lag2_inOpen ? sp.lag2_inOpen : sp.lag2_inClose) - sp.lag2_inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && (sp.lag1_inOpen > sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) < (sp.lag2_inOpen < sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose) && sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) > ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[1] / ShadowVeryShort_avgPeriod : test ? Math.abs(sp.lag1_inClose - sp.lag1_inOpen) : ShadowVeryShort_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : ShadowVeryShort_rangeType === 2 ? sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) + ((sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && sp.lag1_inHigh > sp.lag2_inClose && inHigh > sp.lag1_inHigh && inLow < sp.lag1_inLow) {
     sp.cur_outInteger = 100;
   } else {
     sp.cur_outInteger = 0;
   }
-  /* add the current range and subtract the first range: this is done after the pattern recognition
-   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-   */
-  ShadowVeryShortPeriodTotalRange1 = ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)));
-  ShadowVeryShortPeriodTotalTrailRange1 = sp.ring_ShadowVeryShortTrailingIdx_derived[(((sp.ringPos_ShadowVeryShortTrailingIdx + sp.ringCap_ShadowVeryShortTrailingIdx - sp.ringLag_ShadowVeryShortTrailingIdx - 1) % sp.ringCap_ShadowVeryShortTrailingIdx) | 0)];
-  sp.ShadowVeryShortPeriodTotal[3] = sp.ShadowVeryShortPeriodTotal[3] + (sp.ShadowVeryShortPeriodTotalRange3 - sp.ShadowVeryShortPeriodTotalTrailRange3);
-  sp.ShadowVeryShortPeriodTotal[2] = sp.ShadowVeryShortPeriodTotal[2] + (sp.ShadowVeryShortPeriodTotalRange2 - sp.ShadowVeryShortPeriodTotalTrailRange2);
-  sp.ShadowVeryShortPeriodTotal[1] = sp.ShadowVeryShortPeriodTotal[1] + (ShadowVeryShortPeriodTotalRange1 - ShadowVeryShortPeriodTotalTrailRange1);
-  sp.ShadowVeryShortPeriodTotalRange3 = sp.ShadowVeryShortPeriodTotalRange2;
+  const ShadowVeryShortPeriodTotalRange1: number = test ? Math.abs(sp.lag1_inClose - sp.lag1_inOpen) : ShadowVeryShort_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : ShadowVeryShort_rangeType === 2 ? sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) + ((sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow) : 0.0;
+  const ringCap_ShadowVeryShortTrailingIdx = sp.ringCap_ShadowVeryShortTrailingIdx;
+  const ShadowVeryShortPeriodTotalTrailRange1 = ring_ShadowVeryShortTrailingIdx_derived[((ringPos_ShadowVeryShortTrailingIdx + ringCap_ShadowVeryShortTrailingIdx - sp.ringLag_ShadowVeryShortTrailingIdx - 1) % ringCap_ShadowVeryShortTrailingIdx) | 0];
+  const ShadowVeryShortPeriodTotal = sp.ShadowVeryShortPeriodTotal;
+  ShadowVeryShortPeriodTotal[3] = ShadowVeryShortPeriodTotal[3] + (sp.ShadowVeryShortPeriodTotalRange3 - sp.ShadowVeryShortPeriodTotalTrailRange3);
+  const ShadowVeryShortPeriodTotalRange2 = sp.ShadowVeryShortPeriodTotalRange2;
+  ShadowVeryShortPeriodTotal[2] = ShadowVeryShortPeriodTotal[2] + (ShadowVeryShortPeriodTotalRange2 - sp.ShadowVeryShortPeriodTotalTrailRange2);
+  ShadowVeryShortPeriodTotal[1] = ShadowVeryShortPeriodTotal[1] + (ShadowVeryShortPeriodTotalRange1 - ShadowVeryShortPeriodTotalTrailRange1);
+  sp.ShadowVeryShortPeriodTotalRange3 = ShadowVeryShortPeriodTotalRange2;
   sp.ShadowVeryShortPeriodTotalTrailRange3 = sp.ShadowVeryShortPeriodTotalTrailRange2;
   sp.ShadowVeryShortPeriodTotalRange2 = ShadowVeryShortPeriodTotalRange1;
   sp.ShadowVeryShortPeriodTotalTrailRange2 = ShadowVeryShortPeriodTotalTrailRange1;
@@ -256,10 +264,8 @@ function cdlconcealbabyswallStepImpl(sp: CdlconcealbabyswallStream, inOpen: numb
   sp.lag3_inClose = sp.lag2_inClose;
   sp.lag2_inClose = sp.lag1_inClose;
   sp.lag1_inClose = inClose;
-  ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
-  ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx + 1;
-  ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx & (ringPosL_ShadowVeryShortTrailingIdx - sp.ringCap_ShadowVeryShortTrailingIdx >> 31);
-  sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+  const ringPosL_ShadowVeryShortTrailingIdx = ringPos_ShadowVeryShortTrailingIdx + 1;
+  sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx & ((ringPosL_ShadowVeryShortTrailingIdx - ringCap_ShadowVeryShortTrailingIdx) >> 31);
 }
 
 function cdlconcealbabyswallOpenImpl(
@@ -609,7 +615,8 @@ export function cdlconcealbabyswallOpenAndFillInternal(
   const sp = CdlconcealbabyswallStream.of();
   const retCode = cdlconcealbabyswallOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -634,7 +641,8 @@ export function cdlconcealbabyswallOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlconcealbabyswallOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

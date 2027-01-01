@@ -32,7 +32,28 @@ pub(crate) fn c_max(a: f64, b: f64) -> f64 {
 /// just extracted with two inserts, which wait for the register's previous value.
 /// Everywhere else `carry!` is empty and `@ v_c` is dropped, so the expansion is
 /// the unmarked one token for token; keep it so, or native code moves.
-#[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
+///
+/// `ta_lib_npm` is set only by the build of the npm package's WASM engine, which
+/// answers with its TypeScript code's bits: a plain product and sum, rounded twice.
+#[cfg(ta_lib_npm)]
+macro_rules! fmadd {
+    ($v:ident @ $vc:ident, $b:expr, $c:ident @ $cc:ident) => {
+        ($v) * ($b) + $c
+    };
+    ($a:expr, $v:ident @ $vc:ident, $c:ident @ $cc:ident) => {
+        ($a) * ($v) + $c
+    };
+    ($v:ident @ $vc:ident, $b:expr, $c:expr) => {
+        ($v) * ($b) + ($c)
+    };
+    ($a:expr, $v:ident @ $vc:ident, $c:expr) => {
+        ($a) * ($v) + ($c)
+    };
+    ($a:expr, $b:expr, $c:expr) => {
+        ($a) * ($b) + ($c)
+    };
+}
+#[cfg(all(not(ta_lib_npm), not(all(target_arch = "wasm32", target_feature = "relaxed-simd"))))]
 macro_rules! fmadd {
     ($v:ident @ $vc:ident, $b:expr, $c:ident @ $cc:ident) => {
         ($v).mul_add($b, $c)
@@ -50,12 +71,12 @@ macro_rules! fmadd {
         ($a).mul_add($b, $c)
     };
 }
-#[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
+#[cfg(not(all(not(ta_lib_npm), target_arch = "wasm32", target_feature = "relaxed-simd")))]
 macro_rules! carry {
     (let $vc:ident = $v:ident) => {};
     ($vc:ident = $v:ident) => {};
 }
-#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+#[cfg(all(not(ta_lib_npm), target_arch = "wasm32", target_feature = "relaxed-simd"))]
 macro_rules! fmadd {
     ($v:ident @ $vc:ident, $b:expr, $c:ident @ $cc:ident) => {{
         $vc = core::arch::wasm32::f64x2_relaxed_madd($vc, core::arch::wasm32::f64x2_splat($b), $cc);
@@ -92,7 +113,7 @@ macro_rules! fmadd {
         ))
     };
 }
-#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+#[cfg(all(not(ta_lib_npm), target_arch = "wasm32", target_feature = "relaxed-simd"))]
 macro_rules! carry {
     (let $vc:ident = $v:ident) => {
         let mut $vc = core::arch::wasm32::f64x2_splat($v);
@@ -103,7 +124,7 @@ macro_rules! carry {
 }
 /// A nested `fmadd!`'s result, both lanes, so that no lane is extracted only to be
 /// splatted again: on ARM64 V8 does that with two inserts.
-#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+#[cfg(all(not(ta_lib_npm), target_arch = "wasm32", target_feature = "relaxed-simd"))]
 macro_rules! fmadd_wide {
     ($a:expr, $b:expr, fmadd!($($inner:tt)+)) => {
         core::arch::wasm32::f64x2_relaxed_madd(
@@ -120,7 +141,7 @@ macro_rules! fmadd_wide {
         )
     };
 }
-#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+#[cfg(all(not(ta_lib_npm), target_arch = "wasm32", target_feature = "relaxed-simd"))]
 pub(crate) use fmadd_wide;
 pub(crate) use carry;
 pub(crate) use fmadd;
@@ -172,13 +193,13 @@ pub(crate) use reload;
 /// use, and into a loop where an exit comes before that use: a coefficient's
 /// divide then runs on every pass. Everywhere else the expansion is `v` itself;
 /// keep it so, or native code moves.
-#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+#[cfg(any(ta_lib_npm, all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
 macro_rules! settled {
     ($v:expr) => {
         core::hint::black_box($v)
     };
 }
-#[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
+#[cfg(all(not(ta_lib_npm), not(all(target_arch = "wasm32", target_feature = "relaxed-simd"))))]
 macro_rules! settled {
     ($v:expr) => {
         $v
@@ -440,4 +461,13 @@ mod tests {
             }
         }
     }
+}
+
+/// Whether the CPU is x86-64, where a float operation that makes a NaN of other
+/// values sets its sign. WebAssembly leaves that sign open, so choose by this only
+/// between ways to compute the same bits.
+#[cfg(all(ta_lib_npm, target_arch = "wasm32", target_feature = "simd128"))]
+pub(crate) fn on_x86_64() -> bool {
+    let inf = core::hint::black_box(f64::INFINITY);
+    (inf - inf).is_sign_negative()
 }

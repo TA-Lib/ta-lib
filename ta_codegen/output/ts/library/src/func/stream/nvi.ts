@@ -12,6 +12,8 @@ import type { nvi } from '../batch/nvi.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live NVI stream: one value per closed bar, bit-identical to {@link nvi} over
  * the same series. Open it with {@link nviOpen} or {@link nviOpenAndFill}; there
@@ -29,10 +31,13 @@ export class NviStream {
   prevVolume: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -47,7 +52,7 @@ export class NviStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -58,10 +63,10 @@ export class NviStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('NVI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -75,15 +80,24 @@ export class NviStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(close: number, volume: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('NVI update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(close) || !isNumber(volume)) {
+      return +nviUpdateEvent(this, close, volume);
     }
-    if (!Number.isFinite(close) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('NVI update', !Number.isFinite(close) ? 'close' : 'volume');
+    if (volume < this.prevVolume && this.prevClose !== 0.0) {
+      let tempNVI = this.prevNVI;
+      tempNVI += (close - this.prevClose) / this.prevClose * tempNVI;
+      if (Number.isFinite(tempNVI)) {
+        this.prevNVI = tempNVI;
+      }
     }
-    nviStepImpl(this, close, volume);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const cur_outReal = this.prevNVI;
+    this.cur_outReal = cur_outReal;
+    this.prevClose = close;
+    this.prevVolume = volume;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -152,18 +166,29 @@ export class NviStream {
     c.prevClose = this.prevClose;
     c.prevVolume = this.prevVolume;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function nviUpdateEvent(sp: NviStream, close: number, volume: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('NVI update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(close) || !Number.isFinite(volume)) {
+    throw nonFiniteBar('NVI update', !Number.isFinite(close) ? 'close' : 'volume');
+  }
+  nviStepImpl(sp, close, volume);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function nviStepImpl(sp: NviStream, inClose: number, inVolume: number): void {
-  let tempClose = 0;
-  let tempVolume = 0;
   let tempNVI = 0;
-  tempClose = inClose;
-  tempVolume = inVolume;
+  let tempClose = inClose;
+  let tempVolume = inVolume;
   /* prevClose != 0 guards the percentage-change division: a zero previous
    * close is a degenerate input that would otherwise emit NaN/Inf; carry
    * the index forward unchanged instead. Never triggers on real prices.
@@ -280,7 +305,8 @@ export function nviOpenAndFillInternal(
   const sp = NviStream.of();
   const retCode = nviOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -303,7 +329,8 @@ export function nviOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = nviOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

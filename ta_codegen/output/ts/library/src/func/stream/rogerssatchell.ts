@@ -12,6 +12,8 @@ import type { rogerssatchell } from '../batch/rogerssatchell.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ROGERSSATCHELL stream: one value per closed bar, bit-identical to
  * {@link rogerssatchell} over the same series. Open it with
@@ -40,10 +42,13 @@ export class RogerssatchellStream {
   cb_termRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -58,7 +63,7 @@ export class RogerssatchellStream {
    * and each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -69,10 +74,10 @@ export class RogerssatchellStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ROGERSSATCHELL advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -88,14 +93,13 @@ export class RogerssatchellStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ROGERSSATCHELL update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ROGERSSATCHELL update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +rogerssatchellUpdateEvent(this, open, high, low, close);
     }
     rogerssatchellStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -170,86 +174,71 @@ export class RogerssatchellStream {
     c.maxIdx_termRing = this.maxIdx_termRing;
     c.cb_termRing = this.cb_termRing.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function rogerssatchellStepImpl(sp: RogerssatchellStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let o = 0;
-  let h = 0;
-  let l = 0;
-  let c = 0;
-  let p1 = 0;
-  let p2 = 0;
-  let term = 0;
-  let windowTotal = 0;
-  let windowMagnitude = 0;
-  let j = 0;
-  o = inOpen;
-  h = inHigh;
-  l = inLow;
-  c = inClose;
-  if (o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0) {
-    p1 = Math.log(h / c) * Math.log(h / o);
-    p2 = Math.log(l / c) * Math.log(l / o);
-    term = p1 + p2;
-  } else {
-    term = 0.0;
+function rogerssatchellUpdateEvent(sp: RogerssatchellStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ROGERSSATCHELL update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  /* Add, publish, subtract: the slot written here was taken out of the
-   * sum at the end of the previous bar, and the advance lands on the
-   * oldest term, the one that leaves next.
-   */
-  sp.cb_termRing[sp.termRing_Idx] = term;
-  sp.periodTotal += term;
-  windowTotal = sp.periodTotal;
-  windowMagnitude = Math.abs(windowTotal);
-  sp.peakTotal = (windowMagnitude > sp.peakTotal) ? windowMagnitude : sp.peakTotal;
-  sp.termRing_Idx = sp.termRing_Idx + 1;
-  if (sp.termRing_Idx > sp.maxIdx_termRing) {
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('ROGERSSATCHELL update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  rogerssatchellStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function rogerssatchellStepImpl(sp: RogerssatchellStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
+  let term = 0;
+  if (inOpen > 0.0 && inHigh > 0.0 && inLow > 0.0 && inClose > 0.0) {
+    const log = Math.log;
+    term = log(inHigh / inClose) * log(inHigh / inOpen) + log(inLow / inClose) * log(inLow / inOpen);
+  }
+  const termRing_Idx = sp.termRing_Idx;
+  const cb_termRing = sp.cb_termRing;
+  cb_termRing[termRing_Idx] = term;
+  const periodTotal = sp.periodTotal + term;
+  let windowTotal = periodTotal;
+  const windowMagnitude = Math.abs(periodTotal);
+  const peakTotal = windowMagnitude > sp.peakTotal ? windowMagnitude : sp.peakTotal;
+  sp.peakTotal = peakTotal;
+  const termRing_Idx2 = termRing_Idx + 1;
+  sp.termRing_Idx = termRing_Idx2;
+  if (termRing_Idx2 > sp.maxIdx_termRing) {
     sp.termRing_Idx = 0;
   }
-  sp.periodTotal -= sp.cb_termRing[sp.termRing_Idx];
-  /* A running sum carries rounding at the scale of the largest window it
-   * has held, so it is rebuilt as a fresh sum once it falls below 1e-6 of
-   * that peak, and at least every 32 windows. Compare against the peak,
-   * not the current sum: after a quiet stretch arrives the current sum
-   * can be nothing but that rounding, of either sign, where a fresh sum
-   * of an all-flat window is exactly 0.0.
-   *
-   * Compare magnitudes. A window holding a bar whose high or low sits
-   * inside its open and close can sum below zero, and a signed test
-   * would then rebuild on every bar for as long as it does.
-   *
-   * Sum oldest first, so the rebuilt value is the one a fresh pass over
-   * the bars gives.
-   */
-  sp.barsSinceRebuild -= 1;
-  if (windowMagnitude < 1e-6 * sp.peakTotal || sp.barsSinceRebuild <= 0) {
-    sp.barsSinceRebuild = ((32 * sp.optInTimePeriod) | 0);
-    windowTotal = 0.0;
-    for (j = sp.termRing_Idx; j < sp.optInTimePeriod; j += 1) {
-      windowTotal += sp.cb_termRing[j];
-    }
-    for (j = 0; j < sp.termRing_Idx; j += 1) {
-      windowTotal += sp.cb_termRing[j];
-    }
-    sp.peakTotal = Math.abs(windowTotal);
-    sp.periodTotal = windowTotal;
-    sp.periodTotal -= sp.cb_termRing[sp.termRing_Idx];
+  const periodTotal_ = periodTotal - cb_termRing[sp.termRing_Idx];
+  sp.periodTotal = periodTotal_;
+  const barsSinceRebuild = sp.barsSinceRebuild - 1;
+  sp.barsSinceRebuild = barsSinceRebuild;
+  if (windowMagnitude < 1e-6 * peakTotal || barsSinceRebuild <= 0) {
+    windowTotal = +rogerssatchellCold0(sp, 0);
   }
-  /* Divide, then root, then scale. A sum at or below zero answers 0.0
-   * instead of reaching the root: only a bar whose high or low sits
-   * strictly inside its open and close can make a fresh sum negative,
-   * and the estimator is not defined on such a bar.
-   */
   if (windowTotal > 0.0) {
     sp.cur_outReal = sp.sqrtA * Math.sqrt(windowTotal / sp.optInTimePeriod);
   } else {
     sp.cur_outReal = 0.0;
   }
+}
+
+function rogerssatchellCold0(sp: RogerssatchellStream, j: number): number {
+  sp.barsSinceRebuild = ((32 * sp.optInTimePeriod) | 0);
+  let windowTotal = 0.0;
+  for (j = sp.termRing_Idx; j < sp.optInTimePeriod; j += 1) {
+    windowTotal += sp.cb_termRing[j];
+  }
+  for (j = 0; j < sp.termRing_Idx; j += 1) {
+    windowTotal += sp.cb_termRing[j];
+  }
+  sp.peakTotal = Math.abs(windowTotal);
+  sp.periodTotal = windowTotal;
+  sp.periodTotal -= sp.cb_termRing[sp.termRing_Idx];
+  return windowTotal;
 }
 
 function rogerssatchellOpenImpl(
@@ -735,7 +724,8 @@ export function rogerssatchellOpenAndFillInternal(
   const sp = RogerssatchellStream.of();
   const retCode = rogerssatchellOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -765,7 +755,8 @@ export function rogerssatchellOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = rogerssatchellOpenSinkFrame(sp, inOpen, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, sink_outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

@@ -51,7 +51,6 @@ import { MAType, MATypes } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -362,21 +361,7 @@ export function bbandsImpl(
         tempReal = tempBuffer2[i];
         tempReal2 = outRealMiddleBand[i];
         outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
-        {
-          const _a: number = tempReal, _b: number = optInNbDevUp, _c: number = tempReal2;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          outRealUpperBand[i] = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        outRealUpperBand[i] = tempReal2 + tempReal * optInNbDevUp;
       }
     }
     return RetCode.SUCCESS;
@@ -426,17 +411,17 @@ export function bbandsImpl(
       tempBuffer1 = outRealMiddleBand;
       tempBuffer2 = outRealUpperBand;
     }
-    const _xr1 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempBuffer1, core);
-    outBegIdx.value = _xr1.begIdx;
-    outNBElement.value = _xr1.count;
+    const _xr0 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempBuffer1, core);
+    outBegIdx.value = _xr0.begIdx;
+    outNBElement.value = _xr0.count;
     retCode = RetCode.SUCCESS;
     if (outNBElement.value === 0) {
       outNBElement.value = 0;
       return retCode;
     }
-    const _xr2 = stddevPositional(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2, core);
-    outBegIdx.value = _xr2.begIdx;
-    outNBElement.value = _xr2.count;
+    const _xr1 = stddevPositional(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2, core);
+    outBegIdx.value = _xr1.begIdx;
+    outNBElement.value = _xr1.count;
     retCode = RetCode.SUCCESS;
     firstIdx = outBegIdx.value;
     pairStep = optInTimePeriod - 1;
@@ -470,21 +455,7 @@ export function bbandsImpl(
       for (i = 0; i < outNBElement.value; i += 1) {
         tempReal = outRealUpperBand[i];
         tempReal2 = outRealMiddleBand[i];
-        {
-          const _a: number = tempReal, _b: number = optInNbDevUp, _c: number = tempReal2;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          outRealUpperBand[i] = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        outRealUpperBand[i] = tempReal2 + tempReal * optInNbDevUp;
         outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
       }
     }
@@ -499,9 +470,9 @@ export function bbandsImpl(
     tempBuffer2 = outRealUpperBand;
   }
   tempBuffer1 = new Float64Array(endIdx - startIdx + 1);
-  const _xr4 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempBuffer1, core);
-  outBegIdx.value = _xr4.begIdx;
-  outNBElement.value = _xr4.count;
+  const _xr2 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempBuffer1, core);
+  outBegIdx.value = _xr2.begIdx;
+  outNBElement.value = _xr2.count;
   retCode = RetCode.SUCCESS;
   if (outNBElement.value === 0) {
     outNBElement.value = 0;
@@ -509,9 +480,9 @@ export function bbandsImpl(
   }
   /* Remember where the moving average begins, to realign it below. */
   maBegIdx = outBegIdx.value;
-  const _xr5 = stddevPositional(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2, core);
-  outBegIdx.value = _xr5.begIdx;
-  outNBElement.value = _xr5.count;
+  const _xr3 = stddevPositional(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2, core);
+  outBegIdx.value = _xr3.begIdx;
+  outNBElement.value = _xr3.count;
   retCode = RetCode.SUCCESS;
   /* The standard deviation (lookback optInTimePeriod-1) clamps to a later
    * begIdx than the moving average did - as with TA_MAType_MAMA (constant
@@ -555,21 +526,7 @@ export function bbandsImpl(
     for (i = 0; i < outNBElement.value; i += 1) {
       tempReal = outRealUpperBand[i];
       tempReal2 = outRealMiddleBand[i];
-      {
-        const _a: number = tempReal, _b: number = optInNbDevUp, _c: number = tempReal2;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        outRealUpperBand[i] = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      outRealUpperBand[i] = tempReal2 + tempReal * optInNbDevUp;
       outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
     }
   }

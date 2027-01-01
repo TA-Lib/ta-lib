@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, swakButterLookbackPositional, swakButterOptionsOf } from '../shared/swakButter.ts';
@@ -12,6 +11,8 @@ import type { SwakButterOptions, SwakButterResult } from '../shared/swakButter.t
 import type { swakButter } from '../batch/swakButter.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live SWAK_BUTTER stream: one value per closed bar, bit-identical to
@@ -38,10 +39,13 @@ export class SwakButterStream {
   y2: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -56,7 +60,7 @@ export class SwakButterStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -67,10 +71,10 @@ export class SwakButterStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SWAK_BUTTER advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -84,15 +88,18 @@ export class SwakButterStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SWAK_BUTTER update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +swakButterUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('SWAK_BUTTER update', 'real');
-    }
-    swakButterStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const y = this.a1 * this.y1 + (this.a2 * this.y2 + this.c0 * (real + 2.0 * this.x1 + this.x2));
+    this.x2 = this.x1;
+    this.x1 = real;
+    this.y2 = this.y1;
+    this.y1 = y;
+    this.cur_outReal = y;
+    this.left = left - 1;
+    return y;
   }
 
   /**
@@ -123,37 +130,7 @@ export class SwakButterStream {
      * bit moves with it.
      */
     x0 = inReal;
-    let _fma0: number;
-    {
-      const _a: number = sp.a2, _b: number = y2, _c: number = sp.c0 * (x0 + 2.0 * x1 + x2);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma0 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = sp.a1, _b: number = y1, _c: number = _fma0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      y = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = sp.a1 * y1 + (sp.a2 * y2 + sp.c0 * (x0 + 2.0 * x1 + x2));
     cur_outReal = y;
     return cur_outReal;
   }
@@ -179,52 +156,33 @@ export class SwakButterStream {
     c.y1 = this.y1;
     c.y2 = this.y2;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function swakButterUpdateEvent(sp: SwakButterStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('SWAK_BUTTER update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('SWAK_BUTTER update', 'real');
+  }
+  swakButterStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function swakButterStepImpl(sp: SwakButterStream, inReal: number): void {
-  let x0 = 0;
-  let y = 0;
   /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
    * rate is the latency of whatever y1 crosses to become y: outermost, that
    * is one fused step. Nested inside, it is three, and every backend's last
    * bit moves with it.
    */
-  x0 = inReal;
-  let _fma2: number;
-  {
-    const _a: number = sp.a2, _b: number = sp.y2, _c: number = sp.c0 * (x0 + 2.0 * sp.x1 + sp.x2);
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma2 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.a1, _b: number = sp.y1, _c: number = _fma2;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    y = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
+  let x0 = inReal;
+  let y = sp.a1 * sp.y1 + (sp.a2 * sp.y2 + sp.c0 * (x0 + 2.0 * sp.x1 + sp.x2));
   sp.x2 = sp.x1;
   sp.x1 = x0;
   sp.y2 = sp.y1;
@@ -292,7 +250,7 @@ function swakButterOpenImpl(
    */
   s = Math.sin(3.141592653589793 / optInTimePeriod);
   b2p = 2.415 * (2.0 * s * s);
-  a2p = -b2p + Math.sqrt(fma(b2p, b2p, 2.0 * b2p));
+  a2p = -b2p + Math.sqrt(b2p * b2p + 2.0 * b2p);
   /* The Butterworth row: the Gaussian's double real pole with two zeros added
    * at Nyquist, which is what the (1, 2, 1) numerator is. The quarter in c0
    * keeps the DC gain at 1 against that numerator's weight of 4.
@@ -317,37 +275,7 @@ function swakButterOpenImpl(
   i = lookbackTotal;
   while (i !== 0) {
     x0 = inReal[today];
-    let _fma4: number;
-    {
-      const _a: number = a2, _b: number = y2, _c: number = c0 * (x0 + 2.0 * x1 + x2);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma4 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = a1, _b: number = y1, _c: number = _fma4;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      y = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = a1 * y1 + (a2 * y2 + c0 * (x0 + 2.0 * x1 + x2));
     x2 = x1;
     x1 = x0;
     y2 = y1;
@@ -363,37 +291,7 @@ function swakButterOpenImpl(
      * bit moves with it.
      */
     x0 = inReal[today];
-    let _fma6: number;
-    {
-      const _a: number = a2, _b: number = y2, _c: number = c0 * (x0 + 2.0 * x1 + x2);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma6 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = a1, _b: number = y1, _c: number = _fma6;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      y = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = a1 * y1 + (a2 * y2 + c0 * (x0 + 2.0 * x1 + x2));
     x2 = x1;
     x1 = x0;
     y2 = y1;
@@ -428,7 +326,8 @@ export function swakButterOpenAndFillInternal(
   const sp = SwakButterStream.of();
   const retCode = swakButterOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -454,7 +353,8 @@ export function swakButterOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = swakButterOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

@@ -12,6 +12,8 @@ import type { correl } from '../batch/correl.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CORREL stream: one value per closed bar, bit-identical to {@link correl}
  * over the same series. Open it with {@link correlOpen} or
@@ -61,10 +63,13 @@ export class CorrelStream {
   x_inReal1: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -79,7 +84,7 @@ export class CorrelStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -90,10 +95,10 @@ export class CorrelStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CORREL advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -107,14 +112,13 @@ export class CorrelStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real0: number, real1: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CORREL update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real0) || !Number.isFinite(real1)) {
-      throw nonFiniteBar('CORREL update', !Number.isFinite(real0) ? 'real0' : 'real1');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(real0) || !isNumber(real1)) {
+      return +correlUpdateEvent(this, real0, real1);
     }
     correlStepImpl(this, real0, real1);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -260,131 +264,128 @@ export class CorrelStream {
     c.x_inReal0 = this.x_inReal0.slice();
     c.x_inReal1 = this.x_inReal1.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function correlUpdateEvent(sp: CorrelStream, real0: number, real1: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CORREL update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real0) || !Number.isFinite(real1)) {
+    throw nonFiniteBar('CORREL update', !Number.isFinite(real0) ? 'real0' : 'real1');
+  }
+  correlStepImpl(sp, real0, real1);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function correlStepImpl(sp: CorrelStream, inReal0: number, inReal1: number): void {
-  let x = 0;
-  let y = 0;
-  let trailingX = 0;
-  let trailingY = 0;
-  let ssX = 0;
-  let ssY = 0;
-  let spXY = 0;
+  const today = sp.today;
+  const x_inReal0 = sp.x_inReal0;
+  const xMask = sp.xMask;
+  const term = today & xMask;
+  x_inReal0[term] = inReal0;
+  const x_inReal1 = sp.x_inReal1;
+  x_inReal1[term] = inReal1;
+  let x = inReal0 - sp.shiftX;
+  const sumX__ = sp.sumX + x;
+  sp.sumX = sumX__;
+  const sumX2__ = sp.sumX2 + x * x;
+  sp.sumX2 = sumX2__;
+  let y = inReal1 - sp.shiftY;
+  const sumXY__ = sp.sumXY + x * y;
+  sp.sumXY = sumXY__;
+  const sumY__ = sp.sumY + y;
+  sp.sumY = sumY__;
+  const sumY2__ = sp.sumY2 + y * y;
+  sp.sumY2 = sumY2__;
+  const peakX2 = sumX2__ > sp.peakX2 ? sumX2__ : sp.peakX2;
+  sp.peakX2 = peakX2;
+  const peakY2 = sumY2__ > sp.peakY2 ? sumY2__ : sp.peakY2;
+  sp.peakY2 = peakY2;
+  const invPeriod = sp.invPeriod;
+  let ssX = sumX2__ - sumX__ * sumX__ * invPeriod;
+  let ssY = sumY2__ - sumY__ * sumY__ * invPeriod;
+  let spXY = sumXY__ - sumX__ * sumY__ * invPeriod;
+  const barsSinceReseed = sp.barsSinceReseed - 1;
+  sp.barsSinceReseed = barsSinceReseed;
   let tempReal = 0;
-  let windowStart = 0;
-  sp.x_inReal0[sp.today & sp.xMask] = inReal0;
-  sp.x_inReal1[sp.today & sp.xMask] = inReal1;
-  /* Add the incoming value, measured against the shift. */
-  x = inReal0 - sp.shiftX;
-  sp.sumX += x;
-  sp.sumX2 += x * x;
-  y = inReal1 - sp.shiftY;
-  sp.sumXY += x * y;
-  sp.sumY += y;
-  sp.sumY2 += y * y;
-  sp.peakX2 = (sp.sumX2 > sp.peakX2) ? sp.sumX2 : sp.peakX2;
-  sp.peakY2 = (sp.sumY2 > sp.peakY2) ? sp.sumY2 : sp.peakY2;
-  ssX = sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod;
-  ssY = sp.sumY2 - sp.sumY * sp.sumY * sp.invPeriod;
-  spXY = sp.sumXY - sp.sumX * sp.sumY * sp.invPeriod;
-  /* Rebuild with a fresh two-pass when either sum of squares has shrunk
-   * below 1e-6 of the LARGEST one held since the last rebuild, or at least
-   * every 32 windows. Measure against that peak, not the current sum: the
-   * rounding the running sums carry scales with the peak, so once a series
-   * settles back near its shift, or an outlier leaves the window, the
-   * current sum holds nothing but that rounding. Each side keeps its own
-   * peak: one peak shared by two series of different scale fires on every
-   * bar. The collapse is seen on the first bar whose sums carry it, and the
-   * rebuild recomputes that bar's output before it is written.
-   *
-   * The triggers watch ssX and ssY only, never spXY. A vanishing spXY is a
-   * legitimate answer - two uncorrelated series - not a loss of digits, and
-   * reseeding on it would rebuild the window on every bar of ordinary data.
-   * This is where the analogy with TA_VAR stops: variance has one extracted
-   * quantity and all of it is signal.
-   *
-   * Reading the window here is safe when outReal aliases an input: the
-   * outputs written so far occupy [0, outIdx-1] while windowStart is
-   * startIdx-lookbackTotal+outIdx, which is >= outIdx.
-   */
-  sp.barsSinceReseed -= 1;
-  if (ssX < 1e-6 * sp.peakX2 || ssY < 1e-6 * sp.peakY2 || sp.barsSinceReseed <= 0) {
-    sp.barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
-    windowStart = sp.today - sp.lookbackTotal;
-    /* Both means in one pass over the window: the rebuild below is the
-     * only O(period) work on this function's hot path, so it is walked
-     * twice, not three times.
-     */
-    tempReal = 0.0;
-    sp.shiftY = 0.0;
-    for (sp.j = windowStart; sp.j <= sp.today; sp.j += 1) {
-      tempReal += sp.x_inReal0[sp.j & sp.xMask];
-      sp.shiftY += sp.x_inReal1[sp.j & sp.xMask];
+  if (ssX < 1e-6 * peakX2 || ssY < 1e-6 * peakY2 || barsSinceReseed <= 0) {
+    sp.barsSinceReseed = (32 * sp.optInTimePeriod) | 0;
+    const windowStart = today - sp.lookbackTotal;
+    let j = sp.j;
+    let shiftY = 0.0;
+    for (j = windowStart; j <= today; j += 1) {
+      tempReal += x_inReal0[j & xMask];
+      shiftY += x_inReal1[j & xMask];
     }
-    sp.shiftX = tempReal * sp.invPeriod;
-    sp.shiftY = sp.shiftY * sp.invPeriod;
-    sp.sumY2 = 0.0;
-    sp.sumX2 = sp.sumY2;
-    sp.sumY = sp.sumX2;
-    sp.sumX = sp.sumY;
-    sp.sumXY = sp.sumX;
-    for (sp.j = windowStart; sp.j <= sp.today; sp.j += 1) {
-      x = sp.x_inReal0[sp.j & sp.xMask] - sp.shiftX;
-      sp.sumX += x;
-      sp.sumX2 += x * x;
-      y = sp.x_inReal1[sp.j & sp.xMask] - sp.shiftY;
-      sp.sumXY += x * y;
-      sp.sumY += y;
-      sp.sumY2 += y * y;
+    const shiftX = tempReal * invPeriod;
+    sp.shiftX = shiftX;
+    const shiftY_ = shiftY * invPeriod;
+    sp.shiftY = shiftY_;
+    let j_ = j;
+    let sumX = 0.0;
+    let sumX2 = 0.0;
+    let sumXY = 0.0;
+    let sumY = 0.0;
+    let sumY2 = 0.0;
+    for (j_ = windowStart; j_ <= today; j_ += 1) {
+      x = x_inReal0[j_ & xMask] - shiftX;
+      sumX += x;
+      sumX2 += x * x;
+      y = x_inReal1[j_ & xMask] - shiftY_;
+      sumXY += x * y;
+      sumY += y;
+      sumY2 += y * y;
     }
-    ssX = sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod;
-    ssY = sp.sumY2 - sp.sumY * sp.sumY * sp.invPeriod;
-    spXY = sp.sumXY - sp.sumX * sp.sumY * sp.invPeriod;
-    /* A side flat to within the rounding of its own mean leaves its sum of
-     * squares at that rounding, which would fire the trigger again on every
-     * bar. Anchored on one of its own values it cannot, short of squares
-     * that underflow. sumXY depends on both shifts, so all five sums are
-     * redone.
-     */
-    if (ssX < 1e-6 * sp.sumX2 || ssY < 1e-6 * sp.sumY2) {
-      if (ssX < 1e-6 * sp.sumX2) {
+    sp.j = j_;
+    sp.sumX = sumX;
+    sp.sumX2 = sumX2;
+    sp.sumXY = sumXY;
+    sp.sumY = sumY;
+    sp.sumY2 = sumY2;
+    ssX = sumX2 - sumX * sumX * invPeriod;
+    ssY = sumY2 - sumY * sumY * invPeriod;
+    spXY = sumXY - sumX * sumY * invPeriod;
+    const term2 = 1e-6 * sumX2;
+    if (ssX < term2 || ssY < 1e-6 * sumY2) {
+      if (ssX < term2) {
         sp.shiftX = inReal0;
       }
-      if (ssY < 1e-6 * sp.sumY2) {
+      if (ssY < 1e-6 * sumY2) {
         sp.shiftY = inReal1;
       }
-      sp.sumY2 = 0.0;
-      sp.sumX2 = sp.sumY2;
-      sp.sumY = sp.sumX2;
-      sp.sumX = sp.sumY;
-      sp.sumXY = sp.sumX;
-      for (sp.j = windowStart; sp.j <= sp.today; sp.j += 1) {
-        x = sp.x_inReal0[sp.j & sp.xMask] - sp.shiftX;
-        sp.sumX += x;
-        sp.sumX2 += x * x;
-        y = sp.x_inReal1[sp.j & sp.xMask] - sp.shiftY;
-        sp.sumXY += x * y;
-        sp.sumY += y;
-        sp.sumY2 += y * y;
+      let j__ = j_;
+      let sumX_ = 0.0;
+      let sumX2_ = 0.0;
+      let sumXY_ = 0.0;
+      let sumY_ = 0.0;
+      let sumY2_ = 0.0;
+      for (j__ = windowStart; j__ <= today; j__ += 1) {
+        x = x_inReal0[j__ & xMask] - sp.shiftX;
+        sumX_ += x;
+        sumX2_ += x * x;
+        y = x_inReal1[j__ & xMask] - sp.shiftY;
+        sumXY_ += x * y;
+        sumY_ += y;
+        sumY2_ += y * y;
       }
-      ssX = sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod;
-      ssY = sp.sumY2 - sp.sumY * sp.sumY * sp.invPeriod;
-      spXY = sp.sumXY - sp.sumX * sp.sumY * sp.invPeriod;
+      sp.j = j__;
+      sp.sumX = sumX_;
+      sp.sumX2 = sumX2_;
+      sp.sumXY = sumXY_;
+      sp.sumY = sumY_;
+      sp.sumY2 = sumY2_;
+      ssX = sumX2_ - sumX_ * sumX_ * invPeriod;
+      ssY = sumY2_ - sumY_ * sumY_ * invPeriod;
+      spXY = sumXY_ - sumX_ * sumY_ * invPeriod;
     }
     sp.peakX2 = sp.sumX2;
     sp.peakY2 = sp.sumY2;
-    /* A sum of squares is non-negative by definition, but this one is
-     * extracted as a difference, so its SIGN is not guaranteed on a window
-     * sitting inside a flat stretch. Enforce the invariant HERE and not at
-     * the divide: a negative ssX always reseeds on the same bar, because
-     * the peak it is compared with is never negative, so the divide below
-     * can rely on both being >= 0 and needs no sign test of its own.
-     * CHANGING THE TRIGGERS MEANS RE-CHECKING THIS.
-     */
     if (ssX < 0.0) {
       ssX = 0.0;
     }
@@ -392,47 +393,13 @@ function correlStepImpl(sp: CorrelStream, inReal0: number, inReal1: number): voi
       ssY = 0.0;
     }
   }
-  /* Save the trailing values before writing the output, since the input
-   * and output might be the same array.
-   */
-  trailingX = sp.x_inReal0[sp.trailingIdx & sp.xMask] - sp.shiftX;
-  trailingY = sp.x_inReal1[sp.trailingIdx & sp.xMask] - sp.shiftY;
-  sp.trailingIdx += 1;
-  /* Output the new coefficient.
-   *
-   * Each sum of squares is tested against its OWN scale, not the pair
-   * against a fixed band. The product ssX*ssY carries the fourth power of
-   * the window's spread, so an absolute threshold on it rejects a perfectly
-   * well-defined correlation as soon as the data is small - and, worse,
-   * lets a pair of NEGATIVE sums through, their signs cancelling into a
-   * plausible-looking result of the wrong sign. Testing each factor
-   * separately is what forecloses both.
-   *
-   * The literal is TA_EPSILON. This is deliberately NOT TA_IS_ZERO_SCALED,
-   * whose fabs() would admit a LARGE NEGATIVE ssX -- exactly the operand
-   * that must never reach the square root. A plain `>` rejects it, and it
-   * is also the cheaper test: the two fabs() cost ~7% of this function's
-   * runtime, and buy a wrong answer.
-   *
-   * sqrt(ssX*ssY) rather than sqrt(ssX)*sqrt(ssY): the guard has already
-   * established both are positive, so the product needs no protection from
-   * a negative operand, and the second square root is worth ~14% of this
-   * function's runtime (measured, #395).
-   *
-   * The product is then tested on its own, because neither factor's test
-   * implies it: at that fourth power it underflows to exactly 0.0 while ssX
-   * and ssY are still ordinary normals (#395). A zero divisor there gives
-   * NaN, which the clamp below does NOT catch -- NaN fails both comparisons
-   * -- or an infinity the clamp rewrites into a perfect correlation. Exact,
-   * not a band: an absolute band on the product is the #253 defect at a new
-   * address. At the other end the product overflows to +Inf and the quotient
-   * is 0.0, the degenerate answer anyway.
-   */
-  if (ssX > 1e-14 * sp.sumX2 && ssY > 1e-14 * sp.sumY2 && ssX * ssY > 0.0) {
+  const trailingIdx = sp.trailingIdx;
+  const trailingX = x_inReal0[trailingIdx & xMask] - sp.shiftX;
+  const trailingY = x_inReal1[trailingIdx & xMask] - sp.shiftY;
+  sp.trailingIdx = trailingIdx + 1;
+  const sumX2_2 = sp.sumX2;
+  if (ssX > 1e-14 * sumX2_2 && ssY > 1e-14 * sp.sumY2 && ssX * ssY > 0.0) {
     tempReal = spXY / Math.sqrt(ssX * ssY);
-    /* A correlation coefficient cannot leave [-1,1]; rounding in the
-     * three sums can still put it a few ulp outside.
-     */
     if (tempReal > 1.0) {
       tempReal = 1.0;
     } else if (tempReal < -1.0) {
@@ -442,13 +409,12 @@ function correlStepImpl(sp: CorrelStream, inReal0: number, inReal1: number): voi
   } else {
     sp.cur_outReal = 0.0;
   }
-  /* Remove the trailing values (prepares the next window). */
-  sp.sumX -= trailingX;
-  sp.sumX2 -= trailingX * trailingX;
-  sp.sumXY -= trailingX * trailingY;
-  sp.sumY -= trailingY;
-  sp.sumY2 -= trailingY * trailingY;
-  sp.today += 1;
+  sp.sumX = sp.sumX - trailingX;
+  sp.sumX2 = sumX2_2 - trailingX * trailingX;
+  sp.sumXY = sp.sumXY - trailingX * trailingY;
+  sp.sumY = sp.sumY - trailingY;
+  sp.sumY2 = sp.sumY2 - trailingY * trailingY;
+  sp.today = today + 1;
 }
 
 function correlOpenImpl(
@@ -785,7 +751,8 @@ export function correlOpenAndFillInternal(
   const sp = CorrelStream.of();
   const retCode = correlOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -812,7 +779,8 @@ export function correlOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = correlOpenImpl(sp, inReal0, inReal1, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

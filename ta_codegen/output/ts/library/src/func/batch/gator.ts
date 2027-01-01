@@ -19,7 +19,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -171,21 +170,7 @@ export function gatorImpl(
   lateUpper = periodTotal / lateUpperPeriod;
   while (today <= lateUpperIdx) {
     medianPrice = (inHigh[today] + inLow[today]) / 2.0;
-    {
-      const _a: number = lateUpperBeta, _b: number = lateUpper, _c: number = lateUpperAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      lateUpper = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    lateUpper = lateUpperAlpha * medianPrice + lateUpperBeta * lateUpper;
     today += 1;
   }
   today = rmaLookbackPositional(nowUpperPeriod, core);
@@ -198,21 +183,7 @@ export function gatorImpl(
   nowUpper = periodTotal / nowUpperPeriod;
   while (today <= startIdx) {
     medianPrice = (inHigh[today] + inLow[today]) / 2.0;
-    {
-      const _a: number = nowUpperBeta, _b: number = nowUpper, _c: number = nowUpperAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      nowUpper = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    nowUpper = nowUpperAlpha * medianPrice + nowUpperBeta * nowUpper;
     today += 1;
   }
   today = rmaLookbackPositional(lateLowerPeriod, core);
@@ -225,21 +196,7 @@ export function gatorImpl(
   lateLower = periodTotal / lateLowerPeriod;
   while (today <= lateLowerIdx) {
     medianPrice = (inHigh[today] + inLow[today]) / 2.0;
-    {
-      const _a: number = lateLowerBeta, _b: number = lateLower, _c: number = lateLowerAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      lateLower = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    lateLower = lateLowerAlpha * medianPrice + lateLowerBeta * lateLower;
     today += 1;
   }
   today = rmaLookbackPositional(nowLowerPeriod, core);
@@ -252,21 +209,7 @@ export function gatorImpl(
   nowLower = periodTotal / nowLowerPeriod;
   while (today <= startIdx) {
     medianPrice = (inHigh[today] + inLow[today]) / 2.0;
-    {
-      const _a: number = nowLowerBeta, _b: number = nowLower, _c: number = nowLowerAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      nowLower = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    nowLower = nowLowerAlpha * medianPrice + nowLowerBeta * nowLower;
     today += 1;
   }
   /* An output may be aliased onto inHigh or inLow: no store lands on a bar
@@ -284,70 +227,14 @@ export function gatorImpl(
   lateLowerIdx += 1;
   while (today <= endIdx) {
     medianPrice = (inHigh[lateUpperIdx] + inLow[lateUpperIdx]) / 2.0;
-    {
-      const _a: number = lateUpperBeta, _b: number = lateUpper, _c: number = lateUpperAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      lateUpper = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    lateUpper = lateUpperAlpha * medianPrice + lateUpperBeta * lateUpper;
     lateUpperIdx += 1;
     medianPrice = (inHigh[lateLowerIdx] + inLow[lateLowerIdx]) / 2.0;
-    {
-      const _a: number = lateLowerBeta, _b: number = lateLower, _c: number = lateLowerAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      lateLower = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    lateLower = lateLowerAlpha * medianPrice + lateLowerBeta * lateLower;
     lateLowerIdx += 1;
     medianPrice = (inHigh[today] + inLow[today]) / 2.0;
-    {
-      const _a: number = nowUpperBeta, _b: number = nowUpper, _c: number = nowUpperAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      nowUpper = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = nowLowerBeta, _b: number = nowLower, _c: number = nowLowerAlpha * medianPrice;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      nowLower = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    nowUpper = nowUpperAlpha * medianPrice + nowUpperBeta * nowUpper;
+    nowLower = nowLowerAlpha * medianPrice + nowLowerBeta * nowLower;
     today += 1;
     outUpper[outIdx] = Math.abs(lateUpper - nowUpper);
     spread = lateLower - nowLower;

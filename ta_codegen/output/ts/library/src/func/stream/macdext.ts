@@ -8,13 +8,15 @@ import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
-import { MaStream, maOpenAndFillInternal } from '../stream/ma.ts';
+import { MaStream, maOpenAndFillInternal, maStepTarget } from '../stream/ma.ts';
 import { MacdOut, MacdStream, macdOpenAndFillInternal, macdOpenInternal } from '../stream/macd.ts';
 import { PARAM_RANGES, macdextLookbackPositional, macdextOptionsOf } from '../shared/macdext.ts';
 import type { MacdextOptions, MacdextResult } from '../shared/macdext.ts';
 import type { macdext } from '../batch/macdext.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live MACDEXT stream: one value per closed bar, bit-identical to
@@ -40,10 +42,13 @@ export class MacdextStream {
   // Non-null where the fast path applies: the `sub` handles are then unset.
   /** @internal */
   arm: MacdStream | null = null;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -58,7 +63,7 @@ export class MacdextStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -69,10 +74,10 @@ export class MacdextStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MACDEXT advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -88,14 +93,9 @@ export class MacdextStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(real: number, out?: MacdextOut): MacdextOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MACDEXT update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('MACDEXT update', 'MacdextOut');
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('MACDEXT update', 'real');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
+      return macdextUpdateEvent(this, real, out);
     }
     const arm = this.arm;
     if (arm === null) {
@@ -107,7 +107,7 @@ export class MacdextStream {
       this.cur_outMACDSignal = armOut.outMacdSignal;
       this.cur_outMACDHist = armOut.outMacdHist;
     }
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new MacdextOut();
     }
@@ -204,8 +204,9 @@ export class MacdextStream {
     } else {
       c.arm = this.arm.clone();
     }
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -225,19 +226,44 @@ export class MacdextOut {
   outMacdHist: number = NaN;
 }
 
+function macdextUpdateEvent(sp: MacdextStream, real: number, out?: MacdextOut): MacdextOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MACDEXT update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('MACDEXT update', 'MacdextOut');
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('MACDEXT update', 'real');
+  }
+  const arm = sp.arm;
+  if (arm === null) {
+    macdextStepImpl(sp, real);
+  } else {
+    const armOut = (scratchMacdOut ??= new MacdOut());
+    arm.update(real, armOut);
+    sp.cur_outMACD = armOut.outMacd;
+    sp.cur_outMACDSignal = armOut.outMacdSignal;
+    sp.cur_outMACDHist = armOut.outMacdHist;
+  }
+  sp.left--;
+  if (out === undefined) {
+    out = new MacdextOut();
+  }
+  out.outMacd = sp.cur_outMACD;
+  out.outMacdSignal = sp.cur_outMACDSignal;
+  out.outMacdHist = sp.cur_outMACDHist;
+  return out;
+}
+
 function macdextStepImpl(sp: MacdextStream, inReal: number): void {
-  let cur_slowMABuffer = 0;
-  let cur_fastMABuffer = 0;
-  let cur_outMACDSignal = 0;
-  let cur_outMACDHist = 0;
-  cur_slowMABuffer = sp.sub0.update(inReal);
-  cur_fastMABuffer = sp.sub1.update(inReal);
-  cur_fastMABuffer = cur_fastMABuffer - cur_slowMABuffer;
-  cur_outMACDSignal = sp.sub2.update(cur_fastMABuffer);
-  cur_outMACDHist = cur_fastMABuffer - cur_outMACDSignal;
-  sp.cur_outMACD = cur_fastMABuffer;
+  const cur_slowMABuffer = sp.sub0.step(inReal);
+  const cur_fastMABuffer = sp.sub1.step(inReal);
+  const cur_fastMABuffer2 = cur_fastMABuffer - cur_slowMABuffer;
+  const cur_outMACDSignal = sp.sub2.update(cur_fastMABuffer2);
+  sp.cur_outMACD = cur_fastMABuffer2;
   sp.cur_outMACDSignal = cur_outMACDSignal;
-  sp.cur_outMACDHist = cur_outMACDHist;
+  sp.cur_outMACDHist = cur_fastMABuffer2 - cur_outMACDSignal;
 }
 
 function macdextOpenImpl(
@@ -318,7 +344,7 @@ function macdextOpenImpl(
       ? macdOpenAndFillInternal(core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist)
       : macdOpenInternal(core, inReal, startIdx, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
     outBegIdx.value = arm.outRangeBegIdx;
-    outNBElement.value = arm.outRangeCount;
+    outNBElement.value = arm.nextEvent - arm.left;
     sp.arm = arm;
     sp.cur_outMACD = arm.cur_outMACD;
     sp.cur_outMACDSignal = arm.cur_outMACDSignal;
@@ -429,9 +455,9 @@ function macdextOpenImpl(
   if (lagNb2 - outNBElement.value !== 0) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.sub0 = sub0;
-  sp.sub1 = sub1;
-  sp.sub2 = sub2;
+  sp.sub0 = maStepTarget(sub0);
+  sp.sub1 = maStepTarget(sub1);
+  sp.sub2 = maStepTarget(sub2);
   sp.cur_outMACD = sc_outMACD[outNBElement.value - 1];
   sp.cur_outMACDSignal = sc_outMACDSignal[outNBElement.value - 1];
   sp.cur_outMACDHist = sc_outMACDHist[outNBElement.value - 1];
@@ -458,7 +484,8 @@ export function macdextOpenAndFillInternal(
   const sp = MacdextStream.of();
   const retCode = macdextOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -491,7 +518,8 @@ export function macdextOpenInternal(
   const sink_outMACDHist = new Float64Array(1);
   const retCode = macdextOpenImpl(sp, core, inReal, startIdx, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, sink_outMACD, sink_outMACDSignal, sink_outMACDHist, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

@@ -14,6 +14,7 @@
  *  -------------------------------------------------------------------
  *  120826 MF,CC  First Version
  *  121926 MF,CC  Batch inputs converted into slots (#741).
+ *  123026 MF,CC  Input slots grow to 16384 bars.
  */
 
 /** @internal Bounds what each slot holds for the module's lifetime (16 KiB); a longer scratch is allocated per call. */
@@ -38,6 +39,9 @@ export function scratchI32(pooled: Int32Array | null, n: number): Int32Array {
 export function keepScratch<T extends Float64Array | Int32Array>(pooled: T | null, buf: T): T | null {
   return buf.length <= SCRATCH_MAX && (pooled === null || pooled.length < buf.length) ? buf : pooled;
 }
+
+/** @internal The longest input a slot takes, and what each holds at most for the module's lifetime (128 KiB). */
+export const INPUT_SLOT_MAX = 16384;
 
 /** @internal Inputs a batch call converts through a slot; the generator refuses a function with more. */
 export const INPUT_SLOTS = 8;
@@ -64,15 +68,19 @@ export const INPUT_LOOP_BARS = 64;
  * {@link returnInput}.
  */
 export function inputSlot(k: number, array: ArrayLike<number>, bars: number): Float64Array | null {
-  if (bars > SCRATCH_MAX || !Array.isArray(array) || array[Symbol.iterator] !== ARRAY_VALUES) {
+  if (bars > INPUT_SLOT_MAX || !Array.isArray(array) || array[Symbol.iterator] !== ARRAY_VALUES) {
     return null;
   }
   const whole = bars > INPUT_LOOP_BARS;
-  if (whole && array.length > SCRATCH_MAX) {
+  const need = whole ? Math.max(array.length, bars) : bars;
+  if (need > INPUT_SLOT_MAX) {
     return null;
   }
-  const buf = inputSlots[k] ?? new Float64Array(SCRATCH_MAX);
+  let buf = inputSlots[k];
   inputSlots[k] = null;
+  if (buf === null || buf.length < need) {
+    buf = new Float64Array(need > SCRATCH_MAX ? 2 ** (32 - Math.clz32(need - 1)) : SCRATCH_MAX);
+  }
   if (whole) {
     buf[bars - 1] = NaN;
     buf.set(array);

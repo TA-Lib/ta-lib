@@ -12,6 +12,8 @@ import type { chop } from '../batch/chop.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CHOP stream: one value per closed bar, bit-identical to {@link chop} over
  * the same series. Open it with {@link chopOpen} or {@link chopOpenAndFill}; there
@@ -37,10 +39,13 @@ export class ChopStream {
   win_i_inClose: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -55,7 +60,7 @@ export class ChopStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -66,10 +71,10 @@ export class ChopStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CHOP advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -84,14 +89,13 @@ export class ChopStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CHOP update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CHOP update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +chopUpdateEvent(this, high, low, close);
     }
     chopStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -170,43 +174,53 @@ export class ChopStream {
     c.win_i_inLow = this.win_i_inLow.slice();
     c.win_i_inClose = this.win_i_inClose.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function chopUpdateEvent(sp: ChopStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CHOP update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CHOP update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  chopStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function chopStepImpl(sp: ChopStream, inHigh: number, inLow: number, inClose: number): void {
+  const winPos_i = sp.winPos_i;
+  const term = winPos_i + sp.winCap_i;
+  const win_i_inHigh = sp.win_i_inHigh;
+  win_i_inHigh[term] = inHigh;
+  const win_i_inLow = sp.win_i_inLow;
+  win_i_inLow[term] = inLow;
+  const win_i_inClose = sp.win_i_inClose;
+  win_i_inClose[term] = inClose;
+  let highest = inHigh;
+  let lowest = inLow;
+  let sumTR = 0.0;
+  let prevClose = 0.0;
   let i = 0;
-  let highest = 0;
-  let lowest = 0;
-  let sumTR = 0;
   let tempHT = 0;
   let tempLT = 0;
-  let prevClose = 0;
   let trueHigh = 0;
   let trueLow = 0;
-  sp.win_i_inHigh[sp.winPos_i + sp.winCap_i] = inHigh;
-  sp.win_i_inLow[sp.winPos_i + sp.winCap_i] = inLow;
-  sp.win_i_inClose[sp.winPos_i + sp.winCap_i] = inClose;
-  /* Re-summed oldest to newest every bar, never a running total: a
-   * running total leaves a residue on a window of zero true ranges, which
-   * the exact guard below would then read as a trend.
-   */
-  highest = inHigh;
-  lowest = inLow;
-  sumTR = 0.0;
-  prevClose = 0.0;
   for (i = sp.optInTimePeriod; i >= 0; i -= 1) {
     if (i < sp.optInTimePeriod) {
-      tempHT = sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i];
-      tempLT = sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i];
+      tempHT = win_i_inHigh[term - i];
+      tempLT = win_i_inLow[term - i];
       trueHigh = tempHT;
-      if (prevClose > trueHigh) {
+      if (prevClose > tempHT) {
         trueHigh = prevClose;
       }
       trueLow = tempLT;
-      if (prevClose < trueLow) {
+      if (prevClose < tempLT) {
         trueLow = prevClose;
       }
       sumTR += trueHigh - trueLow;
@@ -217,24 +231,20 @@ function chopStepImpl(sp: ChopStream, inHigh: number, inLow: number, inClose: nu
         lowest = tempLT;
       }
     }
-    prevClose = sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i];
+    prevClose = win_i_inClose[term - i];
   }
-  /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
-   * a NaN box, or a NaN sum over a non-empty box, must reach the log
-   * rather than read as 100.
-   * Keep the parenthesised quotient: it returns exactly 100 whenever the
-   * computed ratio is exactly the period.
-   */
-  if (highest - lowest <= 0.0 || sumTR <= 0.0) {
+  const term2 = highest - lowest;
+  if (term2 <= 0.0 || sumTR <= 0.0) {
     sp.cur_outReal = 100.0;
   } else {
-    sp.cur_outReal = 100.0 * (Math.log10(sumTR / (highest - lowest)) / sp.logPeriod);
+    sp.cur_outReal = 100.0 * (Math.log10(sumTR / term2) / sp.logPeriod);
   }
-  sp.win_i_inHigh[sp.winPos_i] = inHigh;
-  sp.win_i_inLow[sp.winPos_i] = inLow;
-  sp.win_i_inClose[sp.winPos_i] = inClose;
-  sp.winPos_i = sp.winPos_i + 1;
-  if (sp.winPos_i >= sp.winCap_i) {
+  win_i_inHigh[winPos_i] = inHigh;
+  win_i_inLow[winPos_i] = inLow;
+  win_i_inClose[winPos_i] = inClose;
+  const winPos_i2 = winPos_i + 1;
+  sp.winPos_i = winPos_i2;
+  if (winPos_i2 >= sp.winCap_i) {
     sp.winPos_i = 0;
   }
 }
@@ -379,7 +389,8 @@ export function chopOpenAndFillInternal(
   const sp = ChopStream.of();
   const retCode = chopOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -407,7 +418,8 @@ export function chopOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = chopOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

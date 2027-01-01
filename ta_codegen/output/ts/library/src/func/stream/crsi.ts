@@ -16,6 +16,8 @@ import type { crsi } from '../batch/crsi.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CRSI stream: one value per closed bar, bit-identical to {@link crsi} over
  * the same series. Open it with {@link crsiOpen} or {@link crsiOpenAndFill}; there
@@ -39,10 +41,13 @@ export class CrsiStream {
   sub2!: RocpStream;
   /** @internal */
   sub3!: PercentrankStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +62,7 @@ export class CrsiStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +73,10 @@ export class CrsiStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CRSI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -84,15 +89,30 @@ export class CrsiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CRSI update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +crsiUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('CRSI update', 'real');
+    if (real > this.prevClose) {
+      const streak = this.streak;
+      const streak2: number = streak > 0.0 ? streak + 1.0 : 1.0;
+      this.streak = streak2;
+    } else if (real < this.prevClose) {
+      const streak3 = this.streak;
+      const streak_: number = streak3 < 0.0 ? streak3 - 1.0 : -1.0;
+      this.streak = streak_;
+    } else {
+      this.streak = 0.0;
     }
-    crsiStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    this.prevClose = real;
+    const cur_tempStreakRSI = this.sub0.update(this.streak);
+    const cur_tempRSI = this.sub1.step(real);
+    const cur_tempStreak = this.sub2.step(real);
+    const cur_outReal = this.sub3.update(cur_tempStreak);
+    const cur_outReal_ = (cur_tempRSI + cur_tempStreakRSI + cur_outReal) / 3.0;
+    this.cur_outReal = cur_outReal_;
+    this.left = left - 1;
+    return cur_outReal_;
   }
 
   /**
@@ -152,34 +172,43 @@ export class CrsiStream {
     c.sub1 = this.sub1.clone();
     c.sub2 = this.sub2.clone();
     c.sub3 = this.sub3.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function crsiUpdateEvent(sp: CrsiStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CRSI update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('CRSI update', 'real');
+  }
+  crsiStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function crsiStepImpl(sp: CrsiStream, inReal: number): void {
-  let close = 0;
-  let cur_tempStreak = 0;
-  let cur_tempStreakRSI = 0;
-  let cur_tempRSI = 0;
-  let cur_outReal = 0;
-  close = inReal;
-  if (close > sp.prevClose) {
-    sp.streak = (sp.streak > 0.0) ? sp.streak + 1.0 : 1.0;
-  } else if (close < sp.prevClose) {
-    sp.streak = (sp.streak < 0.0) ? sp.streak - 1.0 : -1.0;
+  if (inReal > sp.prevClose) {
+    const streak = sp.streak;
+    const streak2: number = streak > 0.0 ? streak + 1.0 : 1.0;
+    sp.streak = streak2;
+  } else if (inReal < sp.prevClose) {
+    const streak3 = sp.streak;
+    const streak_: number = streak3 < 0.0 ? streak3 - 1.0 : -1.0;
+    sp.streak = streak_;
   } else {
     sp.streak = 0.0;
   }
-  cur_tempStreak = sp.streak;
-  sp.prevClose = close;
-  cur_tempStreakRSI = sp.sub0.update(cur_tempStreak);
-  cur_tempRSI = sp.sub1.update(inReal);
-  cur_tempStreak = sp.sub2.update(inReal);
-  cur_outReal = sp.sub3.update(cur_tempStreak);
-  cur_outReal = (cur_tempRSI + cur_tempStreakRSI + cur_outReal) / 3.0;
-  sp.cur_outReal = cur_outReal;
+  sp.prevClose = inReal;
+  const cur_tempStreakRSI = sp.sub0.update(sp.streak);
+  const cur_tempRSI = sp.sub1.step(inReal);
+  const cur_tempStreak = sp.sub2.step(inReal);
+  const cur_outReal = sp.sub3.update(cur_tempStreak);
+  sp.cur_outReal = (cur_tempRSI + cur_tempStreakRSI + cur_outReal) / 3.0;
 }
 
 function crsiOpenImpl(
@@ -314,7 +343,8 @@ export function crsiOpenAndFillInternal(
   const sp = CrsiStream.of();
   const retCode = crsiOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -342,7 +372,8 @@ export function crsiOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = crsiOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

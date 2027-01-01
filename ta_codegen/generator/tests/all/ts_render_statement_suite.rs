@@ -1,9 +1,9 @@
 //! TypeScript statement rendering, one construct at a time, and the text gate
 //! over every generated module (H7, H8).
 
-use crate::common::{discover_indicators, exact_literal, fma_factors, load_enums, load_indicator, make_helpers, make_registry, sweep_filtered};
+use crate::common::{discover_indicators, load_enums, load_indicator, make_helpers, make_registry, sweep_filtered};
 use ta_codegen_lib::backends::ctype::CType;
-use ta_codegen_lib::backends::{ts, ts_peek};
+use ta_codegen_lib::backends::ts;
 use ta_codegen_lib::ir::{BinOp, Expr, Statement, VarType};
 
 fn var(n: &str) -> Expr {
@@ -48,50 +48,12 @@ fn an_integer_compound_keeps_the_truncation() {
     assert_eq!(render(&assign(var("x"), bin(var("x"), BinOp::Div, var("k")), true)), "x /= k;\n");
 }
 
-/// `x += a*b` keeps C's unfused compound; `x = x + a*b` fuses (H9).
+/// `x += a*b` and `x = x + a*b`, which C fuses, are one expression here (D9).
 #[test]
-fn only_the_plain_form_of_an_accumulation_fuses() {
-    let body = vec![
-        Statement::VarDecl { var_type: VarType::Real, name: "sum".to_string(), init: None },
-        assign(var("sum"), bin(var("sum"), BinOp::Add, bin(var("x"), BinOp::Mul, var("y"))), true),
-        assign(var("sum"), bin(var("sum"), BinOp::Add, bin(var("x"), BinOp::Mul, var("y"))), false),
-    ];
-    let (mut func, enums) = load_indicator("sma");
-    func.body = body;
-    func.body.insert(0, Statement::VarDecl { var_type: VarType::Real, name: "y".to_string(), init: None });
-    func.body.insert(0, Statement::VarDecl { var_type: VarType::Real, name: "x".to_string(), init: None });
-    let text = ts::generate(&func, &enums, make_registry(), make_helpers());
-    assert!(text.contains("  sum += x * y;\n"), "{text}");
-    assert!(text.contains("  sum = fma(x, y, sum);\n"), "{text}");
-}
-
-/// A loop with three fused sites gets `fma`'s body copied in, except where it
-/// would run ahead of what the statement evaluates first or of a condition.
-#[test]
-fn a_loop_with_three_fused_sites_copies_the_fast_path_in() {
-    let fused = |c: Expr| bin(bin(var("x"), BinOp::Mul, var("y")), BinOp::Add, c);
-    let at = |n: &str, i: Expr| Expr::ArrayAccess(n.to_string(), Box::new(i));
-    let decl = |t: VarType, n: &str| Statement::VarDecl { var_type: t, name: n.to_string(), init: None };
-    let loop_body = vec![
-        assign(var("x"), fused(var("x")), false),
-        assign(var("y"), fused(var("y")), false),
-        assign(at("outReal", Expr::PostIncrement(Box::new(var("i")))), fused(at("inReal", var("i"))), false),
-        assign(var("x"), Expr::Ternary(Box::new(bin(var("x"), BinOp::Greater, var("y"))), Box::new(fused(var("x"))), Box::new(var("y"))), false),
-    ];
-    let (mut func, enums) = load_indicator("sma");
-    func.body = vec![
-        decl(VarType::Real, "x"),
-        decl(VarType::Real, "y"),
-        decl(VarType::Integer, "i"),
-        Statement::While { condition: bin(var("i"), BinOp::Less, Expr::IntLiteral(9)), body: loop_body },
-        assign(var("x"), fused(var("x")), false),
-    ];
-    let text = ts::generate(&func, &enums, make_registry(), make_helpers());
-    assert_eq!(text.matches("fmaSlow(_a, _b, _c, _th, _tl, _pl)").count(), 2, "{text}");
-    assert!(text.contains("\n      x = _w && "), "{text}");
-    assert!(text.contains("\n    outReal[i++] = fma(x, y, inReal[i]);\n"), "{text}");
-    assert!(text.contains("\n    x = (x > y) ? fma(x, y, x) : y;\n"), "{text}");
-    assert!(text.contains("\n  x = fma(x, y, x);\n"), "{text}");
+fn neither_form_of_an_accumulation_fuses() {
+    let sum = |compound| assign(var("x"), bin(var("x"), BinOp::Add, bin(var("y"), BinOp::Mul, var("y"))), compound);
+    assert_eq!(render(&sum(true)), "x += y * y;\n");
+    assert_eq!(render(&sum(false)), "x = x + y * y;\n");
 }
 
 #[test]
@@ -171,15 +133,26 @@ fn a_reserved_function_name_is_mangled() {
 fn no_generated_module_spells_a_js_only_numeric_form() {
     let (registry, helpers) = (make_registry(), make_helpers());
     let mut modules = 0;
+    // The one place they agree: every price tested finite, the high not below the low,
+    // and the range only summed, which loses the sign of a zero.
+    let range = regex::Regex::new(r"larger\(high, (\w+)\) - smaller\(low, (\w+)\)").expect("a pattern");
     for name in discover_indicators() {
         let (func, enums) = load_indicator(&name);
-        let text = ts::generate(&func, &enums, registry, helpers);
+        let mut text = ts::generate(&func, &enums, registry, helpers);
+        if let Some(c) = range.captures(&text) {
+            assert_eq!(c[1], c[2], "{name}: two closes in one true range");
+            assert!(text.contains(" || !isNumber(high) || !isNumber(low) || !isNumber(close) || high < low) {"), "{name}: a true range taken short on any bar");
+            assert!(text.contains("\nconst larger = Math.max;\nconst smaller = Math.min;\n"), "{name}: names another function `larger`");
+            text = range.replacen(&text, 1, "").into_owned();
+        } else {
+            assert_ne!(name, "atr", "VACUOUS: no true range taken short");
+        }
         for bad in ["Math.max(", "Math.min(", "Math.round(", ">>>"] {
             assert!(!text.contains(bad), "{name}: emits `{bad}`");
         }
         modules += 1;
     }
-    assert!(modules > 0, "VACUOUS: no module generated");
+    assert!(modules > 0, "VACUOUS: no indicator discovered");
 }
 
 /// A pooled ring or scratch arrives dirty and can be longer than the body asked
@@ -247,47 +220,6 @@ fn a_pooled_array_is_never_measured_and_its_slot_stays_in_the_batch_body() {
     }
 }
 
-/// The two factors of each fused site of a module, called or copied in.
-fn ts_fma_factors(src: &str) -> Vec<(String, String)> {
-    let mut out = fma_factors(src, "fma(");
-    for line in src.lines() {
-        if let Some(rest) = line.trim_start().strip_prefix("const _a: number = ") {
-            let (a, rest) = rest.split_once(", _b: number = ").expect("a copied-in site names `_b`");
-            let (b, _) = rest.split_once(", _c: number = ").expect("a copied-in site names `_c`");
-            out.push((a.to_string(), b.to_string()));
-        }
-    }
-    out
-}
-
-/// A product by `2^k`, `k >= 1`, is exact, so TS renders that site as the
-/// plain multiply-add C's fused one rounds to; every other site keeps C's
-/// fusing. HT_TRENDLINE's `4.0*a + 3.0*b + 2.0*c + d` loses its two exact
-/// sites in each of its four frames and fuses no other product in their
-/// place, which no value gate could see.
-#[test]
-fn ts_renders_an_exact_product_unfused() {
-    let (registry, helpers) = (make_registry(), make_helpers());
-    let mut sites = 0usize;
-    for name in discover_indicators() {
-        let (func, enums) = load_indicator(&name);
-        let factors = ts_fma_factors(&ts_peek::as_rendered(|| ts::generate(&func, &enums, registry, helpers)));
-        for (a, b) in &factors {
-            assert!(!exact_literal(a) && !exact_literal(b), "{name}: the site `{a} * {b}` fuses an exact product");
-        }
-        sites += factors.len();
-        match name.as_str() {
-            "wclprice" => assert!(factors.is_empty(), "wclprice: a fused site is left"),
-            "ht_trendline" => {
-                assert_eq!(factors.len(), 48 - 8, "ht_trendline: its fused sites but the 4.0 and 2.0 ones");
-                assert!(!factors.iter().any(|(a, b)| a == "3.0" || b == "3.0"), "ht_trendline: the 3.0 product took the exact one's place");
-            }
-            _ => {}
-        }
-    }
-    assert!(sweep_filtered() || sites >= 1000, "only {sites} fused sites");
-}
-
 /// H1: an expression the type pass cannot type stops generation; a default type
 /// would let an untyped integer division render as a real one with every gate green.
 #[test]
@@ -303,6 +235,7 @@ fn an_untyped_name_stops_generation() {
 fn a_body_comparing_arrays_opens_by_reading_every_array_length() {
     const GUARD: &str = ".length >= 0)) {\n    return RetCode.BAD_PARAM;\n  }\n";
     let (mut func, enums) = load_indicator("atr");
+    func.alternates.clear();
     let plain = ts::generate(&func, &enums, make_registry(), make_helpers());
     assert!(plain.contains("export function atrImpl(") && !plain.contains(GUARD), "{plain}");
 

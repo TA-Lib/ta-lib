@@ -12,6 +12,8 @@ import type { cmou } from '../batch/cmou.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CMOU stream: one value per closed bar, bit-identical to {@link cmou} over
  * the same series. Open it with {@link cmouOpen} or {@link cmouOpenAndFill}; there
@@ -41,10 +43,13 @@ export class CmouStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -59,7 +64,7 @@ export class CmouStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -70,10 +75,10 @@ export class CmouStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CMOU advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -86,14 +91,12 @@ export class CmouStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CMOU update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('CMOU update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +cmouUpdateEvent(this, real);
     }
     cmouStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -169,58 +172,61 @@ export class CmouStream {
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cmouUpdateEvent(sp: CmouStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CMOU update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('CMOU update', 'real');
+  }
+  cmouStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function cmouStepImpl(sp: CmouStream, inReal: number): void {
-  let live = 0;
-  let sum = 0;
-  let diff = 0;
-  let up = 0;
-  let tempReal = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  /* Add the newest change: inReal[today] - inReal[today-1]. */
-  tempReal = inReal;
-  diff = tempReal - sp.prevValue;
-  sp.prevValue = tempReal;
-  up = (diff + Math.abs(diff)) * 0.5;
-  sp.upSum += up;
-  sp.downSum += up - diff;
-  /* Once a whole period of flat bars has gone by, every change in the
-   * window is exactly zero, so both sums are known to be exactly zero and
-   * the residue can be dropped.
-   */
-  live = +(!(Math.abs(diff) <= 0.0));
-  sp.nullRun = (sp.nullRun + 1) & (live - 1);
-  if (sp.nullRun >= sp.optInTimePeriod) {
+  const diff = inReal - sp.prevValue;
+  sp.prevValue = inReal;
+  const abs = Math.abs;
+  const term = abs(diff);
+  const up = (diff + term) * 0.5;
+  const upSum = sp.upSum + up;
+  sp.upSum = upSum;
+  const downSum = sp.downSum + (up - diff);
+  sp.downSum = downSum;
+  const nullRun = (sp.nullRun + 1) & (+(!(term <= 0.0)) - 1);
+  sp.nullRun = nullRun;
+  if (nullRun >= sp.optInTimePeriod) {
     sp.nullRun = sp.optInTimePeriod;
     sp.upSum = 0.0;
     sp.downSum = 0.0;
     sp.cur_outReal = 0.0;
   } else {
-    sum = sp.upSum + sp.downSum;
+    const sum = upSum + downSum;
     if (sum > 0.0) {
-      sp.cur_outReal = 100.0 * (sp.upSum - sp.downSum) / sum;
+      sp.cur_outReal = 100.0 * (upSum - downSum) / sum;
     } else {
       sp.cur_outReal = 0.0;
     }
   }
-  tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  diff = tempReal - sp.trailingValue;
+  const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+  const tempReal = ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  const diff2 = tempReal - sp.trailingValue;
   sp.trailingValue = tempReal;
-  up = (diff + Math.abs(diff)) * 0.5;
-  sp.upSum -= up;
-  sp.downSum -= up - diff;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+  const up2 = (diff2 + abs(diff2)) * 0.5;
+  sp.upSum = sp.upSum - up2;
+  sp.downSum = sp.downSum - (up2 - diff2);
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
 }
 
 function cmouOpenImpl(
@@ -423,7 +429,8 @@ export function cmouOpenAndFillInternal(
   const sp = CmouStream.of();
   const retCode = cmouOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -449,7 +456,8 @@ export function cmouOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = cmouOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

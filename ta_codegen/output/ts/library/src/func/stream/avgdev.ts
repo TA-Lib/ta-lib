@@ -12,6 +12,8 @@ import type { avgdev } from '../batch/avgdev.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live AVGDEV stream: one value per closed bar, bit-identical to {@link avgdev}
  * over the same series. Open it with {@link avgdevOpen} or
@@ -31,10 +33,13 @@ export class AvgdevStream {
   win_i_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -49,7 +54,7 @@ export class AvgdevStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -60,10 +65,10 @@ export class AvgdevStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('AVGDEV advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -76,14 +81,12 @@ export class AvgdevStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('AVGDEV update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('AVGDEV update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +avgdevUpdateEvent(this, real);
     }
     avgdevStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -141,31 +144,46 @@ export class AvgdevStream {
     c.winCap_i = this.winCap_i;
     c.win_i_inReal = this.win_i_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function avgdevUpdateEvent(sp: AvgdevStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('AVGDEV update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('AVGDEV update', 'real');
+  }
+  avgdevStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function avgdevStepImpl(sp: AvgdevStream, inReal: number): void {
-  let todaySum = 0;
-  let todayMean = 0;
-  let todayDev = 0;
+  const winPos_i = sp.winPos_i;
+  const term = winPos_i + sp.winCap_i;
+  const win_i_inReal = sp.win_i_inReal;
+  win_i_inReal[term] = inReal;
+  let todaySum = 0.0;
   let i = 0;
-  sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
-  todaySum = 0.0;
   for (i = 0; i < sp.optInTimePeriod; i += 1) {
-    todaySum += sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
+    todaySum += win_i_inReal[term - i];
   }
-  todayMean = todaySum / sp.optInTimePeriod;
-  todayDev = 0.0;
-  for (i = 0; i < sp.optInTimePeriod; i += 1) {
-    todayDev += Math.abs(sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] - todayMean);
+  const optInTimePeriod = sp.optInTimePeriod;
+  const todayMean = todaySum / optInTimePeriod;
+  let todayDev = 0.0;
+  for (i = 0; i < optInTimePeriod; i += 1) {
+    todayDev += Math.abs(win_i_inReal[term - i] - todayMean);
   }
-  sp.cur_outReal = todayDev / sp.optInTimePeriod;
-  sp.win_i_inReal[sp.winPos_i] = inReal;
-  sp.winPos_i = sp.winPos_i + 1;
-  if (sp.winPos_i >= sp.winCap_i) {
+  sp.cur_outReal = todayDev / optInTimePeriod;
+  win_i_inReal[winPos_i] = inReal;
+  const winPos_i2 = winPos_i + 1;
+  sp.winPos_i = winPos_i2;
+  if (winPos_i2 >= sp.winCap_i) {
     sp.winPos_i = 0;
   }
 }
@@ -258,7 +276,8 @@ export function avgdevOpenAndFillInternal(
   const sp = AvgdevStream.of();
   const retCode = avgdevOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -284,7 +303,8 @@ export function avgdevOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = avgdevOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

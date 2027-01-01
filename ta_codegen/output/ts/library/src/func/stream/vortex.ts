@@ -12,6 +12,8 @@ import type { vortex } from '../batch/vortex.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live VORTEX stream: one value per closed bar, bit-identical to {@link vortex}
  * over the same series. Open it with {@link vortexOpen} or
@@ -59,10 +61,13 @@ export class VortexStream {
   cur_outPlusVI: number = 0;
   /** @internal */
   cur_outMinusVI: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -77,7 +82,7 @@ export class VortexStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -88,10 +93,10 @@ export class VortexStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('VORTEX advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -109,17 +114,13 @@ export class VortexStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: VortexOut): VortexOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('VORTEX update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('VORTEX update', 'VortexOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('VORTEX update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return vortexUpdateEvent(this, high, low, close, out);
     }
     vortexStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new VortexOut();
     }
@@ -228,8 +229,9 @@ export class VortexStream {
     c.ring_trailingIdx_inClose = this.ring_trailingIdx_inClose.slice();
     c.cur_outPlusVI = this.cur_outPlusVI;
     c.cur_outMinusVI = this.cur_outMinusVI;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -247,152 +249,120 @@ export class VortexOut {
   outMinusVi: number = NaN;
 }
 
+function vortexUpdateEvent(sp: VortexStream, high: number, low: number, close: number, out?: VortexOut): VortexOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('VORTEX update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('VORTEX update', 'VortexOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('VORTEX update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  vortexStepImpl(sp, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new VortexOut();
+  }
+  out.outPlusVi = sp.cur_outPlusVI;
+  out.outMinusVi = sp.cur_outMinusVI;
+  return out;
+}
+
 function vortexStepImpl(sp: VortexStream, inHigh: number, inLow: number, inClose: number): void {
-  let i = 0;
-  let live = 0;
-  let seeded = 0;
-  let curTR = 0;
-  let curVMP = 0;
-  let curVMM = 0;
-  let trueRange = 0;
-  let tempDouble = 0;
-  let tempLT = 0;
-  let tempHT = 0;
-  let tempCY = 0;
-  let ringPosL_trailingIdx = 0;
-  sp.ring_trailingIdx_inHigh[sp.ringPos_trailingIdx] = inHigh;
-  sp.ring_trailingIdx_inLow[sp.ringPos_trailingIdx] = inLow;
-  sp.ring_trailingIdx_inClose[sp.ringPos_trailingIdx] = inClose;
-  /* Add on today's terms. */
-  tempLT = inLow;
-  tempHT = inHigh;
-  tempCY = sp.lag1_inClose;
-  trueRange = tempHT - tempLT;
-  tempDouble = Math.abs(tempCY - tempHT);
+  const ringPos_trailingIdx = sp.ringPos_trailingIdx;
+  const ring_trailingIdx_inHigh = sp.ring_trailingIdx_inHigh;
+  ring_trailingIdx_inHigh[ringPos_trailingIdx] = inHigh;
+  const ring_trailingIdx_inLow = sp.ring_trailingIdx_inLow;
+  ring_trailingIdx_inLow[ringPos_trailingIdx] = inLow;
+  const ring_trailingIdx_inClose = sp.ring_trailingIdx_inClose;
+  ring_trailingIdx_inClose[ringPos_trailingIdx] = inClose;
+  const tempCY = sp.lag1_inClose;
+  let trueRange = inHigh - inLow;
+  const abs = Math.abs;
+  const tempDouble = abs(tempCY - inHigh);
   if (tempDouble > trueRange) {
     trueRange = tempDouble;
   }
-  tempDouble = Math.abs(tempCY - tempLT);
-  if (tempDouble > trueRange) {
-    trueRange = tempDouble;
+  const tempDouble2 = abs(tempCY - inLow);
+  if (tempDouble2 > trueRange) {
+    trueRange = tempDouble2;
   }
-  sp.sTR += trueRange;
-  sp.sVMP += Math.abs(inHigh - sp.lag1_inLow);
-  sp.sVMM += Math.abs(inLow - sp.lag1_inHigh);
-  live = +(!(trueRange <= 0.0));
-  sp.nullRun = (sp.nullRun + 1) & (live - 1);
-  /* Once the whole window is flat, every TRUE-RANGE term in it is
-   * provably zero (nullRun counts exactly that), so sTR's only content
-   * is the running add/subtract's rounding residue -- purge it, and the
-   * exact division gate below recognizes the case with no absolute
-   * band. ONLY sTR: a zero true range (H == L == prevClose) does NOT
-   * zero that bar's vortex terms, which read the PREVIOUS bar's
-   * extremes -- a spread bar followed by a halt leaves |H - prevL| and
-   * |L - prevH| alive inside the window, and zeroing the numerator sums
-   * would poison both lines permanently (an unreachable negative -VI).
-   * ULTOSC can reseed all its totals because its predicate covers both
-   * of its per-bar terms; VORTEX's covers only the denominator's.
-   */
-  if (sp.nullRun >= sp.optInTimePeriod) {
+  sp.sTR = sp.sTR + trueRange;
+  const sVMP = sp.sVMP + abs(inHigh - sp.lag1_inLow);
+  const sVMM = sp.sVMM + abs(inLow - sp.lag1_inHigh);
+  const nullRun = (sp.nullRun + 1) & (+(!(trueRange <= 0.0)) - 1);
+  sp.nullRun = nullRun;
+  if (nullRun >= sp.optInTimePeriod) {
     sp.nullRun = sp.optInTimePeriod;
     sp.sTR = 0.0;
   }
-  /* Record the current window sums, then retire the trailing bar's
-   * terms so the sums are ready for the next iteration.
-   */
-  curTR = sp.sTR;
-  curVMP = sp.sVMP;
-  curVMM = sp.sVMM;
-  tempLT = sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)];
-  tempHT = sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)];
-  tempCY = sp.ring_trailingIdx_inClose[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)];
-  trueRange = tempHT - tempLT;
-  tempDouble = Math.abs(tempCY - tempHT);
-  if (tempDouble > trueRange) {
-    trueRange = tempDouble;
+  const curTR = sp.sTR;
+  const ringCap_trailingIdx = sp.ringCap_trailingIdx;
+  const term = ringPos_trailingIdx + ringCap_trailingIdx - sp.ringLag_trailingIdx;
+  const term2 = (term % ringCap_trailingIdx) | 0;
+  const tempLT = ring_trailingIdx_inLow[term2];
+  const tempHT = ring_trailingIdx_inHigh[term2];
+  const term3 = ((term - 1) % ringCap_trailingIdx) | 0;
+  const tempCY2 = ring_trailingIdx_inClose[term3];
+  let trueRange2 = tempHT - tempLT;
+  const tempDouble3 = abs(tempCY2 - tempHT);
+  if (tempDouble3 > trueRange2) {
+    trueRange2 = tempDouble3;
   }
-  tempDouble = Math.abs(tempCY - tempLT);
-  if (tempDouble > trueRange) {
-    trueRange = tempDouble;
+  const tempDouble4 = abs(tempCY2 - tempLT);
+  if (tempDouble4 > trueRange2) {
+    trueRange2 = tempDouble4;
   }
-  sp.sTR -= trueRange;
-  sp.sVMP -= Math.abs(sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] - sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)]);
-  sp.sVMM -= Math.abs(sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] - sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)]);
-  /* Last operation is to write the outputs. Must be done after the
-   * trailing bar has been fully consumed: the caller is allowed to pass
-   * an output buffer aliasing any input, and the trailing reads above
-   * touch bars trailingIdx-1 == outIdx and trailingIdx == outIdx+1 --
-   * an emit-first order would have clobbered them (ULTOSC's own rule;
-   * ACCBANDS' multi-output form).
-   *
-   * Zero-denominator gate, on the DENOMINATOR itself and exact: the
-   * flat-run reseed above removes the running sums' residue, so
-   * `curTR > 0.0` is a precise test -- ULTOSC gates its divisions the
-   * same way after the same reseed. The flat-bar count alone is only a
-   * proxy for sTR == 0 in exact arithmetic: floating-point absorption
-   * can zero the running sum while the window still holds a live term
-   * (a large spread swallows a 1-ULP one; the later subtract leaves
-   * exactly 0.0 with nullRun far below n), and an ungated division
-   * then emits NaN/Inf, which VORTEX does not declare. An absolute
-   * TA_IS_ZERO band is no better: it zeroes legitimate ratios on any
-   * instrument quoted below 1e-14, and the QUOTE-UNIT/SCALE gate
-   * rejects it (VORTEX is homogeneous of degree 0).
-   */
+  sp.sTR = curTR - trueRange2;
+  const sVMP_ = sVMP - abs(ring_trailingIdx_inHigh[term2] - ring_trailingIdx_inLow[term3]);
+  sp.sVMP = sVMP_;
+  const sVMM_ = sVMM - abs(ring_trailingIdx_inLow[term2] - ring_trailingIdx_inHigh[term3]);
+  sp.sVMM = sVMM_;
   if (curTR > 0.0) {
-    sp.cur_outPlusVI = curVMP / curTR;
-    sp.cur_outMinusVI = curVMM / curTR;
+    sp.cur_outPlusVI = sVMP / curTR;
+    sp.cur_outMinusVI = sVMM / curTR;
   } else {
     sp.cur_outPlusVI = 0.0;
     sp.cur_outMinusVI = 0.0;
   }
-  /* Every term is non-negative, so a sum below zero is the residue a
-   * term far larger than the rest of the window left when it retired.
-   * Tested on the sums the next bar adds to, not on the ones it outputs:
-   * a non-negative sum plus a non-negative term stays non-negative, and
-   * nothing a peek returns depends on it. The rebuild sums the retained
-   * terms oldest first, the state a call starting at the next bar primes.
-   * The first bar it reads only seeds the second, so an aliased output
-   * slot holding it changes nothing. Only the vortex sums are tested: a
-   * negative sTR fails the division gate and writes 0.0. Keep
-   * two compares rather than a min: the two sums have no order, and gcc
-   * may emit that select as a branch that mispredicts whenever they swap
-   * order.
-   */
-  if (sp.sVMP < 0.0 || sp.sVMM < 0.0) {
-    sp.sTR = 0.0;
-    sp.sVMP = 0.0;
-    sp.sVMM = 0.0;
-    seeded = 0;
-    for (i = sp.optInTimePeriod; i >= 0; i -= 1) {
-      if (seeded > 1) {
-        tempLT = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i];
-        tempHT = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i];
-        trueRange = tempHT - tempLT;
-        tempDouble = Math.abs(sp.prevClose - tempHT);
-        if (tempDouble > trueRange) {
-          trueRange = tempDouble;
-        }
-        tempDouble = Math.abs(sp.prevClose - tempLT);
-        if (tempDouble > trueRange) {
-          trueRange = tempDouble;
-        }
-        sp.sTR += trueRange;
-        sp.sVMP += Math.abs(tempHT - sp.prevLow);
-        sp.sVMM += Math.abs(tempLT - sp.prevHigh);
-      }
-      sp.prevHigh = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i];
-      sp.prevLow = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i];
-      sp.prevClose = sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i];
-      seeded += 1;
-    }
+  if (sVMP_ < 0.0 || sVMM_ < 0.0) {
+    vortexCold0(sp, 0, trueRange2, tempDouble4, tempLT, tempHT);
   }
   sp.lag1_inHigh = inHigh;
   sp.lag1_inLow = inLow;
   sp.lag1_inClose = inClose;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx & ((ringPosL_trailingIdx - sp.ringCap_trailingIdx) >> 31);
+}
+
+function vortexCold0(sp: VortexStream, i: number, trueRange: number, tempDouble: number, tempLT: number, tempHT: number): void {
+  sp.sTR = 0.0;
+  sp.sVMP = 0.0;
+  sp.sVMM = 0.0;
+  let seeded = 0;
+  for (i = sp.optInTimePeriod; i >= 0; i -= 1) {
+    if (seeded > 1) {
+      tempLT = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i];
+      tempHT = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i];
+      trueRange = tempHT - tempLT;
+      tempDouble = Math.abs(sp.prevClose - tempHT);
+      if (tempDouble > trueRange) {
+        trueRange = tempDouble;
+      }
+      tempDouble = Math.abs(sp.prevClose - tempLT);
+      if (tempDouble > trueRange) {
+        trueRange = tempDouble;
+      }
+      sp.sTR += trueRange;
+      sp.sVMP += Math.abs(tempHT - sp.prevLow);
+      sp.sVMM += Math.abs(tempLT - sp.prevHigh);
+    }
+    sp.prevHigh = sp.ring_trailingIdx_inHigh[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i];
+    sp.prevLow = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i];
+    sp.prevClose = sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i >= sp.ringCap_trailingIdx) ? sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i - sp.ringCap_trailingIdx : sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - i];
+    seeded += 1;
+  }
 }
 
 function vortexOpenImpl(
@@ -698,7 +668,8 @@ export function vortexOpenAndFillInternal(
   const sp = VortexStream.of();
   const retCode = vortexOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outPlusVI, outMinusVI, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -727,7 +698,8 @@ export function vortexOpenInternal(
   const sink_outMinusVI = new Float64Array(1);
   const retCode = vortexOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outPlusVI, sink_outMinusVI, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

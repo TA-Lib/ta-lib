@@ -91,7 +91,8 @@ left there, and the gates then compare some other commit's TypeScript with this 
 
 ```bash
 python3 scripts/build.py servers --language=c,ts
-(cd bin && ./ta_regtest --codegen    --language=c,ts,tswasm)
+(cd bin && ./ta_regtest_unfused --codegen)
+(cd bin && ./ta_regtest_unfused --xlang-hash)
 (cd bin && ./ta_regtest --xlang-hash --language=c,ts,tswasm)
 ```
 

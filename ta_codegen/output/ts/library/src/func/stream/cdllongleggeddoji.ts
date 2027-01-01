@@ -13,6 +13,8 @@ import type { cdllongleggeddoji } from '../batch/cdllongleggeddoji.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLLONGLEGGEDDOJI stream: one value per closed bar, bit-identical to
  * {@link cdllongleggeddoji} over the same series. Open it with
@@ -53,10 +55,13 @@ export class CdllongleggeddojiStream {
   cs_ShadowLong_factor: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -71,7 +76,7 @@ export class CdllongleggeddojiStream {
    * `update` and each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -82,10 +87,10 @@ export class CdllongleggeddojiStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLLONGLEGGEDDOJI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -101,14 +106,13 @@ export class CdllongleggeddojiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLLONGLEGGEDDOJI update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLLONGLEGGEDDOJI update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdllongleggeddojiUpdateEvent(this, open, high, low, close);
     }
     cdllongleggeddojiStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -169,47 +173,62 @@ export class CdllongleggeddojiStream {
     c.cs_ShadowLong_avgPeriod = this.cs_ShadowLong_avgPeriod;
     c.cs_ShadowLong_factor = this.cs_ShadowLong_factor;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdllongleggeddojiUpdateEvent(sp: CdllongleggeddojiStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLLONGLEGGEDDOJI update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLLONGLEGGEDDOJI update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdllongleggeddojiStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdllongleggeddojiStepImpl(sp: CdllongleggeddojiStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let ringPosL_BodyDojiTrailingIdx = 0;
-  let ringPosL_ShadowLongTrailingIdx = 0;
   const BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
   const BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
-  const BodyDoji_factor = sp.cs_BodyDoji_factor;
   const ShadowLong_rangeType = sp.cs_ShadowLong_rangeType;
   const ShadowLong_avgPeriod = sp.cs_ShadowLong_avgPeriod;
   const ShadowLong_factor = sp.cs_ShadowLong_factor;
-  if (sp.ringCap_BodyDojiTrailingIdx === 0) {
-    sp.ring_BodyDojiTrailingIdx_derived[0] = ((BodyDoji_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyDoji_rangeType === 1) ? (inHigh - inLow) : ((BodyDoji_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  const ringCap_BodyDojiTrailingIdx = sp.ringCap_BodyDojiTrailingIdx;
+  if (ringCap_BodyDojiTrailingIdx === 0) {
+    sp.ring_BodyDojiTrailingIdx_derived[0] = BodyDoji_rangeType === 0 ? Math.abs(inClose - inOpen) : BodyDoji_rangeType === 1 ? inHigh - inLow : BodyDoji_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
   }
-  if (sp.ringCap_ShadowLongTrailingIdx === 0) {
-    sp.ring_ShadowLongTrailingIdx_derived[0] = ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  const ringCap_ShadowLongTrailingIdx = sp.ringCap_ShadowLongTrailingIdx;
+  if (ringCap_ShadowLongTrailingIdx === 0) {
+    sp.ring_ShadowLongTrailingIdx_derived[0] = ShadowLong_rangeType === 0 ? Math.abs(inClose - inOpen) : ShadowLong_rangeType === 1 ? inHigh - inLow : ShadowLong_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
   }
-  if (Math.abs(inClose - inOpen) <= ((BodyDoji_factor * (((BodyDoji_avgPeriod !== 0) ? (sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod) : ((BodyDoji_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyDoji_rangeType === 1) ? (inHigh - inLow) : ((BodyDoji_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyDoji_rangeType === 2) ? 2.0 : 1.0)))) && ((((inClose >= inOpen) ? inOpen : inClose) - inLow) > ((ShadowLong_factor * (((ShadowLong_avgPeriod !== 0) ? (sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod) : ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowLong_rangeType === 2) ? 2.0 : 1.0)))) || (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) > ((ShadowLong_factor * (((ShadowLong_avgPeriod !== 0) ? (sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod) : ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowLong_rangeType === 2) ? 2.0 : 1.0)))))) {
+  const term = Math.abs(inClose - inOpen);
+  const test = BodyDoji_rangeType === 2;
+  if (term <= sp.cs_BodyDoji_factor * ((BodyDoji_avgPeriod !== 0 ? sp.BodyDojiPeriodTotal / BodyDoji_avgPeriod : BodyDoji_rangeType === 0 ? term : BodyDoji_rangeType === 1 ? inHigh - inLow : test ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0) / (test ? 2.0 : 1.0)) && ((inClose >= inOpen ? inOpen : inClose) - inLow > ShadowLong_factor * ((ShadowLong_avgPeriod !== 0 ? sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod : ShadowLong_rangeType === 0 ? term : ShadowLong_rangeType === 1 ? inHigh - inLow : ShadowLong_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0) / (ShadowLong_rangeType === 2 ? 2.0 : 1.0)) || inHigh - (inClose >= inOpen ? inClose : inOpen) > ShadowLong_factor * ((ShadowLong_avgPeriod !== 0 ? sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod : ShadowLong_rangeType === 0 ? term : ShadowLong_rangeType === 1 ? inHigh - inLow : ShadowLong_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0) / (ShadowLong_rangeType === 2 ? 2.0 : 1.0)))) {
     sp.cur_outInteger = 100;
   } else {
     sp.cur_outInteger = 0;
   }
-  /* add the current range and subtract the first range: this is done after the pattern recognition
-   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-   */
-  sp.BodyDojiPeriodTotal += ((BodyDoji_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyDoji_rangeType === 1) ? (inHigh - inLow) : ((BodyDoji_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0))) - sp.ring_BodyDojiTrailingIdx_derived[sp.ringPos_BodyDojiTrailingIdx];
-  sp.ShadowLongPeriodTotal += ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0))) - sp.ring_ShadowLongTrailingIdx_derived[sp.ringPos_ShadowLongTrailingIdx];
-  ringPosL_BodyDojiTrailingIdx = sp.ringPos_BodyDojiTrailingIdx;
-  sp.ring_BodyDojiTrailingIdx_derived[ringPosL_BodyDojiTrailingIdx] = ((BodyDoji_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyDoji_rangeType === 1) ? (inHigh - inLow) : ((BodyDoji_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  ringPosL_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx + 1;
-  ringPosL_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx & (ringPosL_BodyDojiTrailingIdx - sp.ringCap_BodyDojiTrailingIdx >> 31);
-  sp.ringPos_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx;
-  ringPosL_ShadowLongTrailingIdx = sp.ringPos_ShadowLongTrailingIdx;
-  sp.ring_ShadowLongTrailingIdx_derived[ringPosL_ShadowLongTrailingIdx] = ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  ringPosL_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx + 1;
-  ringPosL_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx & (ringPosL_ShadowLongTrailingIdx - sp.ringCap_ShadowLongTrailingIdx >> 31);
-  sp.ringPos_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx;
+  const term2: number = BodyDoji_rangeType === 0 ? term : BodyDoji_rangeType === 1 ? inHigh - inLow : test ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const ring_BodyDojiTrailingIdx_derived = sp.ring_BodyDojiTrailingIdx_derived;
+  const BodyDojiPeriodTotal = sp.BodyDojiPeriodTotal + (term2 - ring_BodyDojiTrailingIdx_derived[sp.ringPos_BodyDojiTrailingIdx]);
+  sp.BodyDojiPeriodTotal = BodyDojiPeriodTotal;
+  const term3: number = ShadowLong_rangeType === 0 ? term : ShadowLong_rangeType === 1 ? inHigh - inLow : ShadowLong_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const ring_ShadowLongTrailingIdx_derived = sp.ring_ShadowLongTrailingIdx_derived;
+  const ShadowLongPeriodTotal = sp.ShadowLongPeriodTotal + (term3 - ring_ShadowLongTrailingIdx_derived[sp.ringPos_ShadowLongTrailingIdx]);
+  sp.ShadowLongPeriodTotal = ShadowLongPeriodTotal;
+  const ringPosL_BodyDojiTrailingIdx = sp.ringPos_BodyDojiTrailingIdx;
+  ring_BodyDojiTrailingIdx_derived[ringPosL_BodyDojiTrailingIdx] = term2;
+  const ringPosL_BodyDojiTrailingIdx2 = ringPosL_BodyDojiTrailingIdx + 1;
+  sp.ringPos_BodyDojiTrailingIdx = ringPosL_BodyDojiTrailingIdx2 & ((ringPosL_BodyDojiTrailingIdx2 - ringCap_BodyDojiTrailingIdx) >> 31);
+  const ringPosL_ShadowLongTrailingIdx = sp.ringPos_ShadowLongTrailingIdx;
+  ring_ShadowLongTrailingIdx_derived[ringPosL_ShadowLongTrailingIdx] = term3;
+  const ringPosL_ShadowLongTrailingIdx2 = ringPosL_ShadowLongTrailingIdx + 1;
+  sp.ringPos_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx2 & ((ringPosL_ShadowLongTrailingIdx2 - ringCap_ShadowLongTrailingIdx) >> 31);
 }
 
 function cdllongleggeddojiOpenImpl(
@@ -503,7 +522,8 @@ export function cdllongleggeddojiOpenAndFillInternal(
   const sp = CdllongleggeddojiStream.of();
   const retCode = cdllongleggeddojiOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -528,7 +548,8 @@ export function cdllongleggeddojiOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdllongleggeddojiOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

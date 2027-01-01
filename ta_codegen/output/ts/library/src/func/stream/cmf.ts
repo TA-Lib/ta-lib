@@ -12,6 +12,8 @@ import type { cmf } from '../batch/cmf.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CMF stream: one value per closed bar, bit-identical to {@link cmf} over
  * the same series. Open it with {@link cmfOpen} or {@link cmfOpenAndFill}; there
@@ -39,10 +41,13 @@ export class CmfStream {
   cb_mfv_volume: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +62,7 @@ export class CmfStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +73,10 @@ export class CmfStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CMF advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -87,14 +92,13 @@ export class CmfStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, volume: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CMF update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('CMF update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close) || !isNumber(volume)) {
+      return +cmfUpdateEvent(this, high, low, close, volume);
     }
     cmfStepImpl(this, high, low, close, volume);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -177,48 +181,57 @@ export class CmfStream {
     c.cb_mfv_flow = this.cb_mfv_flow.slice();
     c.cb_mfv_volume = this.cb_mfv_volume.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function cmfStepImpl(sp: CmfStream, inHigh: number, inLow: number, inClose: number, inVolume: number): void {
-  let high = 0;
-  let low = 0;
-  let close = 0;
-  let tmp = 0;
-  let mfv = 0;
-  let liveVol = 0;
-  sp.sumMFV -= sp.cb_mfv_flow[sp.mfv_Idx];
-  sp.sumVol -= sp.cb_mfv_volume[sp.mfv_Idx];
-  high = inHigh;
-  low = inLow;
-  close = inClose;
-  tmp = high - low;
-  if (tmp > 0.0) {
-    mfv = (close - low - (high - close)) / tmp * inVolume;
-  } else {
-    mfv = 0.0;
+function cmfUpdateEvent(sp: CmfStream, high: number, low: number, close: number, volume: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CMF update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  sp.cb_mfv_flow[sp.mfv_Idx] = mfv;
-  sp.cb_mfv_volume[sp.mfv_Idx] = inVolume;
-  sp.sumMFV += mfv;
-  sp.sumVol += inVolume;
-  liveVol = +(!(Math.abs(inVolume) <= 0.0));
-  sp.nullRun = (sp.nullRun + 1) & (liveVol - 1);
-  if (sp.nullRun >= sp.optInTimePeriod) {
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
+    throw nonFiniteBar('CMF update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
+  }
+  cmfStepImpl(sp, high, low, close, volume);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function cmfStepImpl(sp: CmfStream, inHigh: number, inLow: number, inClose: number, inVolume: number): void {
+  const mfv_Idx = sp.mfv_Idx;
+  const cb_mfv_flow = sp.cb_mfv_flow;
+  const sumMFV = sp.sumMFV - cb_mfv_flow[mfv_Idx];
+  const cb_mfv_volume = sp.cb_mfv_volume;
+  const sumVol = sp.sumVol - cb_mfv_volume[mfv_Idx];
+  const tmp = inHigh - inLow;
+  let mfv = 0;
+  if (tmp > 0.0) {
+    mfv = (inClose - inLow - (inHigh - inClose)) / tmp * inVolume;
+  }
+  cb_mfv_flow[mfv_Idx] = mfv;
+  cb_mfv_volume[mfv_Idx] = inVolume;
+  const sumMFV_ = sumMFV + mfv;
+  sp.sumMFV = sumMFV_;
+  const sumVol_ = sumVol + inVolume;
+  sp.sumVol = sumVol_;
+  const nullRun = (sp.nullRun + 1) & (+(!(Math.abs(inVolume) <= 0.0)) - 1);
+  sp.nullRun = nullRun;
+  if (nullRun >= sp.optInTimePeriod) {
     sp.nullRun = sp.optInTimePeriod;
     sp.sumMFV = 0.0;
     sp.sumVol = 0.0;
     sp.cur_outReal = 0.0;
-  } else if (sp.sumVol > 0.0) {
-    sp.cur_outReal = sp.sumMFV / sp.sumVol;
+  } else if (sumVol_ > 0.0) {
+    sp.cur_outReal = sumMFV_ / sumVol_;
   } else {
     sp.cur_outReal = 0.0;
   }
-  sp.mfv_Idx = sp.mfv_Idx + 1;
-  if (sp.mfv_Idx > sp.maxIdx_mfv) {
+  const mfv_Idx2 = mfv_Idx + 1;
+  sp.mfv_Idx = mfv_Idx2;
+  if (mfv_Idx2 > sp.maxIdx_mfv) {
     sp.mfv_Idx = 0;
   }
 }
@@ -420,7 +433,8 @@ export function cmfOpenAndFillInternal(
   const sp = CmfStream.of();
   const retCode = cmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -449,7 +463,8 @@ export function cmfOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = cmfOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

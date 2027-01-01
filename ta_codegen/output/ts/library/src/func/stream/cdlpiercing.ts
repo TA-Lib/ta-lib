@@ -5,7 +5,6 @@ import { candleRange } from '../../runtime/candle.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, overlaps, requireArgument, requireHistory, requireHistoryLength, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { CandleSettingType, Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { cdlpiercingLookbackPositional, cdlpiercingOptionsOf } from '../shared/cdlpiercing.ts';
@@ -13,6 +12,8 @@ import type { CdlpiercingOptions, CdlpiercingResult } from '../shared/cdlpiercin
 import type { cdlpiercing } from '../batch/cdlpiercing.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live CDLPIERCING stream: one value per closed bar, bit-identical to
@@ -49,10 +50,13 @@ export class CdlpiercingStream {
   cs_BodyLong_factor: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -67,7 +71,7 @@ export class CdlpiercingStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -78,10 +82,10 @@ export class CdlpiercingStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLPIERCING advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -97,14 +101,13 @@ export class CdlpiercingStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLPIERCING update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLPIERCING update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlpiercingUpdateEvent(this, open, high, low, close);
     }
     cdlpiercingStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -132,7 +135,7 @@ export class CdlpiercingStream {
     const lag1_inOpen = sp.lag1_inOpen;
     const term: number = -1;
     let cur_outInteger = 0;
-    if ((lag1_inClose >= lag1_inOpen ? 1 : term) === term && (close >= open ? 1 : term) === 1 && open < sp.lag1_inLow && Math.abs(lag1_inClose - lag1_inOpen) > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal[1] / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && Math.abs(close - open) > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal[0] / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, open, high, low, close)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && close < lag1_inOpen && close > fma(Math.abs(lag1_inClose - lag1_inOpen), 0.5, lag1_inClose)) {
+    if ((lag1_inClose >= lag1_inOpen ? 1 : term) === term && (close >= open ? 1 : term) === 1 && open < sp.lag1_inLow && Math.abs(lag1_inClose - lag1_inOpen) > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal[1] / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, lag1_inOpen, sp.lag1_inHigh, sp.lag1_inLow, lag1_inClose)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && Math.abs(close - open) > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal[0] / BodyLong_avgPeriod : candleRange(BodyLong_rangeType, open, high, low, close)) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && close < lag1_inOpen && close > lag1_inClose + Math.abs(lag1_inClose - lag1_inOpen) * 0.5) {
       cur_outInteger = 100;
     }
     return cur_outInteger;
@@ -164,45 +167,56 @@ export class CdlpiercingStream {
     c.cs_BodyLong_avgPeriod = this.cs_BodyLong_avgPeriod;
     c.cs_BodyLong_factor = this.cs_BodyLong_factor;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlpiercingUpdateEvent(sp: CdlpiercingStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLPIERCING update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLPIERCING update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlpiercingStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlpiercingStepImpl(sp: CdlpiercingStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let totIdx = 0;
-  let ringPosL_BodyLongTrailingIdx = 0;
   const BodyLong_rangeType = sp.cs_BodyLong_rangeType;
   const BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
   const BodyLong_factor = sp.cs_BodyLong_factor;
-  sp.ring_BodyLongTrailingIdx_derived[sp.ringPos_BodyLongTrailingIdx] = ((BodyLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyLong_rangeType === 1) ? (inHigh - inLow) : ((BodyLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  if (((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* 1st: black */
-      ((inClose >= inOpen) ? 1 : -1) === 1 &&                  /* 2nd: white */
-      inOpen < sp.lag1_inLow &&                                /* open below prior low */
-      Math.abs(sp.lag1_inClose - sp.lag1_inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal[1] / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((BodyLong_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((BodyLong_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
-      Math.abs(inClose - inOpen) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (sp.BodyLongPeriodTotal[0] / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyLong_rangeType === 1) ? (inHigh - inLow) : ((BodyLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
-      inClose < sp.lag1_inOpen &&                              /* close within prior body */
-      inClose > fma(Math.abs(sp.lag1_inClose - sp.lag1_inOpen), 0.5, sp.lag1_inClose)) /* above midpoint */
-  {
+  const term: number = BodyLong_rangeType === 0 ? Math.abs(inClose - inOpen) : BodyLong_rangeType === 1 ? inHigh - inLow : BodyLong_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const ringPos_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx;
+  const ring_BodyLongTrailingIdx_derived = sp.ring_BodyLongTrailingIdx_derived;
+  ring_BodyLongTrailingIdx_derived[ringPos_BodyLongTrailingIdx] = term;
+  const lag1_inClose = sp.lag1_inClose;
+  const lag1_inOpen = sp.lag1_inOpen;
+  const test = lag1_inClose >= lag1_inOpen;
+  const term2: number = -1;
+  if ((test ? 1 : term2) === term2 && (inClose >= inOpen ? 1 : term2) === 1 && inOpen < sp.lag1_inLow && Math.abs(lag1_inClose - lag1_inOpen) > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal[1] / BodyLong_avgPeriod : BodyLong_rangeType === 0 ? Math.abs(lag1_inClose - lag1_inOpen) : BodyLong_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : BodyLong_rangeType === 2 ? sp.lag1_inHigh - (test ? lag1_inClose : lag1_inOpen) + ((test ? lag1_inOpen : lag1_inClose) - sp.lag1_inLow) : 0.0) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && Math.abs(inClose - inOpen) > BodyLong_factor * ((BodyLong_avgPeriod !== 0 ? sp.BodyLongPeriodTotal[0] / BodyLong_avgPeriod : term) / (BodyLong_rangeType === 2 ? 2.0 : 1.0)) && inClose < lag1_inOpen && inClose > lag1_inClose + Math.abs(lag1_inClose - lag1_inOpen) * 0.5) {
     sp.cur_outInteger = 100;
   } else {
     sp.cur_outInteger = 0;
   }
-  /* add the current range and subtract the first range: this is done after the pattern recognition
-   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-   */
+  let totIdx = 0;
   for (totIdx = 1; totIdx >= 0; totIdx -= 1) {
-    sp.BodyLongPeriodTotal[totIdx] = sp.BodyLongPeriodTotal[totIdx] + (sp.ring_BodyLongTrailingIdx_derived[(sp.ringPos_BodyLongTrailingIdx + sp.ringCap_BodyLongTrailingIdx - totIdx >= sp.ringCap_BodyLongTrailingIdx) ? sp.ringPos_BodyLongTrailingIdx + sp.ringCap_BodyLongTrailingIdx - totIdx - sp.ringCap_BodyLongTrailingIdx : sp.ringPos_BodyLongTrailingIdx + sp.ringCap_BodyLongTrailingIdx - totIdx] - sp.ring_BodyLongTrailingIdx_derived[(((sp.ringPos_BodyLongTrailingIdx + sp.ringCap_BodyLongTrailingIdx - sp.ringLag_BodyLongTrailingIdx - totIdx) % sp.ringCap_BodyLongTrailingIdx) | 0)]);
+    const ringCap_BodyLongTrailingIdx = sp.ringCap_BodyLongTrailingIdx;
+    const term3 = ringPos_BodyLongTrailingIdx + ringCap_BodyLongTrailingIdx;
+    const term4 = term3 - totIdx;
+    const BodyLongPeriodTotal = sp.BodyLongPeriodTotal;
+    BodyLongPeriodTotal[totIdx] = BodyLongPeriodTotal[totIdx] + (ring_BodyLongTrailingIdx_derived[term4 >= ringCap_BodyLongTrailingIdx ? term4 - ringCap_BodyLongTrailingIdx : term4] - ring_BodyLongTrailingIdx_derived[((term3 - sp.ringLag_BodyLongTrailingIdx - totIdx) % ringCap_BodyLongTrailingIdx) | 0]);
   }
   sp.lag1_inOpen = inOpen;
   sp.lag1_inHigh = inHigh;
   sp.lag1_inLow = inLow;
   sp.lag1_inClose = inClose;
-  ringPosL_BodyLongTrailingIdx = sp.ringPos_BodyLongTrailingIdx;
-  ringPosL_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx + 1;
-  ringPosL_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx & (ringPosL_BodyLongTrailingIdx - sp.ringCap_BodyLongTrailingIdx >> 31);
-  sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx;
+  const ringPosL_BodyLongTrailingIdx = ringPos_BodyLongTrailingIdx + 1;
+  sp.ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx & ((ringPosL_BodyLongTrailingIdx - sp.ringCap_BodyLongTrailingIdx) >> 31);
 }
 
 function cdlpiercingOpenImpl(
@@ -283,7 +297,7 @@ function cdlpiercingOpenImpl(
         Math.abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (BodyLongPeriodTotal[1] / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((BodyLong_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((BodyLong_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
         Math.abs(inClose[i] - inOpen[i]) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (BodyLongPeriodTotal[0] / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyLong_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyLong_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
         inClose[i] < inOpen[i - 1] &&                          /* close within prior body */
-        inClose[i] > fma(Math.abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1])) /* above midpoint */
+        inClose[i] > inClose[i - 1] + Math.abs(inClose[i - 1] - inOpen[i - 1]) * 0.5) /* above midpoint */
     {
       outInteger[((outIdx++ * outStride) | 0)] = 100;
     } else {
@@ -414,7 +428,7 @@ function cdlpiercingOpenSinkFrame(
       Math.abs(inClose[i - 1] - inOpen[i - 1]) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (BodyLongPeriodTotal[1] / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose[i - 1] - inOpen[i - 1])) : ((BodyLong_rangeType === 1) ? (inHigh[i - 1] - inLow[i - 1]) : ((BodyLong_rangeType === 2) ? ((inHigh[i - 1] - (((inClose[i - 1]) >= (inOpen[i - 1])) ? (inClose[i - 1]) : (inOpen[i - 1]))) + ((((inClose[i - 1]) >= (inOpen[i - 1])) ? (inOpen[i - 1]) : (inClose[i - 1])) - inLow[i - 1])) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
       Math.abs(inClose[i] - inOpen[i]) > ((BodyLong_factor * (((BodyLong_avgPeriod !== 0) ? (BodyLongPeriodTotal[0] / BodyLong_avgPeriod) : ((BodyLong_rangeType === 0) ? (Math.abs(inClose[i] - inOpen[i])) : ((BodyLong_rangeType === 1) ? (inHigh[i] - inLow[i]) : ((BodyLong_rangeType === 2) ? ((inHigh[i] - (((inClose[i]) >= (inOpen[i])) ? (inClose[i]) : (inOpen[i]))) + ((((inClose[i]) >= (inOpen[i])) ? (inOpen[i]) : (inClose[i])) - inLow[i])) : 0.0)))) / ((BodyLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long */
       inClose[i] < inOpen[i - 1] &&                          /* close within prior body */
-      inClose[i] > fma(Math.abs(inClose[i - 1] - inOpen[i - 1]), 0.5, inClose[i - 1])) /* above midpoint */
+      inClose[i] > inClose[i - 1] + Math.abs(inClose[i - 1] - inOpen[i - 1]) * 0.5) /* above midpoint */
   {
     outInteger[0] = 100;
     outIdx += 1;
@@ -474,7 +488,8 @@ export function cdlpiercingOpenAndFillInternal(
   const sp = CdlpiercingStream.of();
   const retCode = cdlpiercingOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -499,7 +514,8 @@ export function cdlpiercingOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlpiercingOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

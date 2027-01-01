@@ -18,9 +18,11 @@ const sources = [
   'rust-toolchain.toml',
   'scripts/build.py',
   'scripts/check_wasm_module.py',
+  'scripts/wasm_lane_moves.py',
   'ta_codegen/output/wasm/Cargo.toml',
   'ta_codegen/output/wasm/src',
   'ta_codegen/output/rust/library/Cargo.toml',
+  'ta_codegen/output/rust/dispatch/src',
   'ta_codegen/output/rust/library/src',
 ];
 

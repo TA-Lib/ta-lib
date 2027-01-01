@@ -12,6 +12,8 @@ import type { psy } from '../batch/psy.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live PSY stream: one value per closed bar, bit-identical to {@link psy} over
  * the same series. Open it with {@link psyOpen} or {@link psyOpenAndFill}; there
@@ -37,10 +39,13 @@ export class PsyStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -55,7 +60,7 @@ export class PsyStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -66,10 +71,10 @@ export class PsyStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('PSY advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -82,15 +87,25 @@ export class PsyStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('PSY update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +psyUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('PSY update', 'real');
-    }
-    psyStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const ring_trailingIdx_inReal = this.ring_trailingIdx_inReal;
+    const tempReal = ring_trailingIdx_inReal[this.ringPos_trailingIdx];
+    const count = this.count - +(tempReal > this.trailingValue);
+    this.trailingValue = tempReal;
+    const count_ = count + +(real > this.prevValue);
+    this.count = count_;
+    this.prevValue = real;
+    const cur_outReal = 100.0 * count_ / this.period;
+    this.cur_outReal = cur_outReal;
+    const ringPosL_trailingIdx = this.ringPos_trailingIdx;
+    ring_trailingIdx_inReal[ringPosL_trailingIdx] = real;
+    const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+    this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -141,29 +156,38 @@ export class PsyStream {
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function psyUpdateEvent(sp: PsyStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('PSY update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('PSY update', 'real');
+  }
+  psyStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function psyStepImpl(sp: PsyStream, inReal: number): void {
-  let tempReal = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  sp.count -= +(tempReal > sp.trailingValue);
+  const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+  const tempReal = ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  const count = sp.count - +(tempReal > sp.trailingValue);
   sp.trailingValue = tempReal;
-  tempReal = inReal;
-  sp.count += +(tempReal > sp.prevValue);
-  sp.prevValue = tempReal;
-  sp.cur_outReal = 100.0 * sp.count / sp.period;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+  const count_ = count + +(inReal > sp.prevValue);
+  sp.count = count_;
+  sp.prevValue = inReal;
+  sp.cur_outReal = 100.0 * count_ / sp.period;
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
 }
 
 function psyOpenImpl(
@@ -278,7 +302,8 @@ export function psyOpenAndFillInternal(
   const sp = PsyStream.of();
   const retCode = psyOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -304,7 +329,8 @@ export function psyOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = psyOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

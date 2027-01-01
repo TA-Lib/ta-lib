@@ -12,6 +12,8 @@ import type { cci } from '../batch/cci.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CCI stream: one value per closed bar, bit-identical to {@link cci} over
  * the same series. Open it with {@link cciOpen} or {@link cciOpenAndFill}; there
@@ -41,10 +43,13 @@ export class CciStream {
   cb_circBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -59,7 +64,7 @@ export class CciStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -70,10 +75,10 @@ export class CciStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CCI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -88,14 +93,13 @@ export class CciStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CCI update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CCI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cciUpdateEvent(this, high, low, close);
     }
     cciStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -209,127 +213,106 @@ export class CciStream {
     c.maxIdx_circBuffer = this.maxIdx_circBuffer;
     c.cb_circBuffer = this.cb_circBuffer.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cciUpdateEvent(sp: CciStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CCI update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CCI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cciStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function cciStepImpl(sp: CciStream, inHigh: number, inLow: number, inClose: number): void {
-  let tempReal = 0;
-  let tempReal2 = 0;
-  let tempReal3 = 0;
-  let theAverage = 0;
-  let lastValue = 0;
-  let j = 0;
-  let k = 0;
-  let m = 0;
-  lastValue = (inHigh + inLow + inClose) / 3;
-  if (lastValue === sp.prevValue) {
-    sp.flatRun += +(sp.flatRun < sp.optInTimePeriod);
+  const lastValue = (inHigh + inLow + inClose) / 3;
+  const prevValue = sp.prevValue;
+  if (lastValue === prevValue) {
+    const flatRun = sp.flatRun;
+    sp.flatRun = flatRun + +(flatRun < sp.optInTimePeriod);
   } else {
     sp.flatRun = 0;
   }
-  /* A running sum carries the rounding of every bar it took and gave
-   * back, at the scale of the sum when it did. The full pass on the bar
-   * that stores into the last slot, and whenever the sum falls below 2/3
-   * of the largest it held since the last pass, keeps that rounding at the
-   * scale of the current window. An identical-price window's sum is its
-   * price times the period instead: the residue of a plain sum of N equal
-   * prices grows with N, and from about N = 360 the flatness band applied
-   * to the deviation below no longer absorbs it. That sum takes the price of
-   * the bar before, equal on a flat bar, so the average does not wait on
-   * this bar's price.
-   * Keep the peak test negated: a NaN sum must take the full pass too.
-   */
-  if (sp.circBuffer_Idx !== sp.optInTimePeriod - 1 && lastValue !== sp.cb_circBuffer[sp.circBuffer_Idx]) {
-    sp.periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
+  const circBuffer_Idx = sp.circBuffer_Idx;
+  const optInTimePeriod = sp.optInTimePeriod;
+  const term = optInTimePeriod - 1;
+  if (circBuffer_Idx !== term && lastValue !== sp.cb_circBuffer[circBuffer_Idx]) {
+    const periodTotal = sp.periodTotal + (lastValue - sp.cb_circBuffer[circBuffer_Idx]);
+    sp.periodTotal = periodTotal;
   }
-  sp.cb_circBuffer[sp.circBuffer_Idx] = lastValue;
-  tempReal = Math.abs(sp.periodTotal);
-  sp.periodPeak = (tempReal > sp.periodPeak) ? tempReal : sp.periodPeak;
-  if (sp.flatRun >= sp.optInTimePeriod - 1) {
-    sp.periodTotal = sp.prevValue * sp.periodReal;
-    sp.periodPeak = Math.abs(sp.periodTotal);
-    theAverage = sp.periodTotal / sp.periodReal;
-  } else if (sp.circBuffer_Idx === sp.optInTimePeriod - 1 || !(sp.periodPeak <= 1.5 * tempReal)) {
+  const cb_circBuffer = sp.cb_circBuffer;
+  cb_circBuffer[circBuffer_Idx] = lastValue;
+  const abs = Math.abs;
+  let tempReal = abs(sp.periodTotal);
+  const periodPeak = tempReal > sp.periodPeak ? tempReal : sp.periodPeak;
+  sp.periodPeak = periodPeak;
+  let theAverage = 0;
+  let j = 0;
+  if (sp.flatRun >= term) {
+    const periodTotal_ = prevValue * sp.periodReal;
+    sp.periodTotal = periodTotal_;
+    sp.periodPeak = abs(periodTotal_);
+    theAverage = periodTotal_ / sp.periodReal;
+  } else if (circBuffer_Idx === term || !(periodPeak <= 1.5 * tempReal)) {
     tempReal = 0;
-    for (j = 0; j < sp.circBuffer_Idx; j += 1) {
-      tempReal += sp.cb_circBuffer[j];
+    for (j = 0; j < circBuffer_Idx; j += 1) {
+      tempReal += cb_circBuffer[j];
     }
     tempReal += lastValue;
-    for (j = sp.circBuffer_Idx + 1; j < sp.optInTimePeriod; j += 1) {
-      tempReal += sp.cb_circBuffer[j];
+    for (j = circBuffer_Idx + 1; j < optInTimePeriod; j += 1) {
+      tempReal += cb_circBuffer[j];
     }
     sp.periodTotal = tempReal;
-    sp.periodPeak = Math.abs(tempReal);
+    sp.periodPeak = abs(tempReal);
     theAverage = tempReal / sp.periodReal;
   } else {
     theAverage = sp.periodTotal / sp.periodReal;
   }
   sp.prevValue = lastValue;
-  /* Do the summation of the ABS(TypePrice-average)
-   * for the whole period, then its mean.
-   */
-  tempReal2 = 0;
-  for (j = 0; j < sp.circBuffer_Idx; j += 1) {
-    tempReal2 += Math.abs(sp.cb_circBuffer[j] - theAverage);
+  let tempReal2 = 0;
+  for (j = 0; j < circBuffer_Idx; j += 1) {
+    tempReal2 += abs(cb_circBuffer[j] - theAverage);
   }
-  tempReal2 += Math.abs(lastValue - theAverage);
-  for (j = sp.circBuffer_Idx + 1; j < sp.optInTimePeriod; j += 1) {
-    tempReal2 += Math.abs(sp.cb_circBuffer[j] - theAverage);
+  const term2 = lastValue - theAverage;
+  const term3 = abs(term2);
+  let tempReal2_2 = tempReal2 + term3;
+  const term4 = circBuffer_Idx + 1;
+  for (j = term4; j < optInTimePeriod; j += 1) {
+    tempReal2_2 += abs(cb_circBuffer[j] - theAverage);
   }
-  tempReal2 /= sp.periodReal;
-  /* And finally, the CCI... */
-  tempReal = lastValue - theAverage;
-  /* The third test is the divisor itself, and it is not implied by the
-   * second: the deviation's band is RELATIVE and the product's underflow is
-   * ABSOLUTE, so below ~1.6e-308 the band admits a deviation whose scaled
-   * copy is exactly 0.0 (issue #395). An exact test, not a band -- the
-   * flatness question is already answered above, and this one is only
-   * asking whether the value the division uses exists.
-   *
-   * The first two tests are relative to the window's own price level (#253).
-   * They ask "is this window flat?", and flatness is a property of the
-   * prices relative to each other -- but a deviation carries the quote
-   * unit, so the fixed TA_IS_ZERO band these used to be answered "flat" for
-   * every window of an instrument quoted below it and zeroed the whole
-   * output. The band is still wide enough (~90 ulp of the average) to
-   * absorb the sub-epsilon residue an identical-price window leaves in the
-   * average, which is what it was widened for in the first place (#7).
-   * That residue grows with the period and the band does not, so a window
-   * of bars within the band of each other is answered by the scan below.
-   */
-  tempReal3 = Math.abs(theAverage);
-  /* Test this bar's own deviation first: on a flat window it settles the
-   * output without waiting on the mean deviation.
-   * The gate on the mean deviation must hold that of every window whose
-   * bars are each within the band of the one before, or such a window
-   * keeps its residue as its value. Keep it wider than the band: a window
-   * inside the band but above the gate would divide instead of returning 0.
-   */
-  if (!(Math.abs(tempReal) <= 0.00000000000001 * (tempReal3))) {
-    k = 1;
-    if (tempReal2 <= 2e-14 * sp.periodReal * tempReal3) {
+  const tempReal2_3 = tempReal2_2 / sp.periodReal;
+  const tempReal3 = abs(theAverage);
+  const term5 = 0.00000000000001 * tempReal3;
+  if (!(term3 <= term5)) {
+    let k = 1;
+    if (tempReal2_3 <= 2e-14 * sp.periodReal * tempReal3) {
       k = 0;
-      if (!(Math.abs(tempReal2) <= 0.00000000000001 * (tempReal3))) {
-        for (m = 1; m < sp.optInTimePeriod; m += 1) {
-          k += +(m !== sp.circBuffer_Idx + 1 && !(Math.abs(sp.cb_circBuffer[m] - sp.cb_circBuffer[m - 1]) <= 0.00000000000001 * (Math.abs(sp.cb_circBuffer[m]))));
+      if (!(abs(tempReal2_3) <= term5)) {
+        let m = 0;
+        for (m = 1; m < optInTimePeriod; m += 1) {
+          k += +(m !== term4 && !(abs(cb_circBuffer[m] - cb_circBuffer[m - 1]) <= 0.00000000000001 * abs(cb_circBuffer[m])));
         }
-        k += +(sp.circBuffer_Idx + 1 !== sp.optInTimePeriod && !(Math.abs(sp.cb_circBuffer[0] - sp.cb_circBuffer[sp.optInTimePeriod - 1]) <= 0.00000000000001 * (Math.abs(sp.cb_circBuffer[0]))));
+        k += +(term4 !== optInTimePeriod && !(abs(cb_circBuffer[0] - cb_circBuffer[term]) <= 0.00000000000001 * abs(cb_circBuffer[0])));
       }
     }
-    if (k !== 0 && 0.015 * tempReal2 !== 0.0) {
-      sp.cur_outReal = tempReal / (0.015 * tempReal2);
+    if (k !== 0 && 0.015 * tempReal2_3 !== 0.0) {
+      sp.cur_outReal = term2 / (0.015 * tempReal2_3);
     } else {
       sp.cur_outReal = 0.0;
     }
   } else {
     sp.cur_outReal = 0.0;
   }
-  /* Move forward the circular buffer indexes. */
-  sp.circBuffer_Idx = sp.circBuffer_Idx + 1;
-  if (sp.circBuffer_Idx > sp.maxIdx_circBuffer) {
+  sp.circBuffer_Idx = term4;
+  if (term4 > sp.maxIdx_circBuffer) {
     sp.circBuffer_Idx = 0;
   }
 }
@@ -591,7 +574,8 @@ export function cciOpenAndFillInternal(
   const sp = CciStream.of();
   const retCode = cciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -619,7 +603,8 @@ export function cciOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = cciOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

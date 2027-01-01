@@ -12,6 +12,8 @@ import type { trima } from '../batch/trima.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live TRIMA stream: one value per closed bar, bit-identical to {@link trima}
  * over the same series. Open it with {@link trimaOpen} or
@@ -47,10 +49,13 @@ export class TrimaStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -65,7 +70,7 @@ export class TrimaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -76,10 +81,10 @@ export class TrimaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('TRIMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -92,14 +97,18 @@ export class TrimaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('TRIMA update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('TRIMA update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +trimaUpdateEvent(this, real);
     }
     trimaStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
+    return this.cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    trimaStepImpl(this, real);
     return this.cur_outReal;
   }
 
@@ -178,10 +187,23 @@ export class TrimaStream {
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
+}
+
+function trimaUpdateEvent(sp: TrimaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('TRIMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('TRIMA update', 'real');
+  }
+  trimaStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
 }
 
 function trimaStepImpl(sp: TrimaStream, inReal: number): void {
@@ -190,53 +212,41 @@ function trimaStepImpl(sp: TrimaStream, inReal: number): void {
     return;
   }
   if (((sp.optInTimePeriod % 2) | 0) === 1) {
-    let priceMid = 0;
-    let priceNew = 0;
-    let ringPosL_middleIdx = 0;
-    let ringPosL_trailingIdx = 0;
-    let ringCapL_middleIdx = 0;
-    let ringCapL_trailingIdx = 0;
-    priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
-    priceNew = inReal;
+    let priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
+    let priceNew = inReal;
     sp.numerator += sp.numeratorAdd - sp.numeratorSub + priceNew;
     sp.numeratorSub += priceMid - sp.tempReal;
     sp.numeratorAdd += priceNew - priceMid;
     sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
     sp.cur_outReal = sp.numerator * sp.factor;
-    ringCapL_middleIdx = sp.ringCap_middleIdx;
-    ringPosL_middleIdx = sp.ringPos_middleIdx;
+    let ringCapL_middleIdx = sp.ringCap_middleIdx;
+    let ringPosL_middleIdx = sp.ringPos_middleIdx;
     sp.ring_middleIdx_inReal[ringPosL_middleIdx] = inReal;
     ringPosL_middleIdx = ringPosL_middleIdx + 1;
     ringPosL_middleIdx = ringPosL_middleIdx & (ringPosL_middleIdx - ringCapL_middleIdx >> 31);
     sp.ringPos_middleIdx = ringPosL_middleIdx;
-    ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-    ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+    let ringCapL_trailingIdx = sp.ringCap_trailingIdx;
+    let ringPosL_trailingIdx = sp.ringPos_trailingIdx;
     sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
     ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
     ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
     sp.ringPos_trailingIdx = ringPosL_trailingIdx;
   } else {
-    let priceMid = 0;
-    let priceNew = 0;
-    let ringPosL_middleIdx = 0;
-    let ringPosL_trailingIdx = 0;
-    let ringCapL_middleIdx = 0;
-    let ringCapL_trailingIdx = 0;
-    priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
-    priceNew = inReal;
+    let priceMid = sp.ring_middleIdx_inReal[sp.ringPos_middleIdx];
+    let priceNew = inReal;
     sp.numerator += sp.numeratorAdd - sp.numeratorSub + (priceNew - priceMid);
     sp.numeratorSub += priceMid - sp.tempReal;
     sp.numeratorAdd += priceNew - priceMid;
     sp.tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
     sp.cur_outReal = sp.numerator * sp.factor;
-    ringCapL_middleIdx = sp.ringCap_middleIdx;
-    ringPosL_middleIdx = sp.ringPos_middleIdx;
+    let ringCapL_middleIdx = sp.ringCap_middleIdx;
+    let ringPosL_middleIdx = sp.ringPos_middleIdx;
     sp.ring_middleIdx_inReal[ringPosL_middleIdx] = inReal;
     ringPosL_middleIdx = ringPosL_middleIdx + 1;
     ringPosL_middleIdx = ringPosL_middleIdx & (ringPosL_middleIdx - ringCapL_middleIdx >> 31);
     sp.ringPos_middleIdx = ringPosL_middleIdx;
-    ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-    ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+    let ringCapL_trailingIdx = sp.ringCap_trailingIdx;
+    let ringPosL_trailingIdx = sp.ringPos_trailingIdx;
     sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
     ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
     ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
@@ -731,7 +741,8 @@ export function trimaOpenAndFillInternal(
   const sp = TrimaStream.of();
   const retCode = trimaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -757,7 +768,8 @@ export function trimaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = trimaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -883,27 +895,23 @@ export function trimaOpenAndFill(real: ArrayLike<number>, options?: TrimaOptions
 /** @internal */
 export function trimaStepTape(sp: TrimaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
   if (((sp.optInTimePeriod % 2) | 0) === 1) {
-    let priceMid = 0;
-    let priceNew = 0;
-    priceMid = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
-    priceNew = inReal;
+    let priceMid = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
+    let priceNew = inReal;
     sp.numerator += sp.numeratorAdd - sp.numeratorSub + priceNew;
     sp.numeratorSub += priceMid - sp.tempReal;
     sp.numeratorAdd += priceNew - priceMid;
     sp.tempReal = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
     sp.cur_outReal = sp.numerator * sp.factor;
   } else {
-    let priceMid = 0;
-    let priceNew = 0;
-    priceMid = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
-    priceNew = inReal;
+    let priceMid = tape[(tapeBase - sp.ringCap_middleIdx) & tapeMask];
+    let priceNew = inReal;
     sp.numerator += sp.numeratorAdd - sp.numeratorSub + (priceNew - priceMid);
     sp.numeratorSub += priceMid - sp.tempReal;
     sp.numeratorAdd += priceNew - priceMid;
     sp.tempReal = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
     sp.cur_outReal = sp.numerator * sp.factor;
   }
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 

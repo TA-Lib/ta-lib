@@ -14,6 +14,8 @@ import type { sma } from '../batch/sma.ts';
 
 /* Using sma_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live SMA stream: one value per closed bar, bit-identical to {@link sma} over
  * the same series. Open it with {@link smaOpen} or {@link smaOpenAndFill}; there
@@ -39,14 +41,14 @@ export class SmaStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: the step
-  // to it lands on a re-sum, or it is the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: the
+  // step to it lands on a re-sum, or it is the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -61,7 +63,7 @@ export class SmaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -72,13 +74,14 @@ export class SmaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
     this.advancedCount++;
     if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
       this.nextEvent++;
+    } else {
+      this.left--;
     }
   }
 
@@ -92,15 +95,52 @@ export class SmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +smaUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('SMA update', 'real');
+    const optInTimePeriod = this.optInTimePeriod;
+    let answer = 0;
+    if (optInTimePeriod === 1) {
+      answer = real;
+    } else {
+      const ring_trailingIdx_inReal = this.ring_trailingIdx_inReal;
+      const sum = this.periodTotal + (real - ring_trailingIdx_inReal[this.ringPos_trailingIdx]);
+      this.periodTotal = sum;
+      answer = sum / optInTimePeriod;
+      const ringPosL_trailingIdx = this.ringPos_trailingIdx;
+      ring_trailingIdx_inReal[ringPosL_trailingIdx] = real;
+      const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+      this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
     }
-    smaStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    this.cur_outReal = answer;
+    this.left = left - 1;
+    return answer;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    const left = this.left;
+    if (left <= 0) {
+      return +smaUpdateEvent(this, real);
+    }
+    const optInTimePeriod = this.optInTimePeriod;
+    let answer = 0;
+    if (optInTimePeriod === 1) {
+      answer = real;
+    } else {
+      const ring_trailingIdx_inReal = this.ring_trailingIdx_inReal;
+      const sum = this.periodTotal + (real - ring_trailingIdx_inReal[this.ringPos_trailingIdx]);
+      this.periodTotal = sum;
+      answer = sum / optInTimePeriod;
+      const ringPosL_trailingIdx = this.ringPos_trailingIdx;
+      ring_trailingIdx_inReal[ringPosL_trailingIdx] = real;
+      const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+      this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
+    }
+    this.cur_outReal = answer;
+    this.left = left - 1;
+    return answer;
   }
 
   /**
@@ -152,34 +192,36 @@ export class SmaStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function smaRunEvents(sp: SmaStream): void {
+  const count = sp.nextEvent - sp.left;
   let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (sp.optInTimePeriod !== 1) {
-    if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+    if (((count - sp.advancedCount) & sp.resumIntervalMask) === 0) {
       sp.periodTotal = smaRefresh(sp);
     }
-    const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+    const next = count + ((sp.advancedCount - count - 1) & sp.resumIntervalMask);
     if (next < nextEvent) {
       nextEvent = next;
     }
   }
   sp.nextEvent = nextEvent;
+  sp.left = nextEvent - count;
 }
 
 function smaUpdateEvent(sp: SmaStream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('SMA update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('SMA update', 'real');
   }
   smaStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   smaRunEvents(sp);
   return sp.cur_outReal;
 }
@@ -206,22 +248,19 @@ function smaRefresh(sp: SmaStream): number {
 }
 
 function smaStepImpl(sp: SmaStream, inReal: number): void {
-  let sum = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  if (sp.optInTimePeriod === 1) {
+  const optInTimePeriod = sp.optInTimePeriod;
+  if (optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
-    return;
+  } else {
+    const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+    const sum = sp.periodTotal + (inReal - ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+    sp.periodTotal = sum;
+    sp.cur_outReal = sum / optInTimePeriod;
+    const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+    ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+    const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+    sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
   }
-  sum = sp.periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
-  sp.periodTotal = sum;
-  sp.cur_outReal = sum / sp.optInTimePeriod;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
 }
 
 function smaOpenImpl(
@@ -376,7 +415,7 @@ export function smaOpenAndFillInternal(
   const sp = SmaStream.of();
   const retCode = smaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     smaRunEvents(sp);
     return sp;
@@ -403,7 +442,7 @@ export function smaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = smaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     smaRunEvents(sp);
     return sp;
@@ -529,11 +568,10 @@ export function smaOpenAndFill(real: ArrayLike<number>, options?: SmaOptions): S
 
 /** @internal */
 export function smaStepTape(sp: SmaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
-  let sum = 0;
-  sum = sp.periodTotal + (inReal - tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]);
+  let sum = sp.periodTotal + (inReal - tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask]);
   sp.periodTotal = sum;
   sp.cur_outReal = sum / sp.optInTimePeriod;
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 
@@ -545,7 +583,7 @@ export function smaTapeEvent(sp: SmaStream, tape: Float64Array, tapeBase: number
   let t2 = 0;
   let t3 = 0;
   let j = 0;
-  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+  if ((((sp.nextEvent - sp.left) - sp.advancedCount) & sp.resumIntervalMask) === 0) {
     t0 = 0.0;
     t1 = 0.0;
     t2 = 0.0;
@@ -559,7 +597,7 @@ export function smaTapeEvent(sp: SmaStream, tape: Float64Array, tapeBase: number
     }
     sp.periodTotal = t0 + t1 + (t2 + t3);
   }
-  const next = sp.outRangeCount + 1;
+  const next = (sp.nextEvent - sp.left) + 1;
   return (sp.advancedCount - next) & sp.resumIntervalMask;
 }
 

@@ -13,6 +13,8 @@ import type { cdlinvertedhammer } from '../batch/cdlinvertedhammer.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLINVERTEDHAMMER stream: one value per closed bar, bit-identical to
  * {@link cdlinvertedhammer} over the same series. Open it with
@@ -71,10 +73,13 @@ export class CdlinvertedhammerStream {
   cs_ShadowVeryShort_factor: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -89,7 +94,7 @@ export class CdlinvertedhammerStream {
    * `update` and each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -100,10 +105,10 @@ export class CdlinvertedhammerStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLINVERTEDHAMMER advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -119,14 +124,13 @@ export class CdlinvertedhammerStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLINVERTEDHAMMER update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLINVERTEDHAMMER update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlinvertedhammerUpdateEvent(this, open, high, low, close);
     }
     cdlinvertedhammerStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -198,66 +202,76 @@ export class CdlinvertedhammerStream {
     c.cs_ShadowVeryShort_avgPeriod = this.cs_ShadowVeryShort_avgPeriod;
     c.cs_ShadowVeryShort_factor = this.cs_ShadowVeryShort_factor;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlinvertedhammerUpdateEvent(sp: CdlinvertedhammerStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLINVERTEDHAMMER update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLINVERTEDHAMMER update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlinvertedhammerStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlinvertedhammerStepImpl(sp: CdlinvertedhammerStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let ringPosL_BodyTrailingIdx = 0;
-  let ringPosL_ShadowLongTrailingIdx = 0;
-  let ringPosL_ShadowVeryShortTrailingIdx = 0;
   const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
   const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
-  const BodyShort_factor = sp.cs_BodyShort_factor;
   const ShadowLong_rangeType = sp.cs_ShadowLong_rangeType;
   const ShadowLong_avgPeriod = sp.cs_ShadowLong_avgPeriod;
-  const ShadowLong_factor = sp.cs_ShadowLong_factor;
   const ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
   const ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
-  const ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
-  if (sp.ringCap_BodyTrailingIdx === 0) {
-    sp.ring_BodyTrailingIdx_derived[0] = ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  const ringCap_BodyTrailingIdx = sp.ringCap_BodyTrailingIdx;
+  if (ringCap_BodyTrailingIdx === 0) {
+    sp.ring_BodyTrailingIdx_derived[0] = BodyShort_rangeType === 0 ? Math.abs(inClose - inOpen) : BodyShort_rangeType === 1 ? inHigh - inLow : BodyShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
   }
-  if (sp.ringCap_ShadowLongTrailingIdx === 0) {
-    sp.ring_ShadowLongTrailingIdx_derived[0] = ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  const ringCap_ShadowLongTrailingIdx = sp.ringCap_ShadowLongTrailingIdx;
+  if (ringCap_ShadowLongTrailingIdx === 0) {
+    sp.ring_ShadowLongTrailingIdx_derived[0] = ShadowLong_rangeType === 0 ? Math.abs(inClose - inOpen) : ShadowLong_rangeType === 1 ? inHigh - inLow : ShadowLong_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
   }
-  if (sp.ringCap_ShadowVeryShortTrailingIdx === 0) {
-    sp.ring_ShadowVeryShortTrailingIdx_derived[0] = ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  const ringCap_ShadowVeryShortTrailingIdx = sp.ringCap_ShadowVeryShortTrailingIdx;
+  if (ringCap_ShadowVeryShortTrailingIdx === 0) {
+    sp.ring_ShadowVeryShortTrailingIdx_derived[0] = ShadowVeryShort_rangeType === 0 ? Math.abs(inClose - inOpen) : ShadowVeryShort_rangeType === 1 ? inHigh - inLow : ShadowVeryShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
   }
-  if (((inOpen > inClose ? inOpen : inClose) < (sp.lag1_inOpen < sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose)) && /* gap down */
-      Math.abs(inClose - inOpen) < ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0)))) && /* small rb */
-      (inHigh - ((inClose >= inOpen) ? inClose : inOpen)) > ((ShadowLong_factor * (((ShadowLong_avgPeriod !== 0) ? (sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod) : ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowLong_rangeType === 2) ? 2.0 : 1.0)))) && /* long upper shadow */
-      (((inClose >= inOpen) ? inOpen : inClose) - inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0))))) /* very short lower shadow */
-  {
+  const lag1_inOpen = sp.lag1_inOpen;
+  if ((inOpen > inClose ? inOpen : inClose) < (lag1_inOpen < sp.lag1_inClose ? lag1_inOpen : sp.lag1_inClose) && Math.abs(inClose - inOpen) < sp.cs_BodyShort_factor * ((BodyShort_avgPeriod !== 0 ? sp.BodyPeriodTotal / BodyShort_avgPeriod : BodyShort_rangeType === 0 ? Math.abs(inClose - inOpen) : BodyShort_rangeType === 1 ? inHigh - inLow : BodyShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0) / (BodyShort_rangeType === 2 ? 2.0 : 1.0)) && inHigh - (inClose >= inOpen ? inClose : inOpen) > sp.cs_ShadowLong_factor * ((ShadowLong_avgPeriod !== 0 ? sp.ShadowLongPeriodTotal / ShadowLong_avgPeriod : ShadowLong_rangeType === 0 ? Math.abs(inClose - inOpen) : ShadowLong_rangeType === 1 ? inHigh - inLow : ShadowLong_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0) / (ShadowLong_rangeType === 2 ? 2.0 : 1.0)) && (inClose >= inOpen ? inOpen : inClose) - inLow < sp.cs_ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal / ShadowVeryShort_avgPeriod : ShadowVeryShort_rangeType === 0 ? Math.abs(inClose - inOpen) : ShadowVeryShort_rangeType === 1 ? inHigh - inLow : ShadowVeryShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0))) {
     sp.cur_outInteger = 100;
   } else {
     sp.cur_outInteger = 0;
   }
-  /* add the current range and subtract the first range: this is done after the pattern recognition
-   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-   */
-  sp.BodyPeriodTotal += ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0))) - sp.ring_BodyTrailingIdx_derived[sp.ringPos_BodyTrailingIdx];
-  sp.ShadowLongPeriodTotal += ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0))) - sp.ring_ShadowLongTrailingIdx_derived[sp.ringPos_ShadowLongTrailingIdx];
-  sp.ShadowVeryShortPeriodTotal += ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0))) - sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx];
+  const term: number = BodyShort_rangeType === 0 ? Math.abs(inClose - inOpen) : BodyShort_rangeType === 1 ? inHigh - inLow : BodyShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const ring_BodyTrailingIdx_derived = sp.ring_BodyTrailingIdx_derived;
+  const BodyPeriodTotal = sp.BodyPeriodTotal + (term - ring_BodyTrailingIdx_derived[sp.ringPos_BodyTrailingIdx]);
+  sp.BodyPeriodTotal = BodyPeriodTotal;
+  const term2: number = ShadowLong_rangeType === 0 ? Math.abs(inClose - inOpen) : ShadowLong_rangeType === 1 ? inHigh - inLow : ShadowLong_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const ring_ShadowLongTrailingIdx_derived = sp.ring_ShadowLongTrailingIdx_derived;
+  const ShadowLongPeriodTotal = sp.ShadowLongPeriodTotal + (term2 - ring_ShadowLongTrailingIdx_derived[sp.ringPos_ShadowLongTrailingIdx]);
+  sp.ShadowLongPeriodTotal = ShadowLongPeriodTotal;
+  const term3: number = ShadowVeryShort_rangeType === 0 ? Math.abs(inClose - inOpen) : ShadowVeryShort_rangeType === 1 ? inHigh - inLow : ShadowVeryShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const ring_ShadowVeryShortTrailingIdx_derived = sp.ring_ShadowVeryShortTrailingIdx_derived;
+  const ShadowVeryShortPeriodTotal = sp.ShadowVeryShortPeriodTotal + (term3 - ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx]);
+  sp.ShadowVeryShortPeriodTotal = ShadowVeryShortPeriodTotal;
   sp.lag1_inOpen = inOpen;
   sp.lag1_inClose = inClose;
-  ringPosL_BodyTrailingIdx = sp.ringPos_BodyTrailingIdx;
-  sp.ring_BodyTrailingIdx_derived[ringPosL_BodyTrailingIdx] = ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  ringPosL_BodyTrailingIdx = ringPosL_BodyTrailingIdx + 1;
-  ringPosL_BodyTrailingIdx = ringPosL_BodyTrailingIdx & (ringPosL_BodyTrailingIdx - sp.ringCap_BodyTrailingIdx >> 31);
-  sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx;
-  ringPosL_ShadowLongTrailingIdx = sp.ringPos_ShadowLongTrailingIdx;
-  sp.ring_ShadowLongTrailingIdx_derived[ringPosL_ShadowLongTrailingIdx] = ((ShadowLong_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowLong_rangeType === 1) ? (inHigh - inLow) : ((ShadowLong_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  ringPosL_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx + 1;
-  ringPosL_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx & (ringPosL_ShadowLongTrailingIdx - sp.ringCap_ShadowLongTrailingIdx >> 31);
-  sp.ringPos_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx;
-  ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
-  sp.ring_ShadowVeryShortTrailingIdx_derived[ringPosL_ShadowVeryShortTrailingIdx] = ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx + 1;
-  ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx & (ringPosL_ShadowVeryShortTrailingIdx - sp.ringCap_ShadowVeryShortTrailingIdx >> 31);
-  sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+  const ringPosL_BodyTrailingIdx = sp.ringPos_BodyTrailingIdx;
+  ring_BodyTrailingIdx_derived[ringPosL_BodyTrailingIdx] = term;
+  const ringPosL_BodyTrailingIdx2 = ringPosL_BodyTrailingIdx + 1;
+  sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx2 & ((ringPosL_BodyTrailingIdx2 - ringCap_BodyTrailingIdx) >> 31);
+  const ringPosL_ShadowLongTrailingIdx = sp.ringPos_ShadowLongTrailingIdx;
+  ring_ShadowLongTrailingIdx_derived[ringPosL_ShadowLongTrailingIdx] = term2;
+  const ringPosL_ShadowLongTrailingIdx2 = ringPosL_ShadowLongTrailingIdx + 1;
+  sp.ringPos_ShadowLongTrailingIdx = ringPosL_ShadowLongTrailingIdx2 & ((ringPosL_ShadowLongTrailingIdx2 - ringCap_ShadowLongTrailingIdx) >> 31);
+  const ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
+  ring_ShadowVeryShortTrailingIdx_derived[ringPosL_ShadowVeryShortTrailingIdx] = term3;
+  const ringPosL_ShadowVeryShortTrailingIdx2 = ringPosL_ShadowVeryShortTrailingIdx + 1;
+  sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx2 & ((ringPosL_ShadowVeryShortTrailingIdx2 - ringCap_ShadowVeryShortTrailingIdx) >> 31);
 }
 
 function cdlinvertedhammerOpenImpl(
@@ -627,7 +641,8 @@ export function cdlinvertedhammerOpenAndFillInternal(
   const sp = CdlinvertedhammerStream.of();
   const retCode = cdlinvertedhammerOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -652,7 +667,8 @@ export function cdlinvertedhammerOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlinvertedhammerOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

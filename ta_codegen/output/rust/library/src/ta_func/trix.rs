@@ -117,6 +117,7 @@ impl Core {
     ) -> RetCode {
         self.trix_impl_scalar(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(not(ta_lib_npm))]
     #[inline(always)]
     fn trix_impl_scalar(
         &self,
@@ -277,6 +278,311 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    #[inline(always)]
+    fn trix_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 30;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.trix_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut prevEMA1: f64 = 0.0_f64;
+        let mut emaBeta: f64 = 0.0_f64;
+        let mut prevEMA2: f64 = 0.0_f64;
+        let mut prevEMA3: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut optInK_1: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut lookbackEMA: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut prevEMA1New: f64 = 0.0_f64;
+        let mut prevEMA1Held: f64 = 0.0_f64;
+        let mut prevEMA1Back: f64 = 0.0_f64;
+        let mut prevEMA1In: f64 = 0.0_f64;
+        let mut emaBeta2: f64 = 0.0_f64;
+        let mut prevEMA2New: f64 = 0.0_f64;
+        let mut prevEMA2Held: f64 = 0.0_f64;
+        let mut prevEMA2Back: f64 = 0.0_f64;
+        let mut prevEMA3New: f64 = 0.0_f64;
+        let mut prevEMA3Held: f64 = 0.0_f64;
+        let mut prevEMA3Back: f64 = 0.0_f64;
+        // TRIX = 1-day percent rate-of-change of a triple EMA.
+        // Will change only on success.
+        *outNBElement = 0;
+        *outBegIdx = 0;
+        // Adjust startIdx to account for the lookback period.
+        lookbackEMA = self.ema_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        lookbackTotal = lookbackEMA * 3 + self.rocr_lookback(1).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        // Single lockstep pass: EMA1 feeds EMA2 feeds EMA3, output is the
+        // roc() of consecutive EMA3 values. Output element j is the TRIX
+        // of bar startIdx+j (fix #98). The arithmetic order below is the
+        // bit-exactness contract — do not reorder or fuse operations; the
+        // seed sums accumulate from 0.0 in production order (0.0+x is not
+        // x for x=-0.0). In-place safe: outReal[outIdx] is written after
+        // inReal[startIdx+outIdx] was read.
+        emaBeta = settled!(((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64));
+        emaBeta2 = emaBeta * emaBeta;
+        optInK_1 = 1.0 - emaBeta;
+        // The first-bar seed does not move with startIdx: EMA1 starts on
+        // inReal[0], each later EMA on the first value of the one feeding it.
+        if self.ema_variation == EMAVariation::FirstBarSeed {
+            prevEMA1 = inReal[0] / (optInK_1 as f64);
+            prevEMA1Held = emaBeta * prevEMA1;
+            prevEMA1Back = 0.0;
+            today = 1;
+            while today <= startIdx - (lookbackEMA * 2 + 1) {
+                prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+                prevEMA1New = prevEMA1Held + prevEMA1In;
+                prevEMA1Held = emaBeta * prevEMA1In;
+                prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+                prevEMA1Back = prevEMA1;
+                prevEMA1 = prevEMA1New;
+            }
+            prevEMA2 = prevEMA1 / (optInK_1 as f64);
+            prevEMA2Held = emaBeta * prevEMA2;
+            prevEMA2Back = 0.0;
+        } else {
+            // Seed EMA1 with a simple average of the first
+            // 'period' price bars.
+            today = startIdx - lookbackTotal;
+            i = optInTimePeriod as usize;
+            tempReal = 0.0;
+            while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
+                tempReal += inReal[{ let _v = today; today += 1; _v }];
+            }
+            prevEMA1 = tempReal / (optInTimePeriod as f64) / (optInK_1 as f64);
+            prevEMA1Held = emaBeta * prevEMA1;
+            prevEMA1Back = 0.0;
+            // Advance EMA1 alone through its unstable period, up to
+            // the bar where EMA2 seeding begins.
+            while today <= startIdx - (lookbackEMA * 2 + 1) {
+                prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+                prevEMA1New = prevEMA1Held + prevEMA1In;
+                prevEMA1Held = emaBeta * prevEMA1In;
+                prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+                prevEMA1Back = prevEMA1;
+                prevEMA1 = prevEMA1New;
+            }
+            // Seed EMA2 with a simple average of the first 'period'
+            // EMA1 values, accumulated as EMA1 produces them.
+            tempReal = 0.0;
+            tempReal += prevEMA1;
+            i = (optInTimePeriod - 1) as usize;
+            if i > 0 {
+                let _wn: usize = i;
+                let _w0 = &inReal[today..][.._wn];
+                for _wk in 0.._wn {
+                    prevEMA1In = _w0[_wk];
+                    today += 1;
+                    prevEMA1New = prevEMA1Held + prevEMA1In;
+                    prevEMA1Held = emaBeta * prevEMA1In;
+                    prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+                    prevEMA1Back = prevEMA1;
+                    prevEMA1 = prevEMA1New;
+                    tempReal += prevEMA1;
+                }
+            }
+            prevEMA2 = tempReal / (optInTimePeriod as f64) / (optInK_1 as f64);
+            prevEMA2Held = emaBeta * prevEMA2;
+            prevEMA2Back = 0.0;
+        }
+        // Advance EMA1 and EMA2 in lockstep through the unstable
+        // period of EMA2, up to the bar where EMA3 seeding begins.
+        while today <= startIdx - (lookbackEMA + 1) {
+            prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+            prevEMA1New = prevEMA1Held + prevEMA1In;
+            prevEMA1Held = emaBeta * prevEMA1In;
+            prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+            prevEMA1Back = prevEMA1;
+            prevEMA1 = prevEMA1New;
+            prevEMA2New = prevEMA2Held + prevEMA1;
+            prevEMA2Held = emaBeta * prevEMA1;
+            prevEMA2New = fmadd!(emaBeta2, prevEMA2Back, prevEMA2New);
+            prevEMA2Back = prevEMA2;
+            prevEMA2 = prevEMA2New;
+        }
+        if self.ema_variation == EMAVariation::FirstBarSeed {
+            prevEMA3 = prevEMA2 / (optInK_1 as f64);
+            prevEMA3Held = emaBeta * prevEMA3;
+            prevEMA3Back = 0.0;
+        } else {
+            // Seed EMA3 with a simple average of the first 'period'
+            // EMA2 values, accumulated as EMA2 produces them.
+            tempReal = 0.0;
+            tempReal += prevEMA2;
+            i = (optInTimePeriod - 1) as usize;
+            if i > 0 {
+                let _wn: usize = i;
+                let _w0 = &inReal[today..][.._wn];
+                for _wk in 0.._wn {
+                    prevEMA1In = _w0[_wk];
+                    today += 1;
+                    prevEMA1New = prevEMA1Held + prevEMA1In;
+                    prevEMA1Held = emaBeta * prevEMA1In;
+                    prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+                    prevEMA1Back = prevEMA1;
+                    prevEMA1 = prevEMA1New;
+                    prevEMA2New = prevEMA2Held + prevEMA1;
+                    prevEMA2Held = emaBeta * prevEMA1;
+                    prevEMA2New = fmadd!(emaBeta2, prevEMA2Back, prevEMA2New);
+                    prevEMA2Back = prevEMA2;
+                    prevEMA2 = prevEMA2New;
+                    tempReal += prevEMA2;
+                }
+            }
+            prevEMA3 = tempReal / (optInTimePeriod as f64) / (optInK_1 as f64);
+            prevEMA3Held = emaBeta * prevEMA3;
+            prevEMA3Back = 0.0;
+        }
+        // Advance all three EMA in lockstep through the unstable
+        // period of EMA3, up to the bar before the first output.
+        while today <= startIdx - 1 {
+            prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+            prevEMA1New = prevEMA1Held + prevEMA1In;
+            prevEMA1Held = emaBeta * prevEMA1In;
+            prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+            prevEMA1Back = prevEMA1;
+            prevEMA1 = prevEMA1New;
+            prevEMA2New = prevEMA2Held + prevEMA1;
+            prevEMA2Held = emaBeta * prevEMA1;
+            prevEMA2New = fmadd!(emaBeta2, prevEMA2Back, prevEMA2New);
+            prevEMA2Back = prevEMA2;
+            prevEMA2 = prevEMA2New;
+            prevEMA3New = prevEMA3Held + prevEMA2;
+            prevEMA3Held = emaBeta * prevEMA2;
+            prevEMA3New = fmadd!(emaBeta2, prevEMA3Back, prevEMA3New);
+            prevEMA3Back = prevEMA3;
+            prevEMA3 = prevEMA3New;
+        }
+        // Stable zone: keep advancing the three EMA in lockstep and
+        // write the 1-day rate-of-change of EMA3 into the output.
+        outIdx = 0;
+        if today <= endIdx {
+            use core::arch::wasm32::*;
+            use ta_lib_dispatch::{load2, store2};
+            let bars: usize = endIdx - today + 1;
+            let passes = (bars - 1) / 2;
+            let from0 = &inReal[today..][..2 * passes].as_chunks::<2>().0[..passes];
+            let to0 = &mut outReal[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+            let v4 = f64x2_splat(emaBeta);
+            let v6 = f64x2_splat(emaBeta2);
+            let v21 = f64x2_splat(0.0);
+            let v25 = f64x2_splat(1.0);
+            let v27 = f64x2_splat(100.0);
+            let mut c0 = f64x2_splat(prevEMA3);
+            let mut c1 = f64x2_splat(prevEMA1Held);
+            let mut c2 = f64x2(prevEMA1Back, prevEMA1);
+            let mut c3 = f64x2_splat(prevEMA1);
+            let mut c4 = f64x2_splat(prevEMA2Held);
+            let mut c5 = f64x2(prevEMA2Back, prevEMA2);
+            let mut c6 = f64x2_splat(prevEMA2);
+            let mut c7 = f64x2_splat(prevEMA3Held);
+            let mut c8 = f64x2(prevEMA3Back, prevEMA3);
+            for i in 0..passes {
+                let v1 = load2(&from0[i]);
+                let v5 = f64x2_mul(v4, v1);
+                let v2 = i64x2_shuffle::<1, 2>(c1, v5);
+                let v3 = f64x2_add(v2, v1);
+                let v8 = f64x2_add(f64x2_mul(v6, c2), v3);
+                let v12 = f64x2_mul(v4, v8);
+                let v10 = i64x2_shuffle::<1, 2>(c4, v12);
+                let v11 = f64x2_add(v10, v8);
+                let v14 = f64x2_add(f64x2_mul(v6, c5), v11);
+                let v18 = f64x2_mul(v4, v14);
+                let v16 = i64x2_shuffle::<1, 2>(c7, v18);
+                let v17 = f64x2_add(v16, v14);
+                let v20 = f64x2_add(f64x2_mul(v6, c8), v17);
+                let v0 = i64x2_shuffle::<1, 2>(c0, v20);
+                let v22 = f64x2_eq(v0, v21);
+                let v24 = f64x2_div(v20, v0);
+                let v26 = f64x2_sub(v24, v25);
+                let v28 = f64x2_mul(v26, v27);
+                let v29 = v128_andnot(v28, v22);
+                store2(&mut to0[i], v29);
+                c0 = v20;
+                c1 = v5;
+                c2 = v8;
+                c3 = v8;
+                c4 = v12;
+                c5 = v14;
+                c6 = v14;
+                c7 = v18;
+                c8 = v20;
+            }
+            prevEMA3 = f64x2_extract_lane::<1>(c0);
+            prevEMA1Held = f64x2_extract_lane::<1>(c1);
+            prevEMA1Back = f64x2_extract_lane::<0>(c2);
+            prevEMA1 = f64x2_extract_lane::<1>(c3);
+            prevEMA2Held = f64x2_extract_lane::<1>(c4);
+            prevEMA2Back = f64x2_extract_lane::<0>(c5);
+            prevEMA2 = f64x2_extract_lane::<1>(c6);
+            prevEMA3Held = f64x2_extract_lane::<1>(c7);
+            prevEMA3Back = f64x2_extract_lane::<0>(c8);
+            outIdx += 2 * passes;
+            today += 2 * passes;
+        }
+        while today <= endIdx {
+            tempReal = prevEMA3;
+            prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
+            prevEMA1New = prevEMA1Held + prevEMA1In;
+            prevEMA1Held = emaBeta * prevEMA1In;
+            prevEMA1New = fmadd!(emaBeta2, prevEMA1Back, prevEMA1New);
+            prevEMA1Back = prevEMA1;
+            prevEMA1 = prevEMA1New;
+            prevEMA2New = prevEMA2Held + prevEMA1;
+            prevEMA2Held = emaBeta * prevEMA1;
+            prevEMA2New = fmadd!(emaBeta2, prevEMA2Back, prevEMA2New);
+            prevEMA2Back = prevEMA2;
+            prevEMA2 = prevEMA2New;
+            prevEMA3New = prevEMA3Held + prevEMA2;
+            prevEMA3Held = emaBeta * prevEMA2;
+            prevEMA3New = fmadd!(emaBeta2, prevEMA3Back, prevEMA3New);
+            prevEMA3Back = prevEMA3;
+            prevEMA3 = prevEMA3New;
+            if tempReal != 0.0 {
+                outReal[outIdx] = (prevEMA3 / tempReal - 1.0) * 100.0;
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = 0.0;
+                outIdx += 1;
+            }
+        }
+        // Succeed. Indicate where the output starts relative to
+        // the caller input.
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
     /// 1-day Rate-Of-Change of a triple-smoothed EMA of the input. Momentum oscillator that filters
     /// out price moves shorter than the chosen period. Oscillates around zero; sign, zero-crossings
     /// and slope signal momentum direction.
@@ -380,7 +686,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 

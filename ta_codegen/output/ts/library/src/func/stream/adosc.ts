@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, adoscLookbackPositional, adoscOptionsOf } from '../shared/adosc.ts';
@@ -12,6 +11,8 @@ import type { AdoscOptions, AdoscResult } from '../shared/adosc.ts';
 import type { adosc } from '../batch/adosc.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live ADOSC stream: one value per closed bar, bit-identical to {@link adosc}
@@ -38,10 +39,13 @@ export class AdoscStream {
   ad: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -56,7 +60,7 @@ export class AdoscStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -67,10 +71,10 @@ export class AdoscStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ADOSC advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -86,15 +90,23 @@ export class AdoscStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, volume: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ADOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close) || !isNumber(volume)) {
+      return +adoscUpdateEvent(this, high, low, close, volume);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('ADOSC update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
+    const tmp = high - low;
+    if (tmp > 0.0) {
+      this.ad = this.ad + (close - low - (high - close)) / tmp * volume;
     }
-    adoscStepImpl(this, high, low, close, volume);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const fastEMA = this.fastk * this.ad + this.one_minus_fastk * this.fastEMA;
+    this.fastEMA = fastEMA;
+    const slowEMA = this.slowk * this.ad + this.one_minus_slowk * this.slowEMA;
+    this.slowEMA = slowEMA;
+    const cur_outReal = fastEMA - slowEMA;
+    this.cur_outReal = cur_outReal;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -109,52 +121,35 @@ export class AdoscStream {
    *   finite.
    */
   peek(high: number, low: number, close: number, volume: number): number {
-    const finite = Number.isFinite;
-    if (!finite(high) || !finite(low) || !finite(close) || !finite(volume)) {
-      throw nonFiniteBar('ADOSC peek', !finite(high) ? 'high' : !finite(low) ? 'low' : !finite(close) ? 'close' : 'volume');
+    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
+      throw nonFiniteBar('ADOSC peek', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
     }
     const sp = this;
-    let ad = sp.ad;
-    const fastEMA = sp.fastEMA;
-    const slowEMA = sp.slowEMA;
-    const tmp = high - low;
-    if (tmp > 0.0) {
-      ad += (close - low - (high - close)) / tmp * volume;
+    const inHigh = high;
+    const inLow = low;
+    const inClose = close;
+    const inVolume = volume;
+    {
+      let high = 0;
+      let low = 0;
+      let close = 0;
+      let tmp = 0;
+      let ad = sp.ad;
+      let cur_outReal = 0;
+      let fastEMA = sp.fastEMA;
+      let slowEMA = sp.slowEMA;
+      high = inHigh;
+      low = inLow;
+      tmp = high - low;
+      close = inClose;
+      if (tmp > 0.0) {
+        ad += (close - low - (high - close)) / tmp * inVolume;
+      }
+      fastEMA = sp.fastk * ad + sp.one_minus_fastk * fastEMA;
+      slowEMA = sp.slowk * ad + sp.one_minus_slowk * slowEMA;
+      cur_outReal = fastEMA - slowEMA;
+      return cur_outReal;
     }
-    const _a: number = sp.one_minus_fastk;
-    const _c: number = sp.fastk * ad;
-    const _p = _a * fastEMA;
-    const _t = 134217729 * _a;
-    const _ah = _t - (_t - _a);
-    const _al = _a - _ah;
-    const _t2 = 134217729 * fastEMA;
-    const _bh = _t2 - (_t2 - fastEMA);
-    const _bl = fastEMA - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = _c + _p;
-    const _z = _th - _c;
-    const _tl = _c - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const term = 2 ** 1000;
-    const _w = _a * _a + fastEMA * fastEMA + _c * _c < term && _p * _p > 2 ** -1000;
-    const _a2: number = sp.one_minus_slowk;
-    const _c2: number = sp.slowk * ad;
-    const _p2 = _a2 * slowEMA;
-    const _t3 = 134217729 * _a2;
-    const _ah2 = _t3 - (_t3 - _a2);
-    const _al2 = _a2 - _ah2;
-    const _t4 = 134217729 * slowEMA;
-    const _bh2 = _t4 - (_t4 - slowEMA);
-    const _bl2 = slowEMA - _bh2;
-    const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
-    const _th2 = _c2 + _p2;
-    const _z2 = _th2 - _c2;
-    const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
-    const _v3 = _tl2 + _pl2;
-    const _v2_2 = _v3 + _v3;
-    const _w2 = _a2 * _a2 + slowEMA * slowEMA + _c2 * _c2 < term && _p2 * _p2 > 2 ** -1000;
-    return (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || fastEMA === 0 ? _p + _c : fmaSlow(_a, fastEMA, _c, _th, _tl, _pl)) - (_w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a2 === 0 || slowEMA === 0 ? _p2 + _c2 : fmaSlow(_a2, slowEMA, _c2, _th2, _tl2, _pl2));
   }
 
   /** The value at the last bar this stream counted; `peek` does not change it. */
@@ -178,55 +173,35 @@ export class AdoscStream {
     c.one_minus_fastk = this.one_minus_fastk;
     c.ad = this.ad;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function adoscUpdateEvent(sp: AdoscStream, high: number, low: number, close: number, volume: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ADOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
+    throw nonFiniteBar('ADOSC update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
+  }
+  adoscStepImpl(sp, high, low, close, volume);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function adoscStepImpl(sp: AdoscStream, inHigh: number, inLow: number, inClose: number, inVolume: number): void {
-  let high = 0;
-  let low = 0;
-  let close = 0;
-  let tmp = 0;
-  high = inHigh;
-  low = inLow;
-  tmp = high - low;
-  close = inClose;
+  const tmp = inHigh - inLow;
   if (tmp > 0.0) {
-    sp.ad += (close - low - (high - close)) / tmp * inVolume;
+    sp.ad = sp.ad + (inClose - inLow - (inHigh - inClose)) / tmp * inVolume;
   }
-  {
-    const _a: number = sp.one_minus_fastk, _b: number = sp.fastEMA, _c: number = sp.fastk * sp.ad;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.fastEMA = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  {
-    const _a: number = sp.one_minus_slowk, _b: number = sp.slowEMA, _c: number = sp.slowk * sp.ad;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    sp.slowEMA = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  sp.cur_outReal = sp.fastEMA - sp.slowEMA;
+  const fastEMA = sp.fastk * sp.ad + sp.one_minus_fastk * sp.fastEMA;
+  sp.fastEMA = fastEMA;
+  const slowEMA = sp.slowk * sp.ad + sp.one_minus_slowk * sp.slowEMA;
+  sp.slowEMA = slowEMA;
+  sp.cur_outReal = fastEMA - slowEMA;
 }
 
 function adoscOpenImpl(
@@ -360,36 +335,8 @@ function adoscOpenImpl(
       ad += (close - low - (high - close)) / tmp * inVolume[today];
     }
     today += 1;
-    {
-      const _a: number = one_minus_fastk, _b: number = fastEMA, _c: number = fastk * ad;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      fastEMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = one_minus_slowk, _b: number = slowEMA, _c: number = slowk * ad;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      slowEMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    fastEMA = fastk * ad + one_minus_fastk * fastEMA;
+    slowEMA = slowk * ad + one_minus_slowk * slowEMA;
   }
   /* Perform the calculation for the requested range */
   outIdx = 0;
@@ -402,36 +349,8 @@ function adoscOpenImpl(
       ad += (close - low - (high - close)) / tmp * inVolume[today];
     }
     today += 1;
-    {
-      const _a: number = one_minus_fastk, _b: number = fastEMA, _c: number = fastk * ad;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      fastEMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = one_minus_slowk, _b: number = slowEMA, _c: number = slowk * ad;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      slowEMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    fastEMA = fastk * ad + one_minus_fastk * fastEMA;
+    slowEMA = slowk * ad + one_minus_slowk * slowEMA;
     outReal[((outIdx++ * outStride) | 0)] = fastEMA - slowEMA;
   }
   outNBElement.value = outIdx;
@@ -463,7 +382,8 @@ export function adoscOpenAndFillInternal(
   const sp = AdoscStream.of();
   const retCode = adoscOpenImpl(sp, core, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -493,7 +413,8 @@ export function adoscOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = adoscOpenImpl(sp, core, inHigh, inLow, inClose, inVolume, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

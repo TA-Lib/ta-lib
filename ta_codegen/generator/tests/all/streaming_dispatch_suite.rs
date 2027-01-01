@@ -1008,7 +1008,8 @@ fn the_transition_tier_is_step_impl_in_every_backend() {
             // Module-local: no tier is public, and a TS `private` member is out
             // of a module-level function's reach.
             "\nfunction smaStepImpl(sp: SmaStream,",
-            &["smaStepImpl(this,"],
+            // Only the cold update's: `update` and `step` hold the step themselves.
+            &["  smaStepImpl(sp, real);"],
             "StreamStep",
         ),
     ];

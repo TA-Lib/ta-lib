@@ -15,6 +15,8 @@ import type { hma } from '../batch/hma.ts';
 
 /* Using hma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live HMA stream: one value per closed bar, bit-identical to {@link hma} over
  * the same series. Open it with {@link hmaOpen} or {@link hmaOpenAndFill}; there
@@ -94,10 +96,13 @@ export class HmaStream {
   win_jHalf_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cb_dRing: Float64Array = new Float64Array(1);
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -112,7 +117,7 @@ export class HmaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -123,10 +128,10 @@ export class HmaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('HMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -139,14 +144,18 @@ export class HmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('HMA update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('HMA update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +hmaUpdateEvent(this, real);
     }
     hmaStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
+    return this.cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    hmaStepImpl(this, real);
     return this.cur_outReal;
   }
 
@@ -303,182 +312,187 @@ export class HmaStream {
     c.winCap_jHalf = this.winCap_jHalf;
     c.win_jHalf_inReal = this.win_jHalf_inReal.slice();
     c.cb_dRing = this.cb_dRing.slice();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function hmaStepImpl(sp: HmaStream, inReal: number): void {
-  if (sp.optInTimePeriod === 1) {
-    sp.cur_outReal = inReal;
-    return;
+function hmaUpdateEvent(sp: HmaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('HMA update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  if (sp.optInTimePeriod === 2 || sp.optInTimePeriod === 3) {
-    let tempReal = 0;
-    let fullOut = 0;
-    let jFull = 0;
-    let tempReal2 = 0;
-    let rw = 0;
-    let ringPosL_trailingIdxFull = 0;
-    let ringCapL_trailingIdxFull = 0;
-    sp.win_jFull_inReal[sp.winPos_jFull] = inReal;
-    tempReal = inReal;
-    sp.barsUntilAnchorFull -= 1;
-    if (sp.barsUntilAnchorFull <= 0) {
-      sp.barsUntilAnchorFull = ((6 * sp.optInTimePeriod) | 0);
-      sp.periodSubFull = 0.0;
-      sp.periodSumFull = 0.0;
-      rw = 1.0;
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('HMA update', 'real');
+  }
+  hmaStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function hmaStepImpl(sp: HmaStream, inReal: number): void {
+  const optInTimePeriod = sp.optInTimePeriod;
+  if (optInTimePeriod === 1) {
+    sp.cur_outReal = inReal;
+  } else if (optInTimePeriod === 2 || optInTimePeriod === 3) {
+    const winPos_jFull = sp.winPos_jFull;
+    const win_jFull_inReal = sp.win_jFull_inReal;
+    win_jFull_inReal[winPos_jFull] = inReal;
+    const barsUntilAnchorFull = sp.barsUntilAnchorFull - 1;
+    sp.barsUntilAnchorFull = barsUntilAnchorFull;
+    if (barsUntilAnchorFull <= 0) {
+      sp.barsUntilAnchorFull = (6 * optInTimePeriod) | 0;
+      let rw = 1.0;
+      let periodSubFull = 0.0;
+      let periodSumFull = 0.0;
+      let jFull = 0;
       for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
-        tempReal2 = sp.win_jFull_inReal[(sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull];
-        sp.periodSubFull += tempReal2;
-        sp.periodSumFull += tempReal2 * rw;
+        const winCap_jFull = sp.winCap_jFull;
+        const term = winPos_jFull + winCap_jFull - jFull;
+        const tempReal2 = win_jFull_inReal[term >= winCap_jFull ? term - winCap_jFull : term];
+        periodSubFull += tempReal2;
+        periodSumFull += tempReal2 * rw;
         rw += 1;
       }
+      sp.periodSubFull = periodSubFull;
+      sp.periodSumFull = periodSumFull;
     } else {
-      sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
-      sp.periodSubFull += tempReal - sp.trailingFull;
+      const periodSubFull2 = sp.periodSubFull;
+      sp.periodSumFull = sp.periodSumFull - (periodSubFull2 - inReal * optInTimePeriod);
+      sp.periodSubFull = periodSubFull2 + (inReal - sp.trailingFull);
     }
-    sp.trailingFull = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
-    fullOut = sp.periodSumFull / sp.dividerFull;
-    sp.cur_outReal = 2.0 * tempReal - fullOut;
-    ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull;
-    ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull;
-    sp.ring_trailingIdxFull_inReal[ringPosL_trailingIdxFull] = inReal;
-    ringPosL_trailingIdxFull = ringPosL_trailingIdxFull + 1;
-    ringPosL_trailingIdxFull = ringPosL_trailingIdxFull & (ringPosL_trailingIdxFull - ringCapL_trailingIdxFull >> 31);
-    sp.ringPos_trailingIdxFull = ringPosL_trailingIdxFull;
-    sp.winPos_jFull = sp.winPos_jFull + 1;
-    if (sp.winPos_jFull >= sp.winCap_jFull) {
+    const ring_trailingIdxFull_inReal = sp.ring_trailingIdxFull_inReal;
+    const trailingFull = ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
+    sp.trailingFull = trailingFull;
+    sp.cur_outReal = 2.0 * inReal - sp.periodSumFull / sp.dividerFull;
+    const ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull;
+    ring_trailingIdxFull_inReal[ringPosL_trailingIdxFull] = inReal;
+    const ringPosL_trailingIdxFull2 = ringPosL_trailingIdxFull + 1;
+    sp.ringPos_trailingIdxFull = ringPosL_trailingIdxFull2 & ((ringPosL_trailingIdxFull2 - sp.ringCap_trailingIdxFull) >> 31);
+    const winPos_jFull2 = winPos_jFull + 1;
+    sp.winPos_jFull = winPos_jFull2;
+    if (winPos_jFull2 >= sp.winCap_jFull) {
       sp.winPos_jFull = 0;
     }
   } else {
-    let tempReal = 0;
-    let fullOut = 0;
-    let halfOut = 0;
-    let diffReal = 0;
-    let jFull = 0;
-    let jHalf = 0;
-    let q = 0;
-    let ringWalk = 0;
-    let tempReal2 = 0;
+    const winPos_jFull3 = sp.winPos_jFull;
+    const win_jFull_inReal2 = sp.win_jFull_inReal;
+    win_jFull_inReal2[winPos_jFull3] = inReal;
+    const winPos_jHalf = sp.winPos_jHalf;
+    const win_jHalf_inReal = sp.win_jHalf_inReal;
+    win_jHalf_inReal[winPos_jHalf] = inReal;
+    const ring_trailingIdxFull_inReal2 = sp.ring_trailingIdxFull_inReal;
+    let tempReal2_2 = ring_trailingIdxFull_inReal2[sp.ringPos_trailingIdxFull];
+    const barsUntilAnchorFull__ = sp.barsUntilAnchorFull - 1;
+    sp.barsUntilAnchorFull = barsUntilAnchorFull__;
     let windowSub = 0;
     let windowSum = 0;
-    let rw = 0;
-    let ringPosL_trailingIdxFull = 0;
-    let ringPosL_trailingIdxHalf = 0;
-    let ringCapL_trailingIdxFull = 0;
-    let ringCapL_trailingIdxHalf = 0;
-    sp.win_jFull_inReal[sp.winPos_jFull] = inReal;
-    sp.win_jHalf_inReal[sp.winPos_jHalf] = inReal;
-    tempReal = inReal;
-    tempReal2 = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
-    sp.barsUntilAnchorFull -= 1;
-    if (sp.barsUntilAnchorFull <= 0) {
-      sp.barsUntilAnchorFull = ((6 * sp.optInTimePeriod) | 0);
-      /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
-       * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
-       */
-      windowSub = 0.0;
-      windowSum = 0.0;
-      rw = 1.0;
-      for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
-        tempReal2 = sp.win_jFull_inReal[(sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull];
-        windowSub += tempReal2;
-        windowSum += tempReal2 * rw;
-        rw += 1;
+    if (barsUntilAnchorFull__ <= 0) {
+      sp.barsUntilAnchorFull = (6 * optInTimePeriod) | 0;
+      let rw2 = 1.0;
+      let jFull2 = 0;
+      for (jFull2 = sp.lookbackFull; jFull2 >= 0; jFull2 -= 1) {
+        const winCap_jFull2 = sp.winCap_jFull;
+        const term2 = winPos_jFull3 + winCap_jFull2 - jFull2;
+        tempReal2_2 = win_jFull_inReal2[term2 >= winCap_jFull2 ? term2 - winCap_jFull2 : term2];
+        windowSub += tempReal2_2;
+        windowSum += tempReal2_2 * rw2;
+        rw2 += 1;
       }
       sp.periodSubFull = windowSub;
       sp.periodSumFull = windowSum;
     } else {
-      /* Each stage steps its total itself and divides a copy: a C# stream
-       * reloads a total it divides after this branch, and a stepped copy
-       * lengthens the open loop's chain.
-       */
-      sp.periodSumFull -= sp.periodSubFull - tempReal * sp.optInTimePeriod;
-      windowSum = sp.periodSumFull;
-      sp.periodSubFull += tempReal - tempReal2;
+      const periodSubFull3 = sp.periodSubFull;
+      const periodSumFull__ = sp.periodSumFull - (periodSubFull3 - inReal * optInTimePeriod);
+      sp.periodSumFull = periodSumFull__;
+      windowSum = periodSumFull__;
+      sp.periodSubFull = periodSubFull3 + (inReal - tempReal2_2);
     }
-    fullOut = windowSum / sp.dividerFull;
-    tempReal2 = sp.ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
-    sp.barsUntilAnchorHalf -= 1;
-    if (sp.barsUntilAnchorHalf <= 0) {
-      sp.barsUntilAnchorHalf = ((6 * sp.halfPeriod) | 0);
+    const fullOut = windowSum / sp.dividerFull;
+    const ring_trailingIdxHalf_inReal = sp.ring_trailingIdxHalf_inReal;
+    let tempReal2_3 = ring_trailingIdxHalf_inReal[sp.ringPos_trailingIdxHalf];
+    const barsUntilAnchorHalf = sp.barsUntilAnchorHalf - 1;
+    sp.barsUntilAnchorHalf = barsUntilAnchorHalf;
+    if (barsUntilAnchorHalf <= 0) {
+      sp.barsUntilAnchorHalf = (6 * sp.halfPeriod) | 0;
       windowSub = 0.0;
       windowSum = 0.0;
-      rw = 1.0;
+      let rw2 = 1.0;
+      let jHalf = 0;
       for (jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1) {
-        tempReal2 = sp.win_jHalf_inReal[(sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf];
-        windowSub += tempReal2;
-        windowSum += tempReal2 * rw;
-        rw += 1;
+        const winCap_jHalf = sp.winCap_jHalf;
+        const term3 = winPos_jHalf + winCap_jHalf - jHalf;
+        tempReal2_3 = win_jHalf_inReal[term3 >= winCap_jHalf ? term3 - winCap_jHalf : term3];
+        windowSub += tempReal2_3;
+        windowSum += tempReal2_3 * rw2;
+        rw2 += 1;
       }
       sp.subHalf = windowSub;
       sp.periodSumHalf = windowSum;
     } else {
-      sp.periodSumHalf -= sp.subHalf - tempReal * sp.halfPeriod;
-      windowSum = sp.periodSumHalf;
-      sp.subHalf += tempReal - tempReal2;
+      const subHalf = sp.subHalf;
+      const periodSumHalf = sp.periodSumHalf - (subHalf - inReal * sp.halfPeriod);
+      sp.periodSumHalf = periodSumHalf;
+      windowSum = periodSumHalf;
+      sp.subHalf = subHalf + (inReal - tempReal2_3);
     }
-    halfOut = windowSum / sp.dividerHalf;
-    diffReal = 2.0 * halfOut - fullOut;
-    /* The outer WMA consumes a DERIVED series that is never
-     * materialised, so its rescan walks the de-lag ring: the slots after
-     * dRing_Idx (which holds the departing value) and diffReal are the
-     * whole window. Oldest first, weight counting up from 1 -- the
-     * priming order above.
-     */
-    sp.barsUntilAnchorSqrt -= 1;
-    if (sp.barsUntilAnchorSqrt <= 0) {
-      sp.barsUntilAnchorSqrt = ((6 * sp.sqrtPeriod) | 0);
+    const diffReal = 2.0 * (windowSum / sp.dividerHalf) - fullOut;
+    const barsUntilAnchorSqrt = sp.barsUntilAnchorSqrt - 1;
+    sp.barsUntilAnchorSqrt = barsUntilAnchorSqrt;
+    if (barsUntilAnchorSqrt <= 0) {
+      sp.barsUntilAnchorSqrt = (6 * sp.sqrtPeriod) | 0;
       windowSub = 0.0;
       windowSum = 0.0;
-      rw = 1.0;
-      ringWalk = sp.dRing_Idx;
+      let ringWalk = sp.dRing_Idx;
+      let q = 0;
+      let rw2 = 1.0;
       for (q = 1; q < sp.ringSize; q += 1) {
         ringWalk += 1;
         if (ringWalk >= sp.ringSize) {
           ringWalk = 0;
         }
-        tempReal2 = sp.cb_dRing[ringWalk];
-        windowSub += tempReal2;
-        windowSum += tempReal2 * rw;
-        rw += 1;
+        tempReal2_3 = sp.cb_dRing[ringWalk];
+        windowSub += tempReal2_3;
+        windowSum += tempReal2_3 * rw2;
+        rw2 += 1;
       }
       windowSub += diffReal;
       windowSum += diffReal * sp.sqrtPeriod;
       sp.periodSubSqrt = windowSub;
       sp.periodSumSqrt = windowSum;
     } else {
-      sp.periodSumSqrt -= sp.periodSubSqrt - diffReal * sp.sqrtPeriod;
-      windowSum = sp.periodSumSqrt;
-      sp.periodSubSqrt += diffReal - sp.cb_dRing[sp.dRing_Idx];
+      const periodSubSqrt = sp.periodSubSqrt;
+      const periodSumSqrt = sp.periodSumSqrt - (periodSubSqrt - diffReal * sp.sqrtPeriod);
+      sp.periodSumSqrt = periodSumSqrt;
+      windowSum = periodSumSqrt;
+      const periodSubSqrt2 = periodSubSqrt + (diffReal - sp.cb_dRing[sp.dRing_Idx]);
+      sp.periodSubSqrt = periodSubSqrt2;
     }
-    sp.cb_dRing[sp.dRing_Idx] = diffReal;
-    sp.dRing_Idx = sp.dRing_Idx + 1;
-    if (sp.dRing_Idx > sp.maxIdx_dRing) {
+    const dRing_Idx = sp.dRing_Idx;
+    sp.cb_dRing[dRing_Idx] = diffReal;
+    const dRing_Idx2 = dRing_Idx + 1;
+    sp.dRing_Idx = dRing_Idx2;
+    if (dRing_Idx2 > sp.maxIdx_dRing) {
       sp.dRing_Idx = 0;
     }
     sp.cur_outReal = windowSum / sp.dividerSqrt;
-    ringCapL_trailingIdxFull = sp.ringCap_trailingIdxFull;
-    ringPosL_trailingIdxFull = sp.ringPos_trailingIdxFull;
-    sp.ring_trailingIdxFull_inReal[ringPosL_trailingIdxFull] = inReal;
-    ringPosL_trailingIdxFull = ringPosL_trailingIdxFull + 1;
-    ringPosL_trailingIdxFull = ringPosL_trailingIdxFull & (ringPosL_trailingIdxFull - ringCapL_trailingIdxFull >> 31);
-    sp.ringPos_trailingIdxFull = ringPosL_trailingIdxFull;
-    ringCapL_trailingIdxHalf = sp.ringCap_trailingIdxHalf;
-    ringPosL_trailingIdxHalf = sp.ringPos_trailingIdxHalf;
-    sp.ring_trailingIdxHalf_inReal[ringPosL_trailingIdxHalf] = inReal;
-    ringPosL_trailingIdxHalf = ringPosL_trailingIdxHalf + 1;
-    ringPosL_trailingIdxHalf = ringPosL_trailingIdxHalf & (ringPosL_trailingIdxHalf - ringCapL_trailingIdxHalf >> 31);
-    sp.ringPos_trailingIdxHalf = ringPosL_trailingIdxHalf;
-    sp.winPos_jFull = sp.winPos_jFull + 1;
-    if (sp.winPos_jFull >= sp.winCap_jFull) {
+    const ringPosL_trailingIdxFull3 = sp.ringPos_trailingIdxFull;
+    ring_trailingIdxFull_inReal2[ringPosL_trailingIdxFull3] = inReal;
+    const ringPosL_trailingIdxFull4 = ringPosL_trailingIdxFull3 + 1;
+    sp.ringPos_trailingIdxFull = ringPosL_trailingIdxFull4 & ((ringPosL_trailingIdxFull4 - sp.ringCap_trailingIdxFull) >> 31);
+    const ringPosL_trailingIdxHalf = sp.ringPos_trailingIdxHalf;
+    ring_trailingIdxHalf_inReal[ringPosL_trailingIdxHalf] = inReal;
+    const ringPosL_trailingIdxHalf2 = ringPosL_trailingIdxHalf + 1;
+    sp.ringPos_trailingIdxHalf = ringPosL_trailingIdxHalf2 & ((ringPosL_trailingIdxHalf2 - sp.ringCap_trailingIdxHalf) >> 31);
+    const winPos_jFull_ = winPos_jFull3 + 1;
+    sp.winPos_jFull = winPos_jFull_;
+    if (winPos_jFull_ >= sp.winCap_jFull) {
       sp.winPos_jFull = 0;
     }
-    sp.winPos_jHalf = sp.winPos_jHalf + 1;
-    if (sp.winPos_jHalf >= sp.winCap_jHalf) {
+    const winPos_jHalf2 = winPos_jHalf + 1;
+    sp.winPos_jHalf = winPos_jHalf2;
+    if (winPos_jHalf2 >= sp.winCap_jHalf) {
       sp.winPos_jHalf = 0;
     }
   }
@@ -1052,7 +1066,8 @@ export function hmaOpenAndFillInternal(
   const sp = HmaStream.of();
   const retCode = hmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1078,7 +1093,8 @@ export function hmaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = hmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1204,12 +1220,10 @@ export function hmaOpenAndFill(real: ArrayLike<number>, options?: HmaOptions): H
 /** @internal */
 export function hmaStepTape(sp: HmaStream, tape: Float64Array, tapeBase: number, tapeMask: number, inReal: number): number {
   if (sp.optInTimePeriod === 2 || sp.optInTimePeriod === 3) {
-    let tempReal = 0;
-    let fullOut = 0;
     let jFull = 0;
     let tempReal2 = 0;
     let rw = 0;
-    tempReal = inReal;
+    let tempReal = inReal;
     sp.barsUntilAnchorFull -= 1;
     if (sp.barsUntilAnchorFull <= 0) {
       sp.barsUntilAnchorFull = ((6 * sp.optInTimePeriod) | 0);
@@ -1227,23 +1241,18 @@ export function hmaStepTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
       sp.periodSubFull += tempReal - sp.trailingFull;
     }
     sp.trailingFull = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
-    fullOut = sp.periodSumFull / sp.dividerFull;
+    let fullOut = sp.periodSumFull / sp.dividerFull;
     sp.cur_outReal = 2.0 * tempReal - fullOut;
   } else {
-    let tempReal = 0;
-    let fullOut = 0;
-    let halfOut = 0;
-    let diffReal = 0;
     let jFull = 0;
     let jHalf = 0;
     let q = 0;
     let ringWalk = 0;
-    let tempReal2 = 0;
     let windowSub = 0;
     let windowSum = 0;
     let rw = 0;
-    tempReal = inReal;
-    tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
+    let tempReal = inReal;
+    let tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
     sp.barsUntilAnchorFull -= 1;
     if (sp.barsUntilAnchorFull <= 0) {
       sp.barsUntilAnchorFull = ((6 * sp.optInTimePeriod) | 0);
@@ -1270,7 +1279,7 @@ export function hmaStepTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
       windowSum = sp.periodSumFull;
       sp.periodSubFull += tempReal - tempReal2;
     }
-    fullOut = windowSum / sp.dividerFull;
+    let fullOut = windowSum / sp.dividerFull;
     tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdxHalf) & tapeMask];
     sp.barsUntilAnchorHalf -= 1;
     if (sp.barsUntilAnchorHalf <= 0) {
@@ -1291,8 +1300,8 @@ export function hmaStepTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
       windowSum = sp.periodSumHalf;
       sp.subHalf += tempReal - tempReal2;
     }
-    halfOut = windowSum / sp.dividerHalf;
-    diffReal = 2.0 * halfOut - fullOut;
+    let halfOut = windowSum / sp.dividerHalf;
+    let diffReal = 2.0 * halfOut - fullOut;
     /* The outer WMA consumes a DERIVED series that is never
      * materialised, so its rescan walks the de-lag ring: the slots after
      * dRing_Idx (which holds the departing value) and diffReal are the
@@ -1332,7 +1341,7 @@ export function hmaStepTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     }
     sp.cur_outReal = windowSum / sp.dividerSqrt;
   }
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 

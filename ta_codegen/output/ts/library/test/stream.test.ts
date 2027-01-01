@@ -204,9 +204,78 @@ for (const seed of [1, 2, 3]) {
   });
 }
 
+test('a stream answers as the batch over bars whose high is below their low', () => {
+  const data = series(4);
+  const [high, low] = [data.inHigh, data.inLow];
+  for (let i = 3; i < N; i += 5) [high[i], low[i]] = [low[i], high[i]];
+  const read = SPECS.filter((s) => s.params.some((p) => p.name === 'inHigh') && s.params.some((p) => p.name === 'inLow'));
+  assert.ok(read.length > 90, `only ${read.length} functions read both`);
+  for (const spec of read) {
+    for (const opts of variants(spec)) {
+      const c = batchCase(spec, data, opts);
+      if (c !== null) replay(c);
+    }
+  }
+});
+
+test('a true range that is a zero has one sign in a stream and in the batch', () => {
+  // Every sign of a high and a low against every sign of the close before them.
+  const zeros = (k: number, bit: number) => Float64Array.from({ length: N }, (_, i) => ((i + k) & bit ? -0 : 0));
+  const [inHigh, inLow, inClose] = [zeros(0, 1), zeros(0, 2), zeros(1, 4)];
+  for (const spec of SPECS.filter((s) => ['atr', 'natr', 'trange'].includes(s.name))) {
+    const c = batchCase(spec, { inHigh, inLow, inClose }, spec.params.some((p) => p.kind === 'int') ? [1] : []);
+    assert.ok(c !== null, spec.name);
+    replay(c);
+  }
+});
+
+// 4,096 bars or more apart, so no other test here reaches one.
+test('across its re-sums a stream answers as the batch, its count and its clones with it', () => {
+  const parts = Array.from({ length: 40 }, (_, k) => series(100 + k));
+  const n = parts.length * N;
+  const data = Object.fromEntries(Object.keys(parts[0]).map((key) => [key, Float64Array.from({ length: n }, (_, i) => parts[Math.floor(i / N)][key][i % N])]));
+  const resummed = SPECS.filter((s) => 'advancedCount' in (s.open(...s.params.filter((p) => p.kind === 'input').map((p) => data[p.name].subarray(0, N)), ...variants(s)[0]) as object));
+  assert.ok(resummed.length >= 12, `only ${resummed.length} streams keep a schedule`);
+  const holders = SPECS.filter((s) => ['bbands', 'bbw', 'maenv', 'percentb', 'sqzmom', 'stddev', 'stoch'].includes(s.name));
+  assert.equal(holders.length, 7);
+  for (const spec of [...resummed, ...holders]) {
+    const opts = variants(spec)[0];
+    const ins = spec.params.filter((p) => p.kind === 'input').map((p) => data[p.name]);
+    const outs = spec.params.filter((p) => p.kind === 'output').map((p) => (p.int32 ? new Int32Array(n) : new Float64Array(n)));
+    const range = spec.batch(0, n - 1, ...ins, ...opts, ...outs) as Range;
+    const c: Case = { spec, opts, ins, outs, range };
+    let s = spec.open(...ins.map((a) => a.slice(0, N)), ...opts) as Stream;
+    let skipped = 0;
+    for (let t = N; t < n; t++) {
+      if (t % 1000 === 0) {
+        s.advance();
+        skipped++;
+        const kept = s;
+        s = s.clone();
+        kept.update(...ins.map((a) => a[t] + 1));
+      }
+      if (t % 7 === 0) expectBatch(c, read(c, s, 'peek', t), t, 'peek');
+      expectBatch(c, read(c, s, 'update', t), t, 'update');
+      sameRange(s.outRange(), range.begIdx, t - range.begIdx + 1 + skipped, `${spec.name} update`);
+    }
+  }
+});
+
 function assertBadParam(fn: () => unknown): void {
   assert.throws(fn, (e: unknown) => e instanceof TALibError && e.code === 'TA_BAD_PARAM');
 }
+
+test('WAVETREND reads no trend out of a flat price', () => {
+  // An average that steps off its own level by one bit would read as one.
+  for (let i = 1; i < 400; i++) {
+    const flat = new Float64Array(60).fill(Math.round(i * 101) / 100);
+    const bars = { high: flat, low: flat, close: flat };
+    for (const channelPeriod of [2, 5, 10]) {
+      const { outWt1 } = lib.wavetrend(bars, { channelPeriod, averagePeriod: 5, signalPeriod: 4 });
+      assert.ok(outWt1.length > 0 && outWt1.every((v) => v === 0), `level ${flat[0]}, channel ${channelPeriod}`);
+    }
+  }
+});
 
 test('OpenAndFill refuses an output sharing memory with an input or another output', () => {
   const data = series(4);
@@ -251,6 +320,21 @@ test('a rejected bar moves nothing, and the ceiling and history rules answer fir
   assert.throws(() => lib.smaOpen(data.inClose.slice(0, 5), { timePeriod: 10 }), (e: unknown) => e instanceof TALibError && e.code === 'TA_INSUFFICIENT_HISTORY');
   assertBadParam(() => lib.smaOpen(data.inClose, { timePeriod: 1.5 }));
   assertBadParam(() => lib.smaOpen(data.inClose, { timePeriod: 0 }));
+});
+
+test('a bar that is an object is refused before anything of it runs', () => {
+  const data = series(5);
+  const bar = { valueOf: () => assert.fail('the bar was converted') };
+  let calls = 0;
+  for (const spec of SPECS) {
+    const ins = spec.params.filter((p) => p.kind === 'input').map((p) => data[p.name]);
+    const s = spec.open(...ins, ...variants(spec)[0]) as unknown as { update(...bar: unknown[]): unknown };
+    ins.forEach((_, k) => {
+      assertBadParam(() => s.update(...ins.map((a, j) => (j === k ? bar : a[0]))));
+      calls++;
+    });
+  }
+  assert.ok(calls > SPECS.length, `only ${calls} calls`);
 });
 
 test('MAVP clamps a period too large for an int before it narrows, in every tier', () => {

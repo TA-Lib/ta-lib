@@ -14,6 +14,8 @@ import type { dpo } from '../batch/dpo.ts';
 
 /* Using dpo_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live DPO stream: one value per closed bar, bit-identical to {@link dpo} over
  * the same series. Open it with {@link dpoOpen} or {@link dpoOpenAndFill}; there
@@ -47,14 +49,14 @@ export class DpoStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: the step
-  // to it lands on a re-sum, or it is the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: the
+  // step to it lands on a re-sum, or it is the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -69,7 +71,7 @@ export class DpoStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -80,13 +82,14 @@ export class DpoStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('DPO advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
     this.advancedCount++;
     if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
       this.nextEvent++;
+    } else {
+      this.left--;
     }
   }
 
@@ -101,15 +104,26 @@ export class DpoStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +dpoUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('DPO update', 'real');
-    }
-    dpoStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const ring_trailingIdx_inReal = this.ring_trailingIdx_inReal;
+    const sum = this.periodTotal + (real - ring_trailingIdx_inReal[this.ringPos_trailingIdx]);
+    this.periodTotal = sum;
+    const ring_dispIdx_inReal = this.ring_dispIdx_inReal;
+    const cur_outReal = ring_dispIdx_inReal[this.ringPos_dispIdx] - sum / this.optInTimePeriod;
+    this.cur_outReal = cur_outReal;
+    const ringPosL_dispIdx = this.ringPos_dispIdx;
+    ring_dispIdx_inReal[ringPosL_dispIdx] = real;
+    const ringPosL_dispIdx2 = ringPosL_dispIdx + 1;
+    this.ringPos_dispIdx = ringPosL_dispIdx2 & ((ringPosL_dispIdx2 - this.ringCap_dispIdx) >> 31);
+    const ringPosL_trailingIdx = this.ringPos_trailingIdx;
+    ring_trailingIdx_inReal[ringPosL_trailingIdx] = real;
+    const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+    this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -162,32 +176,34 @@ export class DpoStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function dpoRunEvents(sp: DpoStream): void {
+  const count = sp.nextEvent - sp.left;
   let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
-  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+  if (((count - sp.advancedCount) & sp.resumIntervalMask) === 0) {
     sp.periodTotal = dpoRefresh(sp);
   }
-  const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+  const next = count + ((sp.advancedCount - count - 1) & sp.resumIntervalMask);
   if (next < nextEvent) {
     nextEvent = next;
   }
   sp.nextEvent = nextEvent;
+  sp.left = nextEvent - count;
 }
 
 function dpoUpdateEvent(sp: DpoStream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('DPO update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('DPO update', 'real');
   }
   dpoStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   dpoRunEvents(sp);
   return sp.cur_outReal;
 }
@@ -214,26 +230,20 @@ function dpoRefresh(sp: DpoStream): number {
 }
 
 function dpoStepImpl(sp: DpoStream, inReal: number): void {
-  let sum = 0;
-  let ringPosL_dispIdx = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_dispIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  sum = sp.periodTotal + (inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
+  const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+  const sum = sp.periodTotal + (inReal - ring_trailingIdx_inReal[sp.ringPos_trailingIdx]);
   sp.periodTotal = sum;
-  sp.cur_outReal = sp.ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / sp.optInTimePeriod;
-  ringCapL_dispIdx = sp.ringCap_dispIdx;
-  ringPosL_dispIdx = sp.ringPos_dispIdx;
-  sp.ring_dispIdx_inReal[ringPosL_dispIdx] = inReal;
-  ringPosL_dispIdx = ringPosL_dispIdx + 1;
-  ringPosL_dispIdx = ringPosL_dispIdx & (ringPosL_dispIdx - ringCapL_dispIdx >> 31);
-  sp.ringPos_dispIdx = ringPosL_dispIdx;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+  const ring_dispIdx_inReal = sp.ring_dispIdx_inReal;
+  const cur_outReal = ring_dispIdx_inReal[sp.ringPos_dispIdx] - sum / sp.optInTimePeriod;
+  sp.cur_outReal = cur_outReal;
+  const ringPosL_dispIdx = sp.ringPos_dispIdx;
+  ring_dispIdx_inReal[ringPosL_dispIdx] = inReal;
+  const ringPosL_dispIdx2 = ringPosL_dispIdx + 1;
+  sp.ringPos_dispIdx = ringPosL_dispIdx2 & ((ringPosL_dispIdx2 - sp.ringCap_dispIdx) >> 31);
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
 }
 
 function dpoOpenImpl(
@@ -377,7 +387,7 @@ export function dpoOpenAndFillInternal(
   const sp = DpoStream.of();
   const retCode = dpoOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     dpoRunEvents(sp);
     return sp;
@@ -404,7 +414,7 @@ export function dpoOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = dpoOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     dpoRunEvents(sp);
     return sp;

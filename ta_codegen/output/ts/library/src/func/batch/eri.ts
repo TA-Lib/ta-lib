@@ -19,7 +19,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -160,7 +159,7 @@ export function eriImpl(
   }
   /* The warm-up also consumes the EMA unstable period. */
   while (today <= startIdx) {
-    prevMA = fma(beta, prevMA, k * inClose[today++]);
+    prevMA = k * inClose[today++] + beta * prevMA;
   }
   /* prevMA is the EMA at bar startIdx; today == startIdx + 1. Load the
    * extremes into temps BEFORE writing either output: with two outputs
@@ -173,7 +172,7 @@ export function eriImpl(
   outBearPower[0] = tempLT - prevMA;
   outIdx = 1;
   while (today <= endIdx) {
-    prevMA = fma(beta, prevMA, k * inClose[today]);
+    prevMA = k * inClose[today] + beta * prevMA;
     tempHT = inHigh[today];
     tempLT = inLow[today];
     outBullPower[outIdx] = tempHT - prevMA;

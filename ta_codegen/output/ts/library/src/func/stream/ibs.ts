@@ -12,6 +12,8 @@ import type { ibs } from '../batch/ibs.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live IBS stream: one value per closed bar, bit-identical to {@link ibs} over
  * the same series. Open it with {@link ibsOpen} or {@link ibsOpenAndFill}; there
@@ -23,10 +25,13 @@ import type { ibs } from '../batch/ibs.ts';
 export class IbsStream {
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -41,7 +46,7 @@ export class IbsStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -52,10 +57,10 @@ export class IbsStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('IBS advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -70,15 +75,19 @@ export class IbsStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('IBS update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +ibsUpdateEvent(this, high, low, close);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('IBS update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const range = high - low;
+    let answer = (close - low) / range;
+    if (range <= 0.0) {
+      answer = 0.5;
     }
-    ibsStepImpl(this, high, low, close);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    this.cur_outReal = answer;
+    this.left = left - 1;
+    return answer;
   }
 
   /**
@@ -129,14 +138,26 @@ export class IbsStream {
   clone(): IbsStream {
     const c = new IbsStream();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function ibsUpdateEvent(sp: IbsStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('IBS update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('IBS update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  ibsStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function ibsStepImpl(sp: IbsStream, inHigh: number, inLow: number, inClose: number): void {
-  let range = 0;
   /* An exact test: the range of one bar carries the quote unit, so any
    * band would flip every bar of a small enough instrument to 0.5. Spelled
    * <= so a NaN input keeps the quotient's NaN.
@@ -144,7 +165,7 @@ function ibsStepImpl(sp: IbsStream, inHigh: number, inLow: number, inClose: numb
    * Store, then overwrite: gcc keeps a guarded or selected quotient
    * scalar under -ftrapping-math.
    */
-  range = inHigh - inLow;
+  let range = inHigh - inLow;
   sp.cur_outReal = (inClose - inLow) / range;
   if (range <= 0.0) {
     sp.cur_outReal = 0.5;
@@ -217,7 +238,8 @@ export function ibsOpenAndFillInternal(
   const sp = IbsStream.of();
   const retCode = ibsOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -243,7 +265,8 @@ export function ibsOpenInternal(
   if (retCode === RetCode.SUCCESS) {
     const begIdx = ibsLookbackPositional(core);
     sp.outRangeBegIdx = begIdx < startIdx ? startIdx : begIdx;
-    sp.outRangeCount = inHigh.length - sp.outRangeBegIdx;
+    sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+    sp.left = sp.nextEvent - (inHigh.length - sp.outRangeBegIdx);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

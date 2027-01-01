@@ -14,6 +14,8 @@ import type { wma } from '../batch/wma.ts';
 
 /* Using wma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live WMA stream: one value per closed bar, bit-identical to {@link wma} over
  * the same series. Open it with {@link wmaOpen} or {@link wmaOpenAndFill}; there
@@ -51,14 +53,14 @@ export class WmaStream {
   win_j_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: 0 where a
-  // period of 1 leaves the step, else the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -73,7 +75,7 @@ export class WmaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -84,10 +86,10 @@ export class WmaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('WMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -100,14 +102,18 @@ export class WmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +wmaUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('WMA update', 'real');
-    }
     wmaFastStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
+    return this.cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    wmaStepImpl(this, real);
     return this.cur_outReal;
   }
 
@@ -200,43 +206,39 @@ export class WmaStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function wmaUpdateEvent(sp: WmaStream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('WMA update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('WMA update', 'real');
   }
   wmaStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 
 function wmaFastStepImpl(sp: WmaStream, inReal: number): void {
-  let j = 0;
-  let tempReal = 0;
-  let weight = 0;
-  let windowSub = 0;
+  const winPos_j = sp.winPos_j;
+  const win_j_inReal = sp.win_j_inReal;
+  win_j_inReal[winPos_j] = inReal;
+  const barsUntilAnchor = sp.barsUntilAnchor - 1;
+  sp.barsUntilAnchor = barsUntilAnchor;
   let windowSum = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  sp.win_j_inReal[sp.winPos_j] = inReal;
-  sp.barsUntilAnchor -= 1;
-  if (sp.barsUntilAnchor <= 0) {
-    sp.barsUntilAnchor = ((6 * sp.optInTimePeriod) | 0);
-    /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
-     * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
-     */
-    windowSub = 0.0;
-    windowSum = 0.0;
-    weight = 1.0;
+  if (barsUntilAnchor <= 0) {
+    sp.barsUntilAnchor = (6 * sp.optInTimePeriod) | 0;
+    let weight = 1.0;
+    let j = 0;
+    let windowSub = 0;
     for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-      tempReal = sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+      const winCap_j = sp.winCap_j;
+      const term = winPos_j + winCap_j - j;
+      const tempReal = win_j_inReal[term >= winCap_j ? term - winCap_j : term];
       windowSub += tempReal;
       windowSum += tempReal * weight;
       weight += 1;
@@ -244,82 +246,73 @@ function wmaFastStepImpl(sp: WmaStream, inReal: number): void {
     sp.periodSub = windowSub;
     sp.periodSum = windowSum;
   } else {
-    tempReal = inReal;
-    /* Step the total itself and divide a copy: a C# stream reloads a total
-     * it divides after this branch, and a stepped copy lengthens the open
-     * loop's chain.
-     */
-    sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
-    windowSum = sp.periodSum;
-    sp.periodSub += tempReal - sp.trailingValue;
+    const periodSub = sp.periodSub;
+    const periodSum = sp.periodSum - (periodSub - inReal * sp.optInTimePeriod);
+    sp.periodSum = periodSum;
+    windowSum = periodSum;
+    sp.periodSub = periodSub + (inReal - sp.trailingValue);
   }
-  /* Read before the store below: at outReal == inReal it can be the same slot. */
-  sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+  const trailingValue = ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  sp.trailingValue = trailingValue;
   sp.cur_outReal = windowSum / sp.divider;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
-  sp.winPos_j = sp.winPos_j + 1;
-  if (sp.winPos_j >= sp.winCap_j) {
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
+  const winPos_j2 = winPos_j + 1;
+  sp.winPos_j = winPos_j2;
+  if (winPos_j2 >= sp.winCap_j) {
     sp.winPos_j = 0;
   }
 }
 
 function wmaStepImpl(sp: WmaStream, inReal: number): void {
-  let j = 0;
-  let tempReal = 0;
-  let weight = 0;
-  let windowSub = 0;
-  let windowSum = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  if (sp.optInTimePeriod === 1) {
+  const optInTimePeriod = sp.optInTimePeriod;
+  if (optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
-    return;
-  }
-  sp.win_j_inReal[sp.winPos_j] = inReal;
-  sp.barsUntilAnchor -= 1;
-  if (sp.barsUntilAnchor <= 0) {
-    sp.barsUntilAnchor = ((6 * sp.optInTimePeriod) | 0);
-    /* Sum into locals: in a stream the totals are handle fields, and MSVC 19.44
-     * to 19.51 (x64, /O2) then reads 0 back when the loop count is a multiple of 4.
-     */
-    windowSub = 0.0;
-    windowSum = 0.0;
-    weight = 1.0;
-    for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-      tempReal = sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
-      windowSub += tempReal;
-      windowSum += tempReal * weight;
-      weight += 1;
-    }
-    sp.periodSub = windowSub;
-    sp.periodSum = windowSum;
   } else {
-    tempReal = inReal;
-    /* Step the total itself and divide a copy: a C# stream reloads a total
-     * it divides after this branch, and a stepped copy lengthens the open
-     * loop's chain.
-     */
-    sp.periodSum -= sp.periodSub - tempReal * sp.optInTimePeriod;
-    windowSum = sp.periodSum;
-    sp.periodSub += tempReal - sp.trailingValue;
-  }
-  /* Read before the store below: at outReal == inReal it can be the same slot. */
-  sp.trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  sp.cur_outReal = windowSum / sp.divider;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
-  sp.winPos_j = sp.winPos_j + 1;
-  if (sp.winPos_j >= sp.winCap_j) {
-    sp.winPos_j = 0;
+    const winPos_j = sp.winPos_j;
+    const win_j_inReal = sp.win_j_inReal;
+    win_j_inReal[winPos_j] = inReal;
+    const barsUntilAnchor = sp.barsUntilAnchor - 1;
+    sp.barsUntilAnchor = barsUntilAnchor;
+    let windowSum = 0;
+    if (barsUntilAnchor <= 0) {
+      sp.barsUntilAnchor = (6 * optInTimePeriod) | 0;
+      let weight = 1.0;
+      let j = 0;
+      let windowSub = 0;
+      for (j = sp.lookbackTotal; j >= 0; j -= 1) {
+        const winCap_j = sp.winCap_j;
+        const term = winPos_j + winCap_j - j;
+        const tempReal = win_j_inReal[term >= winCap_j ? term - winCap_j : term];
+        windowSub += tempReal;
+        windowSum += tempReal * weight;
+        weight += 1;
+      }
+      sp.periodSub = windowSub;
+      sp.periodSum = windowSum;
+    } else {
+      const periodSub = sp.periodSub;
+      const periodSum = sp.periodSum - (periodSub - inReal * optInTimePeriod);
+      sp.periodSum = periodSum;
+      windowSum = periodSum;
+      sp.periodSub = periodSub + (inReal - sp.trailingValue);
+    }
+    const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+    const trailingValue = ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+    sp.trailingValue = trailingValue;
+    sp.cur_outReal = windowSum / sp.divider;
+    const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+    ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+    const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+    sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
+    const winPos_j2 = winPos_j + 1;
+    sp.winPos_j = winPos_j2;
+    if (winPos_j2 >= sp.winCap_j) {
+      sp.winPos_j = 0;
+    }
   }
 }
 
@@ -505,8 +498,8 @@ export function wmaOpenAndFillInternal(
   const sp = WmaStream.of();
   const retCode = wmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -532,8 +525,8 @@ export function wmaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = wmaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -693,7 +686,7 @@ export function wmaStepTape(sp: WmaStream, tape: Float64Array, tapeBase: number,
   /* Read before the store below: at outReal == inReal it can be the same slot. */
   sp.trailingValue = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
   sp.cur_outReal = windowSum / sp.divider;
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 

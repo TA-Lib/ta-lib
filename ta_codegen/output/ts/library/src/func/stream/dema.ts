@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
@@ -14,6 +13,8 @@ import type { DemaOptions, DemaResult } from '../shared/dema.ts';
 import type { dema } from '../batch/dema.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live DEMA stream: one value per closed bar, bit-identical to {@link dema} over
@@ -31,19 +32,29 @@ export class DemaStream {
   /** @internal */
   prevEMA2: number = 0;
   /** @internal */
-  optInK_1: number = 0;
+  prevEMA1Held: number = 0;
   /** @internal */
-  emaBeta: number = 0;
+  prevEMA1Back: number = 0;
+  /** @internal */
+  emaBeta2: number = 0;
+  /** @internal */
+  emaBetaNowK: number = 0;
+  /** @internal */
+  emaBetaBackK: number = 0;
+  /** @internal */
+  prevEMA2Held: number = 0;
+  /** @internal */
+  prevEMA2Back: number = 0;
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: 0 where a
-  // period of 1 leaves the step, else the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -58,7 +69,7 @@ export class DemaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -69,10 +80,10 @@ export class DemaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('DEMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -85,15 +96,52 @@ export class DemaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +demaUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('DEMA update', 'real');
+    const emaBetaNowK = this.emaBetaNowK;
+    const prevEMA1New = this.prevEMA1Held + emaBetaNowK * real;
+    const emaBetaBackK = this.emaBetaBackK;
+    this.prevEMA1Held = emaBetaBackK * real;
+    const emaBeta2 = this.emaBeta2;
+    const prevEMA1New2 = emaBeta2 * this.prevEMA1Back + prevEMA1New;
+    this.prevEMA1Back = this.prevEMA1;
+    this.prevEMA1 = prevEMA1New2;
+    const prevEMA2New = this.prevEMA2Held + emaBetaNowK * prevEMA1New2;
+    this.prevEMA2Held = emaBetaBackK * prevEMA1New2;
+    const prevEMA2New2 = emaBeta2 * this.prevEMA2Back + prevEMA2New;
+    this.prevEMA2Back = this.prevEMA2;
+    this.prevEMA2 = prevEMA2New2;
+    const cur_outReal = 2.0 * prevEMA1New2 - prevEMA2New2;
+    this.cur_outReal = cur_outReal;
+    this.left = left - 1;
+    return cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    let answer = 0;
+    if (this.optInTimePeriod === 1) {
+      answer = real;
+    } else {
+      const emaBetaNowK = this.emaBetaNowK;
+      const prevEMA1New = this.prevEMA1Held + emaBetaNowK * real;
+      const emaBetaBackK = this.emaBetaBackK;
+      this.prevEMA1Held = emaBetaBackK * real;
+      const emaBeta2 = this.emaBeta2;
+      const prevEMA1New2 = emaBeta2 * this.prevEMA1Back + prevEMA1New;
+      this.prevEMA1Back = this.prevEMA1;
+      this.prevEMA1 = prevEMA1New2;
+      const prevEMA2New = this.prevEMA2Held + emaBetaNowK * prevEMA1New2;
+      this.prevEMA2Held = emaBetaBackK * prevEMA1New2;
+      const prevEMA2New2 = emaBeta2 * this.prevEMA2Back + prevEMA2New;
+      this.prevEMA2Back = this.prevEMA2;
+      this.prevEMA2 = prevEMA2New2;
+      answer = 2.0 * prevEMA1New2 - prevEMA2New2;
     }
-    demaFastStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    this.cur_outReal = answer;
+    return answer;
   }
 
   /**
@@ -110,15 +158,27 @@ export class DemaStream {
     }
     const sp = this;
     const inReal = real;
+    let prevEMA1New = 0;
+    let prevEMA1In = 0;
+    let prevEMA2New = 0;
     let cur_outReal = 0;
-    let prevEMA1 = sp.prevEMA1;
-    let prevEMA2 = sp.prevEMA2;
+    let prevEMA1 = 0;
+    let prevEMA1Back = sp.prevEMA1Back;
+    let prevEMA1Held = sp.prevEMA1Held;
+    let prevEMA2 = 0;
+    let prevEMA2Back = sp.prevEMA2Back;
+    let prevEMA2Held = sp.prevEMA2Held;
     if (sp.optInTimePeriod === 1) {
       cur_outReal = inReal;
       return cur_outReal;
     }
-    prevEMA1 = fma(sp.emaBeta, prevEMA1, sp.optInK_1 * inReal);
-    prevEMA2 = fma(sp.emaBeta, prevEMA2, sp.optInK_1 * prevEMA1);
+    prevEMA1In = inReal;
+    prevEMA1New = prevEMA1Held + sp.emaBetaNowK * prevEMA1In;
+    prevEMA1New = sp.emaBeta2 * prevEMA1Back + prevEMA1New;
+    prevEMA1 = prevEMA1New;
+    prevEMA2New = prevEMA2Held + sp.emaBetaNowK * prevEMA1;
+    prevEMA2New = sp.emaBeta2 * prevEMA2Back + prevEMA2New;
+    prevEMA2 = prevEMA2New;
     cur_outReal = 2.0 * prevEMA1 - prevEMA2;
     return cur_outReal;
   }
@@ -139,42 +199,52 @@ export class DemaStream {
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevEMA1 = this.prevEMA1;
     c.prevEMA2 = this.prevEMA2;
-    c.optInK_1 = this.optInK_1;
-    c.emaBeta = this.emaBeta;
+    c.prevEMA1Held = this.prevEMA1Held;
+    c.prevEMA1Back = this.prevEMA1Back;
+    c.emaBeta2 = this.emaBeta2;
+    c.emaBetaNowK = this.emaBetaNowK;
+    c.emaBetaBackK = this.emaBetaBackK;
+    c.prevEMA2Held = this.prevEMA2Held;
+    c.prevEMA2Back = this.prevEMA2Back;
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function demaUpdateEvent(sp: DemaStream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('DEMA update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('DEMA update', 'real');
   }
   demaStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
-}
-
-function demaFastStepImpl(sp: DemaStream, inReal: number): void {
-  sp.prevEMA1 = fma(sp.emaBeta, sp.prevEMA1, sp.optInK_1 * inReal);
-  sp.prevEMA2 = fma(sp.emaBeta, sp.prevEMA2, sp.optInK_1 * sp.prevEMA1);
-  sp.cur_outReal = 2.0 * sp.prevEMA1 - sp.prevEMA2;
 }
 
 function demaStepImpl(sp: DemaStream, inReal: number): void {
   if (sp.optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
-    return;
+  } else {
+    const emaBetaNowK = sp.emaBetaNowK;
+    const prevEMA1New = sp.prevEMA1Held + emaBetaNowK * inReal;
+    const emaBetaBackK = sp.emaBetaBackK;
+    sp.prevEMA1Held = emaBetaBackK * inReal;
+    const emaBeta2 = sp.emaBeta2;
+    const prevEMA1New2 = emaBeta2 * sp.prevEMA1Back + prevEMA1New;
+    sp.prevEMA1Back = sp.prevEMA1;
+    sp.prevEMA1 = prevEMA1New2;
+    const prevEMA2New = sp.prevEMA2Held + emaBetaNowK * prevEMA1New2;
+    sp.prevEMA2Held = emaBetaBackK * prevEMA1New2;
+    const prevEMA2New2 = emaBeta2 * sp.prevEMA2Back + prevEMA2New;
+    sp.prevEMA2Back = sp.prevEMA2;
+    sp.prevEMA2 = prevEMA2New2;
+    sp.cur_outReal = 2.0 * prevEMA1New2 - prevEMA2New2;
   }
-  sp.prevEMA1 = fma(sp.emaBeta, sp.prevEMA1, sp.optInK_1 * inReal);
-  sp.prevEMA2 = fma(sp.emaBeta, sp.prevEMA2, sp.optInK_1 * sp.prevEMA1);
-  sp.cur_outReal = 2.0 * sp.prevEMA1 - sp.prevEMA2;
 }
 
 function demaOpenImpl(
@@ -198,6 +268,16 @@ function demaOpenImpl(
   let outIdx = 0;
   let lookbackEMA = 0;
   let lookbackTotal = 0;
+  let prevEMA1New = 0;
+  let prevEMA1Held = 0;
+  let prevEMA1Back = 0;
+  let prevEMA1In = 0;
+  let emaBeta2 = 0;
+  let emaBetaNowK = 0;
+  let emaBetaBackK = 0;
+  let prevEMA2New = 0;
+  let prevEMA2Held = 0;
+  let prevEMA2Back = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -224,8 +304,13 @@ function demaOpenImpl(
     sp.optInTimePeriod = optInTimePeriod;
     sp.prevEMA1 = 0;
     sp.prevEMA2 = 0;
-    sp.optInK_1 = 0;
-    sp.emaBeta = 0;
+    sp.prevEMA1Held = 0;
+    sp.prevEMA1Back = 0;
+    sp.emaBeta2 = 0;
+    sp.emaBetaNowK = 0;
+    sp.emaBetaBackK = 0;
+    sp.prevEMA2Held = 0;
+    sp.prevEMA2Back = 0;
     outBegIdx.value = fillLb;
     outNBElement.value = historyLen - fillLb;
     if (outStride === 0) {
@@ -294,30 +379,29 @@ function demaOpenImpl(
   if (emaBeta < 0.5) {
     emaBeta = 1.0 - optInK_1;
   }
+  emaBeta2 = emaBeta * emaBeta;
+  emaBetaBackK = 1.0 - emaBeta2;
+  emaBetaNowK = emaBetaBackK / (1.0 + emaBeta);
+  emaBetaBackK = emaBetaBackK - emaBetaNowK;
   /* The first-bar seed does not move with startIdx: EMA1 starts on
    * inReal[0], EMA2 on the first EMA1 value of the call.
    */
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     prevEMA1 = inReal[0];
+    prevEMA1Held = emaBetaBackK * prevEMA1;
+    prevEMA1Back = prevEMA1;
     today = 1;
     while (today <= startIdx - lookbackEMA) {
-      {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        prevEMA1 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevEMA1In = inReal[today++];
+      prevEMA1New = prevEMA1Held + emaBetaNowK * prevEMA1In;
+      prevEMA1Held = emaBetaBackK * prevEMA1In;
+      prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+      prevEMA1Back = prevEMA1;
+      prevEMA1 = prevEMA1New;
     }
     prevEMA2 = prevEMA1;
+    prevEMA2Held = emaBetaBackK * prevEMA2;
+    prevEMA2Back = prevEMA2;
   } else {
     /* Seed EMA1 with a simple average of the first
      * 'period' price bars.
@@ -329,25 +413,18 @@ function demaOpenImpl(
       tempReal += inReal[today++];
     }
     prevEMA1 = tempReal / optInTimePeriod;
+    prevEMA1Held = emaBetaBackK * prevEMA1;
+    prevEMA1Back = prevEMA1;
     /* Advance EMA1 alone through its unstable period, up to
      * the bar where EMA2 seeding begins.
      */
     while (today <= startIdx - lookbackEMA) {
-      {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        prevEMA1 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevEMA1In = inReal[today++];
+      prevEMA1New = prevEMA1Held + emaBetaNowK * prevEMA1In;
+      prevEMA1Held = emaBetaBackK * prevEMA1In;
+      prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+      prevEMA1Back = prevEMA1;
+      prevEMA1 = prevEMA1New;
     }
     /* Seed EMA2 with a simple average of the first 'period'
      * EMA1 values, accumulated as EMA1 produces them.
@@ -356,59 +433,33 @@ function demaOpenImpl(
     tempReal += prevEMA1;
     i = optInTimePeriod - 1;
     while (i-- > 0) {
-      {
-        const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        prevEMA1 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      prevEMA1In = inReal[today++];
+      prevEMA1New = prevEMA1Held + emaBetaNowK * prevEMA1In;
+      prevEMA1Held = emaBetaBackK * prevEMA1In;
+      prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+      prevEMA1Back = prevEMA1;
+      prevEMA1 = prevEMA1New;
       tempReal += prevEMA1;
     }
     prevEMA2 = tempReal / optInTimePeriod;
+    prevEMA2Held = emaBetaBackK * prevEMA2;
+    prevEMA2Back = prevEMA2;
   }
   /* Advance both EMA in lockstep through the unstable period
    * of EMA2, up to the first output bar.
    */
   while (today <= startIdx) {
-    {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevEMA1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = optInK_1 * prevEMA1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevEMA2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + emaBetaNowK * prevEMA1In;
+    prevEMA1Held = emaBetaBackK * prevEMA1In;
+    prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+    prevEMA1Back = prevEMA1;
+    prevEMA1 = prevEMA1New;
+    prevEMA2New = prevEMA2Held + emaBetaNowK * prevEMA1;
+    prevEMA2Held = emaBetaBackK * prevEMA1;
+    prevEMA2New = emaBeta2 * prevEMA2Back + prevEMA2New;
+    prevEMA2Back = prevEMA2;
+    prevEMA2 = prevEMA2New;
   }
   /* Stable zone: keep advancing both EMA in lockstep and
    * write the DEMA into the output.
@@ -416,36 +467,17 @@ function demaOpenImpl(
   outReal[((0 * outStride) | 0)] = 2.0 * prevEMA1 - prevEMA2;
   outIdx = 1;
   while (today <= endIdx) {
-    {
-      const _a: number = emaBeta, _b: number = prevEMA1, _c: number = optInK_1 * inReal[today++];
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevEMA1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = emaBeta, _b: number = prevEMA2, _c: number = optInK_1 * prevEMA1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevEMA2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevEMA1In = inReal[today++];
+    prevEMA1New = prevEMA1Held + emaBetaNowK * prevEMA1In;
+    prevEMA1Held = emaBetaBackK * prevEMA1In;
+    prevEMA1New = emaBeta2 * prevEMA1Back + prevEMA1New;
+    prevEMA1Back = prevEMA1;
+    prevEMA1 = prevEMA1New;
+    prevEMA2New = prevEMA2Held + emaBetaNowK * prevEMA1;
+    prevEMA2Held = emaBetaBackK * prevEMA1;
+    prevEMA2New = emaBeta2 * prevEMA2Back + prevEMA2New;
+    prevEMA2Back = prevEMA2;
+    prevEMA2 = prevEMA2New;
     outReal[((outIdx++ * outStride) | 0)] = 2.0 * prevEMA1 - prevEMA2;
   }
   /* Succeed. Indicate where the output starts relative to
@@ -456,8 +488,13 @@ function demaOpenImpl(
   sp.optInTimePeriod = optInTimePeriod;
   sp.prevEMA1 = prevEMA1;
   sp.prevEMA2 = prevEMA2;
-  sp.optInK_1 = optInK_1;
-  sp.emaBeta = emaBeta;
+  sp.prevEMA1Held = prevEMA1Held;
+  sp.prevEMA1Back = prevEMA1Back;
+  sp.emaBeta2 = emaBeta2;
+  sp.emaBetaNowK = emaBetaNowK;
+  sp.emaBetaBackK = emaBetaBackK;
+  sp.prevEMA2Held = prevEMA2Held;
+  sp.prevEMA2Back = prevEMA2Back;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }
@@ -475,8 +512,8 @@ export function demaOpenAndFillInternal(
   const sp = DemaStream.of();
   const retCode = demaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -502,8 +539,8 @@ export function demaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = demaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -629,7 +666,7 @@ export function demaOpenAndFill(real: ArrayLike<number>, options?: DemaOptions):
 /** @internal */
 export function demaStepTape(sp: DemaStream, _tape: Float64Array, _tapeBase: number, _tapeMask: number, inReal: number): number {
   demaStepImpl(sp, inReal);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 

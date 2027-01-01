@@ -5,11 +5,12 @@ import { MAType, MATypes } from '../../enums.ts';
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { MaStream, maOpenAndFillInternal } from '../stream/ma.ts';
+import { MaStream, maOpenAndFillInternal, maStepTarget } from '../stream/ma.ts';
+import { SmaStream, smaPeekTape, smaStepTape, smaTapeDetach, smaTapeEvent } from '../stream/sma.ts';
 import { StddevStream, stddevOpenAndFillInternal } from '../stream/stddev.ts';
+import { VarStream } from '../stream/var.ts';
 import { PARAM_RANGES, bbandsLookbackPositional, bbandsOptionsOf } from '../shared/bbands.ts';
 import type { BbandsOptions, BbandsResult } from '../shared/bbands.ts';
 import type { bbands } from '../batch/bbands.ts';
@@ -17,6 +18,8 @@ import type { bbands } from '../batch/bbands.ts';
 /**** Streaming API *****/
 
 /* Using bbands_ALT2 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
+const finite = Number.isFinite;
 
 /**
  * A live BBANDS stream: one value per closed bar, bit-identical to {@link bbands}
@@ -43,10 +46,16 @@ export class BbandsStream {
   sub0!: MaStream;
   /** @internal */
   sub1!: StddevStream;
+  // `sub0` where it averages over a window another sub keeps.
+  /** @internal */
+  tap: SmaStream | null = null;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -61,7 +70,7 @@ export class BbandsStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -72,10 +81,10 @@ export class BbandsStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('BBANDS advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -91,17 +100,12 @@ export class BbandsStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(real: number, out?: BbandsOut): BbandsOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('BBANDS update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('BBANDS update', 'BbandsOut');
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('BBANDS update', 'real');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
+      return bbandsUpdateEvent(this, real, out);
     }
     bbandsStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new BbandsOut();
     }
@@ -136,7 +140,13 @@ export class BbandsStream {
     let cur_outRealUpperBand = 0;
     let cur_outRealMiddleBand = 0;
     let cur_outRealLowerBand = 0;
-    cur_tempMA = sp.sub0.peek(inReal);
+    const win = sp.sub1.sub0;
+    const tap = sp.tap;
+    if (tap !== null) {
+      cur_tempMA = smaPeekTape(tap, win.x_inReal, win.i, win.xMask, inReal);
+    } else {
+      cur_tempMA = sp.sub0.peek(inReal);
+    }
     cur_outRealUpperBand = sp.sub1.peek(inReal);
     let isSma = sp.isSma;
     tempReal2 = cur_tempMA;
@@ -152,7 +162,7 @@ export class BbandsStream {
     } else {
       tempReal = cur_outRealUpperBand;
       tempReal2 = cur_outRealMiddleBand;
-      cur_outRealUpperBand = fma(tempReal, sp.optInNbDevUp, tempReal2);
+      cur_outRealUpperBand = tempReal2 + tempReal * sp.optInNbDevUp;
       cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
     }
     if (out === undefined) {
@@ -202,8 +212,10 @@ export class BbandsStream {
     c.isSma = this.isSma;
     c.sub0 = this.sub0.clone();
     c.sub1 = this.sub1.clone();
+    c.tap = this.tap === null ? null : c.sub0 as unknown as SmaStream;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -223,34 +235,60 @@ export class BbandsOut {
   outLowerBand: number = NaN;
 }
 
+function bbandsUpdateEvent(sp: BbandsStream, real: number, out?: BbandsOut): BbandsOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('BBANDS update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('BBANDS update', 'BbandsOut');
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('BBANDS update', 'real');
+  }
+  bbandsStepImpl(sp, real);
+  sp.left--;
+  if (out === undefined) {
+    out = new BbandsOut();
+  }
+  out.outUpperBand = sp.cur_outRealUpperBand;
+  out.outMiddleBand = sp.cur_outRealMiddleBand;
+  out.outLowerBand = sp.cur_outRealLowerBand;
+  return out;
+}
+
+function bbandsWindowEvent(tap: SmaStream, win: VarStream): void {
+  const count = tap.nextEvent - tap.left;
+  const left = smaTapeEvent(tap, win.x_inReal, win.i, win.xMask);
+  tap.nextEvent = count + left;
+  tap.left = left;
+}
+
 function bbandsStepImpl(sp: BbandsStream, inReal: number): void {
-  let tempReal = 0;
-  let tempReal2 = 0;
-  let cur_tempMA = 0;
-  let cur_outRealUpperBand = 0;
-  let cur_outRealMiddleBand = 0;
-  let cur_outRealLowerBand = 0;
-  cur_tempMA = sp.sub0.update(inReal);
-  cur_outRealUpperBand = sp.sub1.update(inReal);
-  let isSma = sp.isSma;
-  tempReal2 = cur_tempMA;
-  if (cur_outRealUpperBand <= 0.0 && (isSma !== 0 || Math.abs(tempReal2 - inReal) <= 4e-12 * Math.abs(inReal))) {
+  const sub1 = sp.sub1;
+  const win = sub1.sub0;
+  const tap = sp.tap;
+  const cur_tempMA = tap !== null ? smaStepTape(tap, win.x_inReal, win.i, win.xMask, inReal) : sp.sub0.step(inReal);
+  let cur_outRealUpperBand = Math.sqrt(sub1.sub0.step(inReal));
+  if (tap !== null && tap.left < 0) {
+    bbandsWindowEvent(tap, win);
+  }
+  let tempReal2 = cur_tempMA;
+  if (cur_outRealUpperBand <= 0.0 && (sp.isSma !== 0 || Math.abs(cur_tempMA - inReal) <= 4e-12 * Math.abs(inReal))) {
     tempReal2 = inReal;
   }
-  cur_outRealMiddleBand = tempReal2;
-  if (sp.optInNbDevUp === sp.optInNbDevDn) {
-    tempReal = cur_outRealUpperBand * sp.optInNbDevUp;
-    tempReal2 = cur_outRealMiddleBand;
+  const optInNbDevUp = sp.optInNbDevUp;
+  let cur_outRealLowerBand = 0;
+  if (optInNbDevUp === sp.optInNbDevDn) {
+    const tempReal = cur_outRealUpperBand * optInNbDevUp;
     cur_outRealUpperBand = tempReal2 + tempReal;
     cur_outRealLowerBand = tempReal2 - tempReal;
   } else {
-    tempReal = cur_outRealUpperBand;
-    tempReal2 = cur_outRealMiddleBand;
-    cur_outRealUpperBand = fma(tempReal, sp.optInNbDevUp, tempReal2);
+    const tempReal = cur_outRealUpperBand;
+    cur_outRealUpperBand = tempReal2 + cur_outRealUpperBand * optInNbDevUp;
     cur_outRealLowerBand = tempReal2 - tempReal * sp.optInNbDevDn;
   }
   sp.cur_outRealUpperBand = cur_outRealUpperBand;
-  sp.cur_outRealMiddleBand = cur_outRealMiddleBand;
+  sp.cur_outRealMiddleBand = tempReal2;
   sp.cur_outRealLowerBand = cur_outRealLowerBand;
 }
 
@@ -345,7 +383,7 @@ function bbandsOpenImpl(
     for (i = 0; i < outNBElement.value; i += 1) {
       tempReal = sc_outRealUpperBand[i];
       tempReal2 = sc_outRealMiddleBand[i];
-      sc_outRealUpperBand[i] = fma(tempReal, optInNbDevUp, tempReal2);
+      sc_outRealUpperBand[i] = tempReal2 + tempReal * optInNbDevUp;
       sc_outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
     }
   }
@@ -354,8 +392,15 @@ function bbandsOpenImpl(
   }
   sp.optInNbDevUp = optInNbDevUp;
   sp.optInNbDevDn = optInNbDevDn;
-  sp.sub0 = sub0;
+  sp.sub0 = maStepTarget(sub0);
   sp.sub1 = sub1;
+  const average: object = sp.sub0;
+  if (average instanceof SmaStream) {
+    if (smaTapeDetach(average) > sp.sub1.sub0.xMask + 1) {
+      return RetCode.INTERNAL_ERROR;
+    }
+    sp.tap = average;
+  }
   sp.isSma = isSma;
   sp.cur_outRealUpperBand = sc_outRealUpperBand[outNBElement.value - 1];
   sp.cur_outRealMiddleBand = sc_outRealMiddleBand[outNBElement.value - 1];
@@ -381,7 +426,8 @@ export function bbandsOpenAndFillInternal(
   const sp = BbandsStream.of();
   const retCode = bbandsOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -412,7 +458,8 @@ export function bbandsOpenInternal(
   const sink_outRealLowerBand = new Float64Array(1);
   const retCode = bbandsOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

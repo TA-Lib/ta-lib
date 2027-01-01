@@ -191,6 +191,8 @@ pub struct RustRenderCtx {
     pub carry_loop: usize,
     /// Set only while rendering a carried local's fused assignment: the local.
     pub carry_site: Option<String>,
+    /// The kernels of the WASM engine's body, each by the address of its loop's.
+    pub pairs: std::rc::Rc<Vec<(usize, super::rust_pairs::Kernel)>>,
 }
 
 /// Locals that carry an enum value, mapped to their Rust type.
@@ -317,6 +319,7 @@ impl RustRenderCtx {
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
+            pairs: std::rc::Rc::default(),
         }
     }
 
@@ -439,7 +442,12 @@ pub fn generate(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> String {
-    super::rust_prune::tidy(&generate_untidied(func, enums, registry, helpers))
+    let file = |f: &FuncDef| super::rust_prune::tidy(&generate_untidied(f, enums, registry, helpers));
+    let text = file(func);
+    let one_bar = func.for_wasm(false).unwrap_or_else(|| func.claimed_for_wasm());
+    let plain = respelled(&one_bar.resolved_for(crate::ir::Lang::Rust), registry, helpers).1.pairs.is_empty();
+    let own = if plain { func.for_wasm(true) } else { Some(one_bar) };
+    own.map_or_else(|| text.clone(), |w| super::rust_npm::merge(&text, &file(&w)))
 }
 
 /// [`generate`] before its locals are tidied: what a test of an emitter sees
@@ -467,8 +475,9 @@ pub fn generate_untidied(
         out.push_str(&format!("/* {m} */\n\n"));
     }
     out.push_str(&gen_impl_block(func, enums, registry, helpers));
-    // Streaming API section (only for YAML-declared streamable functions).
-    if func.streaming {
+    // Streaming API section (only for YAML-declared streamable functions). The
+    // WASM engine has batch calls alone.
+    if func.streaming && !func.is_for_wasm() {
         out.push_str(&super::rust_stream::generate(func, enums, registry, helpers));
     }
     out.push_str(&gen_footer());
@@ -495,7 +504,8 @@ fn gen_imports() -> String {
         .to_string()
 }
 
-/// Every fused site, and only a fused site, invokes the crate's `c_math::fmadd!`.
+/// Every fused site, and only a fused site, invokes the crate's `c_math::fmadd!`, or its
+/// `fmadd_npm!` where [`super::rust_npm`] says so.
 pub const FMA_CALL: &str = "fmadd!(";
 
 /// A carried local `v`'s twin is `v` + this.
@@ -687,11 +697,17 @@ fn fma_dispatch_wrap(text: String, fn_name: &str, vis: &str) -> String {
     out
 }
 
-#[allow(clippy::too_many_lines)]
-fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &Registry, helpers: &HelperRegistry) -> String {
-    let mut out = String::new();
-    let snake = super::common::snake_words(&func.name);
+/// The kernels of a batch tier.
+#[derive(Default)]
+struct Kernels {
+    /// The last loop's.
+    lanes: Option<super::segments::Plan>,
+    /// The WASM engine's.
+    pairs: Vec<super::rust_pairs::Kernel>,
+}
 
+/// `func` with the bodies its batch tier is rendered from.
+fn respelled(func: &FuncDef, registry: &Registry, helpers: &HelperRegistry) -> (FuncDef, Kernels) {
     // C's pointer-based scratch-buffer election becomes a rename here, so the
     // batch bodies below run the calculation directly in the caller's output
     // slices instead of allocating and copying (issue #146). Rust-only: the C,
@@ -706,7 +722,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
     // the same admission test the renderer uses -- see its doc for why it is not
     // shared with Java and C#.
     let admits = |f: &str, args: &[Expr]| cross_call_split(f, args, registry).is_some();
-    let mut lanes = None;
+    let mut kernels = Kernels::default();
     for body in [&mut elected.body, &mut elected.private_body] {
         *body = ir_cleanup::drop_answered_cross_call_guards(body, &admits, None);
         *body = ir_cleanup::drop_answered_lookback_guards(body);
@@ -714,11 +730,23 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         *body = ir_cleanup::drop_inert_guards(body);
         *body = super::eager_select::rewrite(body, &super::eager_select::Declared::of(func), &func.outputs, helpers);
         let sets = super::fma::build_fma_var_sets(body, &func.outputs, &super::fma::INDEX_PARAM_SEEDS);
-        if !func.has_explicit_private && lanes.is_none() {
-            lanes = super::segments::plan(func, body, &sets, helpers);
+        // No CPU the lanes are for runs the WASM engine's body.
+        if !func.has_explicit_private && func.is_for_wasm() {
+            kernels.pairs = super::rust_pairs::kernels(func, body, &sets, helpers);
+        } else if !func.has_explicit_private && kernels.lanes.is_none() {
+            kernels.lanes = super::segments::plan(func, body, &sets, helpers);
         }
         *body = super::rust_respell::rewrite(body, &sets.view(), helpers, &sets.recurrent_select_targets, &sets.ordered_step_targets, true);
     }
+    (elected, kernels)
+}
+
+#[allow(clippy::too_many_lines)]
+fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &Registry, helpers: &HelperRegistry) -> String {
+    let mut out = String::new();
+    let snake = super::common::snake_words(&func.name);
+
+    let (elected, Kernels { mut lanes, pairs }) = respelled(func, registry, helpers);
     let func = &elected;
 
     out.push_str(
@@ -730,7 +758,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
 
     // Guarded public entry: validates params, then either renders the algorithm
     // inline or delegates to `_private`.
-    let plain = fma_dispatch_wrap(gen_guarded_func(func, &snake, None, enums, registry, helpers), &format!("{snake}_impl"), "pub(crate) ");
+    let plain = fma_dispatch_wrap(gen_guarded_func(func, &snake, None, std::rc::Rc::new(super::rust_pairs::placed(pairs, &func.body)), enums, registry, helpers), &format!("{snake}_impl"), "pub(crate) ");
     if let Some(plan) = &mut lanes {
         out.insert_str(0, &super::rust_lanes::step(plan));
         // The comments are the plain one's. This and the rewrites above move
@@ -738,7 +766,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         let mut bare = func.clone();
         bare.body = super::stmt_walk::strip_comments(&func.body);
         plan.at = bare.body.iter().rposition(|s| matches!(s, Statement::While { .. })).unwrap_or_else(|| panic!("{}: the loop its kernel stands for is gone", func.name));
-        let long = gen_guarded_func(&bare, &snake, Some(plan), enums, registry, helpers);
+        let long = gen_guarded_func(&bare, &snake, Some(plan), std::rc::Rc::default(), enums, registry, helpers);
         out.push_str(&super::rust_lanes::pair(func, &snake, plan, &plain, &long, enums));
     } else {
         out.push_str(&plain);
@@ -817,6 +845,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         carried: Vec::new(),
         carry_loop: 0,
         carry_site: None,
+        pairs: std::rc::Rc::default(),
     };
 
     // `_private` holds the algorithm for the functions that declare one (Rust has
@@ -1130,6 +1159,8 @@ fn gen_guarded_func(
     snake: &str,
     // The kernel to put in the last loop's place.
     lanes: Option<&super::segments::Plan>,
+    // Those to put ahead of a loop, by the address of its body.
+    pairs: std::rc::Rc<Vec<(usize, super::rust_pairs::Kernel)>>,
     enums: &HashMap<String, EnumDef>,
     registry: &Registry,
     helpers: &HelperRegistry,
@@ -1263,6 +1294,7 @@ fn gen_guarded_func(
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
+            pairs: std::rc::Rc::default(),
         };
         let g_for_loop_vars = collect_for_loop_vars(&func.body);
         let g_var_inits: std::collections::HashMap<String, &Expr> = func
@@ -1379,6 +1411,7 @@ fn gen_guarded_func(
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
+            pairs,
         };
 
         // Use the same full rendering as the `_private` body
@@ -4412,6 +4445,15 @@ impl StatementEmitter for RustStmt<'_, '_> {
     }
 
     fn while_loop(&self, condition: &Expr, while_body: &[Statement], indent: usize) -> String {
+        if let Some((_, kernel)) = self.ctx.pairs.iter().find(|(at, _)| *at == while_body.as_ptr() as usize) {
+            let ctx = RustRenderCtx { pairs: std::rc::Rc::default(), ..self.ctx.clone() };
+            let spell = super::rust_pairs::Spell {
+                real: &|e| render_expr(e, &ctx, self.opt_real_params, self.registry, self.helpers),
+                index: &|e| render_index_expr(e, &ctx, self.opt_real_params, self.registry, self.helpers),
+                condition: &|e| render_condition(e, &ctx, self.opt_real_params, self.registry, self.helpers),
+            };
+            return kernel.render(&spell, indent) + &RustStmt { ctx: &ctx, ..*self }.while_loop(condition, while_body, indent);
+        }
         if let Some(out) = self.in_loop(|s| s.while_loop(condition, while_body, indent)) {
             return out;
         }

@@ -12,6 +12,8 @@ import type { cumsum } from '../batch/cumsum.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CUMSUM stream: one value per closed bar, bit-identical to {@link cumsum}
  * over the same series. Open it with {@link cumsumOpen} or
@@ -25,10 +27,13 @@ export class CumsumStream {
   total: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -43,7 +48,7 @@ export class CumsumStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -54,10 +59,10 @@ export class CumsumStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CUMSUM advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -71,15 +76,15 @@ export class CumsumStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CUMSUM update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +cumsumUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('CUMSUM update', 'real');
-    }
-    cumsumStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const total = this.total + real;
+    this.total = total;
+    this.cur_outReal = total;
+    this.left = left - 1;
+    return total;
   }
 
   /**
@@ -119,15 +124,29 @@ export class CumsumStream {
     const c = new CumsumStream();
     c.total = this.total;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cumsumUpdateEvent(sp: CumsumStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CUMSUM update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('CUMSUM update', 'real');
+  }
+  cumsumStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function cumsumStepImpl(sp: CumsumStream, inReal: number): void {
-  sp.total += inReal;
-  sp.cur_outReal = sp.total;
+  const total = sp.total + inReal;
+  sp.total = total;
+  sp.cur_outReal = total;
 }
 
 function cumsumOpenImpl(
@@ -191,7 +210,8 @@ export function cumsumOpenAndFillInternal(
   const sp = CumsumStream.of();
   const retCode = cumsumOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -213,7 +233,8 @@ export function cumsumOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = cumsumOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

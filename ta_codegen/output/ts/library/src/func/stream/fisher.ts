@@ -4,7 +4,6 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, fisherLookbackPositional, fisherOptionsOf } from '../shared/fisher.ts';
@@ -14,6 +13,8 @@ import type { fisher } from '../batch/fisher.ts';
 /**** Streaming API *****/
 
 /* Using fisher_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
+const finite = Number.isFinite;
 
 /**
  * A live FISHER stream: one value per closed bar, bit-identical to {@link fisher}
@@ -39,8 +40,6 @@ export class FisherStream {
   /** @internal */
   lowestIdx: number = 0;
   /** @internal */
-  i: number = 0;
-  /** @internal */
   today: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -52,10 +51,13 @@ export class FisherStream {
   cur_outFisher: number = 0;
   /** @internal */
   cur_outTrigger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -70,7 +72,7 @@ export class FisherStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -81,10 +83,10 @@ export class FisherStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('FISHER advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -101,17 +103,13 @@ export class FisherStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, out?: FisherOut): FisherOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('FISHER update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('FISHER update', 'FisherOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('FISHER update', !Number.isFinite(high) ? 'high' : 'low');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
+      return fisherUpdateEvent(this, high, low, out);
     }
     fisherStepImpl(this, high, low);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new FisherOut();
     }
@@ -200,14 +198,14 @@ export class FisherStream {
     }
     const tempReal2 = highest - lowest;
     const abs = Math.abs;
-    let smoothed = fma(0.67, sp.smoothed, 0.33 * 2.0 * ((!(abs(tempReal2) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (price - lowest) / tempReal2 : 0.5) - 0.5));
+    let smoothed = 0.33 * 2.0 * ((!(abs(tempReal2) <= 0.00000000000001 * (abs(highest) + abs(lowest))) ? (price - lowest) / tempReal2 : 0.5) - 0.5) + 0.67 * sp.smoothed;
     if (smoothed > 0.99) {
       smoothed = 0.999;
     }
     if (smoothed < -0.99) {
       smoothed = -0.999;
     }
-    const fish = fma(0.5, Math.log((1.0 + smoothed) / (1.0 - smoothed)), 0.5 * sp.prevFish);
+    const fish = 0.5 * Math.log((1.0 + smoothed) / (1.0 - smoothed)) + 0.5 * sp.prevFish;
     if (out === undefined) {
       out = new FisherOut();
     }
@@ -252,15 +250,15 @@ export class FisherStream {
     c.trailingIdx = this.trailingIdx;
     c.highestIdx = this.highestIdx;
     c.lowestIdx = this.lowestIdx;
-    c.i = this.i;
     c.today = this.today;
     c.xMask = this.xMask;
     c.x_inHigh = this.x_inHigh.slice();
     c.x_inLow = this.x_inLow.slice();
     c.cur_outFisher = this.cur_outFisher;
     c.cur_outTrigger = this.cur_outTrigger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -278,97 +276,98 @@ export class FisherOut {
   outTrigger: number = NaN;
 }
 
+function fisherUpdateEvent(sp: FisherStream, high: number, low: number, out?: FisherOut): FisherOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('FISHER update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('FISHER update', 'FisherOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('FISHER update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  fisherStepImpl(sp, high, low);
+  sp.left--;
+  if (out === undefined) {
+    out = new FisherOut();
+  }
+  out.outFisher = sp.cur_outFisher;
+  out.outTrigger = sp.cur_outTrigger;
+  return out;
+}
+
 function fisherStepImpl(sp: FisherStream, inHigh: number, inLow: number): void {
-  let price = 0;
-  let ratio = 0;
-  let fish = 0;
+  const x_inHigh = sp.x_inHigh;
+  const today = sp.today;
+  const xMask = sp.xMask;
+  const term = today & xMask;
+  x_inHigh[term] = inHigh;
+  const x_inLow = sp.x_inLow;
+  x_inLow[term] = inLow;
+  const price = (inHigh + inLow) / 2.0;
+  const trailingIdx = sp.trailingIdx;
   let tempReal = 0;
-  let tempHigh = 0;
-  let tempLow = 0;
-  sp.x_inHigh[sp.today & sp.xMask] = inHigh;
-  sp.x_inLow[sp.today & sp.xMask] = inLow;
-  /* The channel, over the midpoints rather than over the highs and the
-   * lows separately: this indicator reads one series, which happens to be
-   * (H+L)/2, so both extremes come from that same series. STOCH's shape,
-   * with the midpoint recomputed on the rare rescan rather than held in a
-   * buffer the caller would have to own.
-   */
-  price = (inHigh + inLow) / 2.0;
-  if (sp.highestIdx < sp.trailingIdx) {
-    sp.highestIdx = sp.trailingIdx;
-    tempHigh = sp.x_inHigh[sp.highestIdx & sp.xMask];
-    tempLow = sp.x_inLow[sp.highestIdx & sp.xMask];
-    sp.highest = (tempHigh + tempLow) / 2.0;
-    sp.i = sp.highestIdx;
-    while (++sp.i <= sp.today) {
-      tempHigh = sp.x_inHigh[sp.i & sp.xMask];
-      tempLow = sp.x_inLow[sp.i & sp.xMask];
+  if (sp.highestIdx < trailingIdx) {
+    let tempHigh = x_inHigh[trailingIdx & xMask];
+    let tempLow = x_inLow[trailingIdx & xMask];
+    let highest = (tempHigh + tempLow) / 2.0;
+    let highestIdx = trailingIdx;
+    let i = trailingIdx;
+    while (++i <= today) {
+      tempHigh = x_inHigh[i & xMask];
+      tempLow = x_inLow[i & xMask];
       tempReal = (tempHigh + tempLow) / 2.0;
-      if (tempReal > sp.highest) {
-        sp.highestIdx = sp.i;
-        sp.highest = tempReal;
+      if (tempReal > highest) {
+        highestIdx = i;
+        highest = tempReal;
       }
     }
+    sp.highest = highest;
+    sp.highestIdx = highestIdx;
   } else if (price >= sp.highest) {
-    sp.highestIdx = sp.today;
+    sp.highestIdx = today;
     sp.highest = price;
   }
-  if (sp.lowestIdx < sp.trailingIdx) {
-    sp.lowestIdx = sp.trailingIdx;
-    tempHigh = sp.x_inHigh[sp.lowestIdx & sp.xMask];
-    tempLow = sp.x_inLow[sp.lowestIdx & sp.xMask];
-    sp.lowest = (tempHigh + tempLow) / 2.0;
-    sp.i = sp.lowestIdx;
-    while (++sp.i <= sp.today) {
-      tempHigh = sp.x_inHigh[sp.i & sp.xMask];
-      tempLow = sp.x_inLow[sp.i & sp.xMask];
+  if (sp.lowestIdx < trailingIdx) {
+    let tempHigh = x_inHigh[trailingIdx & xMask];
+    let tempLow = x_inLow[trailingIdx & xMask];
+    let i_ = trailingIdx;
+    let lowest = (tempHigh + tempLow) / 2.0;
+    let lowestIdx = trailingIdx;
+    while (++i_ <= today) {
+      tempHigh = x_inHigh[i_ & xMask];
+      tempLow = x_inLow[i_ & xMask];
       tempReal = (tempHigh + tempLow) / 2.0;
-      if (tempReal < sp.lowest) {
-        sp.lowestIdx = sp.i;
-        sp.lowest = tempReal;
+      if (tempReal < lowest) {
+        lowestIdx = i_;
+        lowest = tempReal;
       }
     }
+    sp.lowest = lowest;
+    sp.lowestIdx = lowestIdx;
   } else if (price <= sp.lowest) {
-    sp.lowestIdx = sp.today;
+    sp.lowestIdx = today;
     sp.lowest = price;
   }
-  /* A flat window answers the neutral position rather than dividing by
-   * its own zero range. The band is the range against its own two
-   * extremes, STOCH's test: a fixed constant answers "flat" for every
-   * window of an instrument quoted below it (#253), and an exact test
-   * divides a machine-flat window into noise (#107). At 0.5 the bar
-   * contributes nothing and both recursions decay on their own
-   * coefficients.
-   */
-  tempReal = sp.highest - sp.lowest;
-  if (!(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest)))) {
-    ratio = (price - sp.lowest) / tempReal;
-  } else {
-    ratio = 0.5;
-  }
-  /* The listing's .33*2*(r-.5) + .67*Value1[1]. */
-  sp.smoothed = fma(0.67, sp.smoothed, 0.33 * 2.0 * (ratio - 0.5));
-  /* The clamp is what keeps atanh finite, and the CLAMPED smoothed is what
-   * the next bar's smoothing reads -- the listing assigns it back to
-   * Value1 rather than holding it for the transform alone.
-   */
-  if (sp.smoothed > 0.99) {
+  const highest2 = sp.highest;
+  const lowest2 = sp.lowest;
+  const tempReal2 = highest2 - lowest2;
+  const abs = Math.abs;
+  const ratio: number = !(abs(tempReal2) <= 0.00000000000001 * (abs(highest2) + abs(lowest2))) ? (price - lowest2) / tempReal2 : 0.5;
+  const smoothed = 0.33 * 2.0 * (ratio - 0.5) + 0.67 * sp.smoothed;
+  sp.smoothed = smoothed;
+  if (smoothed > 0.99) {
     sp.smoothed = 0.999;
   }
   if (sp.smoothed < -0.99) {
     sp.smoothed = -0.999;
   }
-  fish = fma(0.5, Math.log((1.0 + sp.smoothed) / (1.0 - sp.smoothed)), 0.5 * sp.prevFish);
+  const fish = 0.5 * Math.log((1.0 + sp.smoothed) / (1.0 - sp.smoothed)) + 0.5 * sp.prevFish;
   sp.cur_outFisher = fish;
-  /* The author's second plot is Fish[1]: the previous bar's smoothed,
-   * which at the first output bar is the zero seed when no unstable
-   * period was discarded, and the computed smoothed of the bar before it
-   * when one was.
-   */
   sp.cur_outTrigger = sp.prevFish;
   sp.prevFish = fish;
-  sp.trailingIdx += 1;
-  sp.today += 1;
+  sp.trailingIdx = trailingIdx + 1;
+  sp.today = today + 1;
 }
 
 function fisherOpenImpl(
@@ -517,7 +516,7 @@ function fisherOpenImpl(
       ratio = 0.5;
     }
     /* The listing's .33*2*(r-.5) + .67*Value1[1]. */
-    smoothed = fma(0.67, smoothed, 0.33 * 2.0 * (ratio - 0.5));
+    smoothed = 0.33 * 2.0 * (ratio - 0.5) + 0.67 * smoothed;
     /* The clamp is what keeps atanh finite, and the CLAMPED smoothed is what
      * the next bar's smoothing reads -- the listing assigns it back to
      * Value1 rather than holding it for the transform alone.
@@ -528,7 +527,7 @@ function fisherOpenImpl(
     if (smoothed < -0.99) {
       smoothed = -0.999;
     }
-    fish = fma(0.5, Math.log((1.0 + smoothed) / (1.0 - smoothed)), 0.5 * prevFish);
+    fish = 0.5 * Math.log((1.0 + smoothed) / (1.0 - smoothed)) + 0.5 * prevFish;
     if (today >= startIdx) {
       outFisher[((outIdx * outStride) | 0)] = fish;
       /* The author's second plot is Fish[1]: the previous bar's smoothed,
@@ -566,7 +565,6 @@ function fisherOpenImpl(
   sp.trailingIdx = trailingIdx;
   sp.highestIdx = highestIdx;
   sp.lowestIdx = lowestIdx;
-  sp.i = i;
   sp.today = today;
   sp.xMask = physX - 1;
   sp.x_inHigh = capX_inHigh;
@@ -591,7 +589,8 @@ export function fisherOpenAndFillInternal(
   const sp = FisherStream.of();
   const retCode = fisherOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -619,7 +618,8 @@ export function fisherOpenInternal(
   const sink_outTrigger = new Float64Array(1);
   const retCode = fisherOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outFisher, sink_outTrigger, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

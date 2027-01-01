@@ -1,6 +1,6 @@
 ---
 title: TypeScript Core API
-description: "ta-lib for TypeScript and JavaScript: a native port compiled to standard ES modules, with no native addon, indicators as functions over typed arrays, bit-identical to the reference C library apart from last-bit rounding in the math library. WebAssembly-accelerated, with automatic TypeScript fallback."
+description: "ta-lib for TypeScript and JavaScript: a native port compiled to standard ES modules, with no native addon, indicators as functions over typed arrays, with the values of the reference C library to within last-digit rounding. WebAssembly-accelerated, with automatic TypeScript fallback."
 toc: false
 ---
 
@@ -36,7 +36,7 @@ toc: false
 
 ## 1.0 Introduction {#intro}
 
-The TypeScript library is a native port of TA-Lib: TypeScript compiled to standard ES modules, with no native addon and no dependencies. WebAssembly-accelerated, with automatic TypeScript fallback ([2.1](#wasm)). Every indicator is a function exported by the `ta-lib` package. It reads its series from arrays you pass in, returns its results in typed arrays, and is **bit-identical** to the reference C library over the same inputs, with one exception beyond TA-Lib's control: where a calculation calls a transcendental math function (such as `exp`, `log`, `sin` or `atan`), the JavaScript engine's `Math` functions can round the result differently from the C library in the last bit ([rD1](/spec/versions/#rd1)).
+The TypeScript library is a native port of TA-Lib: TypeScript compiled to standard ES modules, with no native addon and no dependencies. WebAssembly-accelerated, with automatic TypeScript fallback ([2.1](#wasm)). Every indicator is a function exported by the `ta-lib` package. It reads its series from arrays you pass in, returns its results in typed arrays, and can differ from the reference C library only in the last digits, for two reasons: JavaScript has no fused multiply-add ([rJ7](/spec/#rj7)), and its `Math` functions (such as `exp`, `log`, `sin` or `atan`) can round differently ([rD1](/spec/versions/#rd1)).
 
 The **Core API** provides:
 
@@ -73,7 +73,7 @@ const { engine, reason } = await ready();   // 'wasm' once loaded, or 'js' and t
 
 `ready()` never rejects. A loaded engine still runs only the calls its routing sends it, so `'wasm'` does not mean a given call ran there.
 
-The engine needs WebAssembly relaxed SIMD with a fused multiply-add. Where that is missing, or a Content-Security-Policy forbids compiling WebAssembly (`'wasm-unsafe-eval'` in `script-src` allows it), the package runs its TypeScript code with the same values; under such a policy, a page that calls `ready()` also gets the browser's CSP violation report. A bundler that splits code fetches the engine's bytes only when `ready()` is called; one that does not puts them in the main bundle. `ta-lib/js` and `ta-lib/js/abstract` are the same APIs without `ready`, with WebAssembly never loaded, for a page with a strict Content-Security-Policy or a bundle-size budget. A build for the `workerd`, `edge-light` or `react-native` export condition resolves `ta-lib`, `ta-lib/abstract` and each `ta-lib/batch/<function>` to entries with no engine, where every call runs in TypeScript and `ready()` resolves to `'js'` with reason `'unavailable'`. `getRuntimeInfo('wasm.engine')` from `ta-lib/abstract` is 1 once the engine is loaded and 0 otherwise, and `'wasm.reason'` says why ([run-time information](/spec/abstract/#runtime-info)).
+The engine needs WebAssembly SIMD. Where that is missing, or a Content-Security-Policy forbids compiling WebAssembly (`'wasm-unsafe-eval'` in `script-src` allows it), the package runs its TypeScript code with the same values; under such a policy, a page that calls `ready()` also gets the browser's CSP violation report. A bundler that splits code fetches the engine's bytes only when `ready()` is called; one that does not puts them in the main bundle. `ta-lib/js` and `ta-lib/js/abstract` are the same APIs without `ready`, with WebAssembly never loaded, for a page with a strict Content-Security-Policy or a bundle-size budget. A build for the `workerd`, `edge-light` or `react-native` export condition resolves `ta-lib`, `ta-lib/abstract` and each `ta-lib/batch/<function>` to entries with no engine, where every call runs in TypeScript and `ready()` resolves to `'js'` with reason `'unavailable'`. `getRuntimeInfo('wasm.engine')` from `ta-lib/abstract` is 1 once the engine is loaded and 0 otherwise, and `'wasm.reason'` says why ([run-time information](/spec/abstract/#runtime-info)).
 
 A stream is a TypeScript object, of one class in every entry ([Streaming API](/api/typescript/stream/)).
 

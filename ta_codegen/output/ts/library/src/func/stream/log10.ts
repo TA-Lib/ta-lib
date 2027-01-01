@@ -12,6 +12,8 @@ import type { log10 } from '../batch/log10.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live LOG10 stream: one value per closed bar, bit-identical to {@link log10}
  * over the same series. Open it with {@link log10Open} or
@@ -23,10 +25,13 @@ import type { log10 } from '../batch/log10.ts';
 export class Log10Stream {
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -41,7 +46,7 @@ export class Log10Stream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -52,10 +57,10 @@ export class Log10Stream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('LOG10 advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -68,15 +73,14 @@ export class Log10Stream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('LOG10 update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +log10UpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('LOG10 update', 'real');
-    }
-    log10StepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const cur_outReal = Math.log10(real);
+    this.cur_outReal = cur_outReal;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -111,10 +115,23 @@ export class Log10Stream {
   clone(): Log10Stream {
     const c = new Log10Stream();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
+}
+
+function log10UpdateEvent(sp: Log10Stream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('LOG10 update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('LOG10 update', 'real');
+  }
+  log10StepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
 }
 
 function log10StepImpl(sp: Log10Stream, inReal: number): void {
@@ -163,7 +180,8 @@ export function log10OpenAndFillInternal(
   const sp = Log10Stream.of();
   const retCode = log10OpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -187,7 +205,8 @@ export function log10OpenInternal(
   if (retCode === RetCode.SUCCESS) {
     const begIdx = log10LookbackPositional(core);
     sp.outRangeBegIdx = begIdx < startIdx ? startIdx : begIdx;
-    sp.outRangeCount = inReal.length - sp.outRangeBegIdx;
+    sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+    sp.left = sp.nextEvent - (inReal.length - sp.outRangeBegIdx);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

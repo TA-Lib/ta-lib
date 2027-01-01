@@ -12,6 +12,8 @@ import type { cpr } from '../batch/cpr.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CPR stream: one value per closed bar, bit-identical to {@link cpr} over
  * the same series. Open it with {@link cprOpen} or {@link cprOpenAndFill}; there
@@ -33,10 +35,13 @@ export class CprStream {
   cur_outRealMiddleBand: number = 0;
   /** @internal */
   cur_outRealLowerBand: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -51,7 +56,7 @@ export class CprStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -62,10 +67,10 @@ export class CprStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CPR advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -83,17 +88,13 @@ export class CprStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: CprOut): CprOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CPR update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('CPR update', 'CprOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CPR update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return cprUpdateEvent(this, high, low, close, out);
     }
     cprStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new CprOut();
     }
@@ -189,8 +190,9 @@ export class CprStream {
     c.cur_outRealUpperBand = this.cur_outRealUpperBand;
     c.cur_outRealMiddleBand = this.cur_outRealMiddleBand;
     c.cur_outRealLowerBand = this.cur_outRealLowerBand;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -210,22 +212,37 @@ export class CprOut {
   outLowerBand: number = NaN;
 }
 
+function cprUpdateEvent(sp: CprStream, high: number, low: number, close: number, out?: CprOut): CprOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CPR update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('CPR update', 'CprOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CPR update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cprStepImpl(sp, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new CprOut();
+  }
+  out.outUpperBand = sp.cur_outRealUpperBand;
+  out.outMiddleBand = sp.cur_outRealMiddleBand;
+  out.outLowerBand = sp.cur_outRealLowerBand;
+  return out;
+}
+
 function cprStepImpl(sp: CprStream, inHigh: number, inLow: number, inClose: number): void {
-  let h = 0;
-  let l = 0;
-  let c = 0;
-  let p = 0;
-  let bc = 0;
-  let tc = 0;
   /* Read all three inputs before any store: an output may alias an input,
    * and at startIdx 1 the slot written is the slot read.
    */
-  h = sp.lag1_inHigh;
-  l = sp.lag1_inLow;
-  c = sp.lag1_inClose;
-  p = (h + l + c) / 3.0;
-  bc = (h + l) / 2.0;
-  tc = p - bc + p;
+  let h = sp.lag1_inHigh;
+  let l = sp.lag1_inLow;
+  let c = sp.lag1_inClose;
+  let p = (h + l + c) / 3.0;
+  let bc = (h + l) / 2.0;
+  let tc = p - bc + p;
   sp.cur_outRealMiddleBand = p;
   sp.cur_outRealUpperBand = (tc < bc) ? bc : tc;
   sp.cur_outRealLowerBand = (tc < bc) ? tc : bc;
@@ -319,7 +336,8 @@ export function cprOpenAndFillInternal(
   const sp = CprStream.of();
   const retCode = cprOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -345,7 +363,8 @@ export function cprOpenInternal(
   const sink_outRealLowerBand = new Float64Array(1);
   const retCode = cprOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

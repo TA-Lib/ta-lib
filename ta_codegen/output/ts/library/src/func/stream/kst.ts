@@ -4,7 +4,6 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, kstLookbackPositional, kstOptionsOf } from '../shared/kst.ts';
@@ -14,6 +13,8 @@ import type { kst } from '../batch/kst.ts';
 /**** Streaming API *****/
 
 /* Using kst_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
+const finite = Number.isFinite;
 
 /**
  * A live KST stream: one value per closed bar, bit-identical to {@link kst} over
@@ -122,14 +123,14 @@ export class KstStream {
   cur_outKST: number = 0;
   /** @internal */
   cur_outKSTSignal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: the step
-  // to it lands on a re-sum, or it is the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: the
+  // step to it lands on a re-sum, or it is the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -144,7 +145,7 @@ export class KstStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -155,13 +156,14 @@ export class KstStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('KST advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
     this.advancedCount++;
     if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
       this.nextEvent++;
+    } else {
+      this.left--;
     }
   }
 
@@ -179,17 +181,12 @@ export class KstStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(real: number, out?: KstOut): KstOut {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return kstUpdateEvent(this, real, out);
     }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('KST update', 'KstOut');
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('KST update', 'real');
-    }
     kstStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new KstOut();
     }
@@ -251,30 +248,14 @@ export class KstStream {
     const ringPos_den3 = sp.ringPos_den3;
     const prior3 = ringPos_den3 !== pkSlot2 ? sp.ring_den3_inReal[ringPos_den3] : pkVal2;
     const roc3: number = prior3 !== 0.0 ? (real / prior3 - 1.0) * 100.0 : 0.0;
-    const optInSMA3Period = sp.optInSMA3Period;
-    const rcma3 = optInSMA3Period === 1 ? roc3 : (sp.total3 + (roc3 - sp.cb_ring3[sp.ring3_Idx])) / optInSMA3Period;
     const ringPos_den4 = sp.ringPos_den4;
     const prior4 = ringPos_den4 !== pkSlot3 ? sp.ring_den4_inReal[ringPos_den4] : pkVal3;
     const roc4: number = prior4 !== 0.0 ? (real / prior4 - 1.0) * 100.0 : 0.0;
+    const optInSMA4Period = sp.optInSMA4Period;
+    const optInSMA3Period = sp.optInSMA3Period;
     const optInSMA2Period = sp.optInSMA2Period;
     const optInSMA1Period = sp.optInSMA1Period;
-    const _c: number = (optInSMA1Period === 1 ? roc : (sp.total1 + (roc - sp.cb_ring1[sp.ring1_Idx])) / optInSMA1Period) + 2.0 * (optInSMA2Period === 1 ? roc2 : (sp.total2 + (roc2 - sp.cb_ring2[sp.ring2_Idx])) / optInSMA2Period);
-    const _p = 3.0 * rcma3;
-    const _t = 134217729 * 3.0;
-    const _ah = _t - (_t - 3.0);
-    const _al = 3.0 - _ah;
-    const _t2 = 134217729 * rcma3;
-    const _bh = _t2 - (_t2 - rcma3);
-    const _bl = rcma3 - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = _c + _p;
-    const _z = _th - _c;
-    const _tl = _c - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const _w = 3.0 * 3.0 + rcma3 * rcma3 + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    const optInSMA4Period = sp.optInSMA4Period;
-    const kst = (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : rcma3 === 0 ? _p + _c : fmaSlow(3.0, rcma3, _c, _th, _tl, _pl)) + 4.0 * (optInSMA4Period === 1 ? roc4 : (sp.total4 + (roc4 - sp.cb_ring4[sp.ring4_Idx])) / optInSMA4Period);
+    const kst = (optInSMA1Period === 1 ? roc : (sp.total1 + (roc - sp.cb_ring1[sp.ring1_Idx])) / optInSMA1Period) + 2.0 * (optInSMA2Period === 1 ? roc2 : (sp.total2 + (roc2 - sp.cb_ring2[sp.ring2_Idx])) / optInSMA2Period) + 3.0 * (optInSMA3Period === 1 ? roc3 : (sp.total3 + (roc3 - sp.cb_ring3[sp.ring3_Idx])) / optInSMA3Period) + 4.0 * (optInSMA4Period === 1 ? roc4 : (sp.total4 + (roc4 - sp.cb_ring4[sp.ring4_Idx])) / optInSMA4Period);
     const optInSignalPeriod = sp.optInSignalPeriod;
     const sig = optInSignalPeriod === 1 ? kst : (sp.sigTotal + (kst - sp.cb_sigRing[sp.sigRing_Idx])) / optInSignalPeriod;
     if (out === undefined) {
@@ -365,7 +346,7 @@ export class KstStream {
     c.cur_outKSTSignal = this.cur_outKSTSignal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -384,47 +365,49 @@ export class KstOut {
 }
 
 function kstRunEvents(sp: KstStream): void {
+  const count = sp.nextEvent - sp.left;
   let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
-  if (((sp.outRangeCount - sp.advancedCount) & sp.interval1Mask) === sp.barsUntil1Residue) {
+  if (((count - sp.advancedCount) & sp.interval1Mask) === sp.barsUntil1Residue) {
     sp.total1 = kstRefresh(sp);
   }
-  let next = sp.outRangeCount + ((sp.barsUntil1Residue + sp.advancedCount - sp.outRangeCount - 1) & sp.interval1Mask);
+  let next = count + ((sp.barsUntil1Residue + sp.advancedCount - count - 1) & sp.interval1Mask);
   if (next < nextEvent) {
     nextEvent = next;
   }
-  if (((sp.outRangeCount - sp.advancedCount) & sp.interval2Mask) === sp.barsUntil2Residue) {
+  if (((count - sp.advancedCount) & sp.interval2Mask) === sp.barsUntil2Residue) {
     sp.total2 = kstRefresh2(sp);
   }
-  next = sp.outRangeCount + ((sp.barsUntil2Residue + sp.advancedCount - sp.outRangeCount - 1) & sp.interval2Mask);
+  next = count + ((sp.barsUntil2Residue + sp.advancedCount - count - 1) & sp.interval2Mask);
   if (next < nextEvent) {
     nextEvent = next;
   }
-  if (((sp.outRangeCount - sp.advancedCount) & sp.interval3Mask) === sp.barsUntil3Residue) {
+  if (((count - sp.advancedCount) & sp.interval3Mask) === sp.barsUntil3Residue) {
     sp.total3 = kstRefresh3(sp);
   }
-  next = sp.outRangeCount + ((sp.barsUntil3Residue + sp.advancedCount - sp.outRangeCount - 1) & sp.interval3Mask);
+  next = count + ((sp.barsUntil3Residue + sp.advancedCount - count - 1) & sp.interval3Mask);
   if (next < nextEvent) {
     nextEvent = next;
   }
-  if (((sp.outRangeCount - sp.advancedCount) & sp.interval4Mask) === sp.barsUntil4Residue) {
+  if (((count - sp.advancedCount) & sp.interval4Mask) === sp.barsUntil4Residue) {
     sp.total4 = kstRefresh4(sp);
   }
-  next = sp.outRangeCount + ((sp.barsUntil4Residue + sp.advancedCount - sp.outRangeCount - 1) & sp.interval4Mask);
+  next = count + ((sp.barsUntil4Residue + sp.advancedCount - count - 1) & sp.interval4Mask);
   if (next < nextEvent) {
     nextEvent = next;
   }
-  if (((sp.outRangeCount - sp.advancedCount) & sp.sigIntervalMask) === 0) {
+  if (((count - sp.advancedCount) & sp.sigIntervalMask) === 0) {
     sp.sigTotal = kstRefresh5(sp);
   }
-  next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.sigIntervalMask);
+  next = count + ((sp.advancedCount - count - 1) & sp.sigIntervalMask);
   if (next < nextEvent) {
     nextEvent = next;
   }
   sp.nextEvent = nextEvent;
+  sp.left = nextEvent - count;
 }
 
 function kstUpdateEvent(sp: KstStream, real: number, out?: KstOut): KstOut {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('KST update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (out !== undefined && (typeof out !== 'object' || out === null)) {
@@ -434,7 +417,7 @@ function kstUpdateEvent(sp: KstStream, real: number, out?: KstOut): KstOut {
     throw nonFiniteBar('KST update', 'real');
   }
   kstStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   kstRunEvents(sp);
   if (out === undefined) {
     out = new KstOut();
@@ -755,118 +738,113 @@ function kstRefresh5(sp: KstStream): number {
 }
 
 function kstStepImpl(sp: KstStream, inReal: number): void {
-  let prior = 0;
-  let roc = 0;
-  let kst = 0;
-  let sig = 0;
-  let sum = 0;
-  let rcma1 = 0;
-  let rcma2 = 0;
-  let rcma3 = 0;
-  let rcma4 = 0;
-  let ringPosL_den1 = 0;
-  let ringPosL_den2 = 0;
-  let ringPosL_den3 = 0;
-  let ringPosL_den4 = 0;
-  if (sp.ringCap_den1 === 0) {
+  const ringCap_den1 = sp.ringCap_den1;
+  if (ringCap_den1 === 0) {
     sp.ring_den1_inReal[0] = inReal;
   }
-  if (sp.ringCap_den2 === 0) {
+  const ringCap_den2 = sp.ringCap_den2;
+  if (ringCap_den2 === 0) {
     sp.ring_den2_inReal[0] = inReal;
   }
-  if (sp.ringCap_den3 === 0) {
+  const ringCap_den3 = sp.ringCap_den3;
+  if (ringCap_den3 === 0) {
     sp.ring_den3_inReal[0] = inReal;
   }
-  if (sp.ringCap_den4 === 0) {
+  const ringCap_den4 = sp.ringCap_den4;
+  if (ringCap_den4 === 0) {
     sp.ring_den4_inReal[0] = inReal;
   }
-  prior = sp.ring_den1_inReal[sp.ringPos_den1];
-  roc = (prior !== 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-  sum = sp.total1 + (roc - sp.cb_ring1[sp.ring1_Idx]);
+  const ring_den1_inReal = sp.ring_den1_inReal;
+  const prior = ring_den1_inReal[sp.ringPos_den1];
+  const roc: number = prior !== 0.0 ? (inReal / prior - 1.0) * 100.0 : 0.0;
+  const ring1_Idx = sp.ring1_Idx;
+  const cb_ring1 = sp.cb_ring1;
+  const sum = sp.total1 + (roc - cb_ring1[ring1_Idx]);
   sp.total1 = sum;
-  rcma1 = (sp.optInSMA1Period === 1) ? roc : sum / sp.optInSMA1Period;
-  sp.cb_ring1[sp.ring1_Idx] = roc;
-  sp.ring1_Idx = sp.ring1_Idx + 1;
-  if (sp.ring1_Idx > sp.maxIdx_ring1) {
+  const optInSMA1Period = sp.optInSMA1Period;
+  const rcma1 = optInSMA1Period === 1 ? roc : sum / optInSMA1Period;
+  cb_ring1[ring1_Idx] = roc;
+  const ring1_Idx2 = ring1_Idx + 1;
+  sp.ring1_Idx = ring1_Idx2;
+  if (ring1_Idx2 > sp.maxIdx_ring1) {
     sp.ring1_Idx = 0;
   }
-  prior = sp.ring_den2_inReal[sp.ringPos_den2];
-  roc = (prior !== 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-  sum = sp.total2 + (roc - sp.cb_ring2[sp.ring2_Idx]);
-  sp.total2 = sum;
-  rcma2 = (sp.optInSMA2Period === 1) ? roc : sum / sp.optInSMA2Period;
-  sp.cb_ring2[sp.ring2_Idx] = roc;
-  sp.ring2_Idx = sp.ring2_Idx + 1;
-  if (sp.ring2_Idx > sp.maxIdx_ring2) {
+  const ring_den2_inReal = sp.ring_den2_inReal;
+  const prior2 = ring_den2_inReal[sp.ringPos_den2];
+  const roc2: number = prior2 !== 0.0 ? (inReal / prior2 - 1.0) * 100.0 : 0.0;
+  const ring2_Idx = sp.ring2_Idx;
+  const cb_ring2 = sp.cb_ring2;
+  const sum2 = sp.total2 + (roc2 - cb_ring2[ring2_Idx]);
+  sp.total2 = sum2;
+  const optInSMA2Period = sp.optInSMA2Period;
+  const rcma2 = optInSMA2Period === 1 ? roc2 : sum2 / optInSMA2Period;
+  cb_ring2[ring2_Idx] = roc2;
+  const ring2_Idx2 = ring2_Idx + 1;
+  sp.ring2_Idx = ring2_Idx2;
+  if (ring2_Idx2 > sp.maxIdx_ring2) {
     sp.ring2_Idx = 0;
   }
-  prior = sp.ring_den3_inReal[sp.ringPos_den3];
-  roc = (prior !== 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-  sum = sp.total3 + (roc - sp.cb_ring3[sp.ring3_Idx]);
-  sp.total3 = sum;
-  rcma3 = (sp.optInSMA3Period === 1) ? roc : sum / sp.optInSMA3Period;
-  sp.cb_ring3[sp.ring3_Idx] = roc;
-  sp.ring3_Idx = sp.ring3_Idx + 1;
-  if (sp.ring3_Idx > sp.maxIdx_ring3) {
+  const ring_den3_inReal = sp.ring_den3_inReal;
+  const prior3 = ring_den3_inReal[sp.ringPos_den3];
+  const roc3: number = prior3 !== 0.0 ? (inReal / prior3 - 1.0) * 100.0 : 0.0;
+  const ring3_Idx = sp.ring3_Idx;
+  const cb_ring3 = sp.cb_ring3;
+  const sum3 = sp.total3 + (roc3 - cb_ring3[ring3_Idx]);
+  sp.total3 = sum3;
+  const optInSMA3Period = sp.optInSMA3Period;
+  const rcma3 = optInSMA3Period === 1 ? roc3 : sum3 / optInSMA3Period;
+  cb_ring3[ring3_Idx] = roc3;
+  const ring3_Idx2 = ring3_Idx + 1;
+  sp.ring3_Idx = ring3_Idx2;
+  if (ring3_Idx2 > sp.maxIdx_ring3) {
     sp.ring3_Idx = 0;
   }
-  prior = sp.ring_den4_inReal[sp.ringPos_den4];
-  roc = (prior !== 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
-  sum = sp.total4 + (roc - sp.cb_ring4[sp.ring4_Idx]);
-  sp.total4 = sum;
-  rcma4 = (sp.optInSMA4Period === 1) ? roc : sum / sp.optInSMA4Period;
-  sp.cb_ring4[sp.ring4_Idx] = roc;
-  sp.ring4_Idx = sp.ring4_Idx + 1;
-  if (sp.ring4_Idx > sp.maxIdx_ring4) {
+  const ring_den4_inReal = sp.ring_den4_inReal;
+  const prior4 = ring_den4_inReal[sp.ringPos_den4];
+  const roc4: number = prior4 !== 0.0 ? (inReal / prior4 - 1.0) * 100.0 : 0.0;
+  const ring4_Idx = sp.ring4_Idx;
+  const cb_ring4 = sp.cb_ring4;
+  const sum4 = sp.total4 + (roc4 - cb_ring4[ring4_Idx]);
+  sp.total4 = sum4;
+  const optInSMA4Period = sp.optInSMA4Period;
+  const rcma4 = optInSMA4Period === 1 ? roc4 : sum4 / optInSMA4Period;
+  cb_ring4[ring4_Idx] = roc4;
+  const ring4_Idx2 = ring4_Idx + 1;
+  sp.ring4_Idx = ring4_Idx2;
+  if (ring4_Idx2 > sp.maxIdx_ring4) {
     sp.ring4_Idx = 0;
   }
-  let _fma1: number;
-  {
-    const _a: number = 3.0, _b: number = rcma3, _c: number = rcma1 + 2.0 * rcma2;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma1 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  kst = _fma1 + 4.0 * rcma4;
-  sum = sp.sigTotal + (kst - sp.cb_sigRing[sp.sigRing_Idx]);
-  sp.sigTotal = sum;
-  sig = (sp.optInSignalPeriod === 1) ? kst : sum / sp.optInSignalPeriod;
-  sp.cb_sigRing[sp.sigRing_Idx] = kst;
-  sp.sigRing_Idx = sp.sigRing_Idx + 1;
-  if (sp.sigRing_Idx > sp.maxIdx_sigRing) {
+  const kst = rcma1 + 2.0 * rcma2 + 3.0 * rcma3 + 4.0 * rcma4;
+  const sigRing_Idx = sp.sigRing_Idx;
+  const cb_sigRing = sp.cb_sigRing;
+  const sum5 = sp.sigTotal + (kst - cb_sigRing[sigRing_Idx]);
+  sp.sigTotal = sum5;
+  const optInSignalPeriod = sp.optInSignalPeriod;
+  const sig = optInSignalPeriod === 1 ? kst : sum5 / optInSignalPeriod;
+  cb_sigRing[sigRing_Idx] = kst;
+  const sigRing_Idx2 = sigRing_Idx + 1;
+  sp.sigRing_Idx = sigRing_Idx2;
+  if (sigRing_Idx2 > sp.maxIdx_sigRing) {
     sp.sigRing_Idx = 0;
   }
   sp.cur_outKST = kst;
   sp.cur_outKSTSignal = sig;
-  ringPosL_den1 = sp.ringPos_den1;
-  sp.ring_den1_inReal[ringPosL_den1] = inReal;
-  ringPosL_den1 = ringPosL_den1 + 1;
-  ringPosL_den1 = ringPosL_den1 & (ringPosL_den1 - sp.ringCap_den1 >> 31);
-  sp.ringPos_den1 = ringPosL_den1;
-  ringPosL_den2 = sp.ringPos_den2;
-  sp.ring_den2_inReal[ringPosL_den2] = inReal;
-  ringPosL_den2 = ringPosL_den2 + 1;
-  ringPosL_den2 = ringPosL_den2 & (ringPosL_den2 - sp.ringCap_den2 >> 31);
-  sp.ringPos_den2 = ringPosL_den2;
-  ringPosL_den3 = sp.ringPos_den3;
-  sp.ring_den3_inReal[ringPosL_den3] = inReal;
-  ringPosL_den3 = ringPosL_den3 + 1;
-  ringPosL_den3 = ringPosL_den3 & (ringPosL_den3 - sp.ringCap_den3 >> 31);
-  sp.ringPos_den3 = ringPosL_den3;
-  ringPosL_den4 = sp.ringPos_den4;
-  sp.ring_den4_inReal[ringPosL_den4] = inReal;
-  ringPosL_den4 = ringPosL_den4 + 1;
-  ringPosL_den4 = ringPosL_den4 & (ringPosL_den4 - sp.ringCap_den4 >> 31);
-  sp.ringPos_den4 = ringPosL_den4;
+  const ringPosL_den1 = sp.ringPos_den1;
+  ring_den1_inReal[ringPosL_den1] = inReal;
+  const ringPosL_den1_2 = ringPosL_den1 + 1;
+  sp.ringPos_den1 = ringPosL_den1_2 & ((ringPosL_den1_2 - ringCap_den1) >> 31);
+  const ringPosL_den2 = sp.ringPos_den2;
+  ring_den2_inReal[ringPosL_den2] = inReal;
+  const ringPosL_den2_2 = ringPosL_den2 + 1;
+  sp.ringPos_den2 = ringPosL_den2_2 & ((ringPosL_den2_2 - ringCap_den2) >> 31);
+  const ringPosL_den3 = sp.ringPos_den3;
+  ring_den3_inReal[ringPosL_den3] = inReal;
+  const ringPosL_den3_2 = ringPosL_den3 + 1;
+  sp.ringPos_den3 = ringPosL_den3_2 & ((ringPosL_den3_2 - ringCap_den3) >> 31);
+  const ringPosL_den4 = sp.ringPos_den4;
+  ring_den4_inReal[ringPosL_den4] = inReal;
+  const ringPosL_den4_2 = ringPosL_den4 + 1;
+  sp.ringPos_den4 = ringPosL_den4_2 & ((ringPosL_den4_2 - ringCap_den4) >> 31);
 }
 
 function kstOpenImpl(
@@ -1124,7 +1102,7 @@ function kstOpenImpl(
   rcma3 = total3 / optInSMA3Period;
   rcma4 = total4 / optInSMA4Period;
   inIdx = sigStart;
-  kst = fma(3.0, rcma3, rcma1 + 2.0 * rcma2) + 4.0 * rcma4;
+  kst = rcma1 + 2.0 * rcma2 + 3.0 * rcma3 + 4.0 * rcma4;
   sigTotal += kst;
   sigRing[sigRing_Idx] = kst;
   sigRing_Idx++;
@@ -1412,23 +1390,7 @@ function kstOpenImpl(
     if (ring4_Idx > maxIdx_ring4) {
       ring4_Idx = 0;
     }
-    let _fma2: number;
-    {
-      const _a: number = 3.0, _b: number = rcma3, _c: number = rcma1 + 2.0 * rcma2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    kst = _fma2 + 4.0 * rcma4;
+    kst = rcma1 + 2.0 * rcma2 + 3.0 * rcma3 + 4.0 * rcma4;
     sigTotal += kst;
     sigRing[sigRing_Idx] = kst;
     sigRing_Idx++;
@@ -1772,23 +1734,7 @@ function kstOpenImpl(
     if (ring4_Idx > maxIdx_ring4) {
       ring4_Idx = 0;
     }
-    let _fma3: number;
-    {
-      const _a: number = 3.0, _b: number = rcma3, _c: number = rcma1 + 2.0 * rcma2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma3 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    kst = _fma3 + 4.0 * rcma4;
+    kst = rcma1 + 2.0 * rcma2 + 3.0 * rcma3 + 4.0 * rcma4;
     sum = sigTotal + (kst - sigRing[sigRing_Idx]);
     sigTotal = sum;
     sig = (optInSignalPeriod === 1) ? kst : sum / optInSignalPeriod;
@@ -1926,7 +1872,7 @@ export function kstOpenAndFillInternal(
   const sp = KstStream.of();
   const retCode = kstOpenImpl(sp, core, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outKST, outKSTSignal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     kstRunEvents(sp);
     return sp;
@@ -1962,7 +1908,7 @@ export function kstOpenInternal(
   const sink_outKSTSignal = new Float64Array(1);
   const retCode = kstOpenImpl(sp, core, inReal, startIdx, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, sink_outKST, sink_outKSTSignal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     kstRunEvents(sp);
     return sp;

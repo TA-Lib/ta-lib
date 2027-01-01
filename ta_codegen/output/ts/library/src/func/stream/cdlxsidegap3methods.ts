@@ -12,6 +12,8 @@ import type { cdlxsidegap3methods } from '../batch/cdlxsidegap3methods.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLXSIDEGAP3METHODS stream: one value per closed bar, bit-identical to
  * {@link cdlxsidegap3methods} over the same series. Open it with
@@ -32,10 +34,13 @@ export class Cdlxsidegap3methodsStream {
   lag2_inClose: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -50,7 +55,7 @@ export class Cdlxsidegap3methodsStream {
    * `update` and each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -61,10 +66,10 @@ export class Cdlxsidegap3methodsStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLXSIDEGAP3METHODS advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -80,14 +85,13 @@ export class Cdlxsidegap3methodsStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLXSIDEGAP3METHODS update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLXSIDEGAP3METHODS update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlxsidegap3methodsUpdateEvent(this, open, high, low, close);
     }
     cdlxsidegap3methodsStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -139,34 +143,40 @@ export class Cdlxsidegap3methodsStream {
     c.lag1_inClose = this.lag1_inClose;
     c.lag2_inClose = this.lag2_inClose;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlxsidegap3methodsUpdateEvent(sp: Cdlxsidegap3methodsStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLXSIDEGAP3METHODS update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLXSIDEGAP3METHODS update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlxsidegap3methodsStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlxsidegap3methodsStepImpl(sp: Cdlxsidegap3methodsStream, inOpen: number, _inHigh: number, _inLow: number, inClose: number): void {
-  if (((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) && /* 1st and 2nd of same color */
-      ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === (-((inClose >= inOpen) ? 1 : -1) | 0) && /* 3rd opposite color */
-      inOpen < (sp.lag1_inClose > sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) && /* 3rd opens within 2nd rb */
-      inOpen > (sp.lag1_inClose < sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) &&
-      inClose < (sp.lag2_inClose > sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) && /* 3rd closes within 1st rb */
-      inClose > (sp.lag2_inClose < sp.lag2_inOpen ? sp.lag2_inClose : sp.lag2_inOpen) &&
-      (((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === 1 &&  /* when 1st is white */
-        ((sp.lag1_inOpen < sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) > (sp.lag2_inOpen > sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)) || /* upside gap */
-       ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === -1 && /* when 1st is black */
-        ((sp.lag1_inOpen > sp.lag1_inClose ? sp.lag1_inOpen : sp.lag1_inClose) < (sp.lag2_inOpen < sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose)))) /* downside gap */
-  {
-    sp.cur_outInteger = ((((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) * 100) | 0);
+  const lag2_inClose = sp.lag2_inClose;
+  const lag2_inOpen = sp.lag2_inOpen;
+  const term: number = lag2_inClose >= lag2_inOpen ? 1 : -1;
+  const lag1_inClose = sp.lag1_inClose;
+  const lag1_inOpen = sp.lag1_inOpen;
+  const term2: number = lag1_inClose >= lag1_inOpen ? 1 : -1;
+  if (term === term2 && term2 === (-(inClose >= inOpen ? 1 : -1) | 0) && inOpen < (lag1_inClose > lag1_inOpen ? lag1_inClose : lag1_inOpen) && inOpen > (lag1_inClose < lag1_inOpen ? lag1_inClose : lag1_inOpen) && inClose < (lag2_inClose > lag2_inOpen ? lag2_inClose : lag2_inOpen) && inClose > (lag2_inClose < lag2_inOpen ? lag2_inClose : lag2_inOpen) && ((term === 1 && (lag1_inOpen < lag1_inClose ? lag1_inOpen : lag1_inClose) > (lag2_inOpen > lag2_inClose ? lag2_inOpen : lag2_inClose)) || (term === -1 && (lag1_inOpen > lag1_inClose ? lag1_inOpen : lag1_inClose) < (lag2_inOpen < lag2_inClose ? lag2_inOpen : lag2_inClose)))) {
+    sp.cur_outInteger = (term * 100) | 0;
   } else {
     sp.cur_outInteger = 0;
   }
-  /* add the current range and subtract the first range: this is done after the pattern recognition
-   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-   */
-  sp.lag2_inOpen = sp.lag1_inOpen;
+  sp.lag2_inOpen = lag1_inOpen;
   sp.lag1_inOpen = inOpen;
-  sp.lag2_inClose = sp.lag1_inClose;
+  sp.lag2_inClose = lag1_inClose;
   sp.lag1_inClose = inClose;
 }
 
@@ -367,7 +377,8 @@ export function cdlxsidegap3methodsOpenAndFillInternal(
   const sp = Cdlxsidegap3methodsStream.of();
   const retCode = cdlxsidegap3methodsOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -392,7 +403,8 @@ export function cdlxsidegap3methodsOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlxsidegap3methodsOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

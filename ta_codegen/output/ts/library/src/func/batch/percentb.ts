@@ -25,7 +25,6 @@ import { MAType, MATypes } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
@@ -260,21 +259,7 @@ export function percentbImpl(
         for (_k = 0; _k < _outIdx - _tileBase; _k += 1) {
           middle = _mid[_k];
           deviation = Math.sqrt(outReal[_tileBase + _k]);
-          {
-            const _a: number = deviation, _b: number = optInNbDevUp, _c: number = middle;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            upper = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          upper = middle + deviation * optInNbDevUp;
           lower = middle - deviation * optInNbDevDn;
           den = upper - lower;
           outReal[_tileBase + _k] = (_x[_k] - lower) / den;
@@ -332,18 +317,18 @@ export function percentbImpl(
     tempX = scratchF64(percentb_tempX_slot, endIdx - startIdx + 1);
     percentb_tempX_slot = null;
     /* Both before the variance: it may be written over inReal. */
-    const _xr1 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempMA, core);
-    maBegIdx.value = _xr1.begIdx;
-    maNbElement.value = _xr1.count;
-    const _xr2 = maPositional(maBegIdx.value, endIdx, inReal, 1, (optInMAType as MAType), tempX, core);
-    xBegIdx.value = _xr2.begIdx;
-    xNbElement.value = _xr2.count;
+    const _xr0 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempMA, core);
+    maBegIdx.value = _xr0.begIdx;
+    maNbElement.value = _xr0.count;
+    const _xr1 = maPositional(maBegIdx.value, endIdx, inReal, 1, (optInMAType as MAType), tempX, core);
+    xBegIdx.value = _xr1.begIdx;
+    xNbElement.value = _xr1.count;
     /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
      * the variance's shift and reseed schedule are anchored on its start.
      */
-    const _xr3 = varPositional(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal, core);
-    outBegIdx.value = _xr3.begIdx;
-    outNBElement.value = _xr3.count;
+    const _xr2 = varPositional(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal, core);
+    outBegIdx.value = _xr2.begIdx;
+    outNBElement.value = _xr2.count;
     offsetMA = maNbElement.value - outNBElement.value;
     offsetX = xNbElement.value - outNBElement.value;
     if (optInNbDevUp === optInNbDevDn) {
@@ -362,21 +347,7 @@ export function percentbImpl(
       for (i = 0; i < outNBElement.value; i += 1) {
         middle = tempMA[i + offsetMA];
         deviation = Math.sqrt(outReal[i]);
-        {
-          const _a: number = deviation, _b: number = optInNbDevUp, _c: number = middle;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          upper = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        upper = middle + deviation * optInNbDevUp;
         lower = middle - deviation * optInNbDevDn;
         den = upper - lower;
         outReal[i] = (tempX[i + offsetX] - lower) / den;
@@ -391,15 +362,15 @@ export function percentbImpl(
   }
   tempMA = scratchF64(percentb_tempMA_slot, endIdx - startIdx + 1);
   percentb_tempMA_slot = null;
-  const _xr5 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempMA, core);
-  maBegIdx.value = _xr5.begIdx;
-  maNbElement.value = _xr5.count;
+  const _xr3 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempMA, core);
+  maBegIdx.value = _xr3.begIdx;
+  maNbElement.value = _xr3.count;
   /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
    * the variance's shift and reseed schedule are anchored on its start.
    */
-  const _xr6 = varPositional(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal, core);
-  outBegIdx.value = _xr6.begIdx;
-  outNBElement.value = _xr6.count;
+  const _xr4 = varPositional(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal, core);
+  outBegIdx.value = _xr4.begIdx;
+  outNBElement.value = _xr4.count;
   xBegIdx.value = outBegIdx.value;
   offsetMA = maNbElement.value - outNBElement.value;
   if (optInNbDevUp === optInNbDevDn) {
@@ -418,21 +389,7 @@ export function percentbImpl(
     for (i = 0; i < outNBElement.value; i += 1) {
       middle = tempMA[i + offsetMA];
       deviation = Math.sqrt(outReal[i]);
-      {
-        const _a: number = deviation, _b: number = optInNbDevUp, _c: number = middle;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        upper = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      upper = middle + deviation * optInNbDevUp;
       lower = middle - deviation * optInNbDevDn;
       den = upper - lower;
       outReal[i] = (inReal[xBegIdx.value + i] - lower) / den;

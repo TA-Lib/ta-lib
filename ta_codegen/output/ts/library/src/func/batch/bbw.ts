@@ -21,7 +21,6 @@ import { MAType, MATypes } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
@@ -244,7 +243,7 @@ export function bbwImpl(
         for (_k = 0; _k < _outIdx - _tileBase; _k += 1) {
           middle = _mid[_k];
           deviation = Math.sqrt(outReal[_tileBase + _k]);
-          upper = fma(deviation, optInNbDevUp, middle);
+          upper = middle + deviation * optInNbDevUp;
           lower = middle - deviation * optInNbDevDn;
           outReal[_tileBase + _k] = (upper - lower) / middle * 100.0;
           if (middle === 0.0) {
@@ -323,7 +322,7 @@ export function bbwImpl(
     for (i = 0; i < outNBElement.value; i += 1) {
       middle = tempBuffer[i + offset];
       deviation = Math.sqrt(outReal[i]);
-      upper = fma(deviation, optInNbDevUp, middle);
+      upper = middle + deviation * optInNbDevUp;
       lower = middle - deviation * optInNbDevDn;
       outReal[i] = (upper - lower) / middle * 100.0;
       if (middle === 0.0) {

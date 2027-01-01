@@ -4,7 +4,6 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, ckspLookbackPositional, ckspOptionsOf } from '../shared/cksp.ts';
@@ -12,6 +11,8 @@ import type { CkspOptions, CkspResult } from '../shared/cksp.ts';
 import type { cksp } from '../batch/cksp.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live CKSP stream: one value per closed bar, bit-identical to {@link cksp} over
@@ -64,10 +65,13 @@ export class CkspStream {
   cur_outHighStop: number = 0;
   /** @internal */
   cur_outLowStop: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -82,7 +86,7 @@ export class CkspStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -93,10 +97,10 @@ export class CkspStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CKSP advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -114,17 +118,13 @@ export class CkspStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: CkspOut): CkspOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CKSP update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('CKSP update', 'CkspOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CKSP update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return ckspUpdateEvent(this, high, low, close, out);
     }
     ckspStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new CkspOut();
     }
@@ -171,7 +171,7 @@ export class CkspStream {
     if (val3 > greatest) {
       greatest = val3;
     }
-    const prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+    const prevATR = sp.wAlpha * greatest + sp.wBeta * sp.prevATR;
     let highest = hhPre;
     let lowest = llPre;
     if (high > hhPre) {
@@ -277,8 +277,9 @@ export class CkspStream {
     c.cb_lsBuf = this.cb_lsBuf.slice();
     c.cur_outHighStop = this.cur_outHighStop;
     c.cur_outLowStop = this.cur_outLowStop;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -296,143 +297,154 @@ export class CkspOut {
   outLowStop: number = NaN;
 }
 
+function ckspUpdateEvent(sp: CkspStream, high: number, low: number, close: number, out?: CkspOut): CkspOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CKSP update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('CKSP update', 'CkspOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CKSP update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  ckspStepImpl(sp, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new CkspOut();
+  }
+  out.outHighStop = sp.cur_outHighStop;
+  out.outLowStop = sp.cur_outLowStop;
+  return out;
+}
+
 function ckspStepImpl(sp: CkspStream, inHigh: number, inLow: number, inClose: number): void {
-  let ip = 0;
-  let iq = 0;
-  let val2 = 0;
-  let val3 = 0;
-  let greatest = 0;
-  let tempCY = 0;
-  let tempLT = 0;
-  let tempHT = 0;
-  let tempReal = 0;
-  let sufHi = 0;
-  let sufLo = 0;
-  let highest = 0;
-  let lowest = 0;
-  let band = 0;
-  let highStop = 0;
-  let lowStop = 0;
-  tempLT = inLow;
-  tempHT = inHigh;
-  tempCY = sp.lag1_inClose;
-  greatest = tempHT - tempLT;
-  /* val1 */
-  val2 = Math.abs(tempCY - tempHT);
+  const tempCY = sp.lag1_inClose;
+  let greatest = inHigh - inLow;
+  const abs = Math.abs;
+  const val2 = abs(tempCY - inHigh);
   if (val2 > greatest) {
     greatest = val2;
   }
-  val3 = Math.abs(tempCY - tempLT);
+  const val3 = abs(tempCY - inLow);
   if (val3 > greatest) {
     greatest = val3;
   }
-  sp.prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
-  highest = sp.hhPre;
-  lowest = sp.llPre;
-  if (tempHT > highest) {
-    highest = tempHT;
+  const prevATR = sp.wAlpha * greatest + sp.wBeta * sp.prevATR;
+  sp.prevATR = prevATR;
+  let highest = sp.hhPre;
+  let lowest = sp.llPre;
+  if (inHigh > highest) {
+    highest = inHigh;
   }
-  if (tempLT < lowest) {
-    lowest = tempLT;
+  if (inLow < lowest) {
+    lowest = inLow;
   }
-  if (sp.hhBuf_Idx === 0) {
-    highest = tempHT;
-    lowest = tempLT;
+  const hhBuf_Idx = sp.hhBuf_Idx;
+  if (hhBuf_Idx === 0) {
+    highest = inHigh;
+    lowest = inLow;
   }
   sp.hhPre = highest;
   sp.llPre = lowest;
-  if (sp.hhBuf_Idx < sp.lastP) {
-    tempReal = sp.cb_hhBuf[sp.hhBuf_Idx + 1];
+  const lastP = sp.lastP;
+  let tempReal = 0;
+  if (hhBuf_Idx < lastP) {
+    tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
     if (tempReal > highest) {
       highest = tempReal;
     }
-    tempReal = sp.cb_llBuf[sp.hhBuf_Idx + 1];
+    tempReal = sp.cb_llBuf[hhBuf_Idx + 1];
     if (tempReal < lowest) {
       lowest = tempReal;
     }
   }
-  sp.cb_hhBuf[sp.hhBuf_Idx] = tempHT;
-  sp.cb_llBuf[sp.hhBuf_Idx] = tempLT;
-  sp.hhBuf_Idx = sp.hhBuf_Idx + 1;
-  if (sp.hhBuf_Idx > sp.maxIdx_hhBuf) {
+  const cb_hhBuf = sp.cb_hhBuf;
+  cb_hhBuf[hhBuf_Idx] = inHigh;
+  const cb_llBuf = sp.cb_llBuf;
+  cb_llBuf[hhBuf_Idx] = inLow;
+  const hhBuf_Idx2 = hhBuf_Idx + 1;
+  sp.hhBuf_Idx = hhBuf_Idx2;
+  if (hhBuf_Idx2 > sp.maxIdx_hhBuf) {
     sp.hhBuf_Idx = 0;
   }
-  band = sp.optInMultiplier * sp.prevATR;
-  highStop = highest - band;
-  lowStop = lowest + band;
-  highest = sp.hsPre;
-  lowest = sp.lsPre;
-  if (highStop > highest) {
-    highest = highStop;
+  const band = sp.optInMultiplier * prevATR;
+  const highStop = highest - band;
+  const lowStop = lowest + band;
+  let highest2 = sp.hsPre;
+  let lowest2 = sp.lsPre;
+  if (highStop > highest2) {
+    highest2 = highStop;
   }
-  if (lowStop < lowest) {
-    lowest = lowStop;
+  if (lowStop < lowest2) {
+    lowest2 = lowStop;
   }
-  if (sp.hsBuf_Idx === 0) {
-    highest = highStop;
-    lowest = lowStop;
+  const hsBuf_Idx = sp.hsBuf_Idx;
+  if (hsBuf_Idx === 0) {
+    highest2 = highStop;
+    lowest2 = lowStop;
   }
-  sp.hsPre = highest;
-  sp.lsPre = lowest;
-  if (sp.hsBuf_Idx < sp.lastQ) {
-    tempReal = sp.cb_hsBuf[sp.hsBuf_Idx + 1];
-    if (tempReal > highest) {
-      highest = tempReal;
+  sp.hsPre = highest2;
+  sp.lsPre = lowest2;
+  if (hsBuf_Idx < sp.lastQ) {
+    tempReal = sp.cb_hsBuf[hsBuf_Idx + 1];
+    if (tempReal > highest2) {
+      highest2 = tempReal;
     }
-    tempReal = sp.cb_lsBuf[sp.hsBuf_Idx + 1];
-    if (tempReal < lowest) {
-      lowest = tempReal;
+    tempReal = sp.cb_lsBuf[hsBuf_Idx + 1];
+    if (tempReal < lowest2) {
+      lowest2 = tempReal;
     }
   }
-  sp.cb_hsBuf[sp.hsBuf_Idx] = highStop;
-  sp.cb_lsBuf[sp.hsBuf_Idx] = lowStop;
-  sp.hsBuf_Idx = sp.hsBuf_Idx + 1;
-  if (sp.hsBuf_Idx > sp.maxIdx_hsBuf) {
+  sp.cb_hsBuf[hsBuf_Idx] = highStop;
+  sp.cb_lsBuf[hsBuf_Idx] = lowStop;
+  const hsBuf_Idx2 = hsBuf_Idx + 1;
+  sp.hsBuf_Idx = hsBuf_Idx2;
+  if (hsBuf_Idx2 > sp.maxIdx_hsBuf) {
     sp.hsBuf_Idx = 0;
   }
-  sp.cur_outHighStop = highest;
-  sp.cur_outLowStop = lowest;
-  /* A completed block becomes its suffix extrema. Nothing this bar reads
-   * them, so both passes stay below the output stores, where the peek
-   * frame never runs them.
-   */
+  sp.cur_outHighStop = highest2;
+  sp.cur_outLowStop = lowest2;
   if (sp.hhBuf_Idx === 0) {
-    sufHi = sp.cb_hhBuf[sp.lastP];
-    sufLo = sp.cb_llBuf[sp.lastP];
-    ip = sp.lastP;
+    let sufHi = cb_hhBuf[lastP];
+    let sufLo = cb_llBuf[lastP];
+    let ip = lastP;
     while (ip > 1) {
       ip -= 1;
-      tempReal = sp.cb_hhBuf[ip];
+      tempReal = cb_hhBuf[ip];
       if (tempReal > sufHi) {
         sufHi = tempReal;
       }
-      sp.cb_hhBuf[ip] = sufHi;
-      tempReal = sp.cb_llBuf[ip];
+      cb_hhBuf[ip] = sufHi;
+      tempReal = cb_llBuf[ip];
       if (tempReal < sufLo) {
         sufLo = tempReal;
       }
-      sp.cb_llBuf[ip] = sufLo;
+      cb_llBuf[ip] = sufLo;
     }
   }
   if (sp.hsBuf_Idx === 0) {
-    sufHi = sp.cb_hsBuf[sp.lastQ];
-    sufLo = sp.cb_lsBuf[sp.lastQ];
-    iq = sp.lastQ;
-    while (iq > 1) {
-      iq -= 1;
-      tempReal = sp.cb_hsBuf[iq];
-      if (tempReal > sufHi) {
-        sufHi = tempReal;
-      }
-      sp.cb_hsBuf[iq] = sufHi;
-      tempReal = sp.cb_lsBuf[iq];
-      if (tempReal < sufLo) {
-        sufLo = tempReal;
-      }
-      sp.cb_lsBuf[iq] = sufLo;
-    }
+    ckspCold0(sp, tempReal);
   }
   sp.lag1_inClose = inClose;
+}
+
+function ckspCold0(sp: CkspStream, tempReal: number): void {
+  let sufHi = sp.cb_hsBuf[sp.lastQ];
+  let sufLo = sp.cb_lsBuf[sp.lastQ];
+  let iq = sp.lastQ;
+  while (iq > 1) {
+    iq -= 1;
+    tempReal = sp.cb_hsBuf[iq];
+    if (tempReal > sufHi) {
+      sufHi = tempReal;
+    }
+    sp.cb_hsBuf[iq] = sufHi;
+    tempReal = sp.cb_lsBuf[iq];
+    if (tempReal < sufLo) {
+      sufLo = tempReal;
+    }
+    sp.cb_lsBuf[iq] = sufLo;
+  }
 }
 
 function ckspOpenImpl(
@@ -616,21 +628,7 @@ function ckspOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    {
-      const _a: number = wBeta, _b: number = prevATR, _c: number = wAlpha * greatest;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevATR = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     today += 1;
     i -= 1;
   }
@@ -688,21 +686,7 @@ function ckspOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    {
-      const _a: number = wBeta, _b: number = prevATR, _c: number = wAlpha * greatest;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevATR = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     /* Keep this shape: the prefix extreme selected in a local, the
      * block-start override after it, one store. A store made only when the
      * bar sets a new extreme, or the override ahead of the select, compiles
@@ -810,21 +794,7 @@ function ckspOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    {
-      const _a: number = wBeta, _b: number = prevATR, _c: number = wAlpha * greatest;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevATR = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     highest = hhPre;
     lowest = llPre;
     if (tempHT > highest) {
@@ -993,7 +963,8 @@ export function ckspOpenAndFillInternal(
   const sp = CkspStream.of();
   const retCode = ckspOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1024,7 +995,8 @@ export function ckspOpenInternal(
   const sink_outLowStop = new Float64Array(1);
   const retCode = ckspOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, sink_outHighStop, sink_outLowStop, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

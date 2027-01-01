@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, usfLookbackPositional, usfOptionsOf } from '../shared/usf.ts';
@@ -12,6 +11,8 @@ import type { UsfOptions, UsfResult } from '../shared/usf.ts';
 import type { usf } from '../batch/usf.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live USF stream: one value per closed bar, bit-identical to {@link usf} over
@@ -40,14 +41,14 @@ export class UsfStream {
   x2: number = 0;
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: 0 where a
-  // period of 1 leaves the step, else the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -62,7 +63,7 @@ export class UsfStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -73,10 +74,10 @@ export class UsfStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('USF advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -90,14 +91,24 @@ export class UsfStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +usfUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('USF update', 'real');
-    }
-    usfFastStepImpl(this, real);
-    this.outRangeCount++;
+    const hp = this.c2 * this.hp1 + (this.c3 * this.hp2 + this.c1 * (real - 2.0 * this.x1 + this.x2));
+    this.x2 = this.x1;
+    this.x1 = real;
+    this.hp2 = this.hp1;
+    this.hp1 = hp;
+    const cur_outReal = real - hp;
+    this.cur_outReal = cur_outReal;
+    this.left = left - 1;
+    return cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    usfStepImpl(this, real);
     return this.cur_outReal;
   }
 
@@ -132,7 +143,7 @@ export class UsfStream {
      * the newest value, so that keeps the bar rate at one fused step.
      */
     x0 = inReal;
-    hp = fma(sp.c2, hp1, fma(sp.c3, hp2, sp.c1 * (x0 - 2.0 * x1 + x2)));
+    hp = sp.c2 * hp1 + (sp.c3 * hp2 + sp.c1 * (x0 - 2.0 * x1 + x2));
     cur_outReal = x0 - hp;
     return cur_outReal;
   }
@@ -161,42 +172,24 @@ export class UsfStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function usfUpdateEvent(sp: UsfStream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('USF update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('USF update', 'real');
   }
   usfStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 
-function usfFastStepImpl(sp: UsfStream, inReal: number): void {
-  let x0 = 0;
-  let hp = 0;
-  /* The input minus its high-pass, not the closed form on the output: a
-   * flat input comes back exactly. c2*hp1 stays the outermost term: hp1 is
-   * the newest value, so that keeps the bar rate at one fused step.
-   */
-  x0 = inReal;
-  hp = fma(sp.c2, sp.hp1, fma(sp.c3, sp.hp2, sp.c1 * (x0 - 2.0 * sp.x1 + sp.x2)));
-  sp.x2 = sp.x1;
-  sp.x1 = x0;
-  sp.hp2 = sp.hp1;
-  sp.hp1 = hp;
-  sp.cur_outReal = x0 - hp;
-}
-
 function usfStepImpl(sp: UsfStream, inReal: number): void {
-  let x0 = 0;
-  let hp = 0;
   if (sp.optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
     return;
@@ -205,8 +198,8 @@ function usfStepImpl(sp: UsfStream, inReal: number): void {
    * flat input comes back exactly. c2*hp1 stays the outermost term: hp1 is
    * the newest value, so that keeps the bar rate at one fused step.
    */
-  x0 = inReal;
-  hp = fma(sp.c2, sp.hp1, fma(sp.c3, sp.hp2, sp.c1 * (x0 - 2.0 * sp.x1 + sp.x2)));
+  let x0 = inReal;
+  let hp = sp.c2 * sp.hp1 + (sp.c3 * sp.hp2 + sp.c1 * (x0 - 2.0 * sp.x1 + sp.x2));
   sp.x2 = sp.x1;
   sp.x1 = x0;
   sp.hp2 = sp.hp1;
@@ -319,37 +312,7 @@ function usfOpenImpl(
   i = lookbackTotal - 3;
   while (i !== 0) {
     x0 = inReal[today];
-    let _fma0: number;
-    {
-      const _a: number = c3, _b: number = hp2, _c: number = c1 * (x0 - 2.0 * x1 + x2);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma0 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = c2, _b: number = hp1, _c: number = _fma0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      hp = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    hp = c2 * hp1 + (c3 * hp2 + c1 * (x0 - 2.0 * x1 + x2));
     x2 = x1;
     x1 = x0;
     hp2 = hp1;
@@ -364,37 +327,7 @@ function usfOpenImpl(
      * the newest value, so that keeps the bar rate at one fused step.
      */
     x0 = inReal[today];
-    let _fma2: number;
-    {
-      const _a: number = c3, _b: number = hp2, _c: number = c1 * (x0 - 2.0 * x1 + x2);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = c2, _b: number = hp1, _c: number = _fma2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      hp = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    hp = c2 * hp1 + (c3 * hp2 + c1 * (x0 - 2.0 * x1 + x2));
     x2 = x1;
     x1 = x0;
     hp2 = hp1;
@@ -430,8 +363,8 @@ export function usfOpenAndFillInternal(
   const sp = UsfStream.of();
   const retCode = usfOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -457,8 +390,8 @@ export function usfOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = usfOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = sp.optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -584,7 +517,7 @@ export function usfOpenAndFill(real: ArrayLike<number>, options?: UsfOptions): U
 /** @internal */
 export function usfStepTape(sp: UsfStream, _tape: Float64Array, _tapeBase: number, _tapeMask: number, inReal: number): number {
   usfStepImpl(sp, inReal);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 

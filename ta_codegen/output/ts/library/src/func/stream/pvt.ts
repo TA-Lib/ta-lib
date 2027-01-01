@@ -12,6 +12,8 @@ import type { pvt } from '../batch/pvt.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live PVT stream: one value per closed bar, bit-identical to {@link pvt} over
  * the same series. Open it with {@link pvtOpen} or {@link pvtOpenAndFill}; there
@@ -27,10 +29,13 @@ export class PvtStream {
   prevClose: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -45,7 +50,7 @@ export class PvtStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -56,10 +61,10 @@ export class PvtStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('PVT advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -73,15 +78,20 @@ export class PvtStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(close: number, volume: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('PVT update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(close) || !isNumber(volume)) {
+      return +pvtUpdateEvent(this, close, volume);
     }
-    if (!Number.isFinite(close) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('PVT update', !Number.isFinite(close) ? 'close' : 'volume');
+    const prevClose = this.prevClose;
+    if (prevClose !== 0.0) {
+      this.prevPVT = this.prevPVT + (close - prevClose) / prevClose * volume;
     }
-    pvtStepImpl(this, close, volume);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const cur_outReal = this.prevPVT;
+    this.cur_outReal = cur_outReal;
+    this.prevClose = close;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -131,24 +141,32 @@ export class PvtStream {
     c.prevPVT = this.prevPVT;
     c.prevClose = this.prevClose;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function pvtUpdateEvent(sp: PvtStream, close: number, volume: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('PVT update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(close) || !Number.isFinite(volume)) {
+    throw nonFiniteBar('PVT update', !Number.isFinite(close) ? 'close' : 'volume');
+  }
+  pvtStepImpl(sp, close, volume);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function pvtStepImpl(sp: PvtStream, inClose: number, inVolume: number): void {
-  let tempClose = 0;
-  tempClose = inClose;
-  /* Exact test, never an epsilon band: a band carries the quote unit and
-   * would zero the indicator for every instrument priced under it (#253).
-   * A zero previous close contributes nothing rather than Inf/NaN (#112).
-   */
-  if (sp.prevClose !== 0.0) {
-    sp.prevPVT += (tempClose - sp.prevClose) / sp.prevClose * inVolume;
+  const prevClose = sp.prevClose;
+  if (prevClose !== 0.0) {
+    sp.prevPVT = sp.prevPVT + (inClose - prevClose) / prevClose * inVolume;
   }
   sp.cur_outReal = sp.prevPVT;
-  sp.prevClose = tempClose;
+  sp.prevClose = inClose;
 }
 
 function pvtOpenImpl(
@@ -215,7 +233,8 @@ export function pvtOpenAndFillInternal(
   const sp = PvtStream.of();
   const retCode = pvtOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -238,7 +257,8 @@ export function pvtOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = pvtOpenImpl(sp, inClose, inVolume, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

@@ -84,6 +84,9 @@ pub enum LangClaim {
     CSharp,
     Ts,
     Go,
+    /// The npm package's WASM engine, which is the Rust crate: where nothing claims
+    /// it, it runs RUST's body. Batch only, for a body whose values are TS's own.
+    Wasm,
     AllLanguages,
 }
 
@@ -95,7 +98,7 @@ pub enum Tier {
 }
 
 /// One concrete backend language — what a caller resolves against.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Lang {
     C,
     Rust,
@@ -207,6 +210,7 @@ impl LangClaim {
             "CSHARP" => Some(Self::CSharp),
             "TS" => Some(Self::Ts),
             "GO" => Some(Self::Go),
+            "WASM" => Some(Self::Wasm),
             "ALL_LANGUAGES" => Some(Self::AllLanguages),
             _ => None,
         }
@@ -221,6 +225,7 @@ impl LangClaim {
             Self::CSharp => "CSHARP",
             Self::Ts => "TS",
             Self::Go => "GO",
+            Self::Wasm => "WASM",
             Self::AllLanguages => "ALL_LANGUAGES",
         }
     }
@@ -235,6 +240,7 @@ impl LangClaim {
             Self::CSharp => lang == Lang::CSharp,
             Self::Ts => lang == Lang::Ts,
             Self::Go => lang == Lang::Go,
+            Self::Wasm => false,
         }
     }
 }
@@ -284,6 +290,11 @@ pub struct AltDef {
 
 impl AltDef {
     #[must_use]
+    pub fn claims_wasm(&self) -> bool {
+        self.claims.iter().any(|c| c.lang == LangClaim::Wasm)
+    }
+
+    #[must_use]
     pub fn covers(&self, tier: Tier, lang: Lang) -> bool {
         self.claims.iter().any(|c| c.covers(tier, lang))
     }
@@ -327,6 +338,62 @@ impl FuncDef {
             .iter()
             .rev()
             .find(|a| a.covers(tier, lang))
+    }
+
+    /// This definition as the npm package's WASM engine computes its batch call,
+    /// where that is not the crate's own body: an alternate claims it, or its
+    /// averages step differently where nothing fuses. The claim reads as RUST's,
+    /// ahead of any other. `paired`: whether a loop that steps from two bars back
+    /// takes two bars a pass.
+    #[must_use]
+    pub fn for_wasm(&self, paired: bool) -> Option<Self> {
+        let claimed = self.alternates.iter().rev().find(|a| a.claims_wasm());
+        let body = claimed.map_or_else(|| self.batch_body(Lang::Rust), |a| &a.body);
+        let own = unfused_body(self, body, if paired { Tier::Batch } else { Tier::Stream });
+        if claimed.is_none() && own.is_none() {
+            return None;
+        }
+        Some(self.with_wasm_body(claimed, own.unwrap_or_else(|| body.to_vec())))
+    }
+
+    /// This definition with the crate's own body as the WASM engine's.
+    #[must_use]
+    pub fn claimed_for_wasm(&self) -> Self {
+        self.with_wasm_body(None, self.batch_body(Lang::Rust).to_vec())
+    }
+
+    fn with_wasm_body(&self, claimed: Option<&AltDef>, body: Vec<Statement>) -> Self {
+        let mut out = self.clone();
+        out.alternates.push(AltDef {
+            name: claimed.map_or_else(|| self.name.clone(), |a| a.name.clone()),
+            index: claimed.map_or(0, |a| a.index),
+            claims: [LangClaim::Rust, LangClaim::Wasm].map(|lang| AltClaim { api: ApiClaim::Batch, lang }).to_vec(),
+            body,
+        });
+        out
+    }
+
+    /// Whether this is what [`for_wasm`](Self::for_wasm) or
+    /// [`claimed_for_wasm`](Self::claimed_for_wasm) made.
+    #[must_use]
+    pub fn is_for_wasm(&self) -> bool {
+        self.resolve_alt(Tier::Batch, Lang::Rust).is_some_and(AltDef::claims_wasm)
+    }
+
+    /// This definition with the C cells claimed by TypeScript's bodies.
+    #[must_use]
+    pub fn for_c_as_ts(&self) -> Self {
+        let ts = self.resolved_for(Lang::Ts);
+        let mut out = self.clone();
+        for (api, body) in [(ApiClaim::Batch, &ts.body[..]), (ApiClaim::Stream, ts.stream_source())] {
+            out.alternates.push(AltDef {
+                name: format!("{}_ts", self.name),
+                index: 0,
+                claims: vec![AltClaim { api, lang: LangClaim::C }],
+                body: body.to_vec(),
+            });
+        }
+        out
     }
 
     /// The body the batch emitters render for `lang`.
@@ -408,6 +475,16 @@ impl FuncDef {
         if let Some(stream) = &out.resolved_stream_body {
             out.resolved_stream_body = Some(crate::backends::ir_cleanup::join_pre_checks(stream));
         }
+        if lang == Lang::Ts {
+            if let Some(own) = unfused_body(self, out.stream_source(), Tier::Stream) {
+                out.resolved_stream_body = Some(own);
+            }
+            for body in [&mut out.body, &mut out.private_body] {
+                if let Some(own) = unfused_body(self, body, Tier::Batch) {
+                    *body = own;
+                }
+            }
+        }
         std::borrow::Cow::Owned(out)
     }
 
@@ -439,6 +516,12 @@ impl FuncDef {
         }
         std::borrow::Cow::Owned(out)
     }
+}
+
+/// `body` as the backends that never fuse compute it, where that differs.
+fn unfused_body(func: &FuncDef, body: &[Statement], tier: Tier) -> Option<Vec<Statement>> {
+    crate::backends::two_bars_back::rewrite(func, body, tier)
+        .or_else(|| crate::backends::ir_cleanup::hold_rested_averages(body))
 }
 
 /// `body` with every `if` whose condition is a bare `inX == outY` (either

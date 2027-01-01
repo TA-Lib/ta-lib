@@ -35,7 +35,6 @@ import { EMAVariation, MAType, MATypes } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, keepScratch, returnInput, scratchF64 } from '../../runtime/scratch.ts';
@@ -73,6 +72,20 @@ export function ppoImpl(
   let windowed = 0;
   let zeroRun = 0;
   let i = 0;
+  let _eFastNew = 0;
+  let _eFastHeld = 0;
+  let _eFastBack = 0;
+  let _eFastIn = 0;
+  let _eFastBeta2 = 0;
+  let _eFastBetaNowK = 0;
+  let _eFastBetaBackK = 0;
+  let _eSlowNew = 0;
+  let _eSlowHeld = 0;
+  let _eSlowBack = 0;
+  let _eSlowIn = 0;
+  let _eSlowBeta2 = 0;
+  let _eSlowBetaNowK = 0;
+  let _eSlowBetaBackK = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -355,11 +368,19 @@ export function ppoImpl(
     if (_eFastBeta < 0.5) {
       _eFastBeta = 1.0 - _eFastK;
     }
+    _eFastBeta2 = _eFastBeta * _eFastBeta;
+    _eFastBetaBackK = 1.0 - _eFastBeta2;
+    _eFastBetaNowK = _eFastBetaBackK / (1.0 + _eFastBeta);
+    _eFastBetaBackK = _eFastBetaBackK - _eFastBetaNowK;
     _eSlowBeta = (optInSlowPeriod - 1) / (optInSlowPeriod + 1);
     _eSlowK = 1.0 - _eSlowBeta;
     if (_eSlowBeta < 0.5) {
       _eSlowBeta = 1.0 - _eSlowK;
     }
+    _eSlowBeta2 = _eSlowBeta * _eSlowBeta;
+    _eSlowBetaBackK = 1.0 - _eSlowBeta2;
+    _eSlowBetaNowK = _eSlowBetaBackK / (1.0 + _eSlowBeta);
+    _eSlowBetaBackK = _eSlowBetaBackK - _eSlowBetaNowK;
     _eFastToday = emaLookbackPositional(optInFastPeriod, core);
     if (_eFastToday < startIdx) {
       _eFastToday = startIdx;
@@ -375,40 +396,24 @@ export function ppoImpl(
      */
     if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
       _eFast = inReal[0];
+      _eFastHeld = _eFastBetaBackK * _eFast;
+      _eFastBack = _eFast;
       _eSlow = inReal[0];
+      _eSlowHeld = _eSlowBetaBackK * _eSlow;
+      _eSlowBack = _eSlow;
       _eToday = 1;
       while (_eToday <= _eSlowStart) {
         _eX = inReal[_eToday++];
-        {
-          const _a: number = _eFastBeta, _b: number = _eFast, _c: number = _eFastK * _eX;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _eFast = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        {
-          const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * _eX;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _eSlow = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        _eFastNew = _eFastHeld + _eFastBetaNowK * _eX;
+        _eFastHeld = _eFastBetaBackK * _eX;
+        _eFastNew = _eFastBeta2 * _eFastBack + _eFastNew;
+        _eFastBack = _eFast;
+        _eFast = _eFastNew;
+        _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eX;
+        _eSlowHeld = _eSlowBetaBackK * _eX;
+        _eSlowNew = _eSlowBeta2 * _eSlowBack + _eSlowNew;
+        _eSlowBack = _eSlow;
+        _eSlow = _eSlowNew;
       }
     } else {
       _eFast = 0.0;
@@ -416,44 +421,30 @@ export function ppoImpl(
         _eFast += inReal[_eFastToday++];
       }
       _eFast = _eFast / optInFastPeriod;
+      _eFastHeld = _eFastBetaBackK * _eFast;
+      _eFastBack = _eFast;
       while (_eFastToday <= _eSlowStart) {
-        {
-          const _a: number = _eFastBeta, _b: number = _eFast, _c: number = _eFastK * inReal[_eFastToday++];
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _eFast = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        _eFastIn = inReal[_eFastToday++];
+        _eFastNew = _eFastHeld + _eFastBetaNowK * _eFastIn;
+        _eFastHeld = _eFastBetaBackK * _eFastIn;
+        _eFastNew = _eFastBeta2 * _eFastBack + _eFastNew;
+        _eFastBack = _eFast;
+        _eFast = _eFastNew;
       }
       _eSlow = 0.0;
       for (_eN = 0; _eN < optInSlowPeriod; _eN += 1) {
         _eSlow += inReal[_eSlowToday++];
       }
       _eSlow = _eSlow / optInSlowPeriod;
+      _eSlowHeld = _eSlowBetaBackK * _eSlow;
+      _eSlowBack = _eSlow;
       while (_eSlowToday <= _eSlowStart) {
-        {
-          const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * inReal[_eSlowToday++];
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _eSlow = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        _eSlowIn = inReal[_eSlowToday++];
+        _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eSlowIn;
+        _eSlowHeld = _eSlowBetaBackK * _eSlowIn;
+        _eSlowNew = _eSlowBeta2 * _eSlowBack + _eSlowNew;
+        _eSlowBack = _eSlow;
+        _eSlow = _eSlowNew;
       }
     }
     _eOutIdx = 0;
@@ -464,38 +455,46 @@ export function ppoImpl(
     }
     _eOutIdx += 1;
     _eToday = _eSlowStart + 1;
+    while (_eToday < endIdx) {
+      _eX = inReal[_eToday++];
+      _eFastNew = _eFastHeld + _eFastBetaNowK * _eX;
+      _eFastHeld = _eFastBetaBackK * _eX;
+      _eFastBack = _eFastBeta2 * _eFastBack + _eFastNew;
+      _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eX;
+      _eSlowHeld = _eSlowBetaBackK * _eX;
+      _eSlowBack = _eSlowBeta2 * _eSlowBack + _eSlowNew;
+      if (!((-0.00000000000001 < _eSlowBack) && (_eSlowBack < 0.00000000000001))) {
+        outReal[_eOutIdx] = (_eFastBack - _eSlowBack) / _eSlowBack * 100.0;
+      } else {
+        outReal[_eOutIdx] = 0.0;
+      }
+      _eOutIdx += 1;
+      _eX = inReal[_eToday++];
+      _eFastNew = _eFastHeld + _eFastBetaNowK * _eX;
+      _eFastHeld = _eFastBetaBackK * _eX;
+      _eFast = _eFastBeta2 * _eFast + _eFastNew;
+      _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eX;
+      _eSlowHeld = _eSlowBetaBackK * _eX;
+      _eSlow = _eSlowBeta2 * _eSlow + _eSlowNew;
+      if (!((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001))) {
+        outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
+      } else {
+        outReal[_eOutIdx] = 0.0;
+      }
+      _eOutIdx += 1;
+    }
     while (_eToday <= endIdx) {
       _eX = inReal[_eToday++];
-      {
-        const _a: number = _eFastBeta, _b: number = _eFast, _c: number = _eFastK * _eX;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _eFast = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      {
-        const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * _eX;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _eSlow = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
+      _eFastNew = _eFastHeld + _eFastBetaNowK * _eX;
+      _eFastHeld = _eFastBetaBackK * _eX;
+      _eFastNew = _eFastBeta2 * _eFastBack + _eFastNew;
+      _eFastBack = _eFast;
+      _eFast = _eFastNew;
+      _eSlowNew = _eSlowHeld + _eSlowBetaNowK * _eX;
+      _eSlowHeld = _eSlowBetaBackK * _eX;
+      _eSlowNew = _eSlowBeta2 * _eSlowBack + _eSlowNew;
+      _eSlowBack = _eSlow;
+      _eSlow = _eSlowNew;
       if (!((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001))) {
         outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
       } else {
@@ -526,9 +525,9 @@ export function ppoImpl(
      * count would, before the fast MA overwrites the input. Same bits as the
      * path below.
      */
-    const _xr6 = maPositional(startIdx, endIdx, inReal, optInSlowPeriod, (optInMAType as MAType), tempBuffer, core);
-    outBegIdx.value = _xr6.begIdx;
-    outNBElement.value = _xr6.count;
+    const _xr0 = maPositional(startIdx, endIdx, inReal, optInSlowPeriod, (optInMAType as MAType), tempBuffer, core);
+    outBegIdx.value = _xr0.begIdx;
+    outNBElement.value = _xr0.count;
     slowLookback = maLookbackPositional(optInSlowPeriod, (optInMAType as MAType), core);
     windowed = +(optInMAType === MAType.SMA || optInMAType === MAType.WMA || optInMAType === MAType.TRIMA || optInMAType === MAType.HMA);
     if (windowed !== 0) {
@@ -544,9 +543,9 @@ export function ppoImpl(
         }
       }
     }
-    const _xr7 = maPositional(startIdx, endIdx, inReal, optInFastPeriod, (optInMAType as MAType), outReal, core);
-    fastBeg.value = _xr7.begIdx;
-    fastNb.value = _xr7.count;
+    const _xr1 = maPositional(startIdx, endIdx, inReal, optInFastPeriod, (optInMAType as MAType), outReal, core);
+    fastBeg.value = _xr1.begIdx;
+    fastNb.value = _xr1.count;
     /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
     offset = fastNb.value - outNBElement.value;
     for (i = 0; i < outNBElement.value; i += 1) {
@@ -561,13 +560,13 @@ export function ppoImpl(
     return RetCode.SUCCESS;
   }
   /* Calculate the fast MA into the tempBuffer. */
-  const _xr8 = maPositional(startIdx, endIdx, inReal, optInFastPeriod, (optInMAType as MAType), tempBuffer, core);
-  fastBeg.value = _xr8.begIdx;
-  fastNb.value = _xr8.count;
+  const _xr2 = maPositional(startIdx, endIdx, inReal, optInFastPeriod, (optInMAType as MAType), tempBuffer, core);
+  fastBeg.value = _xr2.begIdx;
+  fastNb.value = _xr2.count;
   /* Calculate the slow MA into the output. */
-  const _xr9 = maPositional(startIdx, endIdx, inReal, optInSlowPeriod, (optInMAType as MAType), outReal, core);
-  outBegIdx.value = _xr9.begIdx;
-  outNBElement.value = _xr9.count;
+  const _xr3 = maPositional(startIdx, endIdx, inReal, optInSlowPeriod, (optInMAType as MAType), outReal, core);
+  outBegIdx.value = _xr3.begIdx;
+  outNBElement.value = _xr3.count;
   /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
    * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
    * outReal[i], with a non-negative index. An empty slow MA skips the loop.

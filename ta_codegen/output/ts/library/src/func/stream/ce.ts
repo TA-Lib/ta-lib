@@ -4,7 +4,6 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, ceLookbackPositional, ceOptionsOf } from '../shared/ce.ts';
@@ -12,6 +11,8 @@ import type { CeOptions, CeResult } from '../shared/ce.ts';
 import type { ce } from '../batch/ce.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live CE stream: one value per closed bar, bit-identical to {@link ce} over the
@@ -50,10 +51,13 @@ export class CeStream {
   cur_outRealLong: number = 0;
   /** @internal */
   cur_outRealShort: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -68,7 +72,7 @@ export class CeStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -79,10 +83,10 @@ export class CeStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CE advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -100,17 +104,13 @@ export class CeStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: CeOut): CeOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CE update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('CE update', 'CeOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CE update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return ceUpdateEvent(this, high, low, close, out);
     }
     ceStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new CeOut();
     }
@@ -154,7 +154,7 @@ export class CeStream {
     if (val3 > greatest) {
       greatest = val3;
     }
-    const prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+    const prevATR = sp.wAlpha * greatest + sp.wBeta * sp.prevATR;
     let highest = hhPre;
     let lowest = llPre;
     if (high > hhPre) {
@@ -231,8 +231,9 @@ export class CeStream {
     c.cb_llBuf = this.cb_llBuf.slice();
     c.cur_outRealLong = this.cur_outRealLong;
     c.cur_outRealShort = this.cur_outRealShort;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -256,96 +257,99 @@ export class CeOut {
   outShort: number = NaN;
 }
 
+function ceUpdateEvent(sp: CeStream, high: number, low: number, close: number, out?: CeOut): CeOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CE update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('CE update', 'CeOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CE update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  ceStepImpl(sp, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new CeOut();
+  }
+  out.outLong = sp.cur_outRealLong;
+  out.outShort = sp.cur_outRealShort;
+  return out;
+}
+
 function ceStepImpl(sp: CeStream, inHigh: number, inLow: number, inClose: number): void {
-  let ip = 0;
-  let val2 = 0;
-  let val3 = 0;
-  let greatest = 0;
-  let tempCY = 0;
-  let tempLT = 0;
-  let tempHT = 0;
-  let tempReal = 0;
-  let sufHi = 0;
-  let sufLo = 0;
-  let highest = 0;
-  let lowest = 0;
-  let band = 0;
-  tempLT = inLow;
-  tempHT = inHigh;
-  tempCY = sp.lag1_inClose;
-  greatest = tempHT - tempLT;
-  /* val1 */
-  val2 = Math.abs(tempCY - tempHT);
+  const tempCY = sp.lag1_inClose;
+  let greatest = inHigh - inLow;
+  const abs = Math.abs;
+  const val2 = abs(tempCY - inHigh);
   if (val2 > greatest) {
     greatest = val2;
   }
-  val3 = Math.abs(tempCY - tempLT);
+  const val3 = abs(tempCY - inLow);
   if (val3 > greatest) {
     greatest = val3;
   }
-  sp.prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
-  /* Keep this shape: the prefix extreme selected in a local, the
-   * block-start override after it, one store. A store made only when the
-   * bar sets a new extreme, or the override ahead of the select, compiles
-   * to a data-dependent branch in the stream step, where the prefix lives
-   * in the handle.
-   */
-  highest = sp.hhPre;
-  lowest = sp.llPre;
-  if (tempHT > highest) {
-    highest = tempHT;
+  const prevATR = sp.wAlpha * greatest + sp.wBeta * sp.prevATR;
+  sp.prevATR = prevATR;
+  let highest = sp.hhPre;
+  let lowest = sp.llPre;
+  if (inHigh > highest) {
+    highest = inHigh;
   }
-  if (tempLT < lowest) {
-    lowest = tempLT;
+  if (inLow < lowest) {
+    lowest = inLow;
   }
-  if (sp.hhBuf_Idx === 0) {
-    highest = tempHT;
-    lowest = tempLT;
+  const hhBuf_Idx = sp.hhBuf_Idx;
+  if (hhBuf_Idx === 0) {
+    highest = inHigh;
+    lowest = inLow;
   }
   sp.hhPre = highest;
   sp.llPre = lowest;
-  if (sp.hhBuf_Idx < sp.lastP) {
-    tempReal = sp.cb_hhBuf[sp.hhBuf_Idx + 1];
+  let tempReal = 0;
+  if (hhBuf_Idx < sp.lastP) {
+    tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
     if (tempReal > highest) {
       highest = tempReal;
     }
-    tempReal = sp.cb_llBuf[sp.hhBuf_Idx + 1];
+    tempReal = sp.cb_llBuf[hhBuf_Idx + 1];
     if (tempReal < lowest) {
       lowest = tempReal;
     }
   }
-  sp.cb_hhBuf[sp.hhBuf_Idx] = tempHT;
-  sp.cb_llBuf[sp.hhBuf_Idx] = tempLT;
-  sp.hhBuf_Idx = sp.hhBuf_Idx + 1;
-  if (sp.hhBuf_Idx > sp.maxIdx_hhBuf) {
+  sp.cb_hhBuf[hhBuf_Idx] = inHigh;
+  sp.cb_llBuf[hhBuf_Idx] = inLow;
+  const hhBuf_Idx2 = hhBuf_Idx + 1;
+  sp.hhBuf_Idx = hhBuf_Idx2;
+  if (hhBuf_Idx2 > sp.maxIdx_hhBuf) {
     sp.hhBuf_Idx = 0;
   }
-  band = sp.optInMultiplier * sp.prevATR;
+  const band = sp.optInMultiplier * prevATR;
   sp.cur_outRealLong = highest - band;
   sp.cur_outRealShort = lowest + band;
-  /* A completed block becomes its suffix extrema. Nothing this bar reads
-   * them, so the pass stays below the output stores, where the peek
-   * frame never runs it.
-   */
   if (sp.hhBuf_Idx === 0) {
-    sufHi = sp.cb_hhBuf[sp.lastP];
-    sufLo = sp.cb_llBuf[sp.lastP];
-    ip = sp.lastP;
-    while (ip > 1) {
-      ip -= 1;
-      tempReal = sp.cb_hhBuf[ip];
-      if (tempReal > sufHi) {
-        sufHi = tempReal;
-      }
-      sp.cb_hhBuf[ip] = sufHi;
-      tempReal = sp.cb_llBuf[ip];
-      if (tempReal < sufLo) {
-        sufLo = tempReal;
-      }
-      sp.cb_llBuf[ip] = sufLo;
-    }
+    ceCold0(sp, tempReal);
   }
   sp.lag1_inClose = inClose;
+}
+
+function ceCold0(sp: CeStream, tempReal: number): void {
+  let sufHi = sp.cb_hhBuf[sp.lastP];
+  let sufLo = sp.cb_llBuf[sp.lastP];
+  let ip = sp.lastP;
+  while (ip > 1) {
+    ip -= 1;
+    tempReal = sp.cb_hhBuf[ip];
+    if (tempReal > sufHi) {
+      sufHi = tempReal;
+    }
+    sp.cb_hhBuf[ip] = sufHi;
+    tempReal = sp.cb_llBuf[ip];
+    if (tempReal < sufLo) {
+      sufLo = tempReal;
+    }
+    sp.cb_llBuf[ip] = sufLo;
+  }
 }
 
 function ceOpenImpl(
@@ -500,7 +504,7 @@ function ceOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     today += 1;
     i -= 1;
   }
@@ -550,7 +554,7 @@ function ceOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     /* Keep this shape: the prefix extreme selected in a local, the
      * block-start override after it, one store. A store made only when the
      * bar sets a new extreme, or the override ahead of the select, compiles
@@ -659,7 +663,8 @@ export function ceOpenAndFillInternal(
   const sp = CeStream.of();
   const retCode = ceOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -689,7 +694,8 @@ export function ceOpenInternal(
   const sink_outRealShort = new Float64Array(1);
   const retCode = ceOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, sink_outRealLong, sink_outRealShort, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

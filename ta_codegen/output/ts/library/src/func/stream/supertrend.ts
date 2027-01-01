@@ -4,7 +4,6 @@
 import { badSink, coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, requireReal, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, supertrendLookbackPositional, supertrendOptionsOf } from '../shared/supertrend.ts';
@@ -12,6 +11,8 @@ import type { SupertrendOptions, SupertrendResult } from '../shared/supertrend.t
 import type { supertrend } from '../batch/supertrend.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live SUPERTREND stream: one value per closed bar, bit-identical to
@@ -44,10 +45,13 @@ export class SupertrendStream {
   cur_outSupertrend: number = 0;
   /** @internal */
   cur_outTrend: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -62,7 +66,7 @@ export class SupertrendStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -73,10 +77,10 @@ export class SupertrendStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SUPERTREND advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -94,17 +98,13 @@ export class SupertrendStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: SupertrendOut): SupertrendOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SUPERTREND update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('SUPERTREND update', 'SupertrendOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('SUPERTREND update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return supertrendUpdateEvent(this, high, low, close, out);
     }
     supertrendStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new SupertrendOut();
     }
@@ -149,7 +149,7 @@ export class SupertrendStream {
       greatest = val3;
     }
     const medianPrice = (high + low) / 2.0;
-    const band = sp.optInMultiplier * fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
+    const band = sp.optInMultiplier * (sp.wAlpha * greatest + sp.wBeta * sp.prevATR);
     const basicUpper = medianPrice + band;
     const basicLower = medianPrice - band;
     if (basicUpper < finalUpper || sp.prevClose > finalUpper) {
@@ -222,8 +222,9 @@ export class SupertrendStream {
     c.lag1_inClose = this.lag1_inClose;
     c.cur_outSupertrend = this.cur_outSupertrend;
     c.cur_outTrend = this.cur_outTrend;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -244,63 +245,55 @@ export class SupertrendOut {
   outTrend: number = NaN;
 }
 
+function supertrendUpdateEvent(sp: SupertrendStream, high: number, low: number, close: number, out?: SupertrendOut): SupertrendOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('SUPERTREND update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('SUPERTREND update', 'SupertrendOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('SUPERTREND update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  supertrendStepImpl(sp, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new SupertrendOut();
+  }
+  out.outSupertrend = sp.cur_outSupertrend;
+  out.outTrend = sp.cur_outTrend;
+  return out;
+}
+
 function supertrendStepImpl(sp: SupertrendStream, inHigh: number, inLow: number, inClose: number): void {
-  let val2 = 0;
-  let val3 = 0;
-  let greatest = 0;
-  let tempCY = 0;
-  let tempLT = 0;
-  let tempHT = 0;
-  let medianPrice = 0;
-  let band = 0;
-  let basicUpper = 0;
-  let basicLower = 0;
-  let closeToday = 0;
-  tempLT = inLow;
-  tempHT = inHigh;
-  tempCY = sp.lag1_inClose;
-  greatest = tempHT - tempLT;
-  /* val1 */
-  val2 = Math.abs(tempCY - tempHT);
+  const tempCY = sp.lag1_inClose;
+  let greatest = inHigh - inLow;
+  const abs = Math.abs;
+  const val2 = abs(tempCY - inHigh);
   if (val2 > greatest) {
     greatest = val2;
   }
-  val3 = Math.abs(tempCY - tempLT);
+  const val3 = abs(tempCY - inLow);
   if (val3 > greatest) {
     greatest = val3;
   }
-  sp.prevATR = fma(sp.wBeta, sp.prevATR, sp.wAlpha * greatest);
-  medianPrice = (tempHT + tempLT) / 2.0;
-  band = sp.optInMultiplier * sp.prevATR;
-  basicUpper = medianPrice + band;
-  basicLower = medianPrice - band;
-  /* Each band ratchets toward price and is released only by a close on its
-   * far side. Nothing keeps the two ordered -- each is released by its own
-   * condition, so the lower one can end up above the upper one -- and where
-   * that happens a flip puts the emitted band on the far side of the close.
-   * The line is therefore NOT monotone within a trend, and the flag does not
-   * always say which side of the line price is on; both read as invariants
-   * and neither is one.
-   */
+  const prevATR = sp.wAlpha * greatest + sp.wBeta * sp.prevATR;
+  sp.prevATR = prevATR;
+  const medianPrice = (inHigh + inLow) / 2.0;
+  const band = sp.optInMultiplier * prevATR;
+  const basicUpper = medianPrice + band;
+  const basicLower = medianPrice - band;
   if (basicUpper < sp.finalUpper || sp.prevClose > sp.finalUpper) {
     sp.finalUpper = basicUpper;
   }
   if (basicLower > sp.finalLower || sp.prevClose < sp.finalLower) {
     sp.finalLower = basicLower;
   }
-  closeToday = inClose;
-  /* The trend is carried in its own variable rather than recovered by
-   * comparing the previous output against the previous bands. The two
-   * carried bands do coincide on some bars -- always on a bar with no true
-   * range, and on some of them at a multiplier of zero -- and there that
-   * comparison cannot tell them apart, so it would silently lose the
-   * hysteresis on exactly the flat input a corpus of real prices lacks.
-   */
   if (sp.isUptrend !== 0) {
-    if (closeToday < sp.finalLower) {
+    if (inClose < sp.finalLower) {
       sp.isUptrend = 0;
     }
-  } else if (closeToday > sp.finalUpper) {
+  } else if (inClose > sp.finalUpper) {
     sp.isUptrend = 1;
   }
   if (sp.isUptrend !== 0) {
@@ -310,7 +303,7 @@ function supertrendStepImpl(sp: SupertrendStream, inHigh: number, inLow: number,
     sp.cur_outSupertrend = sp.finalUpper;
     sp.cur_outTrend = -1;
   }
-  sp.prevClose = closeToday;
+  sp.prevClose = inClose;
   sp.lag1_inClose = inClose;
 }
 
@@ -436,7 +429,7 @@ function supertrendOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     today += 1;
     i -= 1;
   }
@@ -471,7 +464,7 @@ function supertrendOpenImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    prevATR = wAlpha * greatest + wBeta * prevATR;
     medianPrice = (tempHT + tempLT) / 2.0;
     band = optInMultiplier * prevATR;
     basicUpper = medianPrice + band;
@@ -549,7 +542,8 @@ export function supertrendOpenAndFillInternal(
   const sp = SupertrendStream.of();
   const retCode = supertrendOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outSupertrend, outTrend, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -579,7 +573,8 @@ export function supertrendOpenInternal(
   const sink_outTrend = new Int32Array(1);
   const retCode = supertrendOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, sink_outSupertrend, sink_outTrend, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

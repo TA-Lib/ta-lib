@@ -26,7 +26,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -125,7 +124,7 @@ export function linearregImpl(
     SumXY += i * tempValue1;
     sumAbs += Math.abs(tempValue1);
   }
-  fit = fma(slopeScale, optInTimePeriod * SumXY - SumX * SumY, SumY / optInTimePeriod);
+  fit = SumY / optInTimePeriod + slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
   barsSinceReseed = ((32 * optInTimePeriod) | 0);
   trailingValue = inReal[trailingIdx];
   trailingIdx += 1;
@@ -219,21 +218,7 @@ export function linearregImpl(
         tempValue2 -= 1.0;
       }
     }
-    {
-      const _a: number = slopeScale, _b: number = optInTimePeriod * SumXY - SumX * SumY, _c: number = SumY / optInTimePeriod;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      fit = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    fit = SumY / optInTimePeriod + slopeScale * (optInTimePeriod * SumXY - SumX * SumY);
     trailingValue = inReal[trailingIdx];
     trailingIdx += 1;
     outReal[outIdx++] = fit;

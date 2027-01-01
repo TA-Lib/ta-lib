@@ -13,6 +13,8 @@ import type { rvir } from '../batch/rvir.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live RVIR stream: one value per closed bar, bit-identical to {@link rvir} over
  * the same series. Open it with {@link rvirOpen} or {@link rvirOpenAndFill}; there
@@ -28,10 +30,13 @@ export class RvirStream {
   sub0!: RviStream;
   /** @internal */
   sub1!: RviStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -46,7 +51,7 @@ export class RvirStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -57,10 +62,10 @@ export class RvirStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('RVIR advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -74,15 +79,17 @@ export class RvirStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('RVIR update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
+      return +rvirUpdateEvent(this, high, low);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('RVIR update', !Number.isFinite(high) ? 'high' : 'low');
-    }
-    rvirStepImpl(this, high, low);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const cur_tempHigh = this.sub0.step(high);
+    const cur_outReal = this.sub1.step(low);
+    const cur_outReal_ = 0.5 * (cur_tempHigh + cur_outReal);
+    this.cur_outReal = cur_outReal_;
+    this.left = left - 1;
+    return cur_outReal_;
   }
 
   /**
@@ -125,19 +132,29 @@ export class RvirStream {
     c.cur_outReal = this.cur_outReal;
     c.sub0 = this.sub0.clone();
     c.sub1 = this.sub1.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function rvirUpdateEvent(sp: RvirStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('RVIR update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('RVIR update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  rvirStepImpl(sp, high, low);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function rvirStepImpl(sp: RvirStream, inHigh: number, inLow: number): void {
-  let cur_tempHigh = 0;
-  let cur_outReal = 0;
-  cur_tempHigh = sp.sub0.update(inHigh);
-  cur_outReal = sp.sub1.update(inLow);
-  cur_outReal = 0.5 * (cur_tempHigh + cur_outReal);
-  sp.cur_outReal = cur_outReal;
+  const cur_tempHigh = sp.sub0.step(inHigh);
+  const cur_outReal = sp.sub1.step(inLow);
+  sp.cur_outReal = 0.5 * (cur_tempHigh + cur_outReal);
 }
 
 function rvirOpenImpl(
@@ -255,7 +272,8 @@ export function rvirOpenAndFillInternal(
   const sp = RvirStream.of();
   const retCode = rvirOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -283,7 +301,8 @@ export function rvirOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = rvirOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

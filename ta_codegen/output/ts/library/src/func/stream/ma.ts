@@ -29,6 +29,8 @@ import type { ma } from '../batch/ma.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live MA stream: one value per closed bar, bit-identical to {@link ma} over the
  * same series. Open it with {@link maOpen} or {@link maOpenAndFill}; there is
@@ -44,10 +46,13 @@ export class MaStream {
   sub: SmaStream | EmaStream | WmaStream | DemaStream | TemaStream | TrimaStream | KamaStream | MamaStream | T3Stream | HmaStream | ZlemaStream | RmaStream | VidyaStream | AlmaStream | SsfStream | UsfStream | null = null;
   /** @internal */
   arm: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -62,7 +67,7 @@ export class MaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -73,10 +78,10 @@ export class MaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -89,49 +94,54 @@ export class MaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MA update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('MA update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +maUpdateEvent(this, real);
     }
     switch (this.arm) {
       case 0:
-        this.cur_outReal = (this.sub as SmaStream).update(real);
-        this.outRangeCount++;
+        this.cur_outReal = (this.sub as SmaStream).step(real);
+        this.left = left - 1;
         break;
       case 2:
-        this.cur_outReal = (this.sub as WmaStream).update(real);
-        this.outRangeCount++;
+        this.cur_outReal = (this.sub as WmaStream).step(real);
+        this.left = left - 1;
         break;
       case 4:
-        this.cur_outReal = (this.sub as TemaStream).update(real);
-        this.outRangeCount++;
+        this.cur_outReal = (this.sub as TemaStream).step(real);
+        this.left = left - 1;
         break;
       case 5:
-        this.cur_outReal = (this.sub as TrimaStream).update(real);
-        this.outRangeCount++;
+        this.cur_outReal = (this.sub as TrimaStream).step(real);
+        this.left = left - 1;
         break;
       case 8:
-        this.cur_outReal = (this.sub as T3Stream).update(real);
-        this.outRangeCount++;
+        this.cur_outReal = (this.sub as T3Stream).step(real);
+        this.left = left - 1;
         break;
       case 9:
-        this.cur_outReal = (this.sub as HmaStream).update(real);
-        this.outRangeCount++;
+        this.cur_outReal = (this.sub as HmaStream).step(real);
+        this.left = left - 1;
         break;
       case 11:
-        this.cur_outReal = (this.sub as RmaStream).update(real);
-        this.outRangeCount++;
+        this.cur_outReal = (this.sub as RmaStream).step(real);
+        this.left = left - 1;
         break;
       case 13:
-        this.cur_outReal = (this.sub as AlmaStream).update(real);
-        this.outRangeCount++;
+        this.cur_outReal = (this.sub as AlmaStream).step(real);
+        this.left = left - 1;
         break;
       default:
         this.cur_outReal = real;
         maStepImpl(this);
     }
+    return this.cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    this.cur_outReal = real;
+    maStepImpl(this);
     return this.cur_outReal;
   }
 
@@ -224,10 +234,58 @@ export class MaStream {
     c.cur_outReal = this.cur_outReal;
     c.sub = this.sub === null ? null : this.sub.clone();
     c.arm = this.arm;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
+}
+
+function maUpdateEvent(sp: MaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('MA update', 'real');
+  }
+  switch (sp.arm) {
+    case 0:
+      sp.cur_outReal = (sp.sub as SmaStream).step(real);
+      sp.left--;
+      break;
+    case 2:
+      sp.cur_outReal = (sp.sub as WmaStream).step(real);
+      sp.left--;
+      break;
+    case 4:
+      sp.cur_outReal = (sp.sub as TemaStream).step(real);
+      sp.left--;
+      break;
+    case 5:
+      sp.cur_outReal = (sp.sub as TrimaStream).step(real);
+      sp.left--;
+      break;
+    case 8:
+      sp.cur_outReal = (sp.sub as T3Stream).step(real);
+      sp.left--;
+      break;
+    case 9:
+      sp.cur_outReal = (sp.sub as HmaStream).step(real);
+      sp.left--;
+      break;
+    case 11:
+      sp.cur_outReal = (sp.sub as RmaStream).step(real);
+      sp.left--;
+      break;
+    case 13:
+      sp.cur_outReal = (sp.sub as AlmaStream).step(real);
+      sp.left--;
+      break;
+    default:
+      sp.cur_outReal = real;
+      maStepImpl(sp);
+  }
+  return sp.cur_outReal;
 }
 
 function maStepImpl(sp: MaStream): void {
@@ -235,94 +293,99 @@ function maStepImpl(sp: MaStream): void {
   const sub = sp.sub;
   switch (sp.arm) {
     case -1:
-      sp.outRangeCount++;
+      sp.left--;
       return;
     case 0: {
-      sp.cur_outReal = (sub as SmaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as SmaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 1: {
-      sp.cur_outReal = (sub as EmaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as EmaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 2: {
-      sp.cur_outReal = (sub as WmaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as WmaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 3: {
-      sp.cur_outReal = (sub as DemaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as DemaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 4: {
-      sp.cur_outReal = (sub as TemaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as TemaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 5: {
-      sp.cur_outReal = (sub as TrimaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as TrimaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 6: {
-      sp.cur_outReal = (sub as KamaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as KamaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 7: {
       const subOut = (scratchMamaOut ??= new MamaOut());
       (sub as MamaStream).update(inReal, subOut);
       sp.cur_outReal = subOut.outMama;
-      sp.outRangeCount++;
+      sp.left--;
       return;
     }
     case 8: {
-      sp.cur_outReal = (sub as T3Stream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as T3Stream).step(inReal);
+      sp.left--;
       return;
     }
     case 9: {
-      sp.cur_outReal = (sub as HmaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as HmaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 10: {
-      sp.cur_outReal = (sub as ZlemaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as ZlemaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 11: {
-      sp.cur_outReal = (sub as RmaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as RmaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 12: {
-      sp.cur_outReal = (sub as VidyaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as VidyaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 13: {
-      sp.cur_outReal = (sub as AlmaStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as AlmaStream).step(inReal);
+      sp.left--;
       return;
     }
     case 14: {
-      sp.cur_outReal = (sub as SsfStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as SsfStream).step(inReal);
+      sp.left--;
       return;
     }
     case 15: {
-      sp.cur_outReal = (sub as UsfStream).update(inReal);
-      sp.outRangeCount++;
+      sp.cur_outReal = (sub as UsfStream).step(inReal);
+      sp.left--;
       return;
     }
     default:
-      sp.outRangeCount++;
+      sp.left--;
       return;
   }
+}
+
+/** @internal The stream whose `update` and `peek` answer for `handle`'s, typed as the handle. */
+export function maStepTarget(handle: MaStream): MaStream {
+  return handle.arm === -1 || handle.arm === 7 ? handle : handle.sub as unknown as MaStream;
 }
 
 function maOpenImpl(
@@ -365,14 +428,16 @@ function maOpenImpl(
       return RetCode.INSUFFICIENT_HISTORY;
     }
     sp.outRangeBegIdx = fillLb;
-    sp.outRangeCount = historyLen - fillLb;
+    sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+    sp.left = sp.nextEvent - (historyLen - fillLb);
     return RetCode.SUCCESS;
   }
   switch (optInMAType) {
     case MAType.SMA: {
       const sub = smaOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 0;
       sp.cur_outReal = sub.cur_outReal;
@@ -381,7 +446,8 @@ function maOpenImpl(
     case MAType.EMA: {
       const sub = emaOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 1;
       sp.cur_outReal = sub.cur_outReal;
@@ -390,7 +456,8 @@ function maOpenImpl(
     case MAType.WMA: {
       const sub = wmaOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 2;
       sp.cur_outReal = sub.cur_outReal;
@@ -399,7 +466,8 @@ function maOpenImpl(
     case MAType.DEMA: {
       const sub = demaOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 3;
       sp.cur_outReal = sub.cur_outReal;
@@ -408,7 +476,8 @@ function maOpenImpl(
     case MAType.TEMA: {
       const sub = temaOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 4;
       sp.cur_outReal = sub.cur_outReal;
@@ -417,7 +486,8 @@ function maOpenImpl(
     case MAType.TRIMA: {
       const sub = trimaOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 5;
       sp.cur_outReal = sub.cur_outReal;
@@ -426,7 +496,8 @@ function maOpenImpl(
     case MAType.KAMA: {
       const sub = kamaOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 6;
       sp.cur_outReal = sub.cur_outReal;
@@ -435,7 +506,8 @@ function maOpenImpl(
     case MAType.MAMA: {
       const sub = mamaOpenInternal(core, inReal, startIdx, 0.5, 0.05);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 7;
       sp.cur_outReal = sub.cur_outMAMA;
@@ -444,7 +516,8 @@ function maOpenImpl(
     case MAType.T3: {
       const sub = t3OpenInternal(core, inReal, startIdx, optInTimePeriod, 0.7);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 8;
       sp.cur_outReal = sub.cur_outReal;
@@ -453,7 +526,8 @@ function maOpenImpl(
     case MAType.HMA: {
       const sub = hmaOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 9;
       sp.cur_outReal = sub.cur_outReal;
@@ -462,7 +536,8 @@ function maOpenImpl(
     case MAType.ZLEMA: {
       const sub = zlemaOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 10;
       sp.cur_outReal = sub.cur_outReal;
@@ -471,7 +546,8 @@ function maOpenImpl(
     case MAType.RMA: {
       const sub = rmaOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 11;
       sp.cur_outReal = sub.cur_outReal;
@@ -480,7 +556,8 @@ function maOpenImpl(
     case MAType.VIDYA: {
       const sub = vidyaOpenInternal(core, inReal, startIdx, optInTimePeriod, (((((3 * optInTimePeriod) | 0) + 2) / 4) | 0));
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 12;
       sp.cur_outReal = sub.cur_outReal;
@@ -489,7 +566,8 @@ function maOpenImpl(
     case MAType.ALMA: {
       const sub = almaOpenInternal(core, inReal, startIdx, optInTimePeriod, 6.0, 0.85);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 13;
       sp.cur_outReal = sub.cur_outReal;
@@ -498,7 +576,8 @@ function maOpenImpl(
     case MAType.SSF: {
       const sub = ssfOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 14;
       sp.cur_outReal = sub.cur_outReal;
@@ -507,7 +586,8 @@ function maOpenImpl(
     case MAType.USF: {
       const sub = usfOpenInternal(core, inReal, startIdx, optInTimePeriod);
       sp.outRangeBegIdx = sub.outRangeBegIdx;
-      sp.outRangeCount = sub.outRangeCount;
+      sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+      sp.left = sp.nextEvent - (sub.nextEvent - sub.left);
       sp.sub = sub;
       sp.arm = 15;
       sp.cur_outReal = sub.cur_outReal;
@@ -571,7 +651,7 @@ function maOpenAndFillImpl(
     case MAType.SMA: {
       const sub = smaOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 0;
       sp.cur_outReal = sub.cur_outReal;
@@ -580,7 +660,7 @@ function maOpenAndFillImpl(
     case MAType.EMA: {
       const sub = emaOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 1;
       sp.cur_outReal = sub.cur_outReal;
@@ -589,7 +669,7 @@ function maOpenAndFillImpl(
     case MAType.WMA: {
       const sub = wmaOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 2;
       sp.cur_outReal = sub.cur_outReal;
@@ -598,7 +678,7 @@ function maOpenAndFillImpl(
     case MAType.DEMA: {
       const sub = demaOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 3;
       sp.cur_outReal = sub.cur_outReal;
@@ -607,7 +687,7 @@ function maOpenAndFillImpl(
     case MAType.TEMA: {
       const sub = temaOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 4;
       sp.cur_outReal = sub.cur_outReal;
@@ -616,7 +696,7 @@ function maOpenAndFillImpl(
     case MAType.TRIMA: {
       const sub = trimaOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 5;
       sp.cur_outReal = sub.cur_outReal;
@@ -625,7 +705,7 @@ function maOpenAndFillImpl(
     case MAType.KAMA: {
       const sub = kamaOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 6;
       sp.cur_outReal = sub.cur_outReal;
@@ -634,7 +714,7 @@ function maOpenAndFillImpl(
     case MAType.MAMA: {
       const sub = mamaOpenAndFillPositional(inReal, 0.5, 0.05, outReal, new Float64Array(historyLen), core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 7;
       sp.cur_outReal = sub.cur_outMAMA;
@@ -643,7 +723,7 @@ function maOpenAndFillImpl(
     case MAType.T3: {
       const sub = t3OpenAndFillPositional(inReal, optInTimePeriod, 0.7, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 8;
       sp.cur_outReal = sub.cur_outReal;
@@ -652,7 +732,7 @@ function maOpenAndFillImpl(
     case MAType.HMA: {
       const sub = hmaOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 9;
       sp.cur_outReal = sub.cur_outReal;
@@ -661,7 +741,7 @@ function maOpenAndFillImpl(
     case MAType.ZLEMA: {
       const sub = zlemaOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 10;
       sp.cur_outReal = sub.cur_outReal;
@@ -670,7 +750,7 @@ function maOpenAndFillImpl(
     case MAType.RMA: {
       const sub = rmaOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 11;
       sp.cur_outReal = sub.cur_outReal;
@@ -679,7 +759,7 @@ function maOpenAndFillImpl(
     case MAType.VIDYA: {
       const sub = vidyaOpenAndFillPositional(inReal, optInTimePeriod, (((((3 * optInTimePeriod) | 0) + 2) / 4) | 0), outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 12;
       sp.cur_outReal = sub.cur_outReal;
@@ -688,7 +768,7 @@ function maOpenAndFillImpl(
     case MAType.ALMA: {
       const sub = almaOpenAndFillPositional(inReal, optInTimePeriod, 6.0, 0.85, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 13;
       sp.cur_outReal = sub.cur_outReal;
@@ -697,7 +777,7 @@ function maOpenAndFillImpl(
     case MAType.SSF: {
       const sub = ssfOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 14;
       sp.cur_outReal = sub.cur_outReal;
@@ -706,7 +786,7 @@ function maOpenAndFillImpl(
     case MAType.USF: {
       const sub = usfOpenAndFillPositional(inReal, optInTimePeriod, outReal, core);
       outBegIdx.value = sub.outRangeBegIdx;
-      outNBElement.value = sub.outRangeCount;
+      outNBElement.value = sub.nextEvent - sub.left;
       sp.sub = sub;
       sp.arm = 15;
       sp.cur_outReal = sub.cur_outReal;
@@ -952,7 +1032,8 @@ export function maOpenAndFillPositional(
   const outNBElement = new MInteger();
   const retCode = maOpenAndFillImpl(sp, core, inRealF64, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1056,7 +1137,8 @@ export function maOpenAndFillInternal(
   const sp = MaStream.of();
   const retCode = maOpenAndFillInternalImpl(sp, core, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1144,7 +1226,7 @@ export function maStepTape(sp: MaStream, tape: Float64Array, tapeBase: number, t
     default:
       break;
   }
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 

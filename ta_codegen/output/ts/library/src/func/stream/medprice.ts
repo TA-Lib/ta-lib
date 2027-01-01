@@ -12,6 +12,8 @@ import type { medprice } from '../batch/medprice.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live MEDPRICE stream: one value per closed bar, bit-identical to
  * {@link medprice} over the same series. Open it with {@link medpriceOpen} or
@@ -23,10 +25,13 @@ import type { medprice } from '../batch/medprice.ts';
 export class MedpriceStream {
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -41,7 +46,7 @@ export class MedpriceStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -52,10 +57,10 @@ export class MedpriceStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MEDPRICE advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -69,15 +74,15 @@ export class MedpriceStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MEDPRICE update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
+      return +medpriceUpdateEvent(this, high, low);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('MEDPRICE update', !Number.isFinite(high) ? 'high' : 'low');
-    }
-    medpriceStepImpl(this, high, low);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const cur_outReal = (high + low) / 2.0;
+    this.cur_outReal = cur_outReal;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -114,10 +119,23 @@ export class MedpriceStream {
   clone(): MedpriceStream {
     const c = new MedpriceStream();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
+}
+
+function medpriceUpdateEvent(sp: MedpriceStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MEDPRICE update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('MEDPRICE update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  medpriceStepImpl(sp, high, low);
+  sp.left--;
+  return sp.cur_outReal;
 }
 
 function medpriceStepImpl(sp: MedpriceStream, inHigh: number, inLow: number): void {
@@ -178,7 +196,8 @@ export function medpriceOpenAndFillInternal(
   const sp = MedpriceStream.of();
   const retCode = medpriceOpenImpl(sp, inHigh, inLow, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -203,7 +222,8 @@ export function medpriceOpenInternal(
   if (retCode === RetCode.SUCCESS) {
     const begIdx = medpriceLookbackPositional(core);
     sp.outRangeBegIdx = begIdx < startIdx ? startIdx : begIdx;
-    sp.outRangeCount = inHigh.length - sp.outRangeBegIdx;
+    sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+    sp.left = sp.nextEvent - (inHigh.length - sp.outRangeBegIdx);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

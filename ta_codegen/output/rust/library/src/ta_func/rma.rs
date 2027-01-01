@@ -109,6 +109,7 @@ impl Core {
     /// [`Core::rma_impl`] with four stretches of its last loop side by side, or
     /// `None` where that is not faster. Kept out of it: its own code must stay as
     /// it is without.
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[inline(never)]
     fn rma_long(
@@ -135,6 +136,7 @@ impl Core {
         #[cfg(target_arch = "aarch64")]
         return ta_lib_dispatch::try_neon!(self, rma_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
     }
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
@@ -233,6 +235,7 @@ impl Core {
     /// C-shaped body behind [`Core::rma`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn rma_impl(
         &self,
         startIdx: usize,
@@ -254,6 +257,22 @@ impl Core {
         #[cfg(not(target_arch = "x86_64"))]
         self.rma_impl_scalar(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn rma_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, rma_impl_fma, rma_impl_scalar, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
+        #[cfg(not(target_arch = "x86_64"))]
+        self.rma_impl_scalar(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+    }
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "fma")]
     fn rma_impl_fma(
@@ -268,6 +287,7 @@ impl Core {
     ) -> RetCode {
         self.rma_impl_scalar(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(not(ta_lib_npm))]
     #[inline(always)]
     fn rma_impl_scalar(
         &self,
@@ -370,6 +390,126 @@ impl Core {
                 prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * _w0[_wk]);
                 _w1[_wk] = prevRMA;
                 outIdx += 1;
+            }
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
+    #[cfg(ta_lib_npm)]
+    #[inline(always)]
+    fn rma_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 30;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.rma_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut i: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut nbRMA: usize = 0_usize;
+        let mut prevRMA: f64 = 0.0_f64;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut wAlpha: f64 = 0.0_f64;
+        let mut wBeta: f64 = 0.0_f64;
+        let mut newAvg: f64 = 0.0_f64;
+        let mut back: f64 = 0.0_f64;
+        let mut held: f64 = 0.0_f64;
+        let mut wBeta2: f64 = 0.0_f64;
+        let mut wBack: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.rma_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        wBeta = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
+        wBeta2 = wBeta * wBeta;
+        wBack = 1.0 - wBeta2;
+        wAlpha = settled!(wBack / (1.0 + wBeta));
+        wBack = wBack - wAlpha;
+        today = startIdx - lookbackTotal;
+        periodTotal = 0.0;
+        i = optInTimePeriod as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today..][.._wn];
+            for _wk in 0.._wn {
+                periodTotal += _w0[_wk];
+                today += 1;
+            }
+        }
+        prevRMA = periodTotal / (optInTimePeriod as f64);
+        held = wBeta * prevRMA;
+        back = 0.0;
+        i = lookbackTotal - ((optInTimePeriod - 1) as usize);
+        if i != 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today..][.._wn];
+            for _wk in 0.._wn {
+                tempReal = _w0[_wk];
+                newAvg = fmadd!(wAlpha, tempReal, held);
+                held = wBack * tempReal;
+                newAvg = fmadd!(wBeta2, back, newAvg);
+                back = prevRMA;
+                prevRMA = newAvg;
+                today += 1;
+            }
+        }
+        outIdx = 1;
+        outReal[0] = prevRMA;
+        nbRMA = endIdx - startIdx + 1;
+        if nbRMA > 1 {
+            let _wn: usize = nbRMA - 1;
+            let _w0 = &inReal[today..][.._wn];
+            let _w1 = &mut outReal[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                tempReal = _w0[_wk];
+                newAvg = fmadd!(wAlpha, tempReal, held);
+                held = wBack * tempReal;
+                newAvg = fmadd!(wBeta2, back, newAvg);
+                back = prevRMA;
+                prevRMA = newAvg;
+                _w1[_wk] = prevRMA;
+                outIdx += 1;
+            }
+        } else {
+            while { nbRMA = nbRMA.wrapping_sub(1); nbRMA } != 0 {
+                tempReal = inReal[today];
+                newAvg = fmadd!(wAlpha, tempReal, held);
+                held = wBack * tempReal;
+                newAvg = fmadd!(wBeta2, back, newAvg);
+                back = prevRMA;
+                prevRMA = newAvg;
+                outReal[outIdx] = prevRMA;
+                outIdx += 1;
+                today += 1;
             }
         }
         *outBegIdx = startIdx;
@@ -508,7 +648,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 

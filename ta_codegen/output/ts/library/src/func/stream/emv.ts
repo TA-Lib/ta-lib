@@ -12,6 +12,8 @@ import type { emv } from '../batch/emv.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live EMV stream: one value per closed bar, bit-identical to {@link emv} over
  * the same series. Open it with {@link emvOpen} or {@link emvOpenAndFill}; there
@@ -39,10 +41,13 @@ export class EmvStream {
   cb_rawBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +62,7 @@ export class EmvStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +73,10 @@ export class EmvStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('EMV advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -86,15 +91,42 @@ export class EmvStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, volume: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('EMV update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(volume)) {
+      return +emvUpdateEvent(this, high, low, volume);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('EMV update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'volume');
+    const mid = (high + low) / 2.0;
+    const range = high - low;
+    let raw = 0.0;
+    if (range !== 0.0) {
+      const boxRatio = volume / this.optInVolumeDivisor / range;
+      if (boxRatio !== 0.0) {
+        raw = (mid - this.prevMid) / boxRatio;
+      }
     }
-    emvStepImpl(this, high, low, volume);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    this.prevMid = mid;
+    const rawBuffer_Idx = this.rawBuffer_Idx;
+    const cb_rawBuffer = this.cb_rawBuffer;
+    cb_rawBuffer[rawBuffer_Idx] = raw;
+    const periodTotal = this.periodTotal;
+    const tempReal = periodTotal + raw;
+    const virtualTerm = tempReal - periodTotal;
+    const periodError = this.periodError + (periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm));
+    const cur_outReal = (tempReal + periodError) / this.optInTimePeriod;
+    this.cur_outReal = cur_outReal;
+    const rawBuffer_Idx2 = rawBuffer_Idx + 1;
+    this.rawBuffer_Idx = rawBuffer_Idx2;
+    if (rawBuffer_Idx2 > this.maxIdx_rawBuffer) {
+      this.rawBuffer_Idx = 0;
+    }
+    const trailingRaw = cb_rawBuffer[this.rawBuffer_Idx];
+    const tempReal2 = tempReal - trailingRaw;
+    const virtualTerm2 = tempReal2 - tempReal;
+    this.periodError = periodError + (tempReal - (tempReal2 - virtualTerm2) - (trailingRaw + virtualTerm2));
+    this.periodTotal = tempReal2;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -164,45 +196,54 @@ export class EmvStream {
     c.maxIdx_rawBuffer = this.maxIdx_rawBuffer;
     c.cb_rawBuffer = this.cb_rawBuffer.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function emvUpdateEvent(sp: EmvStream, high: number, low: number, volume: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('EMV update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(volume)) {
+    throw nonFiniteBar('EMV update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'volume');
+  }
+  emvStepImpl(sp, high, low, volume);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function emvStepImpl(sp: EmvStream, inHigh: number, inLow: number, inVolume: number): void {
-  let mid = 0;
-  let range = 0;
-  let boxRatio = 0;
-  let raw = 0;
-  let tempReal = 0;
-  let virtualTerm = 0;
-  let trailingRaw = 0;
-  mid = (inHigh + inLow) / 2.0;
-  range = inHigh - inLow;
-  raw = 0.0;
+  const mid = (inHigh + inLow) / 2.0;
+  const range = inHigh - inLow;
+  let raw = 0.0;
   if (range !== 0.0) {
-    boxRatio = inVolume / sp.optInVolumeDivisor / range;
+    const boxRatio = inVolume / sp.optInVolumeDivisor / range;
     if (boxRatio !== 0.0) {
       raw = (mid - sp.prevMid) / boxRatio;
     }
   }
   sp.prevMid = mid;
-  sp.cb_rawBuffer[sp.rawBuffer_Idx] = raw;
-  tempReal = sp.periodTotal + raw;
-  virtualTerm = tempReal - sp.periodTotal;
-  sp.periodError += sp.periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm);
-  sp.periodTotal = tempReal;
-  sp.cur_outReal = (sp.periodTotal + sp.periodError) / sp.optInTimePeriod;
-  sp.rawBuffer_Idx = sp.rawBuffer_Idx + 1;
-  if (sp.rawBuffer_Idx > sp.maxIdx_rawBuffer) {
+  const rawBuffer_Idx = sp.rawBuffer_Idx;
+  const cb_rawBuffer = sp.cb_rawBuffer;
+  cb_rawBuffer[rawBuffer_Idx] = raw;
+  const periodTotal = sp.periodTotal;
+  const tempReal = periodTotal + raw;
+  const virtualTerm = tempReal - periodTotal;
+  const periodError = sp.periodError + (periodTotal - (tempReal - virtualTerm) + (raw - virtualTerm));
+  sp.cur_outReal = (tempReal + periodError) / sp.optInTimePeriod;
+  const rawBuffer_Idx2 = rawBuffer_Idx + 1;
+  sp.rawBuffer_Idx = rawBuffer_Idx2;
+  if (rawBuffer_Idx2 > sp.maxIdx_rawBuffer) {
     sp.rawBuffer_Idx = 0;
   }
-  trailingRaw = sp.cb_rawBuffer[sp.rawBuffer_Idx];
-  tempReal = sp.periodTotal - trailingRaw;
-  virtualTerm = tempReal - sp.periodTotal;
-  sp.periodError += sp.periodTotal - (tempReal - virtualTerm) - (trailingRaw + virtualTerm);
-  sp.periodTotal = tempReal;
+  const trailingRaw = cb_rawBuffer[sp.rawBuffer_Idx];
+  const tempReal2 = tempReal - trailingRaw;
+  const virtualTerm2 = tempReal2 - tempReal;
+  sp.periodError = periodError + (tempReal - (tempReal2 - virtualTerm2) - (trailingRaw + virtualTerm2));
+  sp.periodTotal = tempReal2;
 }
 
 function emvOpenImpl(
@@ -382,7 +423,8 @@ export function emvOpenAndFillInternal(
   const sp = EmvStream.of();
   const retCode = emvOpenImpl(sp, core, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -411,7 +453,8 @@ export function emvOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = emvOpenImpl(sp, core, inHigh, inLow, inVolume, startIdx, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

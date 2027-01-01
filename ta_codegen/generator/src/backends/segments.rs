@@ -47,6 +47,8 @@ pub enum Op {
     Carried(usize),
     /// [`Plan::invariants`].
     Inv(usize),
+    /// [`Pass::tests`]: a mask no pass changes. No [`Plan`] holds one.
+    Test(usize),
     Const(u64),
     Add(Id, Id),
     Sub(Id, Id),
@@ -68,7 +70,7 @@ pub enum Op {
 impl Op {
     pub fn operands(&self) -> Vec<Id> {
         match *self {
-            Op::In(..) | Op::Carried(_) | Op::Inv(_) | Op::Const(_) => vec![],
+            Op::In(..) | Op::Carried(_) | Op::Inv(_) | Op::Test(_) | Op::Const(_) => vec![],
             Op::Neg(a) | Op::Abs(a) | Op::Not(a) => vec![a],
             Op::Add(a, b)
             | Op::Sub(a, b)
@@ -99,12 +101,12 @@ impl Op {
             Op::Or(a, b) => Op::Or(to(a), to(b)),
             Op::Fma(a, b, c) => Op::Fma(to(a), to(b), to(c)),
             Op::Select(a, b, c) => Op::Select(to(a), to(b), to(c)),
-            Op::In(..) | Op::Carried(_) | Op::Inv(_) | Op::Const(_) => self.clone(),
+            Op::In(..) | Op::Carried(_) | Op::Inv(_) | Op::Test(_) | Op::Const(_) => self.clone(),
         }
     }
 
     pub fn is_mask(&self) -> bool {
-        matches!(self, Op::Less(..) | Op::LessEq(..) | Op::Equal(..) | Op::And(..) | Op::Or(..) | Op::Not(_))
+        matches!(self, Op::Less(..) | Op::LessEq(..) | Op::Equal(..) | Op::And(..) | Op::Or(..) | Op::Not(_) | Op::Test(_))
     }
 }
 
@@ -222,6 +224,7 @@ struct Lower<'a> {
     pass_reals: BTreeSet<String>,
     outputs: Vec<Stream>,
     invariants: Vec<Expr>,
+    tests: Vec<Expr>,
     carried: Vec<Slot>,
     counter: usize,
 }
@@ -388,12 +391,24 @@ impl Lower<'_> {
             Expr::Literal(_) | Expr::IntLiteral(_) => true,
             Expr::Neg(x) => self.settled_as(x, env, real),
             Expr::Cast(VarType::Real, x) => self.settled_as(x, env, false),
+            // An integer division traps on zero, and a condition may keep it from running.
+            Expr::BinOp(_, BinOp::Div, r) if !real && !matches!(r.as_ref(), Expr::IntLiteral(k) if *k > 0) => false,
             Expr::BinOp(l, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div, r) => self.settled_as(l, env, real) && self.settled_as(r, env, real),
             _ => false,
         }
     }
 
     fn mask(&mut self, e: &Expr, env: &Env) -> Option<Id> {
+        if let Expr::BinOp(l, BinOp::Eq | BinOp::NotEq | BinOp::Less | BinOp::LessEq | BinOp::Greater | BinOp::GreaterEq, r) = e {
+            let whole = |x: &Expr| matches!(x, Expr::IntLiteral(_)) || matches!(x, Expr::Var(n) if !self.real_local(n));
+            if whole(l) && whole(r) && self.settled_as(l, env, false) && self.settled_as(r, env, false) {
+                let k = self.tests.iter().position(|x| x == e).unwrap_or_else(|| {
+                    self.tests.push(e.clone());
+                    self.tests.len() - 1
+                });
+                return Some(self.op(Op::Test(k)));
+            }
+        }
         match e {
             Expr::Not(x) => {
                 let x = self.mask(x, env)?;
@@ -492,6 +507,8 @@ impl Lower<'_> {
             }
             match s {
                 Statement::Comment(_) => {}
+                // `env` has one scope, so a name of an inner one could be an outer local's.
+                Statement::VarDecl { name, .. } if arm || self.carried.contains(&Slot::Local(name.clone())) => return None,
                 Statement::VarDecl { name, init: None, var_type: VarType::Real } => {
                     self.pass_reals.insert(name.clone());
                 }
@@ -500,6 +517,7 @@ impl Lower<'_> {
                     self.assign(&Expr::Var(name.clone()), init, false, env, arm)?;
                 }
                 Statement::Assign { target, value, compound } => self.assign(target, value, *compound, env, arm)?,
+                Statement::Block { body } if body.iter().any(|s| matches!(s, Statement::VarDecl { .. })) => return None,
                 Statement::Block { body } => self.block(body, env, arm)?,
                 Statement::If { condition, then_body, else_body, .. } => {
                     let c = self.mask(condition, env)?;
@@ -532,15 +550,54 @@ impl Lower<'_> {
     }
 }
 
-/// The last loop of `body` as a [`Plan`], or `None` to leave it as written.
-/// `body` is the batch body the backend renders, helpers not yet inlined.
-pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &HelperRegistry) -> Option<Plan> {
-    if func.has_explicit_private || takes_a_name(func, body) {
-        return None;
-    }
-    let warm = warm_up(func, helpers)?;
-    let at = body.iter().rposition(|s| matches!(s, Statement::While { .. }))?;
-    let Statement::While { condition, body: pass } = &body[at] else { return None };
+/// One pass of a loop as operations on what the pass before left.
+pub struct Pass {
+    /// Whether the loop makes a pass at all, and then how many.
+    pub guard: Expr,
+    pub trip: Expr,
+    /// What moves by one per pass, and which way.
+    pub steps: Vec<(String, i64)>,
+    /// The `(array, cursor, offset)` that [`Op::In`]'s first field indexes, its
+    /// second being 0. Every pass makes every read.
+    pub reads: Vec<(String, String, i64)>,
+    pub outputs: Vec<Stream>,
+    pub invariants: Vec<Expr>,
+    pub tests: Vec<Expr>,
+    pub carried: Vec<Carried>,
+    pub ops: Vec<Op>,
+    /// Per output, the value the pass writes.
+    pub results: Vec<Id>,
+}
+
+/// The loop `while( condition ) body` a pass at a time, or `None` where one does
+/// anything else than write an element of each output.
+pub fn pass(func: &FuncDef, condition: &Expr, body: &[Statement], sets: &FmaVarSets, helpers: &HelperRegistry) -> Option<Pass> {
+    let Lowered { l, form, steps, outputs, results, next } = lower(func, condition, body, sets, helpers)?;
+    ((0..l.reads.len()).all(|k| l.sure_reads.contains(&k))).then(|| Pass {
+        guard: form.guard,
+        trip: form.trip,
+        steps: steps.into_iter().collect(),
+        reads: l.reads,
+        outputs,
+        invariants: l.invariants,
+        tests: l.tests,
+        carried: l.carried.into_iter().zip(next).map(|(slot, next)| Carried { slot, next }).collect(),
+        ops: l.ops,
+        results,
+    })
+}
+
+struct Lowered<'a> {
+    l: Lower<'a>,
+    form: Form,
+    steps: BTreeMap<String, i64>,
+    outputs: Vec<Stream>,
+    results: Vec<Id>,
+    /// Per carried slot, its value when the pass ends.
+    next: Vec<Id>,
+}
+
+fn lower<'a>(func: &'a FuncDef, condition: &Expr, pass: &[Statement], sets: &'a FmaVarSets, helpers: &'a HelperRegistry) -> Option<Lowered<'a>> {
     let index = |n: &str| sets.index_vars.contains(n) || !sets.real_vars.contains(n);
     let whole = |e: &Expr| matches!(e, Expr::Var(n) if index(n)) || matches!(e, Expr::IntLiteral(_));
     let no = |_: &str| false;
@@ -592,13 +649,14 @@ pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &Hel
         pass_reals: BTreeSet::new(),
         outputs: Vec::new(),
         invariants: Vec::new(),
+        tests: Vec::new(),
         carried: Vec::new(),
         counter: 0,
     };
     let mut env = Env::new();
     l.block(&flat, &mut env, false)?;
-    // One output, written on every pass.
-    if l.outputs.len() != func.outputs.len() || func.outputs.len() != 1 {
+    // Written on every pass.
+    if l.outputs.len() != func.outputs.len() {
         return None;
     }
     let mut outputs = Vec::new();
@@ -619,6 +677,22 @@ pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &Hel
             Slot::LastOutput(o) => results[o],
         });
         k += 1;
+    }
+    Some(Lowered { l, form, steps, outputs, results, next })
+}
+
+/// The last loop of `body` as a [`Plan`], or `None` to leave it as written.
+/// `body` is the batch body the backend renders, helpers not yet inlined.
+pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &HelperRegistry) -> Option<Plan> {
+    if func.has_explicit_private || func.outputs.len() != 1 || takes_a_name(func, body) {
+        return None;
+    }
+    let warm = warm_up(func, helpers)?;
+    let at = body.iter().rposition(|s| matches!(s, Statement::While { .. }))?;
+    let Statement::While { condition, body: pass } = &body[at] else { return None };
+    let Lowered { l, form, steps, outputs, results, next } = lower(func, condition, pass, sets, helpers)?;
+    if !l.tests.is_empty() {
+        return None;
     }
     let delayed = next.iter().enumerate().any(|(k, i)| matches!(l.ops[*i], Op::Carried(j) if j != k));
     if l.carried.iter().any(|c| matches!(c, Slot::LastOutput(_))) && !wrote_one(&body[..at], &outputs[0]) {

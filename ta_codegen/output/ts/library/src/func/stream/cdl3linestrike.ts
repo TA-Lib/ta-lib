@@ -12,6 +12,8 @@ import type { cdl3linestrike } from '../batch/cdl3linestrike.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDL3LINESTRIKE stream: one value per closed bar, bit-identical to
  * {@link cdl3linestrike} over the same series. Open it with
@@ -68,10 +70,13 @@ export class Cdl3linestrikeStream {
   cs_Near_factor: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -86,7 +91,7 @@ export class Cdl3linestrikeStream {
    * and each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -97,10 +102,10 @@ export class Cdl3linestrikeStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDL3LINESTRIKE advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -116,14 +121,13 @@ export class Cdl3linestrikeStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDL3LINESTRIKE update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDL3LINESTRIKE update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdl3linestrikeUpdateEvent(this, open, high, low, close);
     }
     cdl3linestrikeStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -197,52 +201,55 @@ export class Cdl3linestrikeStream {
     c.cs_Near_avgPeriod = this.cs_Near_avgPeriod;
     c.cs_Near_factor = this.cs_Near_factor;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdl3linestrikeUpdateEvent(sp: Cdl3linestrikeStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDL3LINESTRIKE update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDL3LINESTRIKE update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdl3linestrikeStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdl3linestrikeStepImpl(sp: Cdl3linestrikeStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let NearPeriodTotalRange2 = 0;
-  let NearPeriodTotalTrailRange2 = 0;
-  let ringPosL_NearTrailingIdx = 0;
   const Near_rangeType = sp.cs_Near_rangeType;
   const Near_avgPeriod = sp.cs_Near_avgPeriod;
   const Near_factor = sp.cs_Near_factor;
-  sp.ring_NearTrailingIdx_derived[sp.ringPos_NearTrailingIdx] = ((Near_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((Near_rangeType === 1) ? (inHigh - inLow) : ((Near_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  if (((sp.lag3_inClose >= sp.lag3_inOpen) ? 1 : -1) === ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) && /* three with same color */
-      ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) &&
-      ((inClose >= inOpen) ? 1 : -1) === (-((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) | 0) && /* 4th opposite color */
-      sp.lag2_inOpen >= (sp.lag3_inOpen < sp.lag3_inClose ? sp.lag3_inOpen : sp.lag3_inClose) - ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal[3] / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag3_inClose - sp.lag3_inOpen)) : ((Near_rangeType === 1) ? (sp.lag3_inHigh - sp.lag3_inLow) : ((Near_rangeType === 2) ? ((sp.lag3_inHigh - (((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inClose) : (sp.lag3_inOpen))) + ((((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inOpen) : (sp.lag3_inClose)) - sp.lag3_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))) && /* 2nd opens within/near 1st rb */
-      sp.lag2_inOpen <= (sp.lag3_inOpen > sp.lag3_inClose ? sp.lag3_inOpen : sp.lag3_inClose) + ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal[3] / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag3_inClose - sp.lag3_inOpen)) : ((Near_rangeType === 1) ? (sp.lag3_inHigh - sp.lag3_inLow) : ((Near_rangeType === 2) ? ((sp.lag3_inHigh - (((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inClose) : (sp.lag3_inOpen))) + ((((sp.lag3_inClose) >= (sp.lag3_inOpen)) ? (sp.lag3_inOpen) : (sp.lag3_inClose)) - sp.lag3_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))) &&
-      sp.lag1_inOpen >= (sp.lag2_inOpen < sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose) - ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal[2] / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Near_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Near_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))) && /* 3rd opens within/near 2nd rb */
-      sp.lag1_inOpen <= (sp.lag2_inOpen > sp.lag2_inClose ? sp.lag2_inOpen : sp.lag2_inClose) + ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal[2] / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Near_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Near_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))) &&
-      (((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === 1 &&  /* if three white */
-        sp.lag1_inClose > sp.lag2_inClose &&
-        sp.lag2_inClose > sp.lag3_inClose &&                    /* consecutive higher closes */
-        inOpen > sp.lag1_inClose &&                             /* 4th opens above prior close */
-        inClose < sp.lag3_inOpen ||                             /* 4th closes below 1st open */
-       ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* if three black */
-        sp.lag1_inClose < sp.lag2_inClose &&
-        sp.lag2_inClose < sp.lag3_inClose &&                    /* consecutive lower closes */
-        inOpen < sp.lag1_inClose &&                             /* 4th opens below prior close */
-        inClose > sp.lag3_inOpen))                              /* 4th closes above 1st open */
-  {
-    sp.cur_outInteger = ((((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) * 100) | 0);
+  const ringPos_NearTrailingIdx = sp.ringPos_NearTrailingIdx;
+  const test = Near_rangeType === 0;
+  const ring_NearTrailingIdx_derived = sp.ring_NearTrailingIdx_derived;
+  ring_NearTrailingIdx_derived[ringPos_NearTrailingIdx] = test ? Math.abs(inClose - inOpen) : Near_rangeType === 1 ? inHigh - inLow : Near_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const lag2_inClose = sp.lag2_inClose;
+  const lag2_inOpen = sp.lag2_inOpen;
+  const lag3_inClose = sp.lag3_inClose;
+  const lag3_inOpen = sp.lag3_inOpen;
+  const test2 = lag2_inClose >= lag2_inOpen;
+  const term: number = test2 ? 1 : -1;
+  const test3 = lag3_inClose >= lag3_inOpen;
+  if ((test3 ? 1 : -1) === term && term === (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) && (inClose >= inOpen ? 1 : -1) === (-(sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) | 0) && lag2_inOpen >= (lag3_inOpen < lag3_inClose ? lag3_inOpen : lag3_inClose) - Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal[3] / Near_avgPeriod : test ? Math.abs(lag3_inClose - lag3_inOpen) : Near_rangeType === 1 ? sp.lag3_inHigh - sp.lag3_inLow : Near_rangeType === 2 ? sp.lag3_inHigh - (test3 ? lag3_inClose : lag3_inOpen) + ((test3 ? lag3_inOpen : lag3_inClose) - sp.lag3_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0)) && lag2_inOpen <= (lag3_inOpen > lag3_inClose ? lag3_inOpen : lag3_inClose) + Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal[3] / Near_avgPeriod : test ? Math.abs(lag3_inClose - lag3_inOpen) : Near_rangeType === 1 ? sp.lag3_inHigh - sp.lag3_inLow : Near_rangeType === 2 ? sp.lag3_inHigh - (test3 ? lag3_inClose : lag3_inOpen) + ((test3 ? lag3_inOpen : lag3_inClose) - sp.lag3_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0)) && sp.lag1_inOpen >= (lag2_inOpen < lag2_inClose ? lag2_inOpen : lag2_inClose) - Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal[2] / Near_avgPeriod : test ? Math.abs(lag2_inClose - lag2_inOpen) : Near_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : Near_rangeType === 2 ? sp.lag2_inHigh - (test2 ? lag2_inClose : lag2_inOpen) + ((test2 ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0)) && sp.lag1_inOpen <= (lag2_inOpen > lag2_inClose ? lag2_inOpen : lag2_inClose) + Near_factor * ((Near_avgPeriod !== 0 ? sp.NearPeriodTotal[2] / Near_avgPeriod : test ? Math.abs(lag2_inClose - lag2_inOpen) : Near_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : Near_rangeType === 2 ? sp.lag2_inHigh - (test2 ? lag2_inClose : lag2_inOpen) + ((test2 ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow) : 0.0) / (Near_rangeType === 2 ? 2.0 : 1.0)) && (((sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) === 1 && sp.lag1_inClose > lag2_inClose && lag2_inClose > lag3_inClose && inOpen > sp.lag1_inClose && inClose < lag3_inOpen) || ((sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) === -1 && sp.lag1_inClose < lag2_inClose && lag2_inClose < lag3_inClose && inOpen < sp.lag1_inClose && inClose > lag3_inOpen))) {
+    const cur_outInteger = ((sp.lag1_inClose >= sp.lag1_inOpen ? 1 : -1) * 100) | 0;
+    sp.cur_outInteger = cur_outInteger;
   } else {
     sp.cur_outInteger = 0;
   }
-  /* add the current range and subtract the first range: this is done after the pattern recognition
-   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-   */
-  NearPeriodTotalRange2 = ((Near_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Near_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Near_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)));
-  NearPeriodTotalTrailRange2 = sp.ring_NearTrailingIdx_derived[(((sp.ringPos_NearTrailingIdx + sp.ringCap_NearTrailingIdx - sp.ringLag_NearTrailingIdx - 2) % sp.ringCap_NearTrailingIdx) | 0)];
-  sp.NearPeriodTotal[3] = sp.NearPeriodTotal[3] + (sp.NearPeriodTotalRange3 - sp.NearPeriodTotalTrailRange3);
-  sp.NearPeriodTotal[2] = sp.NearPeriodTotal[2] + (NearPeriodTotalRange2 - NearPeriodTotalTrailRange2);
+  const NearPeriodTotalRange2: number = test ? Math.abs(lag2_inClose - lag2_inOpen) : Near_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : Near_rangeType === 2 ? sp.lag2_inHigh - (test2 ? lag2_inClose : lag2_inOpen) + ((test2 ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow) : 0.0;
+  const ringCap_NearTrailingIdx = sp.ringCap_NearTrailingIdx;
+  const NearPeriodTotalTrailRange2 = ring_NearTrailingIdx_derived[((ringPos_NearTrailingIdx + ringCap_NearTrailingIdx - sp.ringLag_NearTrailingIdx - 2) % ringCap_NearTrailingIdx) | 0];
+  const NearPeriodTotal = sp.NearPeriodTotal;
+  NearPeriodTotal[3] = NearPeriodTotal[3] + (sp.NearPeriodTotalRange3 - sp.NearPeriodTotalTrailRange3);
+  NearPeriodTotal[2] = NearPeriodTotal[2] + (NearPeriodTotalRange2 - NearPeriodTotalTrailRange2);
   sp.NearPeriodTotalRange3 = NearPeriodTotalRange2;
   sp.NearPeriodTotalTrailRange3 = NearPeriodTotalTrailRange2;
-  sp.lag3_inOpen = sp.lag2_inOpen;
+  sp.lag3_inOpen = lag2_inOpen;
   sp.lag2_inOpen = sp.lag1_inOpen;
   sp.lag1_inOpen = inOpen;
   sp.lag3_inHigh = sp.lag2_inHigh;
@@ -251,13 +258,11 @@ function cdl3linestrikeStepImpl(sp: Cdl3linestrikeStream, inOpen: number, inHigh
   sp.lag3_inLow = sp.lag2_inLow;
   sp.lag2_inLow = sp.lag1_inLow;
   sp.lag1_inLow = inLow;
-  sp.lag3_inClose = sp.lag2_inClose;
+  sp.lag3_inClose = lag2_inClose;
   sp.lag2_inClose = sp.lag1_inClose;
   sp.lag1_inClose = inClose;
-  ringPosL_NearTrailingIdx = sp.ringPos_NearTrailingIdx;
-  ringPosL_NearTrailingIdx = ringPosL_NearTrailingIdx + 1;
-  ringPosL_NearTrailingIdx = ringPosL_NearTrailingIdx & (ringPosL_NearTrailingIdx - sp.ringCap_NearTrailingIdx >> 31);
-  sp.ringPos_NearTrailingIdx = ringPosL_NearTrailingIdx;
+  const ringPosL_NearTrailingIdx = ringPos_NearTrailingIdx + 1;
+  sp.ringPos_NearTrailingIdx = ringPosL_NearTrailingIdx & ((ringPosL_NearTrailingIdx - ringCap_NearTrailingIdx) >> 31);
 }
 
 function cdl3linestrikeOpenImpl(
@@ -590,7 +595,8 @@ export function cdl3linestrikeOpenAndFillInternal(
   const sp = Cdl3linestrikeStream.of();
   const retCode = cdl3linestrikeOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -615,7 +621,8 @@ export function cdl3linestrikeOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdl3linestrikeOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

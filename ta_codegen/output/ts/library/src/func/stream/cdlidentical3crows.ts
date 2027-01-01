@@ -12,6 +12,8 @@ import type { cdlidentical3crows } from '../batch/cdlidentical3crows.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLIDENTICAL3CROWS stream: one value per closed bar, bit-identical to
  * {@link cdlidentical3crows} over the same series. Open it with
@@ -82,10 +84,13 @@ export class Cdlidentical3crowsStream {
   cs_ShadowVeryShort_factor: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -100,7 +105,7 @@ export class Cdlidentical3crowsStream {
    * `update` and each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -111,10 +116,10 @@ export class Cdlidentical3crowsStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLIDENTICAL3CROWS advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -130,14 +135,13 @@ export class Cdlidentical3crowsStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLIDENTICAL3CROWS update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLIDENTICAL3CROWS update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlidentical3crowsUpdateEvent(this, open, high, low, close);
     }
     cdlidentical3crowsStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -218,62 +222,67 @@ export class Cdlidentical3crowsStream {
     c.cs_ShadowVeryShort_avgPeriod = this.cs_ShadowVeryShort_avgPeriod;
     c.cs_ShadowVeryShort_factor = this.cs_ShadowVeryShort_factor;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlidentical3crowsUpdateEvent(sp: Cdlidentical3crowsStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLIDENTICAL3CROWS update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLIDENTICAL3CROWS update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlidentical3crowsStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlidentical3crowsStepImpl(sp: Cdlidentical3crowsStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let ShadowVeryShortPeriodTotalRange0 = 0;
-  let ShadowVeryShortPeriodTotalTrailRange0 = 0;
-  let EqualPeriodTotalRange1 = 0;
-  let EqualPeriodTotalTrailRange1 = 0;
-  let ringPosL_EqualTrailingIdx = 0;
-  let ringPosL_ShadowVeryShortTrailingIdx = 0;
   const Equal_rangeType = sp.cs_Equal_rangeType;
   const Equal_avgPeriod = sp.cs_Equal_avgPeriod;
   const Equal_factor = sp.cs_Equal_factor;
   const ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
   const ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
   const ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
-  sp.ring_EqualTrailingIdx_derived[sp.ringPos_EqualTrailingIdx] = ((Equal_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((Equal_rangeType === 1) ? (inHigh - inLow) : ((Equal_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  if (sp.ringCap_ShadowVeryShortTrailingIdx === 0) {
-    sp.ring_ShadowVeryShortTrailingIdx_derived[0] = ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  const ringPos_EqualTrailingIdx = sp.ringPos_EqualTrailingIdx;
+  const test = Equal_rangeType === 0;
+  const ring_EqualTrailingIdx_derived = sp.ring_EqualTrailingIdx_derived;
+  ring_EqualTrailingIdx_derived[ringPos_EqualTrailingIdx] = test ? Math.abs(inClose - inOpen) : Equal_rangeType === 1 ? inHigh - inLow : Equal_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const ringCap_ShadowVeryShortTrailingIdx = sp.ringCap_ShadowVeryShortTrailingIdx;
+  if (ringCap_ShadowVeryShortTrailingIdx === 0) {
+    sp.ring_ShadowVeryShortTrailingIdx_derived[0] = ShadowVeryShort_rangeType === 0 ? Math.abs(inClose - inOpen) : ShadowVeryShort_rangeType === 1 ? inHigh - inLow : ShadowVeryShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
   }
-  if (((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === -1 && /* 1st black */
-      ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 && /* 2nd black */
-      ((inClose >= inOpen) ? 1 : -1) === -1 &&                 /* 3rd black */
-      (((sp.lag2_inClose >= sp.lag2_inOpen) ? sp.lag2_inOpen : sp.lag2_inClose) - sp.lag2_inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[2] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) && /* very short lower shadow */
-      (((sp.lag1_inClose >= sp.lag1_inOpen) ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[1] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((ShadowVeryShort_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) && /* very short lower shadow */
-      (((inClose >= inOpen) ? inOpen : inClose) - inLow) < ((ShadowVeryShort_factor * (((ShadowVeryShort_avgPeriod !== 0) ? (sp.ShadowVeryShortPeriodTotal[0] / ShadowVeryShort_avgPeriod) : ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((ShadowVeryShort_rangeType === 2) ? 2.0 : 1.0)))) && /* very short lower shadow */
-      sp.lag2_inClose > sp.lag1_inClose &&                     /* three declining */
-      sp.lag1_inClose > inClose &&
-      sp.lag1_inOpen <= sp.lag2_inClose + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal[2] / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Equal_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* 2nd black opens very close to 1st close */
-      sp.lag1_inOpen >= sp.lag2_inClose - ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal[2] / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Equal_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) &&
-      inOpen <= sp.lag1_inClose + ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal[1] / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))) && /* 3rd black opens very close to 2nd close */
-      inOpen >= sp.lag1_inClose - ((Equal_factor * (((Equal_avgPeriod !== 0) ? (sp.EqualPeriodTotal[1] / Equal_avgPeriod) : ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)))) / ((Equal_rangeType === 2) ? 2.0 : 1.0)))))
-  {
+  const lag2_inClose = sp.lag2_inClose;
+  const lag2_inOpen = sp.lag2_inOpen;
+  const test2 = lag2_inClose >= lag2_inOpen;
+  const term: number = -1;
+  if ((test2 ? 1 : term) === term && (sp.lag1_inClose >= sp.lag1_inOpen ? 1 : term) === term && (inClose >= inOpen ? 1 : term) === term && (test2 ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[2] / ShadowVeryShort_avgPeriod : ShadowVeryShort_rangeType === 0 ? Math.abs(lag2_inClose - lag2_inOpen) : ShadowVeryShort_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : ShadowVeryShort_rangeType === 2 ? sp.lag2_inHigh - (test2 ? lag2_inClose : lag2_inOpen) + ((test2 ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[1] / ShadowVeryShort_avgPeriod : ShadowVeryShort_rangeType === 0 ? Math.abs(sp.lag1_inClose - sp.lag1_inOpen) : ShadowVeryShort_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : ShadowVeryShort_rangeType === 2 ? sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) + ((sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && (inClose >= inOpen ? inOpen : inClose) - inLow < ShadowVeryShort_factor * ((ShadowVeryShort_avgPeriod !== 0 ? sp.ShadowVeryShortPeriodTotal[0] / ShadowVeryShort_avgPeriod : ShadowVeryShort_rangeType === 0 ? Math.abs(inClose - inOpen) : ShadowVeryShort_rangeType === 1 ? inHigh - inLow : ShadowVeryShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0) / (ShadowVeryShort_rangeType === 2 ? 2.0 : 1.0)) && lag2_inClose > sp.lag1_inClose && sp.lag1_inClose > inClose && sp.lag1_inOpen <= lag2_inClose + Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal[2] / Equal_avgPeriod : test ? Math.abs(lag2_inClose - lag2_inOpen) : Equal_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : Equal_rangeType === 2 ? sp.lag2_inHigh - (test2 ? lag2_inClose : lag2_inOpen) + ((test2 ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && sp.lag1_inOpen >= lag2_inClose - Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal[2] / Equal_avgPeriod : test ? Math.abs(lag2_inClose - lag2_inOpen) : Equal_rangeType === 1 ? sp.lag2_inHigh - sp.lag2_inLow : Equal_rangeType === 2 ? sp.lag2_inHigh - (test2 ? lag2_inClose : lag2_inOpen) + ((test2 ? lag2_inOpen : lag2_inClose) - sp.lag2_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && inOpen <= sp.lag1_inClose + Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal[1] / Equal_avgPeriod : test ? Math.abs(sp.lag1_inClose - sp.lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) + ((sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0)) && inOpen >= sp.lag1_inClose - Equal_factor * ((Equal_avgPeriod !== 0 ? sp.EqualPeriodTotal[1] / Equal_avgPeriod : test ? Math.abs(sp.lag1_inClose - sp.lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) + ((sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow) : 0.0) / (Equal_rangeType === 2 ? 2.0 : 1.0))) {
     sp.cur_outInteger = -100;
   } else {
     sp.cur_outInteger = 0;
   }
-  /* add the current range and subtract the first range: this is done after the pattern recognition
-   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-   */
-  ShadowVeryShortPeriodTotalRange0 = ((ShadowVeryShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((ShadowVeryShort_rangeType === 1) ? (inHigh - inLow) : ((ShadowVeryShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  ShadowVeryShortPeriodTotalTrailRange0 = sp.ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx];
-  sp.ShadowVeryShortPeriodTotal[2] = sp.ShadowVeryShortPeriodTotal[2] + (sp.ShadowVeryShortPeriodTotalRange2 - sp.ShadowVeryShortPeriodTotalTrailRange2);
-  sp.ShadowVeryShortPeriodTotal[1] = sp.ShadowVeryShortPeriodTotal[1] + (sp.ShadowVeryShortPeriodTotalRange1 - sp.ShadowVeryShortPeriodTotalTrailRange1);
-  sp.ShadowVeryShortPeriodTotal[0] = sp.ShadowVeryShortPeriodTotal[0] + (ShadowVeryShortPeriodTotalRange0 - ShadowVeryShortPeriodTotalTrailRange0);
-  sp.ShadowVeryShortPeriodTotalRange2 = sp.ShadowVeryShortPeriodTotalRange1;
+  const ShadowVeryShortPeriodTotalRange0: number = ShadowVeryShort_rangeType === 0 ? Math.abs(inClose - inOpen) : ShadowVeryShort_rangeType === 1 ? inHigh - inLow : ShadowVeryShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
+  const ring_ShadowVeryShortTrailingIdx_derived = sp.ring_ShadowVeryShortTrailingIdx_derived;
+  const ShadowVeryShortPeriodTotalTrailRange0 = ring_ShadowVeryShortTrailingIdx_derived[sp.ringPos_ShadowVeryShortTrailingIdx];
+  const ShadowVeryShortPeriodTotal = sp.ShadowVeryShortPeriodTotal;
+  ShadowVeryShortPeriodTotal[2] = ShadowVeryShortPeriodTotal[2] + (sp.ShadowVeryShortPeriodTotalRange2 - sp.ShadowVeryShortPeriodTotalTrailRange2);
+  const ShadowVeryShortPeriodTotalRange1 = sp.ShadowVeryShortPeriodTotalRange1;
+  ShadowVeryShortPeriodTotal[1] = ShadowVeryShortPeriodTotal[1] + (ShadowVeryShortPeriodTotalRange1 - sp.ShadowVeryShortPeriodTotalTrailRange1);
+  ShadowVeryShortPeriodTotal[0] = ShadowVeryShortPeriodTotal[0] + (ShadowVeryShortPeriodTotalRange0 - ShadowVeryShortPeriodTotalTrailRange0);
+  sp.ShadowVeryShortPeriodTotalRange2 = ShadowVeryShortPeriodTotalRange1;
   sp.ShadowVeryShortPeriodTotalTrailRange2 = sp.ShadowVeryShortPeriodTotalTrailRange1;
   sp.ShadowVeryShortPeriodTotalRange1 = ShadowVeryShortPeriodTotalRange0;
   sp.ShadowVeryShortPeriodTotalTrailRange1 = ShadowVeryShortPeriodTotalTrailRange0;
-  EqualPeriodTotalRange1 = ((Equal_rangeType === 0) ? (Math.abs(sp.lag1_inClose - sp.lag1_inOpen)) : ((Equal_rangeType === 1) ? (sp.lag1_inHigh - sp.lag1_inLow) : ((Equal_rangeType === 2) ? ((sp.lag1_inHigh - (((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inClose) : (sp.lag1_inOpen))) + ((((sp.lag1_inClose) >= (sp.lag1_inOpen)) ? (sp.lag1_inOpen) : (sp.lag1_inClose)) - sp.lag1_inLow)) : 0.0)));
-  EqualPeriodTotalTrailRange1 = sp.ring_EqualTrailingIdx_derived[(((sp.ringPos_EqualTrailingIdx + sp.ringCap_EqualTrailingIdx - sp.ringLag_EqualTrailingIdx - 1) % sp.ringCap_EqualTrailingIdx) | 0)];
-  sp.EqualPeriodTotal[2] = sp.EqualPeriodTotal[2] + (sp.EqualPeriodTotalRange2 - sp.EqualPeriodTotalTrailRange2);
-  sp.EqualPeriodTotal[1] = sp.EqualPeriodTotal[1] + (EqualPeriodTotalRange1 - EqualPeriodTotalTrailRange1);
+  const EqualPeriodTotalRange1: number = test ? Math.abs(sp.lag1_inClose - sp.lag1_inOpen) : Equal_rangeType === 1 ? sp.lag1_inHigh - sp.lag1_inLow : Equal_rangeType === 2 ? sp.lag1_inHigh - (sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inClose : sp.lag1_inOpen) + ((sp.lag1_inClose >= sp.lag1_inOpen ? sp.lag1_inOpen : sp.lag1_inClose) - sp.lag1_inLow) : 0.0;
+  const ringCap_EqualTrailingIdx = sp.ringCap_EqualTrailingIdx;
+  const EqualPeriodTotalTrailRange1 = ring_EqualTrailingIdx_derived[((ringPos_EqualTrailingIdx + ringCap_EqualTrailingIdx - sp.ringLag_EqualTrailingIdx - 1) % ringCap_EqualTrailingIdx) | 0];
+  const EqualPeriodTotal = sp.EqualPeriodTotal;
+  EqualPeriodTotal[2] = EqualPeriodTotal[2] + (sp.EqualPeriodTotalRange2 - sp.EqualPeriodTotalTrailRange2);
+  EqualPeriodTotal[1] = EqualPeriodTotal[1] + (EqualPeriodTotalRange1 - EqualPeriodTotalTrailRange1);
   sp.EqualPeriodTotalRange2 = EqualPeriodTotalRange1;
   sp.EqualPeriodTotalTrailRange2 = EqualPeriodTotalTrailRange1;
   sp.lag2_inOpen = sp.lag1_inOpen;
@@ -284,15 +293,12 @@ function cdlidentical3crowsStepImpl(sp: Cdlidentical3crowsStream, inOpen: number
   sp.lag1_inLow = inLow;
   sp.lag2_inClose = sp.lag1_inClose;
   sp.lag1_inClose = inClose;
-  ringPosL_EqualTrailingIdx = sp.ringPos_EqualTrailingIdx;
-  ringPosL_EqualTrailingIdx = ringPosL_EqualTrailingIdx + 1;
-  ringPosL_EqualTrailingIdx = ringPosL_EqualTrailingIdx & (ringPosL_EqualTrailingIdx - sp.ringCap_EqualTrailingIdx >> 31);
-  sp.ringPos_EqualTrailingIdx = ringPosL_EqualTrailingIdx;
-  ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
-  sp.ring_ShadowVeryShortTrailingIdx_derived[ringPosL_ShadowVeryShortTrailingIdx] = ShadowVeryShortPeriodTotalRange0;
-  ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx + 1;
-  ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx & (ringPosL_ShadowVeryShortTrailingIdx - sp.ringCap_ShadowVeryShortTrailingIdx >> 31);
-  sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+  const ringPosL_EqualTrailingIdx = ringPos_EqualTrailingIdx + 1;
+  sp.ringPos_EqualTrailingIdx = ringPosL_EqualTrailingIdx & ((ringPosL_EqualTrailingIdx - ringCap_EqualTrailingIdx) >> 31);
+  const ringPosL_ShadowVeryShortTrailingIdx = sp.ringPos_ShadowVeryShortTrailingIdx;
+  ring_ShadowVeryShortTrailingIdx_derived[ringPosL_ShadowVeryShortTrailingIdx] = ShadowVeryShortPeriodTotalRange0;
+  const ringPosL_ShadowVeryShortTrailingIdx2 = ringPosL_ShadowVeryShortTrailingIdx + 1;
+  sp.ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx2 & ((ringPosL_ShadowVeryShortTrailingIdx2 - ringCap_ShadowVeryShortTrailingIdx) >> 31);
 }
 
 function cdlidentical3crowsOpenImpl(
@@ -731,7 +737,8 @@ export function cdlidentical3crowsOpenAndFillInternal(
   const sp = Cdlidentical3crowsStream.of();
   const retCode = cdlidentical3crowsOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -756,7 +763,8 @@ export function cdlidentical3crowsOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlidentical3crowsOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

@@ -14,6 +14,8 @@ import type { qstick } from '../batch/qstick.ts';
 
 /* Using qstick_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live QSTICK stream: one value per closed bar, bit-identical to {@link qstick}
  * over the same series. Open it with {@link qstickOpen} or
@@ -43,14 +45,14 @@ export class QstickStream {
   ring_trailingIdx_derived: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: the step
-  // to it lands on a re-sum, or it is the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: the
+  // step to it lands on a re-sum, or it is the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -65,7 +67,7 @@ export class QstickStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -76,13 +78,14 @@ export class QstickStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('QSTICK advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
     this.advancedCount++;
     if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
       this.nextEvent++;
+    } else {
+      this.left--;
     }
   }
 
@@ -97,15 +100,23 @@ export class QstickStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, close: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(close)) {
       return +qstickUpdateEvent(this, open, close);
     }
-    if (!Number.isFinite(open) || !Number.isFinite(close)) {
-      throw nonFiniteBar('QSTICK update', !Number.isFinite(open) ? 'open' : 'close');
-    }
-    qstickStepImpl(this, open, close);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const body = close - open;
+    const ring_trailingIdx_derived = this.ring_trailingIdx_derived;
+    const sum = this.periodTotal + (body - ring_trailingIdx_derived[this.ringPos_trailingIdx]);
+    this.periodTotal = sum;
+    const cur_outReal = this.optInTimePeriod === 1 ? body : sum / this.periodReal;
+    this.cur_outReal = cur_outReal;
+    const ringPosL_trailingIdx = this.ringPos_trailingIdx;
+    ring_trailingIdx_derived[ringPosL_trailingIdx] = body;
+    const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+    this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -159,32 +170,34 @@ export class QstickStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function qstickRunEvents(sp: QstickStream): void {
+  const count = sp.nextEvent - sp.left;
   let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
-  if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+  if (((count - sp.advancedCount) & sp.resumIntervalMask) === 0) {
     sp.periodTotal = qstickRefresh(sp);
   }
-  const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+  const next = count + ((sp.advancedCount - count - 1) & sp.resumIntervalMask);
   if (next < nextEvent) {
     nextEvent = next;
   }
   sp.nextEvent = nextEvent;
+  sp.left = nextEvent - count;
 }
 
 function qstickUpdateEvent(sp: QstickStream, open: number, close: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('QSTICK update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(open) || !Number.isFinite(close)) {
     throw nonFiniteBar('QSTICK update', !Number.isFinite(open) ? 'open' : 'close');
   }
   qstickStepImpl(sp, open, close);
-  sp.outRangeCount++;
+  sp.left--;
   qstickRunEvents(sp);
   return sp.cur_outReal;
 }
@@ -211,20 +224,16 @@ function qstickRefresh(sp: QstickStream): number {
 }
 
 function qstickStepImpl(sp: QstickStream, inOpen: number, inClose: number): void {
-  let sum = 0;
-  let body = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  body = (inClose - inOpen);
-  sum = sp.periodTotal + (body - sp.ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
+  const body = inClose - inOpen;
+  const ring_trailingIdx_derived = sp.ring_trailingIdx_derived;
+  const sum = sp.periodTotal + (body - ring_trailingIdx_derived[sp.ringPos_trailingIdx]);
   sp.periodTotal = sum;
-  sp.cur_outReal = (sp.optInTimePeriod === 1) ? body : sum / sp.periodReal;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_derived[ringPosL_trailingIdx] = body;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+  const cur_outReal = sp.optInTimePeriod === 1 ? body : sum / sp.periodReal;
+  sp.cur_outReal = cur_outReal;
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  ring_trailingIdx_derived[ringPosL_trailingIdx] = body;
+  const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
 }
 
 function qstickOpenImpl(
@@ -364,7 +373,7 @@ export function qstickOpenAndFillInternal(
   const sp = QstickStream.of();
   const retCode = qstickOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     qstickRunEvents(sp);
     return sp;
@@ -392,7 +401,7 @@ export function qstickOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = qstickOpenImpl(sp, inOpen, inClose, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     qstickRunEvents(sp);
     return sp;

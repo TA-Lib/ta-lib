@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, kurtosisLookbackPositional, kurtosisOptionsOf } from '../shared/kurtosis.ts';
@@ -12,6 +11,8 @@ import type { KurtosisOptions, KurtosisResult } from '../shared/kurtosis.ts';
 import type { kurtosis } from '../batch/kurtosis.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live KURTOSIS stream: one value per closed bar, bit-identical to
@@ -62,10 +63,13 @@ export class KurtosisStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -80,7 +84,7 @@ export class KurtosisStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -91,10 +95,10 @@ export class KurtosisStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('KURTOSIS advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -107,14 +111,12 @@ export class KurtosisStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('KURTOSIS update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('KURTOSIS update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +kurtosisUpdateEvent(this, real);
     }
     kurtosisStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -154,32 +156,15 @@ export class KurtosisStream {
     let residueSq = residue * residue;
     const dPeriod = sp.dPeriod;
     let moment2 = total2 - dPeriod * residueSq;
-    const _a: number = 6.0 * residueSq;
-    const _c: number = total4 - 4.0 * residue * total3;
-    const _p = _a * total2;
-    const _t = 134217729 * _a;
-    const _ah = _t - (_t - _a);
-    const _al = _a - _ah;
-    const _t2 = 134217729 * total2;
-    const _bh = _t2 - (_t2 - total2);
-    const _bl = total2 - _bh;
-    const _pl = _ah * _bh - _p + _ah * _bl + _al * _bh + _al * _bl;
-    const _th = _c + _p;
-    const _z = _th - _c;
-    const _tl = _c - (_th - _z) + (_p - _z);
-    const _v = _tl + _pl;
-    const _v2 = _v + _v;
-    const term = 2 ** 1000;
-    const _w = _a * _a + total2 * total2 + _c * _c < term && _p * _p > 2 ** -1000;
-    const term2 = 3.0 * dPeriod;
-    let moment4 = (_w && (_pl === 0 || _v === 0) ? _th : _w && _v2 !== _th + _v2 - _th ? _th + _v : _a === 0 || total2 === 0 ? _p + _c : fmaSlow(_a, total2, _c, _th, _tl, _pl)) - term2 * residueSq * residueSq;
+    const term = 3.0 * dPeriod;
+    let moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - term * residueSq * residueSq;
     if (moment2 < 0.01 * peak2 || moment4 < 0.01 * peak4 || sp.barsSinceReseed - 1 <= 0) {
       const windowStart = i - sp.nbInitialElementNeeded;
       let tempReal = 0;
       let j = 0;
       for (j = windowStart; j <= i; j += 1) {
-        const term3 = j & xMask;
-        tempReal += term3 !== pkSlot0 ? sp.x_inReal[term3] : real;
+        const term2 = j & xMask;
+        tempReal += term2 !== pkSlot0 ? sp.x_inReal[term2] : real;
       }
       shift = tempReal * invPeriod;
       total1 = 0.0;
@@ -187,8 +172,8 @@ export class KurtosisStream {
       total3 = 0.0;
       total4 = 0.0;
       for (j = windowStart; j <= i; j += 1) {
-        const term4 = j & xMask;
-        dev = (term4 !== pkSlot0 ? sp.x_inReal[term4] : real) - shift;
+        const term3 = j & xMask;
+        dev = (term3 !== pkSlot0 ? sp.x_inReal[term3] : real) - shift;
         dev2 = dev * dev;
         total1 += dev;
         total2 += dev2;
@@ -198,23 +183,7 @@ export class KurtosisStream {
       residue = total1 * invPeriod;
       residueSq = residue * residue;
       moment2 = total2 - dPeriod * residueSq;
-      const _a2: number = 6.0 * residueSq;
-      const _c2: number = total4 - 4.0 * residue * total3;
-      const _p2 = _a2 * total2;
-      const _t3 = 134217729 * _a2;
-      const _ah2 = _t3 - (_t3 - _a2);
-      const _al2 = _a2 - _ah2;
-      const _t4 = 134217729 * total2;
-      const _bh2 = _t4 - (_t4 - total2);
-      const _bl2 = total2 - _bh2;
-      const _pl2 = _ah2 * _bh2 - _p2 + _ah2 * _bl2 + _al2 * _bh2 + _al2 * _bl2;
-      const _th2 = _c2 + _p2;
-      const _z2 = _th2 - _c2;
-      const _tl2 = _c2 - (_th2 - _z2) + (_p2 - _z2);
-      const _v3 = _tl2 + _pl2;
-      const _v2_2 = _v3 + _v3;
-      const _w2 = _a2 * _a2 + total2 * total2 + _c2 * _c2 < term && _p2 * _p2 > 2 ** -1000;
-      moment4 = (_w2 && (_pl2 === 0 || _v3 === 0) ? _th2 : _w2 && _v2_2 !== _th2 + _v2_2 - _th2 ? _th2 + _v3 : _a2 === 0 || total2 === 0 ? _p2 + _c2 : fmaSlow(_a2, total2, _c2, _th2, _tl2, _pl2)) - term2 * residueSq * residueSq;
+      moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - term * residueSq * residueSq;
       if (moment2 < 0.01 * total2 || moment4 < 0.01 * total4) {
         shift += residue;
         total1 = 0.0;
@@ -222,8 +191,8 @@ export class KurtosisStream {
         total3 = 0.0;
         total4 = 0.0;
         for (j = windowStart; j <= i; j += 1) {
-          const term5 = j & xMask;
-          dev = (term5 !== pkSlot0 ? sp.x_inReal[term5] : real) - shift;
+          const term4 = j & xMask;
+          dev = (term4 !== pkSlot0 ? sp.x_inReal[term4] : real) - shift;
           dev2 = dev * dev;
           total1 += dev;
           total2 += dev2;
@@ -233,23 +202,7 @@ export class KurtosisStream {
         residue = total1 * invPeriod;
         residueSq = residue * residue;
         moment2 = total2 - dPeriod * residueSq;
-        const _a3: number = 6.0 * residueSq;
-        const _c3: number = total4 - 4.0 * residue * total3;
-        const _p3 = _a3 * total2;
-        const _t5 = 134217729 * _a3;
-        const _ah3 = _t5 - (_t5 - _a3);
-        const _al3 = _a3 - _ah3;
-        const _t6 = 134217729 * total2;
-        const _bh3 = _t6 - (_t6 - total2);
-        const _bl3 = total2 - _bh3;
-        const _pl3 = _ah3 * _bh3 - _p3 + _ah3 * _bl3 + _al3 * _bh3 + _al3 * _bl3;
-        const _th3 = _c3 + _p3;
-        const _z3 = _th3 - _c3;
-        const _tl3 = _c3 - (_th3 - _z3) + (_p3 - _z3);
-        const _v4 = _tl3 + _pl3;
-        const _v2_3 = _v4 + _v4;
-        const _w3 = _a3 * _a3 + total2 * total2 + _c3 * _c3 < term && _p3 * _p3 > 2 ** -1000;
-        moment4 = (_w3 && (_pl3 === 0 || _v4 === 0) ? _th3 : _w3 && _v2_3 !== _th3 + _v2_3 - _th3 ? _th3 + _v4 : _a3 === 0 || total2 === 0 ? _p3 + _c3 : fmaSlow(_a3, total2, _c3, _th3, _tl3, _pl3)) - term2 * residueSq * residueSq;
+        moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - term * residueSq * residueSq;
       }
     }
     const sampleVar = moment2 / (dPeriod - 1.0);
@@ -289,169 +242,127 @@ export class KurtosisStream {
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function kurtosisUpdateEvent(sp: KurtosisStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('KURTOSIS update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('KURTOSIS update', 'real');
+  }
+  kurtosisStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function kurtosisStepImpl(sp: KurtosisStream, inReal: number): void {
-  let tempReal = 0;
-  let dev = 0;
-  let dev2 = 0;
-  let residue = 0;
-  let residueSq = 0;
-  let moment2 = 0;
-  let moment4 = 0;
-  let sampleVar = 0;
-  let varSquared = 0;
-  let kurt = 0;
-  let windowStart = 0;
-  sp.x_inReal[sp.i & sp.xMask] = inReal;
-  dev = inReal - sp.shift;
-  dev2 = dev * dev;
-  sp.total1 += dev;
-  sp.total2 += dev2;
-  sp.total3 += dev2 * dev;
-  sp.total4 += dev2 * dev2;
-  if (sp.total2 > sp.peak2) {
-    sp.peak2 = sp.total2;
+  const x_inReal = sp.x_inReal;
+  const i = sp.i;
+  const xMask = sp.xMask;
+  x_inReal[i & xMask] = inReal;
+  let dev = inReal - sp.shift;
+  let dev2 = dev * dev;
+  const total1__ = sp.total1 + dev;
+  sp.total1 = total1__;
+  const total2__ = sp.total2 + dev2;
+  sp.total2 = total2__;
+  const total3__ = sp.total3 + dev2 * dev;
+  sp.total3 = total3__;
+  const total4__ = sp.total4 + dev2 * dev2;
+  sp.total4 = total4__;
+  if (total2__ > sp.peak2) {
+    sp.peak2 = total2__;
   }
-  if (sp.total4 > sp.peak4) {
-    sp.peak4 = sp.total4;
+  if (total4__ > sp.peak4) {
+    sp.peak4 = total4__;
   }
-  residue = sp.total1 * sp.invPeriod;
-  residueSq = residue * residue;
-  moment2 = sp.total2 - sp.dPeriod * residueSq;
-  let _fma3: number;
-  {
-    const _a: number = 6.0 * residueSq, _b: number = sp.total2, _c: number = sp.total4 - 4.0 * residue * sp.total3;
-    const _p = _a * _b;
-    let _t = 134217729 * _a;
-    const _ah = _t - (_t - _a), _al = _a - _ah;
-    _t = 134217729 * _b;
-    const _bh = _t - (_t - _b), _bl = _b - _bh;
-    const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-    const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-    const _v = _tl + _pl, _v2 = _v + _v;
-    const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-    _fma3 = _w && (_pl === 0 || _v === 0) ? _th
-      : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-      : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-  }
-  moment4 = _fma3 - 3.0 * sp.dPeriod * residueSq * residueSq;
-  /* Rebuild once either central moment falls below 1% of the largest
-   * shifted sum of its power held since the last rebuild. That catches a
-   * shift several sigma stale, where the expansion above cancels as
-   * (u/sigma)^4, and a series decaying back onto the shift or an outlier
-   * leaving the window, which leave current sums made mostly of rounding
-   * that scales with the peaks.
-   */
-  sp.barsSinceReseed -= 1;
-  if (moment2 < 0.01 * sp.peak2 || moment4 < 0.01 * sp.peak4 || sp.barsSinceReseed <= 0) {
+  const invPeriod = sp.invPeriod;
+  let residue = total1__ * invPeriod;
+  let residueSq = residue * residue;
+  const dPeriod = sp.dPeriod;
+  let moment2 = total2__ - dPeriod * residueSq;
+  const term = 3.0 * dPeriod;
+  let moment4 = total4__ - 4.0 * residue * total3__ + 6.0 * residueSq * total2__ - term * residueSq * residueSq;
+  const barsSinceReseed = sp.barsSinceReseed - 1;
+  sp.barsSinceReseed = barsSinceReseed;
+  if (moment2 < 0.01 * sp.peak2 || moment4 < 0.01 * sp.peak4 || barsSinceReseed <= 0) {
     sp.barsSinceReseed = sp.reseedPeriod;
-    windowStart = sp.i - sp.nbInitialElementNeeded;
-    tempReal = 0.0;
-    for (sp.j = windowStart; sp.j <= sp.i; sp.j += 1) {
-      tempReal += sp.x_inReal[sp.j & sp.xMask];
+    const windowStart = i - sp.nbInitialElementNeeded;
+    let j = sp.j;
+    let tempReal = 0;
+    for (j = windowStart; j <= i; j += 1) {
+      tempReal += x_inReal[j & xMask];
     }
-    sp.shift = tempReal * sp.invPeriod;
-    sp.total1 = 0.0;
-    sp.total2 = 0.0;
-    sp.total3 = 0.0;
-    sp.total4 = 0.0;
-    for (sp.j = windowStart; sp.j <= sp.i; sp.j += 1) {
-      dev = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+    const shift = tempReal * invPeriod;
+    sp.shift = shift;
+    let j_ = j;
+    let total1 = 0.0;
+    let total2 = 0.0;
+    let total3 = 0.0;
+    let total4 = 0.0;
+    for (j_ = windowStart; j_ <= i; j_ += 1) {
+      dev = x_inReal[j_ & xMask] - shift;
       dev2 = dev * dev;
-      sp.total1 += dev;
-      sp.total2 += dev2;
-      sp.total3 += dev2 * dev;
-      sp.total4 += dev2 * dev2;
+      total1 += dev;
+      total2 += dev2;
+      total3 += dev2 * dev;
+      total4 += dev2 * dev2;
     }
-    residue = sp.total1 * sp.invPeriod;
+    sp.j = j_;
+    sp.total1 = total1;
+    sp.total2 = total2;
+    sp.total3 = total3;
+    sp.total4 = total4;
+    residue = total1 * invPeriod;
     residueSq = residue * residue;
-    moment2 = sp.total2 - sp.dPeriod * residueSq;
-    let _fma4: number;
-    {
-      const _a: number = 6.0 * residueSq, _b: number = sp.total2, _c: number = sp.total4 - 4.0 * residue * sp.total3;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma4 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    moment4 = _fma4 - 3.0 * sp.dPeriod * residueSq * residueSq;
-    /* The left-to-right sum misses the mean by many ulps at a long
-     * period, and a window whose spread is under that miss would fire a
-     * trigger again on every bar. The residue just measured is the
-     * miss: adding it back lands within about an ulp of the mean, where
-     * a flat window's deviations are exactly 0.
-     */
-    if (moment2 < 0.01 * sp.total2 || moment4 < 0.01 * sp.total4) {
-      sp.shift += residue;
-      sp.total1 = 0.0;
-      sp.total2 = 0.0;
-      sp.total3 = 0.0;
-      sp.total4 = 0.0;
-      for (sp.j = windowStart; sp.j <= sp.i; sp.j += 1) {
-        dev = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+    moment2 = total2 - dPeriod * residueSq;
+    moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - term * residueSq * residueSq;
+    if (moment2 < 0.01 * total2 || moment4 < 0.01 * total4) {
+      const shift_ = shift + residue;
+      sp.shift = shift_;
+      let j__ = j_;
+      let total1_ = 0.0;
+      let total2_ = 0.0;
+      let total3_ = 0.0;
+      let total4_ = 0.0;
+      for (j__ = windowStart; j__ <= i; j__ += 1) {
+        dev = x_inReal[j__ & xMask] - shift_;
         dev2 = dev * dev;
-        sp.total1 += dev;
-        sp.total2 += dev2;
-        sp.total3 += dev2 * dev;
-        sp.total4 += dev2 * dev2;
+        total1_ += dev;
+        total2_ += dev2;
+        total3_ += dev2 * dev;
+        total4_ += dev2 * dev2;
       }
-      residue = sp.total1 * sp.invPeriod;
+      sp.j = j__;
+      sp.total1 = total1_;
+      sp.total2 = total2_;
+      sp.total3 = total3_;
+      sp.total4 = total4_;
+      residue = total1_ * invPeriod;
       residueSq = residue * residue;
-      moment2 = sp.total2 - sp.dPeriod * residueSq;
-      let _fma5: number;
-      {
-        const _a: number = 6.0 * residueSq, _b: number = sp.total2, _c: number = sp.total4 - 4.0 * residue * sp.total3;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _fma5 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      moment4 = _fma5 - 3.0 * sp.dPeriod * residueSq * residueSq;
+      moment2 = total2_ - dPeriod * residueSq;
+      moment4 = total4_ - 4.0 * residue * total3_ + 6.0 * residueSq * total2_ - term * residueSq * residueSq;
     }
     sp.peak2 = sp.total2;
     sp.peak4 = sp.total4;
   }
-  /* No spread, no kurtosis: 0 would assert normality and -1.2 uniformity.
-   * A flat window reaches here with every deviation exactly 0, so this is
-   * 0/0 and IEEE answers NaN without a branch. A guard with an absolute
-   * epsilon would be a cliff at a price level, not a noise floor (#243).
-   */
-  sampleVar = moment2 / (sp.dPeriod - 1.0);
-  varSquared = sampleVar * sampleVar;
-  kurt = sp.coefA * (moment4 / varSquared) - sp.coefB;
-  /* inReal and outReal may be the same buffer: read the trailing value
-   * before the output write.
-   */
-  dev = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
-  dev2 = dev * dev;
-  sp.total1 -= dev;
-  sp.total2 -= dev2;
-  sp.total3 -= dev2 * dev;
-  sp.total4 -= dev2 * dev2;
-  sp.trailingIdx += 1;
-  sp.cur_outReal = kurt;
-  sp.i += 1;
+  const sampleVar = moment2 / (dPeriod - 1.0);
+  const trailingIdx = sp.trailingIdx;
+  const dev3 = x_inReal[trailingIdx & xMask] - sp.shift;
+  const dev2_2 = dev3 * dev3;
+  sp.total1 = sp.total1 - dev3;
+  sp.total2 = sp.total2 - dev2_2;
+  sp.total3 = sp.total3 - dev2_2 * dev3;
+  sp.total4 = sp.total4 - dev2_2 * dev2_2;
+  sp.trailingIdx = trailingIdx + 1;
+  sp.cur_outReal = sp.coefA * (moment4 / (sampleVar * sampleVar)) - sp.coefB;
+  sp.i = i + 1;
 }
 
 function kurtosisOpenImpl(
@@ -573,23 +484,7 @@ function kurtosisOpenImpl(
     residue = total1 * invPeriod;
     residueSq = residue * residue;
     moment2 = total2 - dPeriod * residueSq;
-    let _fma6: number;
-    {
-      const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma6 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    moment4 = _fma6 - 3.0 * dPeriod * residueSq * residueSq;
+    moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
     /* Rebuild once either central moment falls below 1% of the largest
      * shifted sum of its power held since the last rebuild. That catches a
      * shift several sigma stale, where the expansion above cancels as
@@ -621,23 +516,7 @@ function kurtosisOpenImpl(
       residue = total1 * invPeriod;
       residueSq = residue * residue;
       moment2 = total2 - dPeriod * residueSq;
-      let _fma7: number;
-      {
-        const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _fma7 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      moment4 = _fma7 - 3.0 * dPeriod * residueSq * residueSq;
+      moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
       /* The left-to-right sum misses the mean by many ulps at a long
        * period, and a window whose spread is under that miss would fire a
        * trigger again on every bar. The residue just measured is the
@@ -661,23 +540,7 @@ function kurtosisOpenImpl(
         residue = total1 * invPeriod;
         residueSq = residue * residue;
         moment2 = total2 - dPeriod * residueSq;
-        let _fma8: number;
-        {
-          const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _fma8 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        moment4 = _fma8 - 3.0 * dPeriod * residueSq * residueSq;
+        moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
       }
       peak2 = total2;
       peak4 = total4;
@@ -858,23 +721,7 @@ function kurtosisOpenSinkFrame(
     residue = total1 * invPeriod;
     residueSq = residue * residue;
     moment2 = total2 - dPeriod * residueSq;
-    let _fma9: number;
-    {
-      const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma9 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    moment4 = _fma9 - 3.0 * dPeriod * residueSq * residueSq;
+    moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
     /* Rebuild once either central moment falls below 1% of the largest
      * shifted sum of its power held since the last rebuild. That catches a
      * shift several sigma stale, where the expansion above cancels as
@@ -906,23 +753,7 @@ function kurtosisOpenSinkFrame(
       residue = total1 * invPeriod;
       residueSq = residue * residue;
       moment2 = total2 - dPeriod * residueSq;
-      let _fma10: number;
-      {
-        const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _fma10 = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      moment4 = _fma10 - 3.0 * dPeriod * residueSq * residueSq;
+      moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
       /* The left-to-right sum misses the mean by many ulps at a long
        * period, and a window whose spread is under that miss would fire a
        * trigger again on every bar. The residue just measured is the
@@ -946,23 +777,7 @@ function kurtosisOpenSinkFrame(
         residue = total1 * invPeriod;
         residueSq = residue * residue;
         moment2 = total2 - dPeriod * residueSq;
-        let _fma11: number;
-        {
-          const _a: number = 6.0 * residueSq, _b: number = total2, _c: number = total4 - 4.0 * residue * total3;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _fma11 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        moment4 = _fma11 - 3.0 * dPeriod * residueSq * residueSq;
+        moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
       }
       peak2 = total2;
       peak4 = total4;
@@ -1003,7 +818,7 @@ function kurtosisOpenSinkFrame(
   residue = total1 * invPeriod;
   residueSq = residue * residue;
   moment2 = total2 - dPeriod * residueSq;
-  moment4 = fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+  moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
   /* Rebuild once either central moment falls below 1% of the largest
    * shifted sum of its power held since the last rebuild. That catches a
    * shift several sigma stale, where the expansion above cancels as
@@ -1035,7 +850,7 @@ function kurtosisOpenSinkFrame(
     residue = total1 * invPeriod;
     residueSq = residue * residue;
     moment2 = total2 - dPeriod * residueSq;
-    moment4 = fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+    moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
     /* The left-to-right sum misses the mean by many ulps at a long
      * period, and a window whose spread is under that miss would fire a
      * trigger again on every bar. The residue just measured is the
@@ -1059,7 +874,7 @@ function kurtosisOpenSinkFrame(
       residue = total1 * invPeriod;
       residueSq = residue * residue;
       moment2 = total2 - dPeriod * residueSq;
-      moment4 = fma(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * dPeriod * residueSq * residueSq;
+      moment4 = total4 - 4.0 * residue * total3 + 6.0 * residueSq * total2 - 3.0 * dPeriod * residueSq * residueSq;
     }
     peak2 = total2;
     peak4 = total4;
@@ -1135,7 +950,8 @@ export function kurtosisOpenAndFillInternal(
   const sp = KurtosisStream.of();
   const retCode = kurtosisOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1161,7 +977,8 @@ export function kurtosisOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = kurtosisOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

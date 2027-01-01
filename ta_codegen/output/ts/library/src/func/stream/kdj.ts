@@ -14,6 +14,8 @@ import type { kdj } from '../batch/kdj.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live KDJ stream: one value per closed bar, bit-identical to {@link kdj} over
  * the same series. Open it with {@link kdjOpen} or {@link kdjOpenAndFill}; there
@@ -31,10 +33,13 @@ export class KdjStream {
   cur_outJ: number = 0;
   /** @internal */
   sub0!: StochStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -49,7 +54,7 @@ export class KdjStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -60,10 +65,10 @@ export class KdjStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('KDJ advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -81,17 +86,13 @@ export class KdjStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: KdjOut): KdjOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('KDJ update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('KDJ update', 'KdjOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('KDJ update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return kdjUpdateEvent(this, high, low, close, out);
     }
     kdjStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new KdjOut();
     }
@@ -177,8 +178,9 @@ export class KdjStream {
     c.cur_outD = this.cur_outD;
     c.cur_outJ = this.cur_outJ;
     c.sub0 = this.sub0.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -198,20 +200,35 @@ export class KdjOut {
   outJ: number = NaN;
 }
 
-function kdjStepImpl(sp: KdjStream, inHigh: number, inLow: number, inClose: number): void {
-  let cur_outK = 0;
-  let cur_outD = 0;
-  let cur_outJ = 0;
-  {
-    const subOut0 = (scratchStochOut ??= new StochOut());
-    sp.sub0.update(inHigh, inLow, inClose, subOut0);
-    cur_outK = subOut0.outSlowK;
-    cur_outD = subOut0.outSlowD;
+function kdjUpdateEvent(sp: KdjStream, high: number, low: number, close: number, out?: KdjOut): KdjOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('KDJ update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  cur_outJ = 3.0 * cur_outK - 2.0 * cur_outD;
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('KDJ update', 'KdjOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('KDJ update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  kdjStepImpl(sp, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new KdjOut();
+  }
+  out.outK = sp.cur_outK;
+  out.outD = sp.cur_outD;
+  out.outJ = sp.cur_outJ;
+  return out;
+}
+
+function kdjStepImpl(sp: KdjStream, inHigh: number, inLow: number, inClose: number): void {
+  const subOut0 = (scratchStochOut ??= new StochOut());
+  sp.sub0.update(inHigh, inLow, inClose, subOut0);
+  const cur_outK = subOut0.outSlowK;
+  const cur_outD = subOut0.outSlowD;
   sp.cur_outK = cur_outK;
   sp.cur_outD = cur_outD;
-  sp.cur_outJ = cur_outJ;
+  sp.cur_outJ = 3.0 * cur_outK - 2.0 * cur_outD;
 }
 
 function kdjOpenImpl(
@@ -332,7 +349,8 @@ export function kdjOpenAndFillInternal(
   const sp = KdjStream.of();
   const retCode = kdjOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -366,7 +384,8 @@ export function kdjOpenInternal(
   const sink_outJ = new Float64Array(1);
   const retCode = kdjOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sink_outK, sink_outD, sink_outJ, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

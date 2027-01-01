@@ -467,7 +467,8 @@ jobs:
           export TA_TS_CHECKED_LOG="$log"
           cd bin
           ./ta_regtest --codegen --language=c,ts
-          ./ta_regtest --xlang-hash --language=c,ts
+          ./ta_regtest_unfused --codegen --language=ts
+          ./ta_regtest_unfused --xlang-hash --language=ts
           if ! grep -q taCodegenServe "$log"; then
             echo "::error::No TypeScript server loaded scripts/ts_checked_arrays.mjs, so the leg above ran unchecked. NODE_OPTIONS must reach the node that ta_regtest spawns."
             exit 1
@@ -705,13 +706,6 @@ jobs:
             echo "::error::The npm package does not work in a browser through its default entry; see the log above."
             exit 1
           fi
-
-      - name: Software fma, bit for bit against libm, on a seed that changes daily
-        shell: bash
-        run: |
-          seed=$(date -u +%Y%m%d)
-          echo "Reproduce with: python3 scripts/ts_fma_check.py --random=100000000 --seed=$seed"
-          python3 scripts/ts_fma_check.py --random=100000000 --seed="$seed"
 
       - name: The npm lookup ignores the previous holder's versions
         if: matrix.node == 22

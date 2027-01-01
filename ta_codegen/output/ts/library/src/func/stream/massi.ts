@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
@@ -14,6 +13,8 @@ import type { MassiOptions, MassiResult } from '../shared/massi.ts';
 import type { massi } from '../batch/massi.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live MASSI stream: one value per closed bar, bit-identical to {@link massi}
@@ -42,10 +43,13 @@ export class MassiStream {
   cb_ratioRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -60,7 +64,7 @@ export class MassiStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -71,10 +75,10 @@ export class MassiStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MASSI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -88,15 +92,32 @@ export class MassiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MASSI update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
+      return +massiUpdateEvent(this, high, low);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('MASSI update', !Number.isFinite(high) ? 'high' : 'low');
+    const emaBeta = this.emaBeta;
+    const optInK_1 = this.optInK_1;
+    const ema1 = optInK_1 * (high - low) + emaBeta * this.ema1;
+    this.ema1 = ema1;
+    const ema2 = optInK_1 * ema1 + emaBeta * this.ema2;
+    this.ema2 = ema2;
+    const ratio: number = Math.abs(ema2) < 2.2250738585072014e-308 ? 1.0 : ema1 / ema2;
+    const ratioRing_Idx = this.ratioRing_Idx;
+    const cb_ratioRing = this.cb_ratioRing;
+    cb_ratioRing[ratioRing_Idx] = ratio;
+    const total = this.total + ratio;
+    const ratioRing_Idx2 = ratioRing_Idx + 1;
+    this.ratioRing_Idx = ratioRing_Idx2;
+    if (ratioRing_Idx2 > this.maxIdx_ratioRing) {
+      this.ratioRing_Idx = 0;
     }
-    massiStepImpl(this, high, low);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const total_ = total - cb_ratioRing[this.ratioRing_Idx];
+    this.total = total_;
+    this.cur_outReal = total;
+    this.left = left - 1;
+    return total;
   }
 
   /**
@@ -123,8 +144,8 @@ export class MassiStream {
     let ema2 = sp.ema2;
     let total = sp.total;
     hl = inHigh - inLow;
-    ema1 = fma(sp.emaBeta, ema1, sp.optInK_1 * hl);
-    ema2 = fma(sp.emaBeta, ema2, sp.optInK_1 * ema1);
+    ema1 = sp.optInK_1 * hl + sp.emaBeta * ema1;
+    ema2 = sp.optInK_1 * ema1 + sp.emaBeta * ema2;
     if (Math.abs(ema2) < 2.2250738585072014e-308) {
       ratio = 1.0;
     } else {
@@ -158,33 +179,45 @@ export class MassiStream {
     c.maxIdx_ratioRing = this.maxIdx_ratioRing;
     c.cb_ratioRing = this.cb_ratioRing.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function massiStepImpl(sp: MassiStream, inHigh: number, inLow: number): void {
-  let hl = 0;
-  let ratio = 0;
-  let tempReal = 0;
-  hl = inHigh - inLow;
-  sp.ema1 = fma(sp.emaBeta, sp.ema1, sp.optInK_1 * hl);
-  sp.ema2 = fma(sp.emaBeta, sp.ema2, sp.optInK_1 * sp.ema1);
-  if (Math.abs(sp.ema2) < 2.2250738585072014e-308) {
-    ratio = 1.0;
-  } else {
-    ratio = sp.ema1 / sp.ema2;
+function massiUpdateEvent(sp: MassiStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MASSI update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  sp.cb_ratioRing[sp.ratioRing_Idx] = ratio;
-  sp.total = sp.total + ratio;
-  sp.ratioRing_Idx = sp.ratioRing_Idx + 1;
-  if (sp.ratioRing_Idx > sp.maxIdx_ratioRing) {
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('MASSI update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  massiStepImpl(sp, high, low);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function massiStepImpl(sp: MassiStream, inHigh: number, inLow: number): void {
+  const emaBeta = sp.emaBeta;
+  const optInK_1 = sp.optInK_1;
+  const ema1 = optInK_1 * (inHigh - inLow) + emaBeta * sp.ema1;
+  sp.ema1 = ema1;
+  const ema2 = optInK_1 * ema1 + emaBeta * sp.ema2;
+  sp.ema2 = ema2;
+  const ratio: number = Math.abs(ema2) < 2.2250738585072014e-308 ? 1.0 : ema1 / ema2;
+  const ratioRing_Idx = sp.ratioRing_Idx;
+  const cb_ratioRing = sp.cb_ratioRing;
+  cb_ratioRing[ratioRing_Idx] = ratio;
+  const total = sp.total + ratio;
+  const ratioRing_Idx2 = ratioRing_Idx + 1;
+  sp.ratioRing_Idx = ratioRing_Idx2;
+  if (ratioRing_Idx2 > sp.maxIdx_ratioRing) {
     sp.ratioRing_Idx = 0;
   }
-  tempReal = sp.total;
-  sp.total = sp.total - sp.cb_ratioRing[sp.ratioRing_Idx];
-  sp.cur_outReal = tempReal;
+  const total_ = total - cb_ratioRing[sp.ratioRing_Idx];
+  sp.total = total_;
+  sp.cur_outReal = total;
 }
 
 function massiOpenImpl(
@@ -293,41 +326,13 @@ function massiOpenImpl(
       if (today === 0) {
         ema1 = hl;
       } else {
-        {
-          const _a: number = emaBeta, _b: number = ema1, _c: number = optInK_1 * hl;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          ema1 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        ema1 = optInK_1 * hl + emaBeta * ema1;
       }
       if (today >= startIdx - lookbackTotal + lookbackEma) {
         if (today === startIdx - lookbackTotal + lookbackEma) {
           ema2 = ema1;
         } else {
-          {
-            const _a: number = emaBeta, _b: number = ema2, _c: number = optInK_1 * ema1;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            ema2 = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          ema2 = optInK_1 * ema1 + emaBeta * ema2;
         }
       }
       if (today >= startIdx - lookbackTotal + lookbackEma2) {
@@ -363,21 +368,7 @@ function massiOpenImpl(
           ema1 = sum1 / optInFastPeriod;
         }
       } else {
-        {
-          const _a: number = emaBeta, _b: number = ema1, _c: number = optInK_1 * hl;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          ema1 = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
+        ema1 = optInK_1 * hl + emaBeta * ema1;
       }
       /* The stage counter is compared BEFORE it is subtracted, never after.
        * `n2 = nBar - lookbackEma; if( n2 >= 0 )` is correct in C and broken
@@ -392,21 +383,7 @@ function massiOpenImpl(
             ema2 = sum2 / optInFastPeriod;
           }
         } else {
-          {
-            const _a: number = emaBeta, _b: number = ema2, _c: number = optInK_1 * ema1;
-            const _p = _a * _b;
-            let _t = 134217729 * _a;
-            const _ah = _t - (_t - _a), _al = _a - _ah;
-            _t = 134217729 * _b;
-            const _bh = _t - (_t - _b), _bl = _b - _bh;
-            const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-            const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-            const _v = _tl + _pl, _v2 = _v + _v;
-            const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-            ema2 = _w && (_pl === 0 || _v === 0) ? _th
-              : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-              : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-          }
+          ema2 = optInK_1 * ema1 + emaBeta * ema2;
         }
       }
       if (nBar >= lookbackEma2) {
@@ -450,36 +427,8 @@ function massiOpenImpl(
   outIdx = 1;
   while (today <= endIdx) {
     hl = inHigh[today] - inLow[today];
-    {
-      const _a: number = emaBeta, _b: number = ema1, _c: number = optInK_1 * hl;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      ema1 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = emaBeta, _b: number = ema2, _c: number = optInK_1 * ema1;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      ema2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    ema1 = optInK_1 * hl + emaBeta * ema1;
+    ema2 = optInK_1 * ema1 + emaBeta * ema2;
     if (Math.abs(ema2) < 2.2250738585072014e-308) {
       ratio = 1.0;
     } else {
@@ -529,7 +478,8 @@ export function massiOpenAndFillInternal(
   const sp = MassiStream.of();
   const retCode = massiOpenImpl(sp, core, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -557,7 +507,8 @@ export function massiOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = massiOpenImpl(sp, core, inHigh, inLow, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

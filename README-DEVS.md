@@ -66,6 +66,7 @@ For more control, run `ta_regtest` directly from `bin/`:
 ./ta_regtest --codegen                                     # C tests + all-language codegen
 ./ta_regtest --codegen --language=c,rust                   # Filter to specific languages
 ./ta_regtest --codegen --function=RSI,SMA                  # Filter to specific functions
+./ta_regtest_unfused --codegen                             # The sweep of TypeScript, bit for bit
 ```
 
 ## How to run ta_codegen

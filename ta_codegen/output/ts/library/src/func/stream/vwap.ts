@@ -12,6 +12,8 @@ import type { vwap } from '../batch/vwap.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live VWAP stream: one value per closed bar, bit-identical to {@link vwap} over
  * the same series. Open it with {@link vwapOpen} or {@link vwapOpenAndFill}; there
@@ -29,10 +31,13 @@ export class VwapStream {
   vwap: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -47,7 +52,7 @@ export class VwapStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -58,10 +63,10 @@ export class VwapStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('VWAP advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -77,15 +82,25 @@ export class VwapStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, volume: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('VWAP update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close) || !isNumber(volume)) {
+      return +vwapUpdateEvent(this, high, low, close, volume);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('VWAP update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
+    const typPrice = (high + low + close) / 3.0;
+    const finite2 = Number.isFinite;
+    if (finite2(typPrice) && finite2(volume)) {
+      this.sumPV = this.sumPV + typPrice * volume;
+      this.sumV = this.sumV + volume;
     }
-    vwapStepImpl(this, high, low, close, volume);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const sumV = this.sumV;
+    if (sumV > 0.0) {
+      this.vwap = this.sumPV / sumV;
+    }
+    const cur_outReal = this.vwap;
+    this.cur_outReal = cur_outReal;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -222,99 +237,35 @@ export class VwapStream {
     c.sumV = this.sumV;
     c.vwap = this.vwap;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function vwapStepImpl(sp: VwapStream, inHigh: number, inLow: number, inClose: number, inVolume: number): void {
-  let typPrice = 0;
-  let volume = 0;
-  let tempReal = 0;
-  /* The typical price is written exactly as in ta_TYPPRICE.c so that the
-   * two agree bit for bit and this stays a true composite of it.
-   */
-  typPrice = (inHigh + inLow + inClose) / 3.0;
-  volume = inVolume;
-  /* A bar is weighted only if both of its terms are real numbers. That is
-   * the whole condition: a NaN or an infinity in the price or the volume
-   * is the only way a bar cannot be weighted, and every other bar --
-   * including one that traded nothing -- is weighted normally.
-   *
-   * The test gates BOTH adds. Letting the volume in without its matching
-   * price term would leave a weight in the divisor that nothing paid for,
-   * biasing every later value: a NaN close with a good volume would drag
-   * the next value 25% low.
-   *
-   * Skipping the bar is what makes this recoverable. These are CUMULATIVE
-   * sums with no trailing term to subtract anything back out, so a single
-   * non-finite bar allowed in would leave both sums non-finite for the
-   * REST of the call -- the line would repeat one stale value on every
-   * later bar however clean it was, silently, and looking like a plausible
-   * price the whole way. Skipping keeps the state usable, so the average
-   * resumes on the very next bar that can be weighted.
-   *
-   * Testing the two INPUTS, not the product and not the candidate sums, is
-   * a measured choice:
-   *
-   *   - The candidate sums would have to be committed conditionally, which
-   *     puts four cmovs in the loop-carried dependency chain and costs
-   *     +60% on this loop. Both forms below leave the adds unconditional
-   *     inside a predicted branch and measure free.
-   *   - The product alone would also detect every unusable bar, one test
-   *     instead of two, and measures the same. But it would additionally
-   *     drop a WELL-FORMED bar whose price and volume are both finite and
-   *     whose product merely overflows -- silently, and taking that bar's
-   *     volume out of the divisor with it. Testing the inputs leaves that
-   *     case exactly as it was before this guard existed: the overflow
-   *     reaches the sum and the call reports Inf, which is the documented
-   *     `double` overflow class rather than an indicator defect, and is
-   *     louder than a freeze.
-   *
-   * So this changes behaviour for one thing only: a bar whose price or
-   * volume is not a finite number. On finite data the test is always true
-   * and no value the function has ever produced moves. Only the batch path
-   * needs it -- the streaming Update/Peek entry points reject a non-finite
-   * bar with TA_BAD_PARAM before it reaches any accumulator.
-   */
-  /* The product is kept in its own statement so no compiler may contract it
-   * into an FMA. Contracting here would make the C output disagree with the
-   * Rust, Java and C# backends under the cross-language bitwise gate. Same
-   * reason as in ta_codegen/input/vwma/vwma.c.
-   *
-   * Computed before the guard rather than inside it, and unconditionally,
-   * so it stays a per-bar temporary. Assigned only on the taken arm it
-   * would instead be live across bars, and the streaming tier would carry
-   * it as a fourth state field in every handle -- 8 bytes to hold a value
-   * no later bar reads. The multiply on a skipped bar is discarded.
-   */
-  tempReal = typPrice * volume;
-  if ((Number.isFinite(typPrice)) && (Number.isFinite(volume))) {
-    sp.sumPV += tempReal;
-    sp.sumV += volume;
+function vwapUpdateEvent(sp: VwapStream, high: number, low: number, close: number, volume: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('VWAP update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  /* Bars that traded nothing carry no weight, so a zero-volume bar in
-   * the middle of a series leaves both sums untouched and repeats the
-   * previous value on its own -- no arm needed for that. A bar skipped
-   * by the guard above repeats it for the same reason.
-   *
-   * The arm below is for the one case the ratio cannot express: a
-   * leading run of bars before any volume has traded, where there are
-   * no weights at all and the weighted mean is undefined. The last
-   * value computed is carried forward instead, which is 0.0 until the
-   * first bar with volume. Volume is non-negative, so once the divisor
-   * leaves zero it never returns and this arm cannot fire again.
-   *
-   * A successful call therefore never emits NaN or Inf (issue #112),
-   * which is the divergence from pandas-ta-classic and from
-   * trading-signals: the first emits NaN there, the second no bar at
-   * all. Testing sumV rather than the bar's own volume also keeps a
-   * negative divisor -- which no non-negative volume series can
-   * produce -- out of a price-scale output, as ta_CMF.c does.
-   */
-  if (sp.sumV > 0.0) {
-    sp.vwap = sp.sumPV / sp.sumV;
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
+    throw nonFiniteBar('VWAP update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
+  }
+  vwapStepImpl(sp, high, low, close, volume);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function vwapStepImpl(sp: VwapStream, inHigh: number, inLow: number, inClose: number, inVolume: number): void {
+  const typPrice = (inHigh + inLow + inClose) / 3.0;
+  const finite = Number.isFinite;
+  if (finite(typPrice) && finite(inVolume)) {
+    sp.sumPV = sp.sumPV + typPrice * inVolume;
+    sp.sumV = sp.sumV + inVolume;
+  }
+  const sumV = sp.sumV;
+  if (sumV > 0.0) {
+    sp.vwap = sp.sumPV / sumV;
   }
   sp.cur_outReal = sp.vwap;
 }
@@ -479,7 +430,8 @@ export function vwapOpenAndFillInternal(
   const sp = VwapStream.of();
   const retCode = vwapOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -504,7 +456,8 @@ export function vwapOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = vwapOpenImpl(sp, inHigh, inLow, inClose, inVolume, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

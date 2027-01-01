@@ -314,6 +314,20 @@ fn check_alt_set(alts: &[AltDef], func_def: &crate::ir::FuncDef, base_name: &str
             }
         }
     }
+    // WASM is not a language of its own: the last body to claim it decides it.
+    for (i, a) in alts.iter().enumerate() {
+        for (j, c) in a.claims.iter().enumerate().filter(|(_, c)| c.lang == crate::ir::LangClaim::Wasm) {
+            assert!(
+                c.api == crate::ir::ApiClaim::Batch,
+                "{}: `PRAGMA TA_ALT={c}` on `{}`: the WASM engine has no streams, claim {{BATCH,WASM}}",
+                func_def.name,
+                a.name
+            );
+            let last = !alts[i + 1..].iter().any(crate::ir::AltDef::claims_wasm);
+            wins[i] |= last;
+            decides[i][j] = last && a.claims.iter().filter(|c| c.lang == crate::ir::LangClaim::Wasm).count() == 1;
+        }
+    }
     for (a, won) in alts.iter().zip(&wins) {
         assert!(
             *won,
@@ -846,7 +860,7 @@ fn parse_ta_alt_claim(
     let api = ApiClaim::parse(api_s)
         .unwrap_or_else(|| panic!("{loc}unknown TA_ALT api tier `{api_s}` (BATCH | STREAM | ALL_API)"));
     let lang = LangClaim::parse(lang_s).unwrap_or_else(|| {
-        panic!("{loc}unknown TA_ALT language `{lang_s}` (C | RUST | JAVA | CSHARP | ALL_LANGUAGES)")
+        panic!("{loc}unknown TA_ALT language `{lang_s}` (C | RUST | JAVA | CSHARP | TS | GO | WASM | ALL_LANGUAGES)")
     });
     (api, lang)
 }

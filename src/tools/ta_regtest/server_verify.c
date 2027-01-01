@@ -522,6 +522,13 @@ void server_verify_set_float(int on)
     g_svFloat = on;
 }
 
+static double g_svUnfusedTol = CODEGEN_UNFUSED_TOL;
+
+void server_verify_set_unfused_tol(double tol)
+{
+    g_svUnfusedTol = tol > 0.0 ? tol : CODEGEN_UNFUSED_TOL;
+}
+
 static int g_svRideWhole;
 
 void server_verify_set_ride_whole(int on)
@@ -789,7 +796,7 @@ static ErrorNumber compare_output_tol(const char *funcName,
     /* A real over the transcendental bound does not fail here: it lands in the
      * function's TRANSCENDENTAL MAX, which fails the --codegen run at its end
      * with every function's maximum complete. */
-    if( tol > 0.0 && crefRetCode == TA_SUCCESS && crefOutNbElement > 0
+    if( tol > 0.0 && codegen_lang_served(g_pipeLang[g_curPipe]) && crefRetCode == TA_SUCCESS && crefOutNbElement > 0
         && (v == CTOL_MATCH || (v == CTOL_VALUE && !d.isInt)) )
     {
         const char *lang = g_pipeLang[g_curPipe];
@@ -865,13 +872,9 @@ ErrorNumber server_verify(
     unsigned long long goldHash =
         sv_golden_hash(funcName, crefOutNbElement, outReal, outInteger);
 
-    /* Decide transcendental-ness once (per call — it depends on the MAType
-     * argument, not just the function name). */
     const TA_FuncHandle *handle = NULL;
-    int isTranscendental = 0;
-    if( TA_GetFuncHandle(funcName, &handle) == TA_SUCCESS )
-        isTranscendental = codegen_call_is_transcendental(handle,
-                                                          optParams, nbOptParams);
+    if( TA_GetFuncHandle(funcName, &handle) != TA_SUCCESS )
+        handle = NULL;
 
     /* Send to each active server and compare. Each pipe gets its own request:
      * want_hash where the compare is bitwise, the arrays where it is not. */
@@ -884,8 +887,12 @@ ErrorNumber server_verify(
          * drifted apart, leaving C# bitwise here and tolerant there. */
         /* The servers take the float path only when returning arrays; an
          * out_hash is always of the double tier. */
-        double transcTol = codegen_lang_transcendental_tol(lang);
-        int bitwise = !g_svFloat && !(transcTol > 0.0 && isTranscendental);
+        double tol = codegen_lang_transcendental_tol(lang);
+        if( !handle || !codegen_call_is_transcendental(handle, optParams, nbOptParams) )
+            tol = 0.0;
+        if( !codegen_lang_served(lang) )
+            tol = g_svUnfusedTol;
+        int bitwise = !g_svFloat && !(tol > 0.0);
 
         if( g_svFloat && !codegen_lang_serves_float(lang) )
             continue;
@@ -979,7 +986,7 @@ ErrorNumber server_verify(
             err = compare_output_tol(funcName, g_respBuf,
                                      crefRetCode, crefOutBegIdx, crefOutNbElement,
                                      outReal, outInteger,
-                                     g_svFloat ? CODEGEN_TOL_BITWISE : transcTol);
+                                     g_svFloat && codegen_lang_served(lang) ? CODEGEN_TOL_BITWISE : tol);
             if( err != TA_TEST_PASS )
                 return err;
             g_comparisons++;

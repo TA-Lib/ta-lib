@@ -12,6 +12,8 @@ import type { swma } from '../batch/swma.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live SWMA stream: one value per closed bar, bit-identical to {@link swma} over
  * the same series. Open it with {@link swmaOpen} or {@link swmaOpenAndFill}; there
@@ -29,10 +31,13 @@ export class SwmaStream {
   lag3_inReal: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -47,7 +52,7 @@ export class SwmaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -58,10 +63,10 @@ export class SwmaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SWMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -74,15 +79,19 @@ export class SwmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SWMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +swmaUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('SWMA update', 'real');
-    }
-    swmaStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const anchor = this.lag1_inReal;
+    const lag2_inReal = this.lag2_inReal;
+    const cur_outReal = anchor + (this.lag3_inReal - anchor + (real - anchor) + 2.0 * (lag2_inReal - anchor)) / 6.0;
+    this.cur_outReal = cur_outReal;
+    this.lag3_inReal = lag2_inReal;
+    this.lag2_inReal = anchor;
+    this.lag1_inReal = real;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -123,18 +132,31 @@ export class SwmaStream {
     c.lag2_inReal = this.lag2_inReal;
     c.lag3_inReal = this.lag3_inReal;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function swmaUpdateEvent(sp: SwmaStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('SWMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('SWMA update', 'real');
+  }
+  swmaStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function swmaStepImpl(sp: SwmaStream, inReal: number): void {
-  let anchor = 0;
-  anchor = sp.lag1_inReal;
-  sp.cur_outReal = anchor + (sp.lag3_inReal - anchor + (inReal - anchor) + 2.0 * (sp.lag2_inReal - anchor)) / 6.0;
-  sp.lag3_inReal = sp.lag2_inReal;
-  sp.lag2_inReal = sp.lag1_inReal;
+  const anchor = sp.lag1_inReal;
+  const lag2_inReal = sp.lag2_inReal;
+  sp.cur_outReal = anchor + (sp.lag3_inReal - anchor + (inReal - anchor) + 2.0 * (lag2_inReal - anchor)) / 6.0;
+  sp.lag3_inReal = lag2_inReal;
+  sp.lag2_inReal = anchor;
   sp.lag1_inReal = inReal;
 }
 
@@ -199,7 +221,8 @@ export function swmaOpenAndFillInternal(
   const sp = SwmaStream.of();
   const retCode = swmaOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -221,7 +244,8 @@ export function swmaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = swmaOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

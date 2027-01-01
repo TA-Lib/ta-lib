@@ -12,6 +12,8 @@ import type { ulcerRoll } from '../batch/ulcerRoll.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ULCER_ROLL stream: one value per closed bar, bit-identical to
  * {@link ulcerRoll} over the same series. Open it with {@link ulcerRollOpen} or
@@ -41,10 +43,13 @@ export class UlcerRollStream {
   cb_sqDrawdown: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -59,7 +64,7 @@ export class UlcerRollStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -70,10 +75,10 @@ export class UlcerRollStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ULCER_ROLL advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -86,14 +91,12 @@ export class UlcerRollStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ULCER_ROLL update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('ULCER_ROLL update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +ulcerRollUpdateEvent(this, real);
     }
     ulcerRollStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -189,65 +192,76 @@ export class UlcerRollStream {
     c.win_i_inReal = this.win_i_inReal.slice();
     c.cb_sqDrawdown = this.cb_sqDrawdown.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function ulcerRollUpdateEvent(sp: UlcerRollStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ULCER_ROLL update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('ULCER_ROLL update', 'real');
+  }
+  ulcerRollStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function ulcerRollStepImpl(sp: UlcerRollStream, inReal: number): void {
-  let value = 0;
-  let tmp = 0;
-  let drawdown = 0;
-  let square = 0;
-  let sumSq = 0;
-  let i = 0;
-  let j = 0;
-  sp.win_i_inReal[sp.winPos_i] = inReal;
-  value = inReal;
-  if (sp.highestAge >= sp.optInTimePeriod - 1) {
-    sp.highest = value;
-    sp.highestAge = 0;
-    for (i = 0; i < sp.optInTimePeriod; i += 1) {
-      tmp = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-      if (tmp > sp.highest) {
-        sp.highest = tmp;
-        sp.highestAge = i;
+  const winPos_i = sp.winPos_i;
+  const win_i_inReal = sp.win_i_inReal;
+  win_i_inReal[winPos_i] = inReal;
+  const optInTimePeriod = sp.optInTimePeriod;
+  if (sp.highestAge >= optInTimePeriod - 1) {
+    let highest = inReal;
+    let highestAge = 0;
+    let i = 0;
+    for (i = 0; i < optInTimePeriod; i += 1) {
+      const winCap_i = sp.winCap_i;
+      const term = winPos_i + winCap_i - i;
+      const tmp = win_i_inReal[term >= winCap_i ? term - winCap_i : term];
+      if (tmp > highest) {
+        highest = tmp;
+        highestAge = i;
       }
     }
-  } else if (value >= sp.highest) {
-    sp.highest = value;
+    sp.highest = highest;
+    sp.highestAge = highestAge;
+  } else if (inReal >= sp.highest) {
+    sp.highest = inReal;
     sp.highestAge = 0;
   } else {
-    sp.highestAge += 1;
+    sp.highestAge = sp.highestAge + 1;
   }
-  /* A zero high is a bar at its high: no drawdown. */
-  square = 0.0;
-  if (sp.highest !== 0.0) {
-    drawdown = 100.0 * (value - sp.highest) / sp.highest;
+  const highest2 = sp.highest;
+  let square = 0.0;
+  if (highest2 !== 0.0) {
+    const drawdown = 100.0 * (inReal - highest2) / highest2;
     square = drawdown * drawdown;
   }
-  /* Keep this a fresh sum, oldest bar first: a running sum, or a sum
-   * in slot order, makes the last bit of a value depend on startIdx.
-   * The slot about to be stored is outside the window, so the sum
-   * goes around it and ends on the new square.
-   */
-  sumSq = 0.0;
-  for (j = sp.sqDrawdown_Idx + 1; j < sp.optInTimePeriod; j += 1) {
+  const sqDrawdown_Idx = sp.sqDrawdown_Idx;
+  let sumSq = 0.0;
+  let j = 0;
+  for (j = sqDrawdown_Idx + 1; j < optInTimePeriod; j += 1) {
     sumSq += sp.cb_sqDrawdown[j];
   }
-  for (j = 0; j < sp.sqDrawdown_Idx; j += 1) {
+  for (j = 0; j < sqDrawdown_Idx; j += 1) {
     sumSq += sp.cb_sqDrawdown[j];
   }
-  sumSq += square;
-  sp.cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
-  sp.cb_sqDrawdown[sp.sqDrawdown_Idx] = square;
-  sp.sqDrawdown_Idx = sp.sqDrawdown_Idx + 1;
-  if (sp.sqDrawdown_Idx > sp.maxIdx_sqDrawdown) {
+  sp.cur_outReal = Math.sqrt((sumSq + square) / optInTimePeriod);
+  sp.cb_sqDrawdown[sqDrawdown_Idx] = square;
+  const sqDrawdown_Idx2 = sqDrawdown_Idx + 1;
+  sp.sqDrawdown_Idx = sqDrawdown_Idx2;
+  if (sqDrawdown_Idx2 > sp.maxIdx_sqDrawdown) {
     sp.sqDrawdown_Idx = 0;
   }
-  sp.winPos_i = sp.winPos_i + 1;
-  if (sp.winPos_i >= sp.winCap_i) {
+  const winPos_i2 = winPos_i + 1;
+  sp.winPos_i = winPos_i2;
+  if (winPos_i2 >= sp.winCap_i) {
     sp.winPos_i = 0;
   }
 }
@@ -399,7 +413,8 @@ export function ulcerRollOpenAndFillInternal(
   const sp = UlcerRollStream.of();
   const retCode = ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -425,7 +440,8 @@ export function ulcerRollOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

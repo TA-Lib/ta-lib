@@ -12,6 +12,8 @@ import type { aroon } from '../batch/aroon.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live AROON stream: one value per closed bar, bit-identical to {@link aroon}
  * over the same series. Open it with {@link aroonOpen} or
@@ -36,8 +38,6 @@ export class AroonStream {
   /** @internal */
   highestIdx: number = 0;
   /** @internal */
-  i: number = 0;
-  /** @internal */
   today: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -49,10 +49,13 @@ export class AroonStream {
   cur_outAroonDown: number = 0;
   /** @internal */
   cur_outAroonUp: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -67,7 +70,7 @@ export class AroonStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -78,10 +81,10 @@ export class AroonStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('AROON advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -98,17 +101,13 @@ export class AroonStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, out?: AroonOut): AroonOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('AROON update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('AROON update', 'AroonOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('AROON update', !Number.isFinite(high) ? 'high' : 'low');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
+      return aroonUpdateEvent(this, high, low, out);
     }
     aroonStepImpl(this, high, low);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new AroonOut();
     }
@@ -233,15 +232,15 @@ export class AroonStream {
     c.trailingIdx = this.trailingIdx;
     c.lowestIdx = this.lowestIdx;
     c.highestIdx = this.highestIdx;
-    c.i = this.i;
     c.today = this.today;
     c.xMask = this.xMask;
     c.x_inHigh = this.x_inHigh.slice();
     c.x_inLow = this.x_inLow.slice();
     c.cur_outAroonDown = this.cur_outAroonDown;
     c.cur_outAroonUp = this.cur_outAroonUp;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -259,51 +258,77 @@ export class AroonOut {
   outAroonUp: number = NaN;
 }
 
+function aroonUpdateEvent(sp: AroonStream, high: number, low: number, out?: AroonOut): AroonOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('AROON update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('AROON update', 'AroonOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('AROON update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  aroonStepImpl(sp, high, low);
+  sp.left--;
+  if (out === undefined) {
+    out = new AroonOut();
+  }
+  out.outAroonDown = sp.cur_outAroonDown;
+  out.outAroonUp = sp.cur_outAroonUp;
+  return out;
+}
+
 function aroonStepImpl(sp: AroonStream, inHigh: number, inLow: number): void {
-  let tmp = 0;
-  sp.x_inHigh[sp.today & sp.xMask] = inHigh;
-  sp.x_inLow[sp.today & sp.xMask] = inLow;
-  /* Keep track of the lowestIdx */
-  tmp = inLow;
-  if (sp.lowestIdx < sp.trailingIdx) {
-    sp.lowestIdx = sp.trailingIdx;
-    sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
-    sp.i = sp.lowestIdx;
-    while (++sp.i <= sp.today) {
-      tmp = sp.x_inLow[sp.i & sp.xMask];
-      if (tmp <= sp.lowest) {
-        sp.lowestIdx = sp.i;
-        sp.lowest = tmp;
+  const today = sp.today;
+  const x_inHigh = sp.x_inHigh;
+  const xMask = sp.xMask;
+  const term = today & xMask;
+  x_inHigh[term] = inHigh;
+  const x_inLow = sp.x_inLow;
+  x_inLow[term] = inLow;
+  const trailingIdx = sp.trailingIdx;
+  if (sp.lowestIdx < trailingIdx) {
+    const lowest_ = x_inLow[trailingIdx & xMask];
+    let i = trailingIdx;
+    let lowest = lowest_;
+    let lowestIdx = trailingIdx;
+    while (++i <= today) {
+      const tmp = x_inLow[i & xMask];
+      if (tmp <= lowest) {
+        lowestIdx = i;
+        lowest = tmp;
       }
     }
-  } else if (tmp <= sp.lowest) {
-    sp.lowestIdx = sp.today;
-    sp.lowest = tmp;
+    sp.lowest = lowest;
+    sp.lowestIdx = lowestIdx;
+  } else if (inLow <= sp.lowest) {
+    sp.lowestIdx = today;
+    sp.lowest = inLow;
   }
-  /* Keep track of the highestIdx */
-  tmp = inHigh;
-  if (sp.highestIdx < sp.trailingIdx) {
-    sp.highestIdx = sp.trailingIdx;
-    sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
-    sp.i = sp.highestIdx;
-    while (++sp.i <= sp.today) {
-      tmp = sp.x_inHigh[sp.i & sp.xMask];
-      if (tmp >= sp.highest) {
-        sp.highestIdx = sp.i;
-        sp.highest = tmp;
+  if (sp.highestIdx < trailingIdx) {
+    const highest_ = x_inHigh[trailingIdx & xMask];
+    let highest = highest_;
+    let highestIdx = trailingIdx;
+    let i_ = trailingIdx;
+    while (++i_ <= today) {
+      const tmp2 = x_inHigh[i_ & xMask];
+      if (tmp2 >= highest) {
+        highestIdx = i_;
+        highest = tmp2;
       }
     }
-  } else if (tmp >= sp.highest) {
-    sp.highestIdx = sp.today;
-    sp.highest = tmp;
+    sp.highest = highest;
+    sp.highestIdx = highestIdx;
+  } else if (inHigh >= sp.highest) {
+    sp.highestIdx = today;
+    sp.highest = inHigh;
   }
-  /* Note: Do not forget that input and output buffer can be the same,
-   *       so writing to the output is the last thing being done here.
-   */
-  sp.cur_outAroonUp = sp.factor * (sp.optInTimePeriod - (sp.today - sp.highestIdx));
-  sp.cur_outAroonDown = sp.factor * (sp.optInTimePeriod - (sp.today - sp.lowestIdx));
-  sp.trailingIdx += 1;
-  sp.today += 1;
+  const optInTimePeriod = sp.optInTimePeriod;
+  const factor = sp.factor;
+  sp.cur_outAroonUp = factor * (optInTimePeriod - (today - sp.highestIdx));
+  sp.cur_outAroonDown = factor * (optInTimePeriod - (today - sp.lowestIdx));
+  sp.trailingIdx = trailingIdx + 1;
+  sp.today = today + 1;
 }
 
 function aroonOpenImpl(
@@ -446,7 +471,6 @@ function aroonOpenImpl(
   sp.trailingIdx = trailingIdx;
   sp.lowestIdx = lowestIdx;
   sp.highestIdx = highestIdx;
-  sp.i = i;
   sp.today = today;
   sp.xMask = physX - 1;
   sp.x_inHigh = capX_inHigh;
@@ -471,7 +495,8 @@ export function aroonOpenAndFillInternal(
   const sp = AroonStream.of();
   const retCode = aroonOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outAroonDown, outAroonUp, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -499,7 +524,8 @@ export function aroonOpenInternal(
   const sink_outAroonUp = new Float64Array(1);
   const retCode = aroonOpenImpl(sp, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outAroonDown, sink_outAroonUp, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

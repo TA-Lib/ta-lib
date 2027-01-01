@@ -12,6 +12,8 @@ import type { er } from '../batch/er.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ER stream: one value per closed bar, bit-identical to {@link er} over the
  * same series. Open it with {@link erOpen} or {@link erOpenAndFill}; there is
@@ -39,10 +41,13 @@ export class ErStream {
   ring_trailingIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +62,7 @@ export class ErStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +73,10 @@ export class ErStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ER advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -85,15 +90,42 @@ export class ErStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ER update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +erUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('ER update', 'real');
+    const ring_trailingIdx_inReal = this.ring_trailingIdx_inReal;
+    const tempReal2 = ring_trailingIdx_inReal[this.ringPos_trailingIdx];
+    const periodROC = real - tempReal2;
+    const abs = Math.abs;
+    const term = abs(real - this.lag1_inReal);
+    const sumROC1_ = this.sumROC1 - abs(this.trailingValue - tempReal2) + term;
+    this.sumROC1 = sumROC1_;
+    const nullRun = (this.nullRun + 1) & (+(!(term <= 0.0)) - 1);
+    this.nullRun = nullRun;
+    let answer = 0;
+    if (nullRun >= this.optInTimePeriod) {
+      this.nullRun = this.optInTimePeriod;
+      this.sumROC1 = 0.0;
+      answer = 1.0;
+    } else if (sumROC1_ <= 0.0 || sumROC1_ <= periodROC) {
+      answer = 1.0;
+    } else {
+      let tempReal = abs(periodROC / sumROC1_);
+      if (tempReal > 1.0) {
+        tempReal = 1.0;
+      }
+      answer = tempReal;
     }
-    erStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    this.trailingValue = tempReal2;
+    this.lag1_inReal = real;
+    const ringPosL_trailingIdx = this.ringPos_trailingIdx;
+    ring_trailingIdx_inReal[ringPosL_trailingIdx] = real;
+    const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+    this.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - this.ringCap_trailingIdx) >> 31);
+    this.cur_outReal = answer;
+    this.left = left - 1;
+    return answer;
   }
 
   /**
@@ -166,56 +198,54 @@ export class ErStream {
     c.ringCap_trailingIdx = this.ringCap_trailingIdx;
     c.ring_trailingIdx_inReal = this.ring_trailingIdx_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function erUpdateEvent(sp: ErStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ER update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('ER update', 'real');
+  }
+  erStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function erStepImpl(sp: ErStream, inReal: number): void {
-  let live = 0;
-  let periodROC = 0;
-  let tempReal = 0;
-  let tempReal2 = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  tempReal = inReal;
-  tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  periodROC = tempReal - tempReal2;
-  /* Subtract-then-add, TA_SUM's own order. */
-  sp.sumROC1 -= Math.abs(sp.trailingValue - tempReal2);
-  sp.sumROC1 += Math.abs(tempReal - sp.lag1_inReal);
-  /* Once a whole window of one-bar changes is exactly zero, the sum's
-   * only content is rounding residue from the subtract/add carry --
-   * purge it so the flat window is recognized exactly (kama.c #253).
-   */
-  live = +(!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0));
-  sp.nullRun = (sp.nullRun + 1) & (live - 1);
-  if (sp.nullRun >= sp.optInTimePeriod) {
+  const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+  const tempReal2 = ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
+  const periodROC = inReal - tempReal2;
+  const abs = Math.abs;
+  const term = abs(inReal - sp.lag1_inReal);
+  const sumROC1_ = sp.sumROC1 - abs(sp.trailingValue - tempReal2) + term;
+  sp.sumROC1 = sumROC1_;
+  const nullRun = (sp.nullRun + 1) & (+(!(term <= 0.0)) - 1);
+  sp.nullRun = nullRun;
+  if (nullRun >= sp.optInTimePeriod) {
     sp.nullRun = sp.optInTimePeriod;
     sp.sumROC1 = 0.0;
     sp.cur_outReal = 1.0;
-  } else if (sp.sumROC1 <= 0.0 || sp.sumROC1 <= periodROC) {
+  } else if (sumROC1_ <= 0.0 || sumROC1_ <= periodROC) {
     sp.cur_outReal = 1.0;
   } else {
-    tempReal = Math.abs(periodROC / sp.sumROC1);
+    let tempReal = abs(periodROC / sumROC1_);
     if (tempReal > 1.0) {
       tempReal = 1.0;
     }
     sp.cur_outReal = tempReal;
   }
-  /* Save the trailing value: outReal may alias inReal, and the next
-   * iteration's subtraction needs the ORIGINAL bar, not the slot the
-   * write above may have clobbered.
-   */
   sp.trailingValue = tempReal2;
   sp.lag1_inReal = inReal;
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
+  const ringPosL_trailingIdx = sp.ringPos_trailingIdx;
+  ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+  const ringPosL_trailingIdx2 = ringPosL_trailingIdx + 1;
+  sp.ringPos_trailingIdx = ringPosL_trailingIdx2 & ((ringPosL_trailingIdx2 - sp.ringCap_trailingIdx) >> 31);
 }
 
 function erOpenImpl(
@@ -407,7 +437,8 @@ export function erOpenAndFillInternal(
   const sp = ErStream.of();
   const retCode = erOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -433,7 +464,8 @@ export function erOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = erOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

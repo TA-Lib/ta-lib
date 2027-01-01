@@ -1,11 +1,11 @@
 ---
 title: Versions and Determinism
-description: "On one machine the same call gives bit-identical results in C, Rust, Java, C#, TypeScript and Go, except where it evaluates a transcendental math function: the equivalent calls, the flags a C build from source must keep, and what a release keeps and may add."
+description: "On one machine the same call gives bit-identical results in C, Rust, Java, C#, TypeScript and Go, except where it evaluates a transcendental math function or, in TypeScript, replaces a fused multiply-add: the equivalent calls, the flags a C build from source must keep, and what a release keeps and may add."
 ---
 
 *Part of TA-Lib's [specification](/spec/), a reference for AI-agent-driven integration.*
 
-The rules for when [the same call](/spec/versions/#determinism) gives the same bits, and for what a release keeps and may add. On one machine, a result validated in one language holds bit for bit in the others, except for a transcendental call ([rD1](/spec/versions/#rd1)).
+The rules for when [the same call](/spec/versions/#determinism) gives the same bits, and for what a release keeps and may add. On one machine, a result validated in one language holds bit for bit in the others, except for a transcendental call ([rD1](/spec/versions/#rd1)) and, in TypeScript, some last digits ([rJ7](/spec/#rj7)).
 
 ## The caller must {#caller}
 
@@ -26,9 +26,9 @@ The rules for when [the same call](/spec/versions/#determinism) gives the same b
 
 In this spec, **bit-identical** means the same return code, the same output range, and every output element with the same bits, a NaN matching any NaN. **The same call** means the same function, input values, `startIdx` and `endIdx`, optional parameters and settings.
 
-<a id="rd1"></a>**rD1** On one machine, the same call gives bit-identical results in C, Rust, Java, C#, TypeScript and Go. The exception is a call that evaluates a [transcendental function](/spec/versions/#transcendental).
+<a id="rd1"></a>**rD1** On one machine, the same call gives bit-identical results in C, Rust, Java, C#, TypeScript and Go. The exception is a call that evaluates a [transcendental function](/spec/versions/#transcendental). TypeScript Caveat: [rJ7](/spec/#rj7).
 
-<a id="rd2"></a>**rD2** Where rD1 or [rH1](/spec/streaming/#rh1) lets two results differ, TA-Lib targets a difference below 1e-9, and 1e-11 between TypeScript and C: absolute for a value below 1 in magnitude, relative above it. CI verifies it across a wide range of series. It is not a promise for every input: a degenerate one, such as a flat series, can exceed it.
+<a id="rd2"></a>**rD2** Where rD1 or [rH1](/spec/streaming/#rh1) lets two results differ, TA-Lib targets a difference below 1e-9, and 1e-10 between TypeScript and C: absolute for a value below 1 in magnitude, relative above it. CI verifies it across a wide range of series. It is not a promise for every input: a degenerate one, such as a flat series, can exceed it.
 
 <a id="rd3"></a>**rD3** A difference caused by the unstable period falls outside rD2's target: values a function computes for the same bar from [different starts](/spec/lookback/#start) can differ by far more than 1e-9. Handling the [unstable period](/api/unstable-period/) is the caller's choice and responsibility, and TA-Lib provides a solution: numerical [Auto-Stabilization](/api/unstable-period/#auto), whose counts and limits are [specified](/spec/auto-stabilization/).
 

@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, unioscLookbackPositional, unioscOptionsOf } from '../shared/uniosc.ts';
@@ -12,6 +11,8 @@ import type { UnioscOptions, UnioscResult } from '../shared/uniosc.ts';
 import type { uniosc } from '../batch/uniosc.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live UNIOSC stream: one value per closed bar, bit-identical to {@link uniosc}
@@ -42,10 +43,13 @@ export class UnioscStream {
   x2: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -60,7 +64,7 @@ export class UnioscStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -71,10 +75,10 @@ export class UnioscStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('UNIOSC advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -88,15 +92,28 @@ export class UnioscStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('UNIOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +unioscUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('UNIOSC update', 'real');
+    const diff = real - this.x2;
+    const y = this.c2 * this.y1 + (this.c3 * this.y2 + this.c1q * (diff + this.diff1));
+    this.x2 = this.x1;
+    this.x1 = real;
+    this.diff1 = diff;
+    this.y2 = this.y1;
+    this.y1 = y;
+    const peak = 0.991 * this.peak;
+    this.peak = peak;
+    const absY = Math.abs(y);
+    if (absY > peak) {
+      this.peak = absY;
     }
-    unioscStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const peak2 = this.peak;
+    const answer: number = peak2 >= 2.2250738585072014e-308 ? y / peak2 : 0.0;
+    this.cur_outReal = answer;
+    this.left = left - 1;
+    return answer;
   }
 
   /**
@@ -129,7 +146,7 @@ export class UnioscStream {
      */
     x0 = inReal;
     diff = x0 - x2;
-    y = fma(sp.c2, y1, fma(sp.c3, y2, sp.c1q * (diff + diff1)));
+    y = sp.c2 * y1 + (sp.c3 * y2 + sp.c1q * (diff + diff1));
     peak = 0.991 * peak;
     absY = Math.abs(y);
     if (absY > peak) {
@@ -169,38 +186,42 @@ export class UnioscStream {
     c.x1 = this.x1;
     c.x2 = this.x2;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function unioscUpdateEvent(sp: UnioscStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('UNIOSC update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('UNIOSC update', 'real');
+  }
+  unioscStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function unioscStepImpl(sp: UnioscStream, inReal: number): void {
-  let x0 = 0;
-  let diff = 0;
-  let y = 0;
-  let absY = 0;
-  /* c2*y1 stays the outermost term: y1 is the newest value, so that keeps
-   * the bar rate at one fused step.
-   */
-  x0 = inReal;
-  diff = x0 - sp.x2;
-  y = fma(sp.c2, sp.y1, fma(sp.c3, sp.y2, sp.c1q * (diff + sp.diff1)));
+  const diff = inReal - sp.x2;
+  const y = sp.c2 * sp.y1 + (sp.c3 * sp.y2 + sp.c1q * (diff + sp.diff1));
   sp.x2 = sp.x1;
-  sp.x1 = x0;
+  sp.x1 = inReal;
   sp.diff1 = diff;
   sp.y2 = sp.y1;
   sp.y1 = y;
-  sp.peak = 0.991 * sp.peak;
-  absY = Math.abs(y);
-  if (absY > sp.peak) {
+  const peak = 0.991 * sp.peak;
+  sp.peak = peak;
+  const absY = Math.abs(y);
+  if (absY > peak) {
     sp.peak = absY;
   }
-  /* The smallest normal double: on a long flat run the peak decays to a
-   * subnormal that never reaches 0, and the ratio would freeze there.
-   */
-  if (sp.peak >= 2.2250738585072014e-308) {
-    sp.cur_outReal = y / sp.peak;
+  const peak2 = sp.peak;
+  if (peak2 >= 2.2250738585072014e-308) {
+    sp.cur_outReal = y / peak2;
   } else {
     sp.cur_outReal = 0.0;
   }
@@ -291,37 +312,7 @@ function unioscOpenImpl(
   while (i !== 0) {
     x0 = inReal[today];
     diff = x0 - x2;
-    let _fma0: number;
-    {
-      const _a: number = c3, _b: number = y2, _c: number = c1q * (diff + diff1);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma0 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = c2, _b: number = y1, _c: number = _fma0;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      y = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = c2 * y1 + (c3 * y2 + c1q * (diff + diff1));
     x2 = x1;
     x1 = x0;
     diff1 = diff;
@@ -342,37 +333,7 @@ function unioscOpenImpl(
      */
     x0 = inReal[today];
     diff = x0 - x2;
-    let _fma2: number;
-    {
-      const _a: number = c3, _b: number = y2, _c: number = c1q * (diff + diff1);
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      _fma2 = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    {
-      const _a: number = c2, _b: number = y1, _c: number = _fma2;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      y = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    y = c2 * y1 + (c3 * y2 + c1q * (diff + diff1));
     x2 = x1;
     x1 = x0;
     diff1 = diff;
@@ -422,7 +383,8 @@ export function unioscOpenAndFillInternal(
   const sp = UnioscStream.of();
   const retCode = unioscOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -448,7 +410,8 @@ export function unioscOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = unioscOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

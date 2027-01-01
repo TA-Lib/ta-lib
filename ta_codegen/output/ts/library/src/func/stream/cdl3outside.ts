@@ -12,6 +12,8 @@ import type { cdl3outside } from '../batch/cdl3outside.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDL3OUTSIDE stream: one value per closed bar, bit-identical to
  * {@link cdl3outside} over the same series. Open it with {@link cdl3outsideOpen}
@@ -31,10 +33,13 @@ export class Cdl3outsideStream {
   lag2_inClose: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -49,7 +54,7 @@ export class Cdl3outsideStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -60,10 +65,10 @@ export class Cdl3outsideStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDL3OUTSIDE advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -79,15 +84,22 @@ export class Cdl3outsideStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDL3OUTSIDE update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdl3outsideUpdateEvent(this, open, high, low, close);
     }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDL3OUTSIDE update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
-    }
-    cdl3outsideStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
-    return this.cur_outInteger;
+    const lag1_inClose = this.lag1_inClose;
+    const lag1_inOpen = this.lag1_inOpen;
+    const term: number = lag1_inClose >= lag1_inOpen ? 1 : -1;
+    const answer: number = (term === 1 && (this.lag2_inClose >= this.lag2_inOpen ? 1 : -1) === -1 && lag1_inClose > this.lag2_inOpen && lag1_inOpen < this.lag2_inClose && close > lag1_inClose) || (term === -1 && (this.lag2_inClose >= this.lag2_inOpen ? 1 : -1) === 1 && lag1_inOpen > this.lag2_inClose && lag1_inClose < this.lag2_inOpen && close < lag1_inClose) ? (term * 100) | 0 : 0;
+    this.lag2_inOpen = lag1_inOpen;
+    this.lag1_inOpen = open;
+    this.lag2_inClose = lag1_inClose;
+    this.lag1_inClose = close;
+    this.cur_outInteger = answer;
+    this.left = left - 1;
+    return answer;
   }
 
   /**
@@ -144,31 +156,37 @@ export class Cdl3outsideStream {
     c.lag1_inClose = this.lag1_inClose;
     c.lag2_inClose = this.lag2_inClose;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdl3outsideUpdateEvent(sp: Cdl3outsideStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDL3OUTSIDE update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDL3OUTSIDE update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdl3outsideStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdl3outsideStepImpl(sp: Cdl3outsideStream, inOpen: number, _inHigh: number, _inLow: number, inClose: number): void {
-  if (((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === 1 &&
-       ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === -1 && /* white engulfs black */
-       sp.lag1_inClose > sp.lag2_inOpen &&
-       sp.lag1_inOpen < sp.lag2_inClose &&
-       inClose > sp.lag1_inClose ||                             /* third candle higher */
-      ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) === -1 &&
-       ((sp.lag2_inClose >= sp.lag2_inOpen) ? 1 : -1) === 1 &&  /* black engulfs white */
-       sp.lag1_inOpen > sp.lag2_inClose &&
-       sp.lag1_inClose < sp.lag2_inOpen &&
-       inClose < sp.lag1_inClose)                               /* third candle lower */
-  {
-    sp.cur_outInteger = ((((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) * 100) | 0);
+  const lag1_inClose = sp.lag1_inClose;
+  const lag1_inOpen = sp.lag1_inOpen;
+  const term: number = lag1_inClose >= lag1_inOpen ? 1 : -1;
+  if ((term === 1 && (sp.lag2_inClose >= sp.lag2_inOpen ? 1 : -1) === -1 && lag1_inClose > sp.lag2_inOpen && lag1_inOpen < sp.lag2_inClose && inClose > lag1_inClose) || (term === -1 && (sp.lag2_inClose >= sp.lag2_inOpen ? 1 : -1) === 1 && lag1_inOpen > sp.lag2_inClose && lag1_inClose < sp.lag2_inOpen && inClose < lag1_inClose)) {
+    sp.cur_outInteger = (term * 100) | 0;
   } else {
     sp.cur_outInteger = 0;
   }
-  sp.lag2_inOpen = sp.lag1_inOpen;
+  sp.lag2_inOpen = lag1_inOpen;
   sp.lag1_inOpen = inOpen;
-  sp.lag2_inClose = sp.lag1_inClose;
+  sp.lag2_inClose = lag1_inClose;
   sp.lag1_inClose = inClose;
 }
 
@@ -358,7 +376,8 @@ export function cdl3outsideOpenAndFillInternal(
   const sp = Cdl3outsideStream.of();
   const retCode = cdl3outsideOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -383,7 +402,8 @@ export function cdl3outsideOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdl3outsideOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

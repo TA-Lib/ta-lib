@@ -88,6 +88,13 @@ fn main() {
             let backend_filter = find_arg(&args, &["--backend"]);
             build_libraries(backend_filter.as_deref());
         }
+        "generate-unfused-c" => match args.get(2) {
+            Some(dir) => generate_unfused_c(Path::new(dir)),
+            None => {
+                eprintln!("error: generate-unfused-c takes the directory to write");
+                std::process::exit(1);
+            }
+        },
         "bless-go-examples" => std::process::exit(bless_go_examples()),
         "format" => {
             let func_filter = find_arg(&args, &["--func", "--function"]);
@@ -111,6 +118,8 @@ fn main() {
             eprintln!("  build-libraries  Build the publishable Java/C#/TypeScript/Go libraries and");
             eprintln!("                   run their suites (--backend=java,csharp,ts,go; JDK + unzip,");
             eprintln!("                   the .NET SDK, Node with npm and/or Go)");
+            eprintln!("  generate-unfused-c DIR  The C functions with TypeScript's bodies, the");
+            eprintln!("                   sources of ta_regtest_unfused (scripts/build.py runs it)");
             eprintln!("  bless-go-examples  Record what each Go example prints from the package");
             eprintln!("                   (Go on PATH), then regenerate");
             eprintln!("  format           Re-indent the ta_codegen/input/ C source of truth");
@@ -3841,6 +3850,22 @@ pub fn store(to: &[core::cell::Cell<f64>; 4], values: core::arch::x86_64::__m256
     // and the instruction needs no alignment.
     unsafe { core::arch::x86_64::_mm256_storeu_pd(to.as_ptr().cast::<f64>().cast_mut(), values) }
 }
+
+/// Two values at once, which no safe intrinsic reads.
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+#[inline(always)]
+pub fn load2(from: &[f64; 2]) -> core::arch::wasm32::v128 {
+    // SAFETY: `from` is 16 readable bytes, and the instruction needs no alignment.
+    unsafe { core::arch::wasm32::v128_load(from.as_ptr().cast()) }
+}
+
+/// Writes two values at once.
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+#[inline(always)]
+pub fn store2(to: &mut [f64; 2], values: core::arch::wasm32::v128) {
+    // SAFETY: `to` is 16 writable bytes, and the instruction needs no alignment.
+    unsafe { core::arch::wasm32::v128_store(to.as_mut_ptr().cast(), values) }
+}
 "#;
     write_if_changed(dispatch_src.join("lib.rs"), format!("{}{dispatch_lib}", ta_codegen_lib::backends::ta_abstract_c::LICENSE)).unwrap();
     copy_if_changed(&templates.join("dispatch/vmath.rs"), &dispatch_src.join("vmath.rs")).unwrap();
@@ -3883,7 +3908,7 @@ path = "src/lib.rs"
 # registry built from the sibling.
 "#;
     let lib_toml_dep = format!(
-        "ta-lib-dispatch = {{ path = \"../dispatch\", version = \"={DISPATCH_VERSION}\" }}\n"
+        "ta-lib-dispatch = {{ path = \"../dispatch\", version = \"={DISPATCH_VERSION}\" }}\n\n[lints.rust]\nunexpected_cfgs = {{ level = \"warn\", check-cfg = [\"cfg(ta_lib_npm)\"] }}\n"
     );
     let lib_cargo_path = lib_dir.join("Cargo.toml");
     write_if_changed(
@@ -4338,6 +4363,23 @@ fn remove_stale_generated_files(out_base: &Path, backend: &str, funcs: &[ir::Fun
             backend.name(),
             dir.display()
         );
+    }
+}
+
+/// The C library's functions with TypeScript's bodies, for the build of
+/// ta_regtest that holds TypeScript to C bit for bit.
+fn generate_unfused_c(dir: &Path) {
+    let root = repo_root();
+    let base = root.join("ta_codegen/input");
+    let registry = Registry::from_dir(&base);
+    let helpers = HelperRegistry::from_dir(&base);
+    let enums = parser::enums::load_enums(&base.join("enums.yaml"));
+    internal_error_ids::load(&base.join("internal_error_ids.yaml"));
+    std::fs::create_dir_all(dir).unwrap();
+    for func in load_all_yaml_defs(&base) {
+        for (name, output) in backends::get("c").unwrap().generate_files(&func.for_c_as_ts(), &enums, &registry, &helpers) {
+            write_if_changed(dir.join(name), &output).unwrap();
+        }
     }
 }
 

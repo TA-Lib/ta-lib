@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, swakHpLookbackPositional, swakHpOptionsOf } from '../shared/swakHp.ts';
@@ -12,6 +11,8 @@ import type { SwakHpOptions, SwakHpResult } from '../shared/swakHp.ts';
 import type { swakHp } from '../batch/swakHp.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live SWAK_HP stream: one value per closed bar, bit-identical to {@link swakHp}
@@ -32,10 +33,13 @@ export class SwakHpStream {
   y1: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -50,7 +54,7 @@ export class SwakHpStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -61,10 +65,10 @@ export class SwakHpStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SWAK_HP advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -78,15 +82,16 @@ export class SwakHpStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SWAK_HP update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +swakHpUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('SWAK_HP update', 'real');
-    }
-    swakHpStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const y = this.a1 * this.y1 + this.c0 * (real - this.x1);
+    this.x1 = real;
+    this.y1 = y;
+    this.cur_outReal = y;
+    this.left = left - 1;
+    return y;
   }
 
   /**
@@ -115,7 +120,7 @@ export class SwakHpStream {
      * bit moves with it.
      */
     x0 = inReal;
-    y = fma(sp.a1, y1, sp.c0 * (x0 - x1));
+    y = sp.a1 * y1 + sp.c0 * (x0 - x1);
     cur_outReal = y;
     return cur_outReal;
   }
@@ -138,22 +143,33 @@ export class SwakHpStream {
     c.x1 = this.x1;
     c.y1 = this.y1;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function swakHpUpdateEvent(sp: SwakHpStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('SWAK_HP update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('SWAK_HP update', 'real');
+  }
+  swakHpStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function swakHpStepImpl(sp: SwakHpStream, inReal: number): void {
-  let x0 = 0;
-  let y = 0;
   /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
    * rate is the latency of whatever y1 crosses to become y: outermost, that
    * is one fused step. Nested inside, it is two, and every backend's last
    * bit moves with it.
    */
-  x0 = inReal;
-  y = fma(sp.a1, sp.y1, sp.c0 * (x0 - sp.x1));
+  let x0 = inReal;
+  let y = sp.a1 * sp.y1 + sp.c0 * (x0 - sp.x1);
   sp.x1 = x0;
   sp.y1 = y;
   sp.cur_outReal = y;
@@ -244,7 +260,7 @@ function swakHpOpenImpl(
   i = lookbackTotal;
   while (i !== 0) {
     x0 = inReal[today];
-    y = fma(a1, y1, c0 * (x0 - x1));
+    y = a1 * y1 + c0 * (x0 - x1);
     x1 = x0;
     y1 = y;
     today += 1;
@@ -258,7 +274,7 @@ function swakHpOpenImpl(
      * bit moves with it.
      */
     x0 = inReal[today];
-    y = fma(a1, y1, c0 * (x0 - x1));
+    y = a1 * y1 + c0 * (x0 - x1);
     x1 = x0;
     y1 = y;
     outReal[((outIdx * outStride) | 0)] = y;
@@ -288,7 +304,8 @@ export function swakHpOpenAndFillInternal(
   const sp = SwakHpStream.of();
   const retCode = swakHpOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -314,7 +331,8 @@ export function swakHpOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = swakHpOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

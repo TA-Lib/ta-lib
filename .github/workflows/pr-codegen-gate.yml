@@ -232,8 +232,7 @@ jobs:
             exit 1
           fi
 
-  # The same three units for TypeScript, plus the software fma the library's
-  # bit-exactness rests on: nothing else on this gate executes it.
+  # The same three units for TypeScript.
   ts-compiles:
     name: Generated TypeScript compiles
     runs-on: ubuntu-latest
@@ -291,10 +290,6 @@ jobs:
             echo "::error::The generated TypeScript server does not type-check against the generated library. Fix server_gen.rs; reproduce with scripts/build.py servers --language=ts."
             exit 1
           fi
-
-      - name: Software fma, bit for bit against libm
-        shell: bash
-        run: python3 scripts/ts_fma_check.py --random=1000000
 
   # The same units for Go, on the floor toolchain go.mod promises. `go vet`
   # type-checks each package with its tests, so it compiles the hand-written

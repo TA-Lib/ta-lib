@@ -12,6 +12,8 @@ import type { trange } from '../batch/trange.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live TRANGE stream: one value per closed bar, bit-identical to {@link trange}
  * over the same series. Open it with {@link trangeOpen} or
@@ -25,10 +27,13 @@ export class TrangeStream {
   lag1_inClose: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -43,7 +48,7 @@ export class TrangeStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -54,10 +59,10 @@ export class TrangeStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('TRANGE advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -72,15 +77,44 @@ export class TrangeStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('TRANGE update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +trangeUpdateEvent(this, high, low, close);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('TRANGE update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const tempCY = this.lag1_inClose;
+    let greatest = high - low;
+    const abs = Math.abs;
+    const val2 = abs(tempCY - high);
+    if (val2 > greatest) {
+      greatest = val2;
     }
-    trangeStepImpl(this, high, low, close);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const val3 = abs(tempCY - low);
+    if (val3 > greatest) {
+      greatest = val3;
+    }
+    this.cur_outReal = greatest;
+    this.lag1_inClose = close;
+    this.left = left - 1;
+    return greatest;
+  }
+
+  /** @internal */
+  step(high: number, low: number, close: number): number {
+    const tempCY = this.lag1_inClose;
+    let greatest = high - low;
+    const abs = Math.abs;
+    const val2 = abs(tempCY - high);
+    if (val2 > greatest) {
+      greatest = val2;
+    }
+    const val3 = abs(tempCY - low);
+    if (val3 > greatest) {
+      greatest = val3;
+    }
+    this.cur_outReal = greatest;
+    this.lag1_inClose = close;
+    return greatest;
   }
 
   /**
@@ -140,30 +174,34 @@ export class TrangeStream {
     const c = new TrangeStream();
     c.lag1_inClose = this.lag1_inClose;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function trangeUpdateEvent(sp: TrangeStream, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('TRANGE update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('TRANGE update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  trangeStepImpl(sp, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function trangeStepImpl(sp: TrangeStream, inHigh: number, inLow: number, inClose: number): void {
-  let val2 = 0;
-  let val3 = 0;
-  let greatest = 0;
-  let tempCY = 0;
-  let tempLT = 0;
-  let tempHT = 0;
-  /* Find the greatest of the 3 values. */
-  tempLT = inLow;
-  tempHT = inHigh;
-  tempCY = sp.lag1_inClose;
-  greatest = tempHT - tempLT;
-  /* val1 */
-  val2 = Math.abs(tempCY - tempHT);
+  const tempCY = sp.lag1_inClose;
+  let greatest = inHigh - inLow;
+  const abs = Math.abs;
+  const val2 = abs(tempCY - inHigh);
   if (val2 > greatest) {
     greatest = val2;
   }
-  val3 = Math.abs(tempCY - tempLT);
+  const val3 = abs(tempCY - inLow);
   if (val3 > greatest) {
     greatest = val3;
   }
@@ -269,7 +307,8 @@ export function trangeOpenAndFillInternal(
   const sp = TrangeStream.of();
   const retCode = trangeOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -293,7 +332,8 @@ export function trangeOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = trangeOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

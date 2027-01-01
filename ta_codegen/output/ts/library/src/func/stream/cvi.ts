@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { emaLookbackPositional } from '../shared/ema.ts';
@@ -15,6 +14,8 @@ import type { CviOptions, CviResult } from '../shared/cvi.ts';
 import type { cvi } from '../batch/cvi.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live CVI stream: one value per closed bar, bit-identical to {@link cvi} over
@@ -28,9 +29,15 @@ export class CviStream {
   /** @internal */
   prevEMA: number = 0;
   /** @internal */
-  optInK_1: number = 0;
+  prevEMAHeld: number = 0;
   /** @internal */
-  emaBeta: number = 0;
+  prevEMABack: number = 0;
+  /** @internal */
+  emaBeta2: number = 0;
+  /** @internal */
+  emaBetaNowK: number = 0;
+  /** @internal */
+  emaBetaBackK: number = 0;
   /** @internal */
   emaRing_Idx: number = 0;
   /** @internal */
@@ -39,10 +46,13 @@ export class CviStream {
   cb_emaRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -57,7 +67,7 @@ export class CviStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -68,10 +78,10 @@ export class CviStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CVI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -85,15 +95,30 @@ export class CviStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CVI update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
+      return +cviUpdateEvent(this, high, low);
     }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('CVI update', !Number.isFinite(high) ? 'high' : 'low');
+    const tempReal = high - low;
+    const prevEMANew = this.prevEMAHeld + this.emaBetaNowK * tempReal;
+    this.prevEMAHeld = this.emaBetaBackK * tempReal;
+    const prevEMANew2 = this.emaBeta2 * this.prevEMABack + prevEMANew;
+    this.prevEMABack = this.prevEMA;
+    this.prevEMA = prevEMANew2;
+    const emaRing_Idx = this.emaRing_Idx;
+    const cb_emaRing = this.cb_emaRing;
+    const laggedEMA = cb_emaRing[emaRing_Idx];
+    cb_emaRing[emaRing_Idx] = prevEMANew2;
+    const emaRing_Idx2 = emaRing_Idx + 1;
+    this.emaRing_Idx = emaRing_Idx2;
+    if (emaRing_Idx2 > this.maxIdx_emaRing) {
+      this.emaRing_Idx = 0;
     }
-    cviStepImpl(this, high, low);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const answer: number = !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ? 100.0 * ((prevEMANew2 - laggedEMA) / laggedEMA) : 0.0;
+    this.cur_outReal = answer;
+    this.left = left - 1;
+    return answer;
   }
 
   /**
@@ -114,11 +139,16 @@ export class CviStream {
     const inLow = low;
     let laggedEMA = 0;
     let tempReal = 0;
+    let prevEMANew = 0;
     let cur_outReal = 0;
     let emaRing_Idx = sp.emaRing_Idx;
-    let prevEMA = sp.prevEMA;
+    let prevEMA = 0;
+    let prevEMABack = sp.prevEMABack;
+    let prevEMAHeld = sp.prevEMAHeld;
     tempReal = inHigh - inLow;
-    prevEMA = fma(sp.emaBeta, prevEMA, sp.optInK_1 * tempReal);
+    prevEMANew = prevEMAHeld + sp.emaBetaNowK * tempReal;
+    prevEMANew = sp.emaBeta2 * prevEMABack + prevEMANew;
+    prevEMA = prevEMANew;
     laggedEMA = sp.cb_emaRing[emaRing_Idx];
     /* In a flat run the EMA decays to a subnormal floor, where the ROC is
      * rounding noise: below the smallest normal double it answers 0. A NaN
@@ -146,35 +176,52 @@ export class CviStream {
   clone(): CviStream {
     const c = new CviStream();
     c.prevEMA = this.prevEMA;
-    c.optInK_1 = this.optInK_1;
-    c.emaBeta = this.emaBeta;
+    c.prevEMAHeld = this.prevEMAHeld;
+    c.prevEMABack = this.prevEMABack;
+    c.emaBeta2 = this.emaBeta2;
+    c.emaBetaNowK = this.emaBetaNowK;
+    c.emaBetaBackK = this.emaBetaBackK;
     c.emaRing_Idx = this.emaRing_Idx;
     c.maxIdx_emaRing = this.maxIdx_emaRing;
     c.cb_emaRing = this.cb_emaRing.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cviUpdateEvent(sp: CviStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CVI update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('CVI update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  cviStepImpl(sp, high, low);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function cviStepImpl(sp: CviStream, inHigh: number, inLow: number): void {
-  let laggedEMA = 0;
-  let tempReal = 0;
-  tempReal = inHigh - inLow;
-  sp.prevEMA = fma(sp.emaBeta, sp.prevEMA, sp.optInK_1 * tempReal);
-  laggedEMA = sp.cb_emaRing[sp.emaRing_Idx];
-  sp.cb_emaRing[sp.emaRing_Idx] = sp.prevEMA;
-  sp.emaRing_Idx = sp.emaRing_Idx + 1;
-  if (sp.emaRing_Idx > sp.maxIdx_emaRing) {
+  const tempReal = inHigh - inLow;
+  const prevEMANew = sp.prevEMAHeld + sp.emaBetaNowK * tempReal;
+  sp.prevEMAHeld = sp.emaBetaBackK * tempReal;
+  const prevEMANew2 = sp.emaBeta2 * sp.prevEMABack + prevEMANew;
+  sp.prevEMABack = sp.prevEMA;
+  sp.prevEMA = prevEMANew2;
+  const emaRing_Idx = sp.emaRing_Idx;
+  const cb_emaRing = sp.cb_emaRing;
+  const laggedEMA = cb_emaRing[emaRing_Idx];
+  cb_emaRing[emaRing_Idx] = prevEMANew2;
+  const emaRing_Idx2 = emaRing_Idx + 1;
+  sp.emaRing_Idx = emaRing_Idx2;
+  if (emaRing_Idx2 > sp.maxIdx_emaRing) {
     sp.emaRing_Idx = 0;
   }
-  /* In a flat run the EMA decays to a subnormal floor, where the ROC is
-   * rounding noise: below the smallest normal double it answers 0. A NaN
-   * still reaches the divide.
-   */
   if (!(Math.abs(laggedEMA) < 2.2250738585072014e-308)) {
-    sp.cur_outReal = 100.0 * ((sp.prevEMA - laggedEMA) / laggedEMA);
+    sp.cur_outReal = 100.0 * ((prevEMANew2 - laggedEMA) / laggedEMA);
   } else {
     sp.cur_outReal = 0.0;
   }
@@ -202,6 +249,12 @@ function cviOpenImpl(
   let today = 0;
   let outIdx = 0;
   let lookbackTotal = 0;
+  let prevEMANew = 0;
+  let prevEMAHeld = 0;
+  let prevEMABack = 0;
+  let emaBeta2 = 0;
+  let emaBetaNowK = 0;
+  let emaBetaBackK = 0;
   let emaRing!: Float64Array;
   let emaRing_Idx = 0;
   let maxIdx_emaRing = 0;
@@ -259,8 +312,14 @@ function cviOpenImpl(
   if (emaBeta < 0.5) {
     emaBeta = 1.0 - optInK_1;
   }
+  emaBeta2 = emaBeta * emaBeta;
+  emaBetaBackK = 1.0 - emaBeta2;
+  emaBetaNowK = emaBetaBackK / (1.0 + emaBeta);
+  emaBetaBackK = emaBetaBackK - emaBetaNowK;
   if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
     prevEMA = inHigh[0] - inLow[0];
+    prevEMAHeld = emaBetaBackK * prevEMA;
+    prevEMABack = prevEMA;
     today = 1;
   } else {
     today = startIdx - lookbackTotal;
@@ -271,6 +330,8 @@ function cviOpenImpl(
       today += 1;
     }
     prevEMA = tempReal / optInTimePeriod;
+    prevEMAHeld = emaBetaBackK * prevEMA;
+    prevEMABack = prevEMA;
   }
   /* The ring keeps only the newest optInROCPeriod values, so pushing every EMA
    * value from the seed bar on leaves exactly the lagged terms the output
@@ -283,7 +344,11 @@ function cviOpenImpl(
   }
   while (today < startIdx) {
     tempReal = inHigh[today] - inLow[today];
-    prevEMA = fma(emaBeta, prevEMA, optInK_1 * tempReal);
+    prevEMANew = prevEMAHeld + emaBetaNowK * tempReal;
+    prevEMAHeld = emaBetaBackK * tempReal;
+    prevEMANew = emaBeta2 * prevEMABack + prevEMANew;
+    prevEMABack = prevEMA;
+    prevEMA = prevEMANew;
     today += 1;
     emaRing[emaRing_Idx] = prevEMA;
     emaRing_Idx++;
@@ -297,7 +362,11 @@ function cviOpenImpl(
   outIdx = 0;
   while (today <= endIdx) {
     tempReal = inHigh[today] - inLow[today];
-    prevEMA = fma(emaBeta, prevEMA, optInK_1 * tempReal);
+    prevEMANew = prevEMAHeld + emaBetaNowK * tempReal;
+    prevEMAHeld = emaBetaBackK * tempReal;
+    prevEMANew = emaBeta2 * prevEMABack + prevEMANew;
+    prevEMABack = prevEMA;
+    prevEMA = prevEMANew;
     today += 1;
     laggedEMA = emaRing[emaRing_Idx];
     emaRing[emaRing_Idx] = prevEMA;
@@ -322,8 +391,11 @@ function cviOpenImpl(
     return RetCode.INTERNAL_ERROR;
   }
   sp.prevEMA = prevEMA;
-  sp.optInK_1 = optInK_1;
-  sp.emaBeta = emaBeta;
+  sp.prevEMAHeld = prevEMAHeld;
+  sp.prevEMABack = prevEMABack;
+  sp.emaBeta2 = emaBeta2;
+  sp.emaBetaNowK = emaBetaNowK;
+  sp.emaBetaBackK = emaBetaBackK;
   sp.emaRing_Idx = emaRing_Idx;
   sp.maxIdx_emaRing = maxIdx_emaRing;
   sp.cb_emaRing = emaRing;
@@ -346,7 +418,8 @@ export function cviOpenAndFillInternal(
   const sp = CviStream.of();
   const retCode = cviOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -374,7 +447,8 @@ export function cviOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = cviOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

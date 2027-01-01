@@ -55,11 +55,8 @@ const HIGH_WATER = 1 << 29;
 export const MAX_TRAPS = 3;
 const DECLINED = -2147483648;
 const OUT_OF_FRAME = -2147483647;
-/** Read from an array so that no compiler sees the probe's operands as constants. */
-const PROBE = [1 + 2 ** -30, -1];
-const FUSED = 2 ** -29 + 2 ** -60;
-/** @internal A module whose one export is lane 0 of `f64x2.relaxed_madd` over its three splatted arguments. */
-export const PREFLIGHT = 'AGFzbQEAAAABCAFgA3x8fAF8AwIBAAcFAQFwAAAKFgEUACAA/RQgAf0UIAL9FP2HAv0hAAs=';
+/** @internal A module whose one export splats its argument and answers lane 0. */
+export const PREFLIGHT = 'AGFzbQEAAAABBgFgAXwBfAMCAQAHBQEBcAAACgsBCQAgAP0U/SEACw==';
 
 /**
  * Why the WebAssembly engine is not loaded:
@@ -70,11 +67,10 @@ export const PREFLIGHT = 'AGFzbQEAAAABCAFgA3x8fAF8AwIBAAcFAQFwAAAKFgEUACAA/RQgAf
  *   no engine (`ta-lib/js/abstract`, and the entries a `workerd`, `edge-light`
  *   or `react-native` build resolves to).
  * - `'compile'`: the runtime cannot compile the engine, as one without
- *   relaxed SIMD or under a Content-Security-Policy that forbids WebAssembly does.
+ *   WebAssembly SIMD or under a Content-Security-Policy that forbids WebAssembly does.
  * - `'instantiate'`: the engine, or its preflight module, compiled but could not be
  *   instantiated.
- * - `'fma'`: this runtime does not fuse the multiply-add the engine relies on, so
- *   its values would differ from the TypeScript engine's.
+ * - `'fma'`: not given since 0.8.5, whose engine needs no fused multiply-add.
  * - `'trap'`: the engine failed during calls too many times and was given up.
  *
  * A minor release may add a value: handle one you do not know.
@@ -109,7 +105,7 @@ let lastThrown: unknown = undefined;
 let highWater = HIGH_WATER;
 let budget = BUDGET;
 let retired = 0;
-let verdict: 'compile' | 'instantiate' | 'fma' | null | undefined;
+let verdict: 'compile' | 'instantiate' | null | undefined;
 
 /** @internal */
 export type BytesImport = () => Promise<{ readonly WASM_BASE64: string }>;
@@ -388,7 +384,7 @@ async function load(): Promise<EngineStatus | null> {
  * Why the engine cannot run here, judged once on {@link PREFLIGHT}, so that a
  * runtime that would refuse the engine imports and compiles none of its bytes.
  */
-function preflight(): 'compile' | 'instantiate' | 'fma' | null {
+function preflight(): 'compile' | 'instantiate' | null {
   if (verdict === undefined) {
     let module: WasmModule;
     try {
@@ -398,8 +394,8 @@ function preflight(): 'compile' | 'instantiate' | 'fma' | null {
       return verdict;
     }
     try {
-      const madd = new WebAssembly.Instance(module, {}).exports.p as WasmBatch;
-      verdict = madd(PROBE[0], PROBE[0], PROBE[1]) === FUSED ? null : 'fma';
+      new WebAssembly.Instance(module, {});
+      verdict = null;
     } catch {
       verdict = 'instantiate';
     }
@@ -458,17 +454,12 @@ function adopt(instance: WasmInstance): WasmEngine | null {
     typeof x.out_range !== 'function' ||
     typeof x.settings !== 'function' ||
     typeof x.settings_words !== 'function' ||
-    typeof x.batch_calls !== 'function' ||
-    typeof x.fma_probe !== 'function'
+    typeof x.batch_calls !== 'function'
   ) {
     failure = 'instantiate';
     return null;
   }
   const exports = x as { readonly [name: string]: WasmBatch };
-  if (exports.fma_probe(PROBE[0], PROBE[0], PROBE[1]) !== FUSED) {
-    failure = 'fma';
-    return null;
-  }
   live = new WasmEngine(exports, memory, exports.out_range() >>> 0, exports.settings_words() >>> 0);
   return live;
 }

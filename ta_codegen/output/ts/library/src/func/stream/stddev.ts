@@ -13,6 +13,8 @@ import type { stddev } from '../batch/stddev.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live STDDEV stream: one value per closed bar, bit-identical to {@link stddev}
  * over the same series. Open it with {@link stddevOpen} or
@@ -28,10 +30,13 @@ export class StddevStream {
   cur_outReal: number = 0;
   /** @internal */
   sub0!: VarStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -46,7 +51,7 @@ export class StddevStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -57,10 +62,10 @@ export class StddevStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('STDDEV advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -73,15 +78,33 @@ export class StddevStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('STDDEV update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +stddevUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('STDDEV update', 'real');
+    let cur_outReal = this.sub0.step(real);
+    const optInNbDev = this.optInNbDev;
+    if (optInNbDev !== 1.0) {
+      cur_outReal = Math.sqrt(cur_outReal) * optInNbDev;
+    } else {
+      cur_outReal = Math.sqrt(cur_outReal);
     }
-    stddevStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    this.cur_outReal = cur_outReal;
+    this.left = left - 1;
+    return cur_outReal;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    let cur_outReal = this.sub0.step(real);
+    const optInNbDev = this.optInNbDev;
+    if (optInNbDev !== 1.0) {
+      cur_outReal = Math.sqrt(cur_outReal) * optInNbDev;
+    } else {
+      cur_outReal = Math.sqrt(cur_outReal);
+    }
+    this.cur_outReal = cur_outReal;
+    return cur_outReal;
   }
 
   /**
@@ -124,17 +147,30 @@ export class StddevStream {
     c.optInNbDev = this.optInNbDev;
     c.cur_outReal = this.cur_outReal;
     c.sub0 = this.sub0.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function stddevUpdateEvent(sp: StddevStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('STDDEV update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('STDDEV update', 'real');
+  }
+  stddevStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function stddevStepImpl(sp: StddevStream, inReal: number): void {
-  let cur_outReal = 0;
-  cur_outReal = sp.sub0.update(inReal);
-  if (sp.optInNbDev !== 1.0) {
-    cur_outReal = Math.sqrt(cur_outReal) * sp.optInNbDev;
+  let cur_outReal = sp.sub0.step(inReal);
+  const optInNbDev = sp.optInNbDev;
+  if (optInNbDev !== 1.0) {
+    cur_outReal = Math.sqrt(cur_outReal) * optInNbDev;
   } else {
     cur_outReal = Math.sqrt(cur_outReal);
   }
@@ -240,7 +276,8 @@ export function stddevOpenAndFillInternal(
   const sp = StddevStream.of();
   const retCode = stddevOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -267,7 +304,8 @@ export function stddevOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = stddevOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

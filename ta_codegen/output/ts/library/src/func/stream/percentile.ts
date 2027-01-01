@@ -12,6 +12,8 @@ import type { percentile } from '../batch/percentile.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live PERCENTILE stream: one value per closed bar, bit-identical to
  * {@link percentile} over the same series. Open it with {@link percentileOpen} or
@@ -73,10 +75,13 @@ export class PercentileStream {
   cb_sorted: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -91,7 +96,7 @@ export class PercentileStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -102,10 +107,10 @@ export class PercentileStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('PERCENTILE advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -118,14 +123,12 @@ export class PercentileStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('PERCENTILE update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('PERCENTILE update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +percentileUpdateEvent(this, real);
     }
     percentileStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -201,16 +204,26 @@ export class PercentileStream {
     c.cb_ring = this.cb_ring.slice();
     c.cb_sorted = this.cb_sorted.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function percentileUpdateEvent(sp: PercentileStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('PERCENTILE update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('PERCENTILE update', 'real');
+  }
+  percentileStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function percentileStepImpl(sp: PercentileStream, inReal: number): void {
-  let newValue = 0;
-  let oldValue = 0;
-  let result = 0;
   let held = 0;
   let cur = 0;
   let nxt = 0;
@@ -262,12 +275,12 @@ function percentileStepImpl(sp: PercentileStream, inReal: number): void {
   let dn = 0;
   let seg = 0;
   let room = 0;
-  newValue = inReal;
+  let newValue = inReal;
   /* The full window is the retained values with newValue inserted after
    * its equals, so its rank-th value is newValue clamped to the retained
    * values of rank rank-1 (loV) and rank (hiV).
    */
-  result = newValue;
+  let result = newValue;
   if (sp.rank <= sp.lookbackTotal) {
     result = (result < sp.hiV) ? result : sp.hiV;
   }
@@ -280,7 +293,7 @@ function percentileStepImpl(sp: PercentileStream, inReal: number): void {
   if (sp.ring_Idx > sp.maxIdx_ring) {
     sp.ring_Idx = 0;
   }
-  oldValue = sp.cb_ring[sp.ring_Idx];
+  let oldValue = sp.cb_ring[sp.ring_Idx];
   if (sp.lookbackTotal < 32) {
     if (sp.lookbackTotal === 1) {
       sp.cb_sorted[0] = newValue;
@@ -2570,7 +2583,8 @@ export function percentileOpenAndFillInternal(
   const sp = PercentileStream.of();
   const retCode = percentileOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -2597,7 +2611,8 @@ export function percentileOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = percentileOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, sink_outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

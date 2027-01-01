@@ -135,9 +135,8 @@ def main():
         "--codegen=",
         "--no-guarded",
     )
-    # --ref and --xlang-hash are deliberately NOT accepted. This pipeline has one
-    # ta_regtest invocation and it always carries --codegen, a combination
-    # ta_regtest rejects. They are their own runs -- scripts/build.py xlang-hash
+    # --ref and --xlang-hash are deliberately NOT accepted. This pipeline always
+    # runs ta_regtest with --codegen, a combination ta_regtest rejects. They are their own runs -- scripts/build.py xlang-hash
     # / ref -- and the report below names them every time.
     # --codegen is EXACT, not a prefix: a bare `startswith("--codegen")` accepts
     # any `--codegen<anything>` and forwards the typo to ta_regtest, which is a
@@ -263,6 +262,11 @@ def main():
                 os.path.join(bin_dir, "ta_codegen_serve_rust"),
             )
 
+        # After generate: it compiles the C generate wrote, each fma() taken apart.
+        if 'ts' in (backend_filter or 'ts').split(','):
+            pool.run([sys.executable, os.path.join(root, "scripts", "build.py"),
+                      "ta_regtest_unfused"], check=True, cwd=root)
+
     # The newest frozen release's serve, the bench's cref column, built with the rest so
     # a later --test-only bench (the quiet-window split) finds it current. After generate,
     # so it carries the transport this run speaks.
@@ -273,9 +277,10 @@ def main():
             print(f"regtest.py: {e}")
             sys.exit(1)
 
-    # 5. regtest — ONE invocation. --codegen runs the C reference tests and the
-    #    cross-language verification in the same process, which is what lets
-    #    server_verify ride the hand-written tests (it is gated on them running).
+    # 5. regtest — --codegen runs the C reference tests and the cross-language
+    #    verification in the same process, which is what lets server_verify ride
+    #    the hand-written tests (it is gated on them running). A second program,
+    #    over C that never fuses, sweeps the TypeScript servers bit for bit.
     rc = 0
     if not no_regtest:
         print("\n" + "=" * 60)
@@ -291,13 +296,25 @@ def main():
                         if a.startswith(REGTEST_FLAGS)]
         if not any(a.startswith("--codegen") for a in codegen_args):
             codegen_args = ["--codegen"] + codegen_args
-        rc = subprocess.run(
-            [os.path.join(bin_dir, "ta_regtest")] + codegen_args,
-            cwd=bin_dir,
-        ).returncode
-        if rc != 0:
-            print(f"\nRegtest FAILED (exit {rc})")
-            sys.exit(rc)
+        picked = [a.split("=", 1)[1] for a in codegen_args
+                  if a.startswith(("--codegen=", "--language="))]
+        langs = [x.strip() for x in ",".join(picked).split(",") if x.strip()]
+        plain = [a for a in codegen_args
+                 if not a.startswith(("--codegen", "--language="))]
+        for program, names in (
+                ("ta_regtest", [x for x in langs if x != "tswasm"]),
+                ("ta_regtest_unfused", [x for x in langs if x in ("ts", "tswasm")])):
+            if langs and not names:
+                continue
+            only = [f"--language={','.join(names)}"] if names else []
+            print(f"\n=== {program} ===", flush=True)
+            rc = subprocess.run(
+                [os.path.join(bin_dir, program), "--codegen"] + only + plain,
+                cwd=bin_dir,
+            ).returncode
+            if rc != 0:
+                print(f"\nRegtest FAILED ({program}, exit {rc})")
+                sys.exit(rc)
 
     # 6. perftest
     if not no_perftest:

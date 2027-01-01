@@ -501,6 +501,7 @@ TA_RetCode smi(int startIdx, int endIdx,
 /* PRAGMA TA_ALT={BATCH,TS} V8 gains nothing from the block scan */
 /* PRAGMA TA_ALT={BATCH,JAVA} the warm-up rescan has no bit key */
 /* PRAGMA TA_ALT={BATCH,CSHARP} RyuJIT is slower with it at the default period */
+/* PRAGMA TA_ALT={BATCH,WASM} on x86-64 V8 makes the block scan's picks branches */
 TA_RetCode smi_ALT1(int startIdx, int endIdx,
    const double inHigh[],
    const double inLow[],

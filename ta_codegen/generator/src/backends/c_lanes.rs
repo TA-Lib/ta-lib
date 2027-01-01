@@ -10,6 +10,7 @@ fn step(name: &str, plan: &Plan) -> String {
     let body = nest(plan, &|op, t| match *op {
         Op::In(k, back) => plan.input_name(k, back),
         Op::Carried(k) => plan.carried_name(k),
+        Op::Test(_) => unreachable!("no plan holds one"),
         Op::Inv(k) => format!("k[{k}]"),
         Op::Const(bits) => format!("ta_v4_all( {:?} )", f64::from_bits(bits)),
         Op::Add(a, b) => format!("ta_v4_add( {}, {} )", t(a), t(b)),

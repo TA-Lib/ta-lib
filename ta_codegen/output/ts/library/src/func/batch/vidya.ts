@@ -21,7 +21,6 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
@@ -150,21 +149,7 @@ export function vidyaImpl(
     } else {
       k = 0.0;
     }
-    {
-      const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevVIDYA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
   }
   /* Each bar below drops the change that leaves the window after its own
    * update, ready for the next bar, as in TA_CMOU.
@@ -195,21 +180,7 @@ export function vidyaImpl(
     } else if (upSum + downSum > 0.0) {
       k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
     }
-    {
-      const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevVIDYA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
     tempReal = inReal[trailingIdx];
     diff = tempReal - trailingValue;
     trailingValue = tempReal;
@@ -238,21 +209,7 @@ export function vidyaImpl(
     } else if (upSum + downSum > 0.0) {
       k = alpha * (Math.abs(upSum - downSum) / (Math.abs(upSum) + Math.abs(downSum)));
     }
-    {
-      const _a: number = prevValue - prevVIDYA, _b: number = k, _c: number = prevVIDYA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevVIDYA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevVIDYA = (prevValue - prevVIDYA) * k + prevVIDYA;
     outReal[outIdx++] = prevVIDYA;
     tempReal = inReal[trailingIdx];
     diff = tempReal - trailingValue;

@@ -24,14 +24,13 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma, fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, emaLookbackPositional, emaOptionsOf } from '../shared/ema.ts';
 import type { EmaOptions, EmaResult, emaLookback } from '../shared/ema.ts';
 
-/* Using ema_ALT2 for TA_ALT={BATCH,TS} */
+/* Using ema_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 /** @internal */
 export function emaImpl(
@@ -53,7 +52,6 @@ export function emaImpl(
   let emaBeta = 0;
   let tempReal = 0;
   let tempK = 0;
-  let newMA = 0;
   let i = 0;
   let today = 0;
   let outIdx = 0;
@@ -121,67 +119,30 @@ export function emaImpl(
   }
   held = emaBeta * prevMA;
   backMA = emaBeta * 0.0;
-  while (today <= startIdx) {
-    tempReal = inReal[today++];
-    tempK = emaK * tempReal;
-    newMA = held + tempK;
-    held = emaBackK * tempReal;
-    {
-      const _a: number = emaBeta2, _b: number = backMA, _c: number = newMA;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      newMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
-    backMA = prevMA;
-    prevMA = newMA;
-  }
-  outReal[0] = prevMA;
-  outIdx = 1;
-  while (today < endIdx) {
+  while (today < startIdx) {
     tempReal = inReal[today];
     tempK = emaK * tempReal;
-    {
-      const _a: number = emaBeta2, _b: number = backMA, _c: number = held + tempK;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      backMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    backMA = emaBeta2 * backMA + (held + tempK);
     held = emaBackK * tempReal;
     tempReal = inReal[today + 1];
     tempK = emaK * tempReal;
-    {
-      const _a: number = emaBeta2, _b: number = prevMA, _c: number = held + tempK;
-      const _p = _a * _b;
-      let _t = 134217729 * _a;
-      const _ah = _t - (_t - _a), _al = _a - _ah;
-      _t = 134217729 * _b;
-      const _bh = _t - (_t - _b), _bl = _b - _bh;
-      const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-      const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-      const _v = _tl + _pl, _v2 = _v + _v;
-      const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-      prevMA = _w && (_pl === 0 || _v === 0) ? _th
-        : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-        : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-    }
+    prevMA = emaBeta2 * prevMA + (held + tempK);
+    held = emaBackK * tempReal;
+    today += 2;
+  }
+  /* An even count ends at startIdx: the loop below takes that bar. */
+  outIdx = 0;
+  if (today > startIdx) {
+    outReal[outIdx++] = prevMA;
+  }
+  while (today < endIdx) {
+    tempReal = inReal[today];
+    tempK = emaK * tempReal;
+    backMA = emaBeta2 * backMA + (held + tempK);
+    held = emaBackK * tempReal;
+    tempReal = inReal[today + 1];
+    tempK = emaK * tempReal;
+    prevMA = emaBeta2 * prevMA + (held + tempK);
     held = emaBackK * tempReal;
     outReal[outIdx] = backMA;
     outReal[outIdx + 1] = prevMA;
@@ -190,7 +151,7 @@ export function emaImpl(
   }
   if (today <= endIdx) {
     tempK = emaK * inReal[today];
-    outReal[outIdx++] = fma(emaBeta2, backMA, held + tempK);
+    outReal[outIdx++] = emaBeta2 * backMA + (held + tempK);
   }
   outNBElement.value = outIdx;
   return RetCode.SUCCESS;

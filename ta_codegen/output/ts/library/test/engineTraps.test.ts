@@ -48,34 +48,29 @@ const vec = (items: number[][]): number[] => [...leb(items.length), ...items.fla
 const name = (s: string): number[] => [...leb(s.length), ...Buffer.from(s, 'latin1')];
 const body = (code: number[]): number[] => [...leb(code.length + 2), 0, ...code, 0x0b];
 
-/** `fma_probe` answers the fused product when `fused`, else `a * b + c` rounded twice. */
-function engineBytes(fused: boolean, withBatch = true): string {
-  const fusedValue = [...new Uint8Array(new Float64Array([2 ** -29 + 2 ** -60]).buffer)];
-  const probe = fused ? [0x44, ...fusedValue] : [0x20, 0, 0x20, 1, 0xa2, 0x20, 2, 0xa0];
+function engineBytes(withBatch = true): string {
   const types = vec([
     [0x60, 1, 0x7f, 1, 0x7f],
     [0x60, 0, 1, 0x7f],
-    [0x60, 3, 0x7c, 0x7c, 0x7c, 1, 0x7c],
     [0x60, 0, 1, 0x7f],
   ]);
   const exports = vec([
     [...name('memory'), 2, 0],
     [...name('scratch'), 0, 0],
     [...name('out_range'), 0, 1],
-    [...name('settings'), 0, 5],
-    [...name('settings_words'), 0, 6],
-    [...name('batch_calls'), 0, 4],
-    [...name('fma_probe'), 0, 2],
-    ...(withBatch ? [[...name('sma_batch'), 0, 3]] : []),
+    [...name('settings'), 0, 4],
+    [...name('settings_words'), 0, 5],
+    [...name('batch_calls'), 0, 3],
+    ...(withBatch ? [[...name('sma_batch'), 0, 2]] : []),
   ]);
   const enterAndTrap = [0x23, 0, 0x41, 1, 0x6a, 0x24, 0, 0x00];
   const code = vec([
-    body([0x41, ...leb(1024)]), body([0x41, 0]), body(probe), body(enterAndTrap), body([0x23, 0]), body([0x41, 0]), body([0x41, ...leb(2048)]),
+    body([0x41, ...leb(1024)]), body([0x41, 0]), body(enterAndTrap), body([0x23, 0]), body([0x41, 0]), body([0x41, ...leb(2048)]),
   ]);
   const module = [
     ...[0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0],
     ...section(1, types),
-    ...section(3, vec([[0], [1], [2], [3], [1], [0], [1]])),
+    ...section(3, vec([[0], [1], [2], [1], [0], [1]])),
     ...section(5, vec([[0, 2]])),
     ...section(6, vec([[0x7f, 1, 0x41, 0, 0x0b]])),
     ...section(7, exports),
@@ -121,7 +116,7 @@ test('a trap is answered from ta-lib/js and the engine instantiated again, until
     },
   });
   hooks.resetEngine();
-  hooks.provideWasmBytes(engineBytes(true));
+  hooks.provideWasmBytes(engineBytes());
   assert.deepEqual(info(), [0, 1], 'asking instantiated the engine');
   assert.equal(instances, 0, 'asking instantiated the engine');
   hooks.resetFallThroughs();
@@ -164,7 +159,7 @@ test('a trap is answered from ta-lib/js and the engine instantiated again, until
 
 test('a call that throws in the glue, not in the module, is not reported as a trap', () => {
   hooks.resetEngine();
-  hooks.provideWasmBytes(engineBytes(true, false));
+  hooks.provideWasmBytes(engineBytes(false));
   hooks.resetFallThroughs();
   hooks.setEngineMode('force');
   try {
@@ -172,23 +167,6 @@ test('a call that throws in the glue, not in the module, is not reported as a tr
     assert.equal(hooks.lastFallThrough(), 'threw');
     assert.ok(hooks.lastTrapError() instanceof TypeError, `the call threw ${String(hooks.lastTrapError())}`);
     assert.equal(hooks.fallThroughCount(), 1);
-  } finally {
-    hooks.setEngineMode('table');
-    hooks.resetEngine();
-  }
-});
-
-test('a module whose fma_probe does not fuse is refused, and calls answer from ta-lib/js', () => {
-  hooks.resetEngine();
-  hooks.provideWasmBytes(engineBytes(false));
-  hooks.resetFallThroughs();
-  hooks.setEngineMode('force');
-  try {
-    answersAsJs('unfused probe');
-    assert.deepEqual(hooks.engineStatus(), { engine: 'js', reason: 'fma' });
-    assert.deepEqual(info(), [0, 5]);
-    answersAsJs('after the refusal');
-    assert.equal(hooks.fallThroughCount(), 2);
   } finally {
     hooks.setEngineMode('table');
     hooks.resetEngine();

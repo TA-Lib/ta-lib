@@ -12,6 +12,8 @@ import type { tan } from '../batch/tan.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live TAN stream: one value per closed bar, bit-identical to {@link tan} over
  * the same series. Open it with {@link tanOpen} or {@link tanOpenAndFill}; there
@@ -23,10 +25,13 @@ import type { tan } from '../batch/tan.ts';
 export class TanStream {
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -41,7 +46,7 @@ export class TanStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -52,10 +57,10 @@ export class TanStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('TAN advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -68,15 +73,14 @@ export class TanStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('TAN update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +tanUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('TAN update', 'real');
-    }
-    tanStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    const cur_outReal = Math.tan(real);
+    this.cur_outReal = cur_outReal;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -111,10 +115,23 @@ export class TanStream {
   clone(): TanStream {
     const c = new TanStream();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
+}
+
+function tanUpdateEvent(sp: TanStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('TAN update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('TAN update', 'real');
+  }
+  tanStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
 }
 
 function tanStepImpl(sp: TanStream, inReal: number): void {
@@ -163,7 +180,8 @@ export function tanOpenAndFillInternal(
   const sp = TanStream.of();
   const retCode = tanOpenImpl(sp, inReal, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -187,7 +205,8 @@ export function tanOpenInternal(
   if (retCode === RetCode.SUCCESS) {
     const begIdx = tanLookbackPositional(core);
     sp.outRangeBegIdx = begIdx < startIdx ? startIdx : begIdx;
-    sp.outRangeCount = inReal.length - sp.outRangeBegIdx;
+    sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+    sp.left = sp.nextEvent - (inReal.length - sp.outRangeBegIdx);
     return sp;
   }
   if (retCode === RetCode.INSUFFICIENT_HISTORY) {

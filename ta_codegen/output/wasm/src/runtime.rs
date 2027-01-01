@@ -166,21 +166,6 @@ fn configured() -> Option<Core> {
     builder.ema_variation(EMAVariation::try_from(int(CORE_INTS - 1)).ok()?).build().ok()
 }
 
-/// `a * b + c` on run-time operands, through the instruction the crate's fused
-/// sites use. Both arms must stay those of `fmadd!` in
-/// `templates/rust/c_math.rs`, or the load check vouches for another one.
-#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
-#[no_mangle]
-pub extern "C" fn fma_probe(a: f64, b: f64, c: f64) -> f64 {
-    use core::arch::wasm32::{f64x2_extract_lane, f64x2_relaxed_madd, f64x2_splat};
-    f64x2_extract_lane::<0>(f64x2_relaxed_madd(f64x2_splat(a), f64x2_splat(b), f64x2_splat(c)))
-}
-#[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
-#[no_mangle]
-pub extern "C" fn fma_probe(a: f64, b: f64, c: f64) -> f64 {
-    a.mul_add(b, c)
-}
-
 pub(crate) fn answer(result: Result<OutRange, RetCode>) -> i32 {
     match result {
         Ok(range) => {

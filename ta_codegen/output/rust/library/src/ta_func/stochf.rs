@@ -121,6 +121,7 @@ impl Core {
     /// C-shaped body behind [`Core::stochf`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn stochf_impl(
         &self,
         startIdx: usize,
@@ -440,6 +441,214 @@ impl Core {
         *outBegIdx = startIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn stochf_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInFastK_Period: i32,
+        mut optInFastD_Period: i32,
+        mut optInFastD_MAType: MAType,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outFastK: &mut [f64],
+        outFastD: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInFastK_Period == i32::MIN {
+            optInFastK_Period = 5;
+        } else if optInFastK_Period < 1 || optInFastK_Period > 100000 {
+            return RetCode::BadParam;
+        }
+        if optInFastD_Period == i32::MIN {
+            optInFastD_Period = 3;
+        } else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
+            return RetCode::BadParam;
+        }
+        if optInFastD_MAType == MAType::DEFAULT {
+            optInFastD_MAType = MAType::SMA;
+        }
+        let _assertLb = self.stochf_lookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx < inClose.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outFastK.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outFastD.len());
+        if outFastK.as_ptr() == outFastD.as_ptr() {
+            return RetCode::BadParam;
+        }
+        let mut startIdx = startIdx;
+        let mut retCode: RetCode = RetCode::Success;
+        let mut lowest: f64 = 0.0_f64;
+        let mut highest: f64 = 0.0_f64;
+        let mut tmp: f64 = 0.0_f64;
+        let mut tempBuffer: Vec<f64> = Vec::new();
+        let mut outIdx: usize = 0_usize;
+        let mut lowestIdx: i32 = 0_i32;
+        let mut highestIdx: i32 = 0_i32;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut lookbackK: usize = 0_usize;
+        let mut lookbackFastD: usize = 0_usize;
+        let mut trailingIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut fastDIdx: usize = 0_usize;
+        i = 0;
+        // Identify the lookback needed.
+        lookbackK = (optInFastK_Period - 1) as usize;
+        lookbackFastD = self.ma_lookback(optInFastD_Period, optInFastD_MAType).unwrap_or(usize::MAX);
+        lookbackTotal = lookbackK + lookbackFastD;
+        // Move up the start index if there is not
+        // enough initial data.
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            // Succeed... but no data in the output.
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        let inClose = &inClose[..=endIdx];
+        // Do the K calculation:
+        //
+        //    Kt = 100 x ((Ct-Lt)/(Ht-Lt))
+        //
+        // Kt is today stochastic
+        // Ct is today closing price.
+        // Lt is the lowest price of the last K Period (including today)
+        // Ht is the highest price of the last K Period (including today)
+        // Proceed with the calculation for the requested range.
+        // Note that this algorithm allows the input and
+        // output to be the same buffer.
+        outIdx = 0;
+        // Calculate just enough K for ending up with the caller
+        // requested range. (The range of k must consider all
+        // the lookback involve with the smoothing).
+        // The first-bar seed: Fast-K starts on its first bar, so Fast-D seeds
+        // there. A type with no stage reads only its own window, so its values do
+        // not move. fastDIdx is startIdx's slot in tempBuffer.
+        if self.ema_variation == EMAVariation::FirstBarSeed {
+            trailingIdx = 0;
+            fastDIdx = startIdx - lookbackK;
+        } else {
+            trailingIdx = startIdx - lookbackTotal;
+            fastDIdx = lookbackFastD;
+        }
+        today = trailingIdx + lookbackK;
+        highestIdx = -1;
+        lowestIdx = highestIdx;
+        lowest = 0.0;
+        highest = lowest;
+        // Allocate a temporary buffer large enough to
+        // store the K.
+        //
+        // When outFastK aliases a price input the caller buffer doubles as the
+        // scratch, saving one allocation: the K writes trail the min/max window
+        // reads, and the final memmove is overlap-safe. outFastD must NOT be
+        // elected: the %D ma() below would then run in place over the raw K
+        // that the memmove into outFastK still needs (issue #130).
+        if outFastK.as_ptr() == inHigh.as_ptr() || outFastK.as_ptr() == inLow.as_ptr() || outFastK.as_ptr() == inClose.as_ptr() {
+            tempBuffer = outFastK.to_vec();
+        } else {
+            tempBuffer = vec![0.0_f64; ((endIdx - today + 1) * 1) as usize];
+        }
+        // Do the K calculation
+        while today <= endIdx {
+            // Set the lowest low
+            tmp = inLow[today];
+            if lowestIdx < (trailingIdx as i32) {
+                lowestIdx = trailingIdx as i32;
+                lowest = inLow[lowestIdx as usize];
+                i = lowestIdx as usize;
+                while { i += 1; i } <= today {
+                    tmp = inLow[i];
+                    if tmp < lowest {
+                        lowestIdx = i as i32;
+                        lowest = tmp;
+                    }
+                }
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
+            }
+            // Set the highest high
+            tmp = inHigh[today];
+            if highestIdx < (trailingIdx as i32) {
+                highestIdx = trailingIdx as i32;
+                highest = inHigh[highestIdx as usize];
+                i = highestIdx as usize;
+                while { i += 1; i } <= today {
+                    tmp = inHigh[i];
+                    if tmp > highest {
+                        highestIdx = i as i32;
+                        highest = tmp;
+                    }
+                }
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
+            }
+            // Divide by the range itself and scale after: the guard has to test the
+            // very expression the division uses, or a scaling step can carry a
+            // guarded-non-zero into a zero divisor.
+            //
+            // The band is the range against ITS OWN two extremes, not a fixed
+            // constant: the range carries the quote unit, so a constant answers
+            // "flat" for every window of an instrument quoted below it (issue #253).
+            // It absorbs the machine-flat window an exact test would divide into
+            // [0,100] noise (issue #107 / STOCHRSI).
+            if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
+                tempBuffer[outIdx] = (inClose[today] - lowest) / (highest - lowest) * 100.0;
+                outIdx += 1;
+            } else {
+                tempBuffer[outIdx] = 50.0;
+                outIdx += 1;
+            }
+            trailingIdx += 1;
+            today += 1;
+        }
+        // Fast-K calculation completed. This K calculation is returned
+        // to the caller. It is smoothed to become Fast-D.
+        let _xr0 = match self.ma(fastDIdx, outIdx - 1, &tempBuffer, optInFastD_Period, optInFastD_MAType, outFastD) { Ok(_r) => _r, Err(_e) => return _e };
+        *outBegIdx = _xr0.beg_idx;
+        *outNBElement = _xr0.count;
+        retCode = RetCode::Success;
+        if *outNBElement == 0 {
+            // Something wrong happen? No further data?
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return retCode;
+        }
+        // Copy tempBuffer into the caller buffer.
+        // (Calculation could not be done directly in the
+        //  caller buffer because more input data then the
+        //  requested range was needed for doing %D).
+        // memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
+        // reused as scratch, so source and destination overlap (issue #94).
+        {
+            let _n = (*outNBElement * 1) as usize;
+            let _di = 0 as usize;
+            let _si = fastDIdx as usize;
+            outFastK[_di.._di + _n].copy_from_slice(&tempBuffer[_si.._si + _n]);
+        };
+        // Note: Keep the outBegIdx relative to the
+        //       caller input before returning.
+        *outBegIdx = startIdx;
+        return RetCode::Success;
+    }
     /// Fast Stochastic Oscillator: the raw %K line and its moving-average-smoothed %D line. Unlike
     /// STOCH (which slows both lines), STOCHF returns the unsmoothed FastK and FastD. Oscillates
     /// 0-100; >80 overbought, \<20 oversold.
@@ -586,7 +795,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 

@@ -14,6 +14,8 @@ import type { coppock } from '../batch/coppock.ts';
 
 /* Using coppock_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live COPPOCK stream: one value per closed bar, bit-identical to
  * {@link coppock} over the same series. Open it with {@link coppockOpen} or
@@ -57,10 +59,13 @@ export class CoppockStream {
   cb_sRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -75,7 +80,7 @@ export class CoppockStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -86,10 +91,10 @@ export class CoppockStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('COPPOCK advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -103,14 +108,12 @@ export class CoppockStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('COPPOCK update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('COPPOCK update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +coppockUpdateEvent(this, real);
     }
     coppockStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -218,31 +221,35 @@ export class CoppockStream {
     c.ring_roc2Idx_inReal = this.ring_roc2Idx_inReal.slice();
     c.cb_sRing = this.cb_sRing.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
+}
+
+function coppockUpdateEvent(sp: CoppockStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('COPPOCK update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('COPPOCK update', 'real');
+  }
+  coppockStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
 }
 
 function coppockStepImpl(sp: CoppockStream, inReal: number): void {
   let q = 0;
   let ringWalk = 0;
-  let tempReal = 0;
   let tempReal2 = 0;
   let rw = 0;
-  let base1 = 0;
-  let base2 = 0;
-  let roc1 = 0;
-  let roc2 = 0;
-  let ringPosL_roc1Idx = 0;
-  let ringPosL_roc2Idx = 0;
-  let ringCapL_roc1Idx = 0;
-  let ringCapL_roc2Idx = 0;
-  base1 = sp.ring_roc1Idx_inReal[sp.ringPos_roc1Idx];
-  base2 = sp.ring_roc2Idx_inReal[sp.ringPos_roc2Idx];
-  roc1 = (base1 !== 0.0) ? (inReal / base1 - 1.0) * 100.0 : 0.0;
-  roc2 = (base2 !== 0.0) ? (inReal / base2 - 1.0) * 100.0 : 0.0;
-  tempReal = roc1 + roc2;
+  let base1 = sp.ring_roc1Idx_inReal[sp.ringPos_roc1Idx];
+  let base2 = sp.ring_roc2Idx_inReal[sp.ringPos_roc2Idx];
+  let roc1 = (base1 !== 0.0) ? (inReal / base1 - 1.0) * 100.0 : 0.0;
+  let roc2 = (base2 !== 0.0) ? (inReal / base2 - 1.0) * 100.0 : 0.0;
+  let tempReal = roc1 + roc2;
   /* Re-anchor on TA_WMA's bars: the first, then every 6*w. The window
    * lives in the ring (w-1 prior S values, sRing_Idx the oldest) plus the
    * current bar's tempReal at weight w.
@@ -286,14 +293,14 @@ function coppockStepImpl(sp: CoppockStream, inReal: number): void {
   } else {
     sp.cur_outReal = sp.periodSum / sp.divider;
   }
-  ringCapL_roc1Idx = sp.ringCap_roc1Idx;
-  ringPosL_roc1Idx = sp.ringPos_roc1Idx;
+  let ringCapL_roc1Idx = sp.ringCap_roc1Idx;
+  let ringPosL_roc1Idx = sp.ringPos_roc1Idx;
   sp.ring_roc1Idx_inReal[ringPosL_roc1Idx] = inReal;
   ringPosL_roc1Idx = ringPosL_roc1Idx + 1;
   ringPosL_roc1Idx = ringPosL_roc1Idx & (ringPosL_roc1Idx - ringCapL_roc1Idx >> 31);
   sp.ringPos_roc1Idx = ringPosL_roc1Idx;
-  ringCapL_roc2Idx = sp.ringCap_roc2Idx;
-  ringPosL_roc2Idx = sp.ringPos_roc2Idx;
+  let ringCapL_roc2Idx = sp.ringCap_roc2Idx;
+  let ringPosL_roc2Idx = sp.ringPos_roc2Idx;
   sp.ring_roc2Idx_inReal[ringPosL_roc2Idx] = inReal;
   ringPosL_roc2Idx = ringPosL_roc2Idx + 1;
   ringPosL_roc2Idx = ringPosL_roc2Idx & (ringPosL_roc2Idx - ringCapL_roc2Idx >> 31);
@@ -534,7 +541,8 @@ export function coppockOpenAndFillInternal(
   const sp = CoppockStream.of();
   const retCode = coppockOpenImpl(sp, core, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -562,7 +570,8 @@ export function coppockOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = coppockOpenImpl(sp, core, inReal, startIdx, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

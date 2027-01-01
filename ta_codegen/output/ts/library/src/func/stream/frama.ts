@@ -4,7 +4,6 @@
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, framaLookbackPositional, framaOptionsOf } from '../shared/frama.ts';
@@ -12,6 +11,8 @@ import type { FramaOptions, FramaResult } from '../shared/frama.ts';
 import type { frama } from '../batch/frama.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live FRAMA stream: one value per closed bar, bit-identical to {@link frama}
@@ -46,10 +47,13 @@ export class FramaStream {
   cb_slot_oldLow: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -64,7 +68,7 @@ export class FramaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -75,10 +79,10 @@ export class FramaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('FRAMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -92,14 +96,13 @@ export class FramaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('FRAMA update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low)) {
-      throw nonFiniteBar('FRAMA update', !Number.isFinite(high) ? 'high' : 'low');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(high) || !isNumber(low)) {
+      return +framaUpdateEvent(this, high, low);
     }
     framaStepImpl(this, high, low);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -156,7 +159,7 @@ export class FramaStream {
     const r = (hi1 > hi2 ? hi1 : hi2) - (lo1 < lo2 ? lo1 : lo2);
     if (r1 > 0.0 && r2 > 0.0 && r1 + r2 > r) {
       const alpha = Math.exp(sp.expScale * Math.log((r1 + r2) / r));
-      prevFRAMA = fma(1.0 - alpha, prevFRAMA, alpha * price);
+      prevFRAMA = alpha * price + (1.0 - alpha) * prevFRAMA;
     } else {
       prevFRAMA = price;
     }
@@ -188,88 +191,95 @@ export class FramaStream {
     c.cb_slot_oldHigh = this.cb_slot_oldHigh.slice();
     c.cb_slot_oldLow = this.cb_slot_oldLow.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function framaUpdateEvent(sp: FramaStream, high: number, low: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('FRAMA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low)) {
+    throw nonFiniteBar('FRAMA update', !Number.isFinite(high) ? 'high' : 'low');
+  }
+  framaStepImpl(sp, high, low);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function framaStepImpl(sp: FramaStream, inHigh: number, inLow: number): void {
-  let tmpHigh = 0;
-  let tmpLow = 0;
-  let hi1 = 0;
-  let lo1 = 0;
-  let hi2 = 0;
-  let lo2 = 0;
-  let r1 = 0;
-  let r2 = 0;
-  let r = 0;
-  let price = 0;
-  let alpha = 0;
-  let i = 0;
-  tmpHigh = inHigh;
-  tmpLow = inLow;
-  price = (tmpHigh + tmpLow) / 2.0;
-  if (sp.slot_Idx === 0) {
-    sp.preHigh = tmpHigh;
-    sp.preLow = tmpLow;
+  const price = (inHigh + inLow) / 2.0;
+  const slot_Idx = sp.slot_Idx;
+  if (slot_Idx === 0) {
+    sp.preHigh = inHigh;
+    sp.preLow = inLow;
   } else {
-    if (tmpHigh > sp.preHigh) {
-      sp.preHigh = tmpHigh;
+    if (inHigh > sp.preHigh) {
+      sp.preHigh = inHigh;
     }
-    if (tmpLow < sp.preLow) {
-      sp.preLow = tmpLow;
+    if (inLow < sp.preLow) {
+      sp.preLow = inLow;
     }
   }
-  if (sp.slot_Idx === sp.lastSlot) {
+  const test = slot_Idx === sp.lastSlot;
+  let hi1 = 0;
+  let lo1 = 0;
+  if (test) {
     hi1 = sp.preHigh;
     lo1 = sp.preLow;
   } else {
-    hi1 = sp.cb_slot_sufHigh[sp.slot_Idx + 1];
-    if (sp.preHigh > hi1) {
-      hi1 = sp.preHigh;
+    hi1 = sp.cb_slot_sufHigh[slot_Idx + 1];
+    const preHigh = sp.preHigh;
+    if (preHigh > hi1) {
+      hi1 = preHigh;
     }
-    lo1 = sp.cb_slot_sufLow[sp.slot_Idx + 1];
-    if (sp.preLow < lo1) {
-      lo1 = sp.preLow;
+    lo1 = sp.cb_slot_sufLow[slot_Idx + 1];
+    const preLow = sp.preLow;
+    if (preLow < lo1) {
+      lo1 = preLow;
     }
   }
-  hi2 = sp.cb_slot_oldHigh[sp.slot_Idx];
-  lo2 = sp.cb_slot_oldLow[sp.slot_Idx];
-  r1 = hi1 - lo1;
-  r2 = hi2 - lo2;
-  r = ((hi1 > hi2) ? hi1 : hi2) - ((lo1 < lo2) ? lo1 : lo2);
-  /* R >= max(R1,R2) makes R1+R2 <= R exactly the alpha >= 1 clamp, so a
-   * clamped or flat bar returns the price with no transcendental. Keep the
-   * recursion as alpha*P + (1-alpha)*prev: a computed alpha of 1.0 then
-   * returns the price exactly too.
-   */
+  const cb_slot_oldHigh = sp.cb_slot_oldHigh;
+  const hi2 = cb_slot_oldHigh[slot_Idx];
+  const cb_slot_oldLow = sp.cb_slot_oldLow;
+  const lo2 = cb_slot_oldLow[slot_Idx];
+  const r1 = hi1 - lo1;
+  const r2 = hi2 - lo2;
+  const r = (hi1 > hi2 ? hi1 : hi2) - (lo1 < lo2 ? lo1 : lo2);
   if (r1 > 0.0 && r2 > 0.0 && r1 + r2 > r) {
-    alpha = Math.exp(sp.expScale * Math.log((r1 + r2) / r));
-    sp.prevFRAMA = fma(1.0 - alpha, sp.prevFRAMA, alpha * price);
+    const alpha = Math.exp(sp.expScale * Math.log((r1 + r2) / r));
+    sp.prevFRAMA = alpha * price + (1.0 - alpha) * sp.prevFRAMA;
   } else {
     sp.prevFRAMA = price;
   }
   sp.cur_outReal = sp.prevFRAMA;
-  sp.cb_slot_oldHigh[sp.slot_Idx] = hi1;
-  sp.cb_slot_oldLow[sp.slot_Idx] = lo1;
-  sp.cb_slot_sufHigh[sp.slot_Idx] = tmpHigh;
-  sp.cb_slot_sufLow[sp.slot_Idx] = tmpLow;
-  if (sp.slot_Idx === sp.lastSlot) {
-    i = sp.lastSlot;
-    while (i > 0) {
-      i -= 1;
-      if (sp.cb_slot_sufHigh[i + 1] > sp.cb_slot_sufHigh[i]) {
-        sp.cb_slot_sufHigh[i] = sp.cb_slot_sufHigh[i + 1];
-      }
-      if (sp.cb_slot_sufLow[i + 1] < sp.cb_slot_sufLow[i]) {
-        sp.cb_slot_sufLow[i] = sp.cb_slot_sufLow[i + 1];
-      }
-    }
+  cb_slot_oldHigh[slot_Idx] = hi1;
+  cb_slot_oldLow[slot_Idx] = lo1;
+  sp.cb_slot_sufHigh[slot_Idx] = inHigh;
+  sp.cb_slot_sufLow[slot_Idx] = inLow;
+  if (test) {
+    framaCold0(sp);
   }
-  sp.slot_Idx = sp.slot_Idx + 1;
-  if (sp.slot_Idx > sp.maxIdx_slot) {
+  const slot_Idx2 = sp.slot_Idx + 1;
+  sp.slot_Idx = slot_Idx2;
+  if (slot_Idx2 > sp.maxIdx_slot) {
     sp.slot_Idx = 0;
+  }
+}
+
+function framaCold0(sp: FramaStream): void {
+  let i = sp.lastSlot;
+  while (i > 0) {
+    i -= 1;
+    if (sp.cb_slot_sufHigh[i + 1] > sp.cb_slot_sufHigh[i]) {
+      sp.cb_slot_sufHigh[i] = sp.cb_slot_sufHigh[i + 1];
+    }
+    if (sp.cb_slot_sufLow[i + 1] < sp.cb_slot_sufLow[i]) {
+      sp.cb_slot_sufLow[i] = sp.cb_slot_sufLow[i + 1];
+    }
   }
 }
 
@@ -473,7 +483,7 @@ function framaOpenImpl(
      */
     if (r1 > 0.0 && r2 > 0.0 && r1 + r2 > r) {
       alpha = Math.exp(expScale * Math.log((r1 + r2) / r));
-      prevFRAMA = fma(1.0 - alpha, prevFRAMA, alpha * price);
+      prevFRAMA = alpha * price + (1.0 - alpha) * prevFRAMA;
     } else {
       prevFRAMA = price;
     }
@@ -537,7 +547,8 @@ export function framaOpenAndFillInternal(
   const sp = FramaStream.of();
   const retCode = framaOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -564,7 +575,8 @@ export function framaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = framaOpenImpl(sp, core, inHigh, inLow, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

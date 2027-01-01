@@ -12,6 +12,8 @@ import type { asi } from '../batch/asi.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live ASI stream: one value per closed bar, bit-identical to {@link asi} over
  * the same series. Open it with {@link asiOpen} or {@link asiOpenAndFill}; there
@@ -31,10 +33,13 @@ export class AsiStream {
   sum: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -49,7 +54,7 @@ export class AsiStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -60,10 +65,10 @@ export class AsiStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('ASI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -79,14 +84,13 @@ export class AsiStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('ASI update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('ASI update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +asiUpdateEvent(this, open, high, low, close);
     }
     asiStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -142,48 +146,47 @@ export class AsiStream {
     c.prevBody = this.prevBody;
     c.sum = this.sum;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
-function asiStepImpl(sp: AsiStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let tempOpen = 0;
-  let tempHigh = 0;
-  let tempLow = 0;
-  let tempClose = 0;
-  let body = 0;
-  let n = 0;
-  let up = 0;
-  let dn = 0;
-  let rg = 0;
-  let k = 0;
-  let r = 0;
-  let swing = 0;
-  tempOpen = inOpen;
-  tempHigh = inHigh;
-  tempLow = inLow;
-  tempClose = inClose;
-  body = tempClose - tempOpen;
-  n = tempClose - sp.prevClose;
-  n += 0.5 * body;
-  n += 0.25 * sp.prevBody;
-  up = Math.abs(tempHigh - sp.prevClose);
-  dn = Math.abs(tempLow - sp.prevClose);
-  rg = Math.abs(tempHigh - tempLow);
-  k = (up > dn ? up : dn);
-  r = ((up - 0.5 * dn) > (dn - 0.5 * up) ? (up - 0.5 * dn) : (dn - 0.5 * up));
-  r = (r > rg ? r : rg);
-  r += 0.25 * Math.abs(sp.prevBody);
-  if (r === 0.0) {
-    swing = 0.0;
-  } else {
-    swing = 50.0 * (n / r) * (k / sp.optInLimitMove);
+function asiUpdateEvent(sp: AsiStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('ASI update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
-  sp.sum += swing;
-  sp.cur_outReal = sp.sum;
-  sp.prevClose = tempClose;
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('ASI update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  asiStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
+function asiStepImpl(sp: AsiStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
+  const body = inClose - inOpen;
+  const abs = Math.abs;
+  const prevClose = sp.prevClose;
+  const up = abs(inHigh - prevClose);
+  const dn = abs(inLow - prevClose);
+  const rg = abs(inHigh - inLow);
+  const k = up > dn ? up : dn;
+  const term = up - 0.5 * dn;
+  const term2 = dn - 0.5 * up;
+  const r = term > term2 ? term : term2;
+  const r2 = r > rg ? r : rg;
+  const prevBody = sp.prevBody;
+  const r3 = r2 + 0.25 * abs(prevBody);
+  let swing = 0;
+  if (r3 !== 0.0) {
+    swing = 50.0 * ((inClose - prevClose + 0.5 * body + 0.25 * prevBody) / r3) * (k / sp.optInLimitMove);
+  }
+  const sum = sp.sum + swing;
+  sp.sum = sum;
+  sp.cur_outReal = sum;
+  sp.prevClose = inClose;
   sp.prevBody = body;
 }
 
@@ -297,7 +300,8 @@ export function asiOpenAndFillInternal(
   const sp = AsiStream.of();
   const retCode = asiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -326,7 +330,8 @@ export function asiOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = asiOpenImpl(sp, inOpen, inHigh, inLow, inClose, startIdx, optInLimitMove, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

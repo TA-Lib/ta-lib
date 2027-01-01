@@ -12,6 +12,8 @@ import type { median } from '../batch/median.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live MEDIAN stream: one value per closed bar, bit-identical to {@link median}
  * over the same series. Open it with {@link medianOpen} or
@@ -37,10 +39,13 @@ export class MedianStream {
   cb_sorted: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -55,7 +60,7 @@ export class MedianStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -66,10 +71,10 @@ export class MedianStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('MEDIAN advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -82,14 +87,12 @@ export class MedianStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('MEDIAN update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('MEDIAN update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +medianUpdateEvent(this, real);
     }
     medianStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -185,38 +188,39 @@ export class MedianStream {
     c.cb_ring = this.cb_ring.slice();
     c.cb_sorted = this.cb_sorted.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function medianUpdateEvent(sp: MedianStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('MEDIAN update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('MEDIAN update', 'real');
+  }
+  medianStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function medianStepImpl(sp: MedianStream, inReal: number): void {
-  let newValue = 0;
-  let oldValue = 0;
-  let result = 0;
-  let lower = 0;
-  let upper = 0;
-  let j = 0;
+  const lookbackTotal = sp.lookbackTotal;
   let pos = 0;
   let lo = 0;
-  let hi = 0;
   let mid = 0;
-  newValue = inReal;
-  /* pos counts the retained values <= newValue, so the full window is
-   * sorted[0..pos-1], newValue, sorted[pos..].
-   */
-  if (sp.lookbackTotal < 128) {
-    pos = 0;
-    while (pos < sp.lookbackTotal && sp.cb_sorted[pos] <= newValue) {
+  if (lookbackTotal < 128) {
+    while (pos < lookbackTotal && sp.cb_sorted[pos] <= inReal) {
       pos += 1;
     }
   } else {
-    lo = 0;
-    hi = sp.lookbackTotal;
+    let hi = lookbackTotal;
     while (lo < hi) {
-      mid = (((lo + hi) / 2) | 0);
-      if (sp.cb_sorted[mid] <= newValue) {
+      mid = ((lo + hi) / 2) | 0;
+      if (sp.cb_sorted[mid] <= inReal) {
         lo = mid + 1;
       } else {
         hi = mid;
@@ -224,51 +228,45 @@ function medianStepImpl(sp: MedianStream, inReal: number): void {
     }
     pos = lo;
   }
-  if (sp.lowerIdx < pos) {
-    lower = sp.cb_sorted[sp.lowerIdx];
-  } else if (sp.lowerIdx === pos) {
-    lower = newValue;
+  const lowerIdx = sp.lowerIdx;
+  let lower = 0;
+  if (lowerIdx < pos) {
+    lower = sp.cb_sorted[lowerIdx];
+  } else if (lowerIdx === pos) {
+    lower = inReal;
   } else {
-    lower = sp.cb_sorted[sp.lowerIdx - 1];
+    lower = sp.cb_sorted[lowerIdx - 1];
   }
-  if (sp.upperIdx < pos) {
-    upper = sp.cb_sorted[sp.upperIdx];
-  } else if (sp.upperIdx === pos) {
-    upper = newValue;
+  const upperIdx = sp.upperIdx;
+  let upper = 0;
+  if (upperIdx < pos) {
+    upper = sp.cb_sorted[upperIdx];
+  } else if (upperIdx === pos) {
+    upper = inReal;
   } else {
-    upper = sp.cb_sorted[sp.upperIdx - 1];
+    upper = sp.cb_sorted[upperIdx - 1];
   }
-  /* At odd n both reads are one value; averaging it would overflow above
-   * DBL_MAX/2.
-   */
-  if (sp.lowerIdx === sp.upperIdx) {
-    result = lower;
-  } else {
-    result = (lower + upper) / 2.0;
-  }
+  const result = lowerIdx === upperIdx ? lower : (lower + upper) / 2.0;
   sp.cur_outReal = result;
-  sp.cb_ring[sp.ring_Idx] = newValue;
-  sp.ring_Idx = sp.ring_Idx + 1;
-  if (sp.ring_Idx > sp.maxIdx_ring) {
+  const ring_Idx = sp.ring_Idx;
+  const cb_ring = sp.cb_ring;
+  cb_ring[ring_Idx] = inReal;
+  const ring_Idx2 = ring_Idx + 1;
+  sp.ring_Idx = ring_Idx2;
+  if (ring_Idx2 > sp.maxIdx_ring) {
     sp.ring_Idx = 0;
   }
-  oldValue = sp.cb_ring[sp.ring_Idx];
-  /* j is the first retained value >= oldValue. Keep every run of equal
-   * values in age order (newValue goes after its equals, as above): the
-   * oldest of a run is then the departing value bit for bit, which is what
-   * keeps -0.0 and 0.0 apart. Inserting before the equals instead changes
-   * no value but flips the sign of some zero outputs.
-   */
-  if (sp.lookbackTotal < 128) {
-    j = 0;
-    while (j < sp.lookbackTotal && sp.cb_sorted[j] < oldValue) {
+  const oldValue = cb_ring[sp.ring_Idx];
+  let j = 0;
+  if (lookbackTotal < 128) {
+    while (j < lookbackTotal && sp.cb_sorted[j] < oldValue) {
       j += 1;
     }
   } else {
     lo = 0;
-    hi = sp.lookbackTotal;
+    let hi = lookbackTotal;
     while (lo < hi) {
-      mid = (((lo + hi) / 2) | 0);
+      mid = ((lo + hi) / 2) | 0;
       if (sp.cb_sorted[mid] < oldValue) {
         lo = mid + 1;
       } else {
@@ -277,21 +275,21 @@ function medianStepImpl(sp: MedianStream, inReal: number): void {
     }
     j = lo;
   }
-  /* Evict oldValue and place newValue with one shift of the slots between
-   * them.
-   */
   if (j < pos) {
-    while (j < pos - 1) {
-      sp.cb_sorted[j] = sp.cb_sorted[j + 1];
+    const term = pos - 1;
+    while (j < term) {
+      const cb_sorted = sp.cb_sorted;
+      cb_sorted[j] = cb_sorted[j + 1];
       j += 1;
     }
-    sp.cb_sorted[pos - 1] = newValue;
+    sp.cb_sorted[term] = inReal;
   } else {
     while (j > pos) {
-      sp.cb_sorted[j] = sp.cb_sorted[j - 1];
+      const cb_sorted2 = sp.cb_sorted;
+      cb_sorted2[j] = cb_sorted2[j - 1];
       j -= 1;
     }
-    sp.cb_sorted[pos] = newValue;
+    sp.cb_sorted[pos] = inReal;
   }
 }
 
@@ -873,7 +871,8 @@ export function medianOpenAndFillInternal(
   const sp = MedianStream.of();
   const retCode = medianOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -899,7 +898,8 @@ export function medianOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = medianOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

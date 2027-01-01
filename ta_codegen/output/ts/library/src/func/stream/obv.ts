@@ -13,6 +13,8 @@ import type { obv } from '../batch/obv.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live OBV stream: one value per closed bar, bit-identical to {@link obv} over
  * the same series. Open it with {@link obvOpen} or {@link obvOpenAndFill}; there
@@ -28,10 +30,13 @@ export class ObvStream {
   prevOBV: number = 0;
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -46,7 +51,7 @@ export class ObvStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -57,10 +62,10 @@ export class ObvStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('OBV advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -74,15 +79,21 @@ export class ObvStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number, volume: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('OBV update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(real) || !isNumber(volume)) {
+      return +obvUpdateEvent(this, real, volume);
     }
-    if (!Number.isFinite(real) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('OBV update', !Number.isFinite(real) ? 'real' : 'volume');
-    }
-    obvStepImpl(this, real, volume);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    orderStepPick[0] = -0.0;
+    orderStepPick[1] = volume;
+    orderStepPick[2] = -volume;
+    const prevReal = this.prevReal;
+    const prevOBV = this.prevOBV + orderStepPick[+(prevReal < real) | (+(real < prevReal) << 1)];
+    this.prevOBV = prevOBV;
+    this.cur_outReal = prevOBV;
+    this.prevReal = real;
+    this.left = left - 1;
+    return prevOBV;
   }
 
   /**
@@ -130,21 +141,34 @@ export class ObvStream {
     c.prevReal = this.prevReal;
     c.prevOBV = this.prevOBV;
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function obvUpdateEvent(sp: ObvStream, real: number, volume: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('OBV update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real) || !Number.isFinite(volume)) {
+    throw nonFiniteBar('OBV update', !Number.isFinite(real) ? 'real' : 'volume');
+  }
+  obvStepImpl(sp, real, volume);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function obvStepImpl(sp: ObvStream, inReal: number, inVolume: number): void {
-  let tempReal = 0;
-  tempReal = inReal;
   orderStepPick[0] = -0.0;
   orderStepPick[1] = inVolume;
   orderStepPick[2] = -inVolume;
-  sp.prevOBV = sp.prevOBV + orderStepPick[+(sp.prevReal < tempReal) | (+(tempReal < sp.prevReal) << 1)];
-  sp.cur_outReal = sp.prevOBV;
-  sp.prevReal = tempReal;
+  const prevReal = sp.prevReal;
+  const prevOBV = sp.prevOBV + orderStepPick[+(prevReal < inReal) | (+(inReal < prevReal) << 1)];
+  sp.prevOBV = prevOBV;
+  sp.cur_outReal = prevOBV;
+  sp.prevReal = inReal;
 }
 
 function obvOpenImpl(
@@ -208,7 +232,8 @@ export function obvOpenAndFillInternal(
   const sp = ObvStream.of();
   const retCode = obvOpenImpl(sp, inReal, inVolume, startIdx, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -231,7 +256,8 @@ export function obvOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = obvOpenImpl(sp, inReal, inVolume, startIdx, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

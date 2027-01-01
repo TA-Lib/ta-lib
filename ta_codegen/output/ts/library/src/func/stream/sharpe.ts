@@ -12,6 +12,8 @@ import type { sharpe } from '../batch/sharpe.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live SHARPE stream: one value per closed bar, bit-identical to {@link sharpe}
  * over the same series. Open it with {@link sharpeOpen} or
@@ -48,8 +50,6 @@ export class SharpeStream {
   /** @internal */
   j: number = 0;
   /** @internal */
-  windowStart: number = 0;
-  /** @internal */
   i: number = 0;
   /** @internal */
   xMask: number = 0;
@@ -57,10 +57,13 @@ export class SharpeStream {
   x_inReal: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -75,7 +78,7 @@ export class SharpeStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -86,10 +89,10 @@ export class SharpeStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SHARPE advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -103,14 +106,12 @@ export class SharpeStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SHARPE update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('SHARPE update', 'real');
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +sharpeUpdateEvent(this, real);
     }
     sharpeStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -239,140 +240,136 @@ export class SharpeStream {
     c.trailingIdx = this.trailingIdx;
     c.barsSinceReseed = this.barsSinceReseed;
     c.j = this.j;
-    c.windowStart = this.windowStart;
     c.i = this.i;
     c.xMask = this.xMask;
     c.x_inReal = this.x_inReal.slice();
     c.cur_outReal = this.cur_outReal;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function sharpeUpdateEvent(sp: SharpeStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('SHARPE update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('SHARPE update', 'real');
+  }
+  sharpeStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function sharpeStepImpl(sp: SharpeStream, inReal: number): void {
-  let price = 0;
-  let trailingPrevPrice = 0;
-  let windowPrevPrice = 0;
-  let ret = 0;
-  let dev = 0;
-  let meanDev = 0;
-  let moment2 = 0;
-  let excess = 0;
-  let ratio = 0;
-  sp.x_inReal[sp.i & sp.xMask] = inReal;
-  price = inReal;
-  ret = 0.0;
-  if (sp.prevPrice !== 0.0) {
-    ret = (price - sp.prevPrice) / sp.prevPrice;
+  const x_inReal = sp.x_inReal;
+  const xMask = sp.xMask;
+  const i = sp.i;
+  x_inReal[i & xMask] = inReal;
+  const prevPrice = sp.prevPrice;
+  let ret = 0.0;
+  if (prevPrice !== 0.0) {
+    ret = (inReal - prevPrice) / prevPrice;
   }
-  sp.prevPrice = price;
-  dev = ret - sp.shift;
-  sp.periodTotal1 += dev;
-  sp.periodTotal2 += dev * dev;
-  sp.peakTotal2 = (sp.periodTotal2 > sp.peakTotal2) ? sp.periodTotal2 : sp.peakTotal2;
-  meanDev = sp.periodTotal1 * sp.invPeriod;
-  moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
-  /* inReal and outReal may be the same buffer, and the trailing prices
-   * sit in slots the output reaches: every read of the window happens
-   * before this bar's write. The oldest price read is the trailing
-   * return's base, so the index stays on it.
-   */
-  trailingPrevPrice = sp.x_inReal[sp.trailingIdx & sp.xMask];
-  sp.trailingIdx += 1;
-  price = sp.x_inReal[sp.trailingIdx & sp.xMask];
-  ret = 0.0;
+  sp.prevPrice = inReal;
+  const dev = ret - sp.shift;
+  const periodTotal1__ = sp.periodTotal1 + dev;
+  const periodTotal2__ = sp.periodTotal2 + dev * dev;
+  const peakTotal2 = periodTotal2__ > sp.peakTotal2 ? periodTotal2__ : sp.peakTotal2;
+  sp.peakTotal2 = peakTotal2;
+  const invPeriod = sp.invPeriod;
+  let meanDev = periodTotal1__ * invPeriod;
+  let moment2 = periodTotal2__ - meanDev * periodTotal1__;
+  const trailingIdx = sp.trailingIdx;
+  const trailingPrevPrice = x_inReal[trailingIdx & xMask];
+  const trailingIdx2 = trailingIdx + 1;
+  sp.trailingIdx = trailingIdx2;
+  let price = x_inReal[trailingIdx2 & xMask];
+  let ret2 = 0.0;
   if (trailingPrevPrice !== 0.0) {
-    ret = (price - trailingPrevPrice) / trailingPrevPrice;
+    ret2 = (price - trailingPrevPrice) / trailingPrevPrice;
   }
-  dev = ret - sp.shift;
-  sp.periodTotal1 -= dev;
-  sp.periodTotal2 -= dev * dev;
-  /* Rebuild against the window mean when the spread has shrunk below 1% of
-   * the largest sum of squares held since the last rebuild, or at least
-   * every 32 windows. The rounding the running sums carry scales with that
-   * peak, so once a large return leaves, the current sum can be all
-   * rounding; a flat run after a move must still come out exactly flat.
-   * The spread is a divisor, so its relative error reaches the ratio.
-   */
-  sp.barsSinceReseed -= 1;
-  if (moment2 < 0.01 * sp.peakTotal2 || sp.barsSinceReseed <= 0) {
-    sp.barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
-    sp.windowStart = sp.i - sp.optInTimePeriod + 1;
-    windowPrevPrice = sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
-    dev = 0.0;
-    for (sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1) {
-      price = sp.x_inReal[sp.j & sp.xMask];
-      ret = 0.0;
+  let dev2 = ret2 - sp.shift;
+  sp.periodTotal1 = periodTotal1__ - dev2;
+  sp.periodTotal2 = periodTotal2__ - dev2 * dev2;
+  const barsSinceReseed = sp.barsSinceReseed - 1;
+  sp.barsSinceReseed = barsSinceReseed;
+  if (moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0) {
+    sp.barsSinceReseed = (32 * sp.optInTimePeriod) | 0;
+    const windowStart = i - sp.optInTimePeriod + 1;
+    const term = (windowStart - 1) & xMask;
+    let windowPrevPrice = x_inReal[term];
+    dev2 = 0.0;
+    let j = sp.j;
+    for (j = windowStart; j <= i; j += 1) {
+      price = x_inReal[j & xMask];
+      ret2 = 0.0;
       if (windowPrevPrice !== 0.0) {
-        ret = (price - windowPrevPrice) / windowPrevPrice;
+        ret2 = (price - windowPrevPrice) / windowPrevPrice;
       }
       windowPrevPrice = price;
-      dev += ret;
+      dev2 += ret2;
     }
-    sp.shift = dev * sp.invPeriod;
-    windowPrevPrice = sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
-    sp.periodTotal1 = 0.0;
-    sp.periodTotal2 = 0.0;
-    for (sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1) {
-      price = sp.x_inReal[sp.j & sp.xMask];
-      ret = 0.0;
+    const shift = dev2 * invPeriod;
+    sp.shift = shift;
+    windowPrevPrice = x_inReal[term];
+    let j_ = j;
+    let periodTotal1 = 0.0;
+    let periodTotal2 = 0.0;
+    for (j_ = windowStart; j_ <= i; j_ += 1) {
+      price = x_inReal[j_ & xMask];
+      ret2 = 0.0;
       if (windowPrevPrice !== 0.0) {
-        ret = (price - windowPrevPrice) / windowPrevPrice;
+        ret2 = (price - windowPrevPrice) / windowPrevPrice;
       }
       windowPrevPrice = price;
-      dev = ret - sp.shift;
-      sp.periodTotal1 += dev;
-      sp.periodTotal2 += dev * dev;
+      dev2 = ret2 - shift;
+      periodTotal1 += dev2;
+      periodTotal2 += dev2 * dev2;
     }
-    meanDev = sp.periodTotal1 * sp.invPeriod;
-    moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
-    /* A window of equal returns can sit off this mean by rounding, which
-     * leaves a spread of rounding where the ratio must be the plain
-     * quotient, and fires the trigger again on every bar. Anchored on
-     * one of its own returns, its deviations are exactly zero.
-     */
-    if (moment2 < 1e-6 * sp.periodTotal2) {
-      sp.shift = ret;
-      windowPrevPrice = sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
-      sp.periodTotal1 = 0.0;
-      sp.periodTotal2 = 0.0;
-      for (sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1) {
-        price = sp.x_inReal[sp.j & sp.xMask];
-        ret = 0.0;
+    sp.j = j_;
+    sp.periodTotal1 = periodTotal1;
+    sp.periodTotal2 = periodTotal2;
+    meanDev = periodTotal1 * invPeriod;
+    moment2 = periodTotal2 - meanDev * periodTotal1;
+    if (moment2 < 1e-6 * periodTotal2) {
+      sp.shift = ret2;
+      windowPrevPrice = x_inReal[term];
+      let j__ = j_;
+      let periodTotal1_ = 0.0;
+      let periodTotal2_ = 0.0;
+      for (j__ = windowStart; j__ <= i; j__ += 1) {
+        price = x_inReal[j__ & xMask];
+        ret2 = 0.0;
         if (windowPrevPrice !== 0.0) {
-          ret = (price - windowPrevPrice) / windowPrevPrice;
+          ret2 = (price - windowPrevPrice) / windowPrevPrice;
         }
         windowPrevPrice = price;
-        dev = ret - sp.shift;
-        sp.periodTotal1 += dev;
-        sp.periodTotal2 += dev * dev;
+        dev2 = ret2 - sp.shift;
+        periodTotal1_ += dev2;
+        periodTotal2_ += dev2 * dev2;
       }
-      meanDev = sp.periodTotal1 * sp.invPeriod;
-      moment2 = sp.periodTotal2 - meanDev * sp.periodTotal1;
+      sp.j = j__;
+      sp.periodTotal1 = periodTotal1_;
+      sp.periodTotal2 = periodTotal2_;
+      meanDev = periodTotal1_ * invPeriod;
+      moment2 = periodTotal2_ - meanDev * periodTotal1_;
     }
-    sp.peakTotal2 = sp.periodTotal2;
-    /* Re-remove the trailing return under the new shift so the carried
-     * state matches the path without a rebuild.
-     */
-    price = sp.x_inReal[sp.windowStart & sp.xMask];
-    ret = 0.0;
-    if (sp.x_inReal[(sp.windowStart - 1) & sp.xMask] !== 0.0) {
-      ret = (price - sp.x_inReal[(sp.windowStart - 1) & sp.xMask]) / sp.x_inReal[(sp.windowStart - 1) & sp.xMask];
+    const periodTotal2_2 = sp.periodTotal2;
+    sp.peakTotal2 = periodTotal2_2;
+    price = x_inReal[windowStart & xMask];
+    ret2 = 0.0;
+    if (x_inReal[term] !== 0.0) {
+      ret2 = (price - x_inReal[term]) / x_inReal[term];
     }
-    dev = ret - sp.shift;
-    sp.periodTotal1 -= dev;
-    sp.periodTotal2 -= dev * dev;
+    dev2 = ret2 - sp.shift;
+    sp.periodTotal1 = sp.periodTotal1 - dev2;
+    sp.periodTotal2 = periodTotal2_2 - dev2 * dev2;
   }
-  /* No spread is the plain quotient: +/-Inf by the sign of the excess
-   * mean, NaN when it is exactly zero (ruled on #571). Annualize the
-   * per-bar ratio last, so an annualization of 1 is that ratio bit for
-   * bit.
-   */
-  excess = sp.shift + meanDev - sp.optInRiskFreeRate;
-  ratio = excess / Math.sqrt(moment2 / (sp.dPeriod - 1.0));
-  sp.cur_outReal = sp.sqrtAnnual * ratio;
-  sp.i += 1;
+  sp.cur_outReal = sp.sqrtAnnual * ((sp.shift + meanDev - sp.optInRiskFreeRate) / Math.sqrt(moment2 / (sp.dPeriod - 1.0)));
+  sp.i = i + 1;
 }
 
 function sharpeOpenImpl(
@@ -624,7 +621,6 @@ function sharpeOpenImpl(
   sp.trailingIdx = trailingIdx;
   sp.barsSinceReseed = barsSinceReseed;
   sp.j = j;
-  sp.windowStart = windowStart;
   sp.i = i;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;
@@ -993,7 +989,6 @@ function sharpeOpenSinkFrame(
   sp.trailingIdx = trailingIdx;
   sp.barsSinceReseed = barsSinceReseed;
   sp.j = j;
-  sp.windowStart = windowStart;
   sp.i = i;
   sp.xMask = physX - 1;
   sp.x_inReal = capX_inReal;
@@ -1016,7 +1011,8 @@ export function sharpeOpenAndFillInternal(
   const sp = SharpeStream.of();
   const retCode = sharpeOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -1044,7 +1040,8 @@ export function sharpeOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = sharpeOpenSinkFrame(sp, inReal, startIdx, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, sink_outReal);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

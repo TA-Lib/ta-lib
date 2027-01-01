@@ -17,6 +17,8 @@ import type { stochrsi } from '../batch/stochrsi.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live STOCHRSI stream: one value per closed bar, bit-identical to
  * {@link stochrsi} over the same series. Open it with {@link stochrsiOpen} or
@@ -34,10 +36,13 @@ export class StochrsiStream {
   sub0!: RsiStream;
   /** @internal */
   sub1!: StochfStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -52,7 +57,7 @@ export class StochrsiStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -63,10 +68,10 @@ export class StochrsiStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('STOCHRSI advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -83,17 +88,12 @@ export class StochrsiStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(real: number, out?: StochrsiOut): StochrsiOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('STOCHRSI update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('STOCHRSI update', 'StochrsiOut');
-    }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('STOCHRSI update', 'real');
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
+      return stochrsiUpdateEvent(this, real, out);
     }
     stochrsiStepImpl(this, real);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new StochrsiOut();
     }
@@ -173,8 +173,9 @@ export class StochrsiStream {
     c.cur_outFastD = this.cur_outFastD;
     c.sub0 = this.sub0.clone();
     c.sub1 = this.sub1.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -192,17 +193,32 @@ export class StochrsiOut {
   outFastD: number = NaN;
 }
 
-function stochrsiStepImpl(sp: StochrsiStream, inReal: number): void {
-  let cur_tempRSIBuffer = 0;
-  let cur_outFastK = 0;
-  let cur_outFastD = 0;
-  cur_tempRSIBuffer = sp.sub0.update(inReal);
-  {
-    const subOut1 = (scratchStochfOut ??= new StochfOut());
-    sp.sub1.update(cur_tempRSIBuffer, cur_tempRSIBuffer, cur_tempRSIBuffer, subOut1);
-    cur_outFastK = subOut1.outFastK;
-    cur_outFastD = subOut1.outFastD;
+function stochrsiUpdateEvent(sp: StochrsiStream, real: number, out?: StochrsiOut): StochrsiOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('STOCHRSI update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('STOCHRSI update', 'StochrsiOut');
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('STOCHRSI update', 'real');
+  }
+  stochrsiStepImpl(sp, real);
+  sp.left--;
+  if (out === undefined) {
+    out = new StochrsiOut();
+  }
+  out.outFastK = sp.cur_outFastK;
+  out.outFastD = sp.cur_outFastD;
+  return out;
+}
+
+function stochrsiStepImpl(sp: StochrsiStream, inReal: number): void {
+  const cur_tempRSIBuffer = sp.sub0.step(inReal);
+  const subOut1 = (scratchStochfOut ??= new StochfOut());
+  sp.sub1.update(cur_tempRSIBuffer, cur_tempRSIBuffer, cur_tempRSIBuffer, subOut1);
+  const cur_outFastK = subOut1.outFastK;
+  const cur_outFastD = subOut1.outFastD;
   sp.cur_outFastK = cur_outFastK;
   sp.cur_outFastD = cur_outFastD;
 }
@@ -344,7 +360,8 @@ export function stochrsiOpenAndFillInternal(
   const sp = StochrsiStream.of();
   const retCode = stochrsiOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -374,7 +391,8 @@ export function stochrsiOpenInternal(
   const sink_outFastD = new Float64Array(1);
   const retCode = stochrsiOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sink_outFastK, sink_outFastD, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

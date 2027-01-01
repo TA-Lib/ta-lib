@@ -12,6 +12,8 @@ import type { ha } from '../batch/ha.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live HA stream: one value per closed bar, bit-identical to {@link ha} over the
  * same series. Open it with {@link haOpen} or {@link haOpenAndFill}; there is
@@ -33,10 +35,13 @@ export class HaStream {
   cur_outHALow: number = 0;
   /** @internal */
   cur_outHAClose: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -51,7 +56,7 @@ export class HaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -62,10 +67,10 @@ export class HaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('HA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -84,17 +89,13 @@ export class HaStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number, out?: HaOut): HaOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('HA update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('HA update', 'HaOut');
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('HA update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return haUpdateEvent(this, open, high, low, close, out);
     }
     haStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new HaOut();
     }
@@ -217,8 +218,9 @@ export class HaStream {
     c.cur_outHAHigh = this.cur_outHAHigh;
     c.cur_outHALow = this.cur_outHALow;
     c.cur_outHAClose = this.cur_outHAClose;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -240,41 +242,51 @@ export class HaOut {
   outHaClose: number = NaN;
 }
 
+function haUpdateEvent(sp: HaStream, open: number, high: number, low: number, close: number, out?: HaOut): HaOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('HA update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('HA update', 'HaOut');
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('HA update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  haStepImpl(sp, open, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new HaOut();
+  }
+  out.outHaOpen = sp.cur_outHAOpen;
+  out.outHaHigh = sp.cur_outHAHigh;
+  out.outHaLow = sp.cur_outHALow;
+  out.outHaClose = sp.cur_outHAClose;
+  return out;
+}
+
 function haStepImpl(sp: HaStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let haHigh = 0;
-  let haLow = 0;
-  let tempOpen = 0;
-  let tempHigh = 0;
-  let tempLow = 0;
-  let tempClose = 0;
-  /* Every price of the bar is read into a local before any output is
-   * written, which is what lets an output alias any input: at startIdx 0
-   * the store lands on the very slot the high and low were just read from.
-   */
-  tempOpen = inOpen;
-  tempHigh = inHigh;
-  tempLow = inLow;
-  tempClose = inClose;
-  sp.haOpen = (sp.haOpen + sp.haClose) / 2.0;
-  sp.haClose = (tempOpen + tempHigh + tempLow + tempClose) / 4.0;
-  haHigh = tempHigh;
-  if (sp.haOpen > haHigh) {
-    haHigh = sp.haOpen;
+  const haOpen = (sp.haOpen + sp.haClose) / 2.0;
+  sp.haOpen = haOpen;
+  const haClose = (inOpen + inHigh + inLow + inClose) / 4.0;
+  sp.haClose = haClose;
+  let haHigh = inHigh;
+  if (haOpen > inHigh) {
+    haHigh = haOpen;
   }
-  if (sp.haClose > haHigh) {
-    haHigh = sp.haClose;
+  if (haClose > haHigh) {
+    haHigh = haClose;
   }
-  haLow = tempLow;
-  if (sp.haOpen < haLow) {
-    haLow = sp.haOpen;
+  let haLow = inLow;
+  if (haOpen < inLow) {
+    haLow = haOpen;
   }
-  if (sp.haClose < haLow) {
-    haLow = sp.haClose;
+  if (haClose < haLow) {
+    haLow = haClose;
   }
-  sp.cur_outHAOpen = sp.haOpen;
+  sp.cur_outHAOpen = haOpen;
   sp.cur_outHAHigh = haHigh;
   sp.cur_outHALow = haLow;
-  sp.cur_outHAClose = sp.haClose;
+  sp.cur_outHAClose = haClose;
 }
 
 function haOpenImpl(
@@ -437,7 +449,8 @@ export function haOpenAndFillInternal(
   const sp = HaStream.of();
   const retCode = haOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -465,7 +478,8 @@ export function haOpenInternal(
   const sink_outHAClose = new Float64Array(1);
   const retCode = haOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outHAOpen, sink_outHAHigh, sink_outHALow, sink_outHAClose, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

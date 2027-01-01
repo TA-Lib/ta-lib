@@ -12,6 +12,8 @@ import type { cdlspinningtop } from '../batch/cdlspinningtop.ts';
 
 /**** Streaming API *****/
 
+const finite = Number.isFinite;
+
 /**
  * A live CDLSPINNINGTOP stream: one value per closed bar, bit-identical to
  * {@link cdlspinningtop} over the same series. Open it with
@@ -38,10 +40,13 @@ export class CdlspinningtopStream {
   cs_BodyShort_factor: number = 0;
   /** @internal */
   cur_outInteger: number = 0;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -56,7 +61,7 @@ export class CdlspinningtopStream {
    * and each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -67,10 +72,10 @@ export class CdlspinningtopStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('CDLSPINNINGTOP advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -86,14 +91,13 @@ export class CdlspinningtopStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(open: number, high: number, low: number, close: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('CDLSPINNINGTOP update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('CDLSPINNINGTOP update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return +cdlspinningtopUpdateEvent(this, open, high, low, close);
     }
     cdlspinningtopStepImpl(this, open, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outInteger;
   }
 
@@ -150,34 +154,49 @@ export class CdlspinningtopStream {
     c.cs_BodyShort_avgPeriod = this.cs_BodyShort_avgPeriod;
     c.cs_BodyShort_factor = this.cs_BodyShort_factor;
     c.cur_outInteger = this.cur_outInteger;
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function cdlspinningtopUpdateEvent(sp: CdlspinningtopStream, open: number, high: number, low: number, close: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('CDLSPINNINGTOP update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('CDLSPINNINGTOP update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  cdlspinningtopStepImpl(sp, open, high, low, close);
+  sp.left--;
+  return sp.cur_outInteger;
+}
+
 function cdlspinningtopStepImpl(sp: CdlspinningtopStream, inOpen: number, inHigh: number, inLow: number, inClose: number): void {
-  let ringPosL_BodyTrailingIdx = 0;
   const BodyShort_rangeType = sp.cs_BodyShort_rangeType;
   const BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
-  const BodyShort_factor = sp.cs_BodyShort_factor;
-  if (sp.ringCap_BodyTrailingIdx === 0) {
-    sp.ring_BodyTrailingIdx_derived[0] = ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
+  const ringCap_BodyTrailingIdx = sp.ringCap_BodyTrailingIdx;
+  if (ringCap_BodyTrailingIdx === 0) {
+    sp.ring_BodyTrailingIdx_derived[0] = BodyShort_rangeType === 0 ? Math.abs(inClose - inOpen) : BodyShort_rangeType === 1 ? inHigh - inLow : BodyShort_rangeType === 2 ? inHigh - (inClose >= inOpen ? inClose : inOpen) + ((inClose >= inOpen ? inOpen : inClose) - inLow) : 0.0;
   }
-  if ((inHigh - ((inClose >= inOpen) ? inClose : inOpen)) > Math.abs(inClose - inOpen) && (((inClose >= inOpen) ? inOpen : inClose) - inLow) > Math.abs(inClose - inOpen) && Math.abs(inClose - inOpen) < ((BodyShort_factor * (((BodyShort_avgPeriod !== 0) ? (sp.BodyPeriodTotal / BodyShort_avgPeriod) : ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)))) / ((BodyShort_rangeType === 2) ? 2.0 : 1.0))))) {
-    sp.cur_outInteger = ((((inClose >= inOpen) ? 1 : -1) * 100) | 0);
+  const term = Math.abs(inClose - inOpen);
+  const test = inClose >= inOpen;
+  const term2 = inHigh - (test ? inClose : inOpen);
+  if (term2 > term && (test ? inOpen : inClose) - inLow > term && term < sp.cs_BodyShort_factor * ((BodyShort_avgPeriod !== 0 ? sp.BodyPeriodTotal / BodyShort_avgPeriod : BodyShort_rangeType === 0 ? term : BodyShort_rangeType === 1 ? inHigh - inLow : BodyShort_rangeType === 2 ? term2 + ((test ? inOpen : inClose) - inLow) : 0.0) / (BodyShort_rangeType === 2 ? 2.0 : 1.0))) {
+    const cur_outInteger = ((test ? 1 : -1) * 100) | 0;
+    sp.cur_outInteger = cur_outInteger;
   } else {
     sp.cur_outInteger = 0;
   }
-  /* add the current range and subtract the first range: this is done after the pattern recognition
-   * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
-   */
-  sp.BodyPeriodTotal += ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0))) - sp.ring_BodyTrailingIdx_derived[sp.ringPos_BodyTrailingIdx];
-  ringPosL_BodyTrailingIdx = sp.ringPos_BodyTrailingIdx;
-  sp.ring_BodyTrailingIdx_derived[ringPosL_BodyTrailingIdx] = ((BodyShort_rangeType === 0) ? (Math.abs(inClose - inOpen)) : ((BodyShort_rangeType === 1) ? (inHigh - inLow) : ((BodyShort_rangeType === 2) ? ((inHigh - (((inClose) >= (inOpen)) ? (inClose) : (inOpen))) + ((((inClose) >= (inOpen)) ? (inOpen) : (inClose)) - inLow)) : 0.0)));
-  ringPosL_BodyTrailingIdx = ringPosL_BodyTrailingIdx + 1;
-  ringPosL_BodyTrailingIdx = ringPosL_BodyTrailingIdx & (ringPosL_BodyTrailingIdx - sp.ringCap_BodyTrailingIdx >> 31);
-  sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx;
+  const term3: number = BodyShort_rangeType === 0 ? term : BodyShort_rangeType === 1 ? inHigh - inLow : BodyShort_rangeType === 2 ? term2 + ((test ? inOpen : inClose) - inLow) : 0.0;
+  const ring_BodyTrailingIdx_derived = sp.ring_BodyTrailingIdx_derived;
+  const BodyPeriodTotal = sp.BodyPeriodTotal + (term3 - ring_BodyTrailingIdx_derived[sp.ringPos_BodyTrailingIdx]);
+  sp.BodyPeriodTotal = BodyPeriodTotal;
+  const ringPosL_BodyTrailingIdx = sp.ringPos_BodyTrailingIdx;
+  ring_BodyTrailingIdx_derived[ringPosL_BodyTrailingIdx] = term3;
+  const ringPosL_BodyTrailingIdx2 = ringPosL_BodyTrailingIdx + 1;
+  sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx2 & ((ringPosL_BodyTrailingIdx2 - ringCap_BodyTrailingIdx) >> 31);
 }
 
 function cdlspinningtopOpenImpl(
@@ -407,7 +426,8 @@ export function cdlspinningtopOpenAndFillInternal(
   const sp = CdlspinningtopStream.of();
   const retCode = cdlspinningtopOpenImpl(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outInteger, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -432,7 +452,8 @@ export function cdlspinningtopOpenInternal(
   const sink_outInteger = new Int32Array(1);
   const retCode = cdlspinningtopOpenSinkFrame(sp, core, inOpen, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outInteger);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

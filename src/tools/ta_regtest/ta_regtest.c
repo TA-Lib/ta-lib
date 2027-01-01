@@ -318,6 +318,17 @@ static ErrorNumber regtest_main( int argc, char **argv )
       return TA_REGTEST_BAD_USER_PARAM;
    }
 
+#ifdef TA_REGTEST_UNFUSED
+   if( !doCodegenTest && !doXlangHash )
+   {
+      printf( "Error: ta_regtest_unfused holds the TypeScript servers to C and nothing else: "
+              "give it --codegen or --xlang-hash.\n" );
+      return TA_REGTEST_BAD_USER_PARAM;
+   }
+   if( codegenLanguageFilter == NULL )
+      codegenLanguageFilter = "ts,tswasm";
+#endif
+
    /* Some tests are using randomness: the range sweeps pick their startIdx and
     * sizes with rand(), so each run covers a different subset. Printed so a
     * failure can be replayed with --seed=N. */
@@ -611,7 +622,7 @@ static ErrorNumber regtest_main( int argc, char **argv )
     * package ships under `./js/abstract`. The success line carries the function
     * count, so a gate can grep it under --language=c,ts, where a missing server
     * is already a failure. */
-   if( retValue == TA_TEST_PASS && doCodegenTest &&
+   if( retValue == TA_TEST_PASS && doCodegenTest && codegen_lang_served("ts") &&
        svLanguageEnabled( codegenLanguageFilter, "ts" ) )
    {
       CodegenPipe tsAbstractPipe;
@@ -638,7 +649,7 @@ static ErrorNumber regtest_main( int argc, char **argv )
    }
    /* The same two passes against the routed `ta-lib/abstract`, with the engine
     * forced; the transport holds every abstract_call reply to its evidence. */
-   if( retValue == TA_TEST_PASS && doCodegenTest &&
+   if( retValue == TA_TEST_PASS && doCodegenTest && codegen_lang_served("tswasm") &&
        svLanguageEnabled( codegenLanguageFilter, "tswasm" ) )
    {
       CodegenPipe tswasmAbstractPipe;
@@ -712,7 +723,14 @@ static ErrorNumber regtest_main( int argc, char **argv )
       CodegenPipe svPipes[SV_MAX_PIPES];
       const char *svPipeLang[SV_MAX_PIPES] = {0};
       int nbSvPipes = 0;
-      if( doCodegenTest )
+#ifdef TA_REGTEST_UNFUSED
+      /* The hand-written cases bound C's own accuracy, which counts on fma:
+       * ta_regtest runs them, with the TypeScript server. */
+      const int groups = 0;
+#else
+      const int groups = 1;
+#endif
+      if( doCodegenTest && groups )
       {
          char svPathC[1024];
          char svPathRust[1024];
@@ -769,7 +787,8 @@ static ErrorNumber regtest_main( int argc, char **argv )
          }
       }
 
-      retValue = test_with_simulator();
+      if( groups )
+         retValue = test_with_simulator();
 
       if( nbSvPipes > 0 )
       {
@@ -1254,7 +1273,9 @@ static void printUsage(void)
       printf( "       Cross-language BITWISE parity gate (issue #113): diff each\n" );
       printf( "       language server against the in-process C library on\n" );
       printf( "       seed-generated inputs, comparing full-precision output hashes\n" );
-      printf( "       with no tolerance. Honors --function and --language (rust, java,\n" );
+      printf( "       with no tolerance (TypeScript, which never fuses a multiply and\n" );
+      printf( "       an add, within 1e-10; ta_regtest_unfused compares its bits).\n" );
+      printf( "       Honors --function and --language (rust, java,\n" );
       printf( "       csharp, ts, tswasm, go).\n" );
       printf( "       Run from the bin directory (needs the language servers).\n" );
       printf( "\n" );

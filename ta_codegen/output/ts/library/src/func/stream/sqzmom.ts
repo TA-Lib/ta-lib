@@ -10,14 +10,17 @@ import { linearregLookbackPositional } from '../shared/linearreg.ts';
 import { LinearregStream, linearregOpenAndFillInternal } from '../stream/linearreg.ts';
 import { MidpriceStream, midpriceOpenAndFillInternal } from '../stream/midprice.ts';
 import { smaPositional } from '../batch/sma.ts';
-import { SmaStream, smaOpenAndFillInternal, smaOpenInternal } from '../stream/sma.ts';
+import { SmaStream, smaOpenAndFillInternal, smaOpenInternal, smaPeekTape, smaStepTape, smaTapeDetach, smaTapeEvent } from '../stream/sma.ts';
 import { StddevStream, stddevOpenAndFillInternal } from '../stream/stddev.ts';
 import { TrangeStream, trangeOpenAndFillInternal } from '../stream/trange.ts';
+import { VarStream } from '../stream/var.ts';
 import { PARAM_RANGES, sqzmomLookbackPositional, sqzmomOptionsOf } from '../shared/sqzmom.ts';
 import type { SqzmomOptions, SqzmomResult } from '../shared/sqzmom.ts';
 import type { sqzmom } from '../batch/sqzmom.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live SQZMOM stream: one value per closed bar, bit-identical to {@link sqzmom}
@@ -54,10 +57,13 @@ export class SqzmomStream {
   sub5!: StddevStream;
   /** @internal */
   sub6!: LinearregStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -72,7 +78,7 @@ export class SqzmomStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -83,10 +89,10 @@ export class SqzmomStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('SQZMOM advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -104,17 +110,13 @@ export class SqzmomStream {
    *   bar `Core.INDEX_MAX`.
    */
   update(high: number, low: number, close: number, out?: SqzmomOut): SqzmomOut {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('SQZMOM update', RetCode.OUT_OF_RANGE_END_INDEX);
-    }
-    if (out !== undefined && (typeof out !== 'object' || out === null)) {
-      throw badSink('SQZMOM update', 'SqzmomOut');
-    }
-    if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
-      throw nonFiniteBar('SQZMOM update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
+      return sqzmomUpdateEvent(this, high, low, close, out);
     }
     sqzmomStepImpl(this, high, low, close);
-    this.outRangeCount++;
+    this.left = left - 1;
     if (out === undefined) {
       out = new SqzmomOut();
     }
@@ -148,8 +150,10 @@ export class SqzmomStream {
     const cur_tempKCM = sp.sub1.peek(close);
     const cur_tempWork = sp.sub2.peek(high, low, close);
     const cur_tempWork2 = sp.sub3.peek(cur_tempWork);
-    const cur_tempMid = sp.sub4.peek(close);
-    const cur_tempSD = sp.sub5.peek(close);
+    const sub5 = sp.sub5;
+    const win = sub5.sub0;
+    const cur_tempMid = smaPeekTape(sp.sub4, win.x_inReal, win.i, win.xMask, close);
+    const cur_tempSD = sub5.peek(close);
     const cur_outMomentum = sp.sub6.peek(close - (cur_tempDev + cur_tempKCM) / 2.0);
     const dev = cur_tempSD * sp.optInNbDev;
     const up = cur_tempMid + dev;
@@ -221,8 +225,9 @@ export class SqzmomStream {
     c.sub4 = this.sub4.clone();
     c.sub5 = this.sub5.clone();
     c.sub6 = this.sub6.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
@@ -240,42 +245,67 @@ export class SqzmomOut {
   outSqueeze: number = NaN;
 }
 
+function sqzmomUpdateEvent(sp: SqzmomStream, high: number, low: number, close: number, out?: SqzmomOut): SqzmomOut {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('SQZMOM update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (out !== undefined && (typeof out !== 'object' || out === null)) {
+    throw badSink('SQZMOM update', 'SqzmomOut');
+  }
+  if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+    throw nonFiniteBar('SQZMOM update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
+  }
+  sqzmomStepImpl(sp, high, low, close);
+  sp.left--;
+  if (out === undefined) {
+    out = new SqzmomOut();
+  }
+  out.outMomentum = sp.cur_outMomentum;
+  out.outSqueeze = sp.cur_outSqueeze;
+  return out;
+}
+
+function sqzmomWindowEvent(tap: SmaStream, win: VarStream): void {
+  const count = tap.nextEvent - tap.left;
+  const left = smaTapeEvent(tap, win.x_inReal, win.i, win.xMask);
+  tap.nextEvent = count + left;
+  tap.left = left;
+}
+
 function sqzmomStepImpl(sp: SqzmomStream, inHigh: number, inLow: number, inClose: number): void {
-  let band = 0;
-  let centre = 0;
-  let dev = 0;
-  let lo = 0;
-  let up = 0;
-  let cur_tempDev = 0;
-  let cur_tempKCM = 0;
-  let cur_tempWork = 0;
-  let cur_tempMid = 0;
-  let cur_tempSD = 0;
-  let cur_outMomentum = 0;
+  const cur_tempDev = sp.sub0.step(inHigh, inLow);
+  const cur_tempKCM = sp.sub1.step(inClose);
+  const cur_tempDev2 = inClose - (cur_tempDev + cur_tempKCM) / 2.0;
+  const cur_tempWork = sp.sub2.step(inHigh, inLow, inClose);
+  const cur_tempWork2 = sp.sub3.update(cur_tempWork);
+  const sub5 = sp.sub5;
+  const win = sub5.sub0;
+  const tap = sp.sub4;
+  const cur_tempMid = smaStepTape(tap, win.x_inReal, win.i, win.xMask, inClose);
+  const cur_tempSD = Math.sqrt(sub5.sub0.step(inClose));
+  if (tap.left < 0) {
+    sqzmomWindowEvent(tap, win);
+  }
+  const cur_outMomentum = sp.sub6.update(cur_tempDev2);
+  const dev = cur_tempSD * sp.optInNbDev;
+  const up = cur_tempMid + dev;
+  const lo = cur_tempMid - dev;
+  const optInFactorNarrow = sp.optInFactorNarrow;
   let cur_outSqueeze = 0;
-  cur_tempDev = sp.sub0.update(inHigh, inLow);
-  cur_tempKCM = sp.sub1.update(inClose);
-  cur_tempDev = inClose - (cur_tempDev + cur_tempKCM) / 2.0;
-  cur_tempWork = sp.sub2.update(inHigh, inLow, inClose);
-  cur_tempWork = sp.sub3.update(cur_tempWork);
-  cur_tempMid = sp.sub4.update(inClose);
-  cur_tempSD = sp.sub5.update(inClose);
-  cur_outMomentum = sp.sub6.update(cur_tempDev);
-  dev = cur_tempSD * sp.optInNbDev;
-  up = cur_tempMid + dev;
-  lo = cur_tempMid - dev;
-  centre = cur_tempKCM;
-  band = cur_tempWork;
-  if (lo > centre - sp.optInFactorNarrow * band && up < centre + sp.optInFactorNarrow * band) {
+  if (lo > cur_tempKCM - optInFactorNarrow * cur_tempWork2 && up < cur_tempKCM + optInFactorNarrow * cur_tempWork2) {
     cur_outSqueeze = 3;
-  } else if (lo > centre - sp.optInFactorNormal * band && up < centre + sp.optInFactorNormal * band) {
-    cur_outSqueeze = 2;
-  } else if (lo > centre - sp.optInFactorWide * band && up < centre + sp.optInFactorWide * band) {
-    cur_outSqueeze = 1;
-  } else if (lo < centre - sp.optInFactorWide * band && up > centre + sp.optInFactorWide * band) {
-    cur_outSqueeze = -1;
   } else {
-    cur_outSqueeze = 0;
+    const optInFactorNormal = sp.optInFactorNormal;
+    if (lo > cur_tempKCM - optInFactorNormal * cur_tempWork2 && up < cur_tempKCM + optInFactorNormal * cur_tempWork2) {
+      cur_outSqueeze = 2;
+    } else {
+      const term = sp.optInFactorWide * cur_tempWork2;
+      if (lo > cur_tempKCM - term && up < cur_tempKCM + term) {
+        cur_outSqueeze = 1;
+      } else if (lo < cur_tempKCM - term && up > cur_tempKCM + term) {
+        cur_outSqueeze = -1;
+      }
+    }
   }
   sp.cur_outMomentum = cur_outMomentum;
   sp.cur_outSqueeze = cur_outSqueeze;
@@ -533,6 +563,12 @@ function sqzmomOpenImpl(
   sp.sub4 = sub4;
   sp.sub5 = sub5;
   sp.sub6 = sub6;
+  const average: object = sp.sub4;
+  if (average instanceof SmaStream) {
+    if (smaTapeDetach(average) > sp.sub5.sub0.xMask + 1) {
+      return RetCode.INTERNAL_ERROR;
+    }
+  }
   sp.cur_outMomentum = sc_outMomentum[outNBElement.value - 1];
   sp.cur_outSqueeze = sc_outSqueeze[outNBElement.value - 1];
   return RetCode.SUCCESS;
@@ -559,7 +595,8 @@ export function sqzmomOpenAndFillInternal(
   const sp = SqzmomStream.of();
   const retCode = sqzmomOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -593,7 +630,8 @@ export function sqzmomOpenInternal(
   const sink_outSqueeze = new Int32Array(1);
   const retCode = sqzmomOpenImpl(sp, core, inHigh, inLow, inClose, startIdx, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, sink_outMomentum, sink_outSqueeze, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

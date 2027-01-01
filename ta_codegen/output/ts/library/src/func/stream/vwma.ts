@@ -14,6 +14,8 @@ import type { vwma } from '../batch/vwma.ts';
 
 /* Using vwma_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
+const finite = Number.isFinite;
+
 /**
  * A live VWMA stream: one value per closed bar, bit-identical to {@link vwma} over
  * the same series. Open it with {@link vwmaOpen} or {@link vwmaOpenAndFill}; there
@@ -45,14 +47,14 @@ export class VwmaStream {
   ring_trailingIdx_inVolume: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
-  // The first outRangeCount `update` cannot take its fast path at: the step
-  // to it lands on a re-sum, or it is the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: the
+  // step to it lands on a re-sum, or it is the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -67,7 +69,7 @@ export class VwmaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -78,13 +80,14 @@ export class VwmaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('VWMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
     this.advancedCount++;
     if (this.outRangeBegIdx + this.nextEvent <= Core.INDEX_MAX) {
       this.nextEvent++;
+    } else {
+      this.left--;
     }
   }
 
@@ -99,14 +102,13 @@ export class VwmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number, volume: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const isNumber = finite;
+    const left = this.left;
+    if (left <= 0 || !isNumber(real) || !isNumber(volume)) {
       return +vwmaUpdateEvent(this, real, volume);
     }
-    if (!Number.isFinite(real) || !Number.isFinite(volume)) {
-      throw nonFiniteBar('VWMA update', !Number.isFinite(real) ? 'real' : 'volume');
-    }
     vwmaStepImpl(this, real, volume);
-    this.outRangeCount++;
+    this.left = left - 1;
     return this.cur_outReal;
   }
 
@@ -182,35 +184,37 @@ export class VwmaStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function vwmaRunEvents(sp: VwmaStream): void {
+  const count = sp.nextEvent - sp.left;
   let nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
   if (sp.optInTimePeriod !== 1) {
-    if (((sp.outRangeCount - sp.advancedCount) & sp.resumIntervalMask) === 0) {
+    if (((count - sp.advancedCount) & sp.resumIntervalMask) === 0) {
       sp.sumPV = vwmaRefresh(sp);
       sp.sumV = vwmaRefresh2(sp);
     }
-    const next = sp.outRangeCount + ((sp.advancedCount - sp.outRangeCount - 1) & sp.resumIntervalMask);
+    const next = count + ((sp.advancedCount - count - 1) & sp.resumIntervalMask);
     if (next < nextEvent) {
       nextEvent = next;
     }
   }
   sp.nextEvent = nextEvent;
+  sp.left = nextEvent - count;
 }
 
 function vwmaUpdateEvent(sp: VwmaStream, real: number, volume: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('VWMA update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real) || !Number.isFinite(volume)) {
     throw nonFiniteBar('VWMA update', !Number.isFinite(real) ? 'real' : 'volume');
   }
   vwmaStepImpl(sp, real, volume);
-  sp.outRangeCount++;
+  sp.left--;
   vwmaRunEvents(sp);
   return sp.cur_outReal;
 }
@@ -288,42 +292,35 @@ function vwmaRefresh2(sp: VwmaStream): number {
 }
 
 function vwmaStepImpl(sp: VwmaStream, inReal: number, inVolume: number): void {
-  let tempReal = 0;
-  let pvSum = 0;
-  let vSum = 0;
-  let trailingPV = 0;
-  let trailingVolume = 0;
-  let ringPosL_trailingIdx = 0;
-  let ringCapL_trailingIdx = 0;
-  if (sp.optInTimePeriod === 1) {
+  const optInTimePeriod = sp.optInTimePeriod;
+  if (optInTimePeriod === 1) {
     sp.cur_outReal = inReal;
-    return;
-  }
-  trailingVolume = sp.ring_trailingIdx_inVolume[sp.ringPos_trailingIdx];
-  trailingPV = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] * trailingVolume;
-  tempReal = inReal * inVolume;
-  pvSum = sp.sumPV + (tempReal - trailingPV);
-  vSum = sp.sumV + (inVolume - trailingVolume);
-  sp.sumPV = pvSum;
-  sp.sumV = vSum;
-  sp.zeroCount += +(Math.abs(inVolume) <= 0.0);
-  sp.zeroCount -= +(Math.abs(trailingVolume) <= 0.0);
-  if (sp.zeroCount >= sp.optInTimePeriod) {
-    sp.sumPV = 0.0;
-    sp.sumV = 0.0;
-    pvSum = 0.0;
-    vSum = 0.0;
-    sp.cur_outReal = pvSum / sp.optInTimePeriod / (vSum / sp.optInTimePeriod);
   } else {
-    sp.cur_outReal = pvSum / sp.optInTimePeriod / (vSum / sp.optInTimePeriod);
+    const ring_trailingIdx_inVolume = sp.ring_trailingIdx_inVolume;
+    const ringPos_trailingIdx = sp.ringPos_trailingIdx;
+    const trailingVolume = ring_trailingIdx_inVolume[ringPos_trailingIdx];
+    const ring_trailingIdx_inReal = sp.ring_trailingIdx_inReal;
+    const trailingPV = ring_trailingIdx_inReal[ringPos_trailingIdx] * trailingVolume;
+    const pvSum = sp.sumPV + (inReal * inVolume - trailingPV);
+    const vSum = sp.sumV + (inVolume - trailingVolume);
+    sp.sumPV = pvSum;
+    sp.sumV = vSum;
+    const abs = Math.abs;
+    const zeroCount_ = sp.zeroCount + +(abs(inVolume) <= 0.0) - +(abs(trailingVolume) <= 0.0);
+    sp.zeroCount = zeroCount_;
+    if (zeroCount_ >= optInTimePeriod) {
+      sp.sumPV = 0.0;
+      sp.sumV = 0.0;
+      const term = 0.0 / optInTimePeriod;
+      sp.cur_outReal = term / term;
+    } else {
+      sp.cur_outReal = pvSum / optInTimePeriod / (vSum / optInTimePeriod);
+    }
+    ring_trailingIdx_inReal[ringPos_trailingIdx] = inReal;
+    ring_trailingIdx_inVolume[ringPos_trailingIdx] = inVolume;
+    const ringPosL_trailingIdx = ringPos_trailingIdx + 1;
+    sp.ringPos_trailingIdx = ringPosL_trailingIdx & ((ringPosL_trailingIdx - sp.ringCap_trailingIdx) >> 31);
   }
-  ringCapL_trailingIdx = sp.ringCap_trailingIdx;
-  ringPosL_trailingIdx = sp.ringPos_trailingIdx;
-  sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
-  sp.ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
-  ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
-  ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - ringCapL_trailingIdx >> 31);
-  sp.ringPos_trailingIdx = ringPosL_trailingIdx;
 }
 
 function vwmaOpenImpl(
@@ -535,7 +532,7 @@ export function vwmaOpenAndFillInternal(
   const sp = VwmaStream.of();
   const retCode = vwmaOpenImpl(sp, core, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     vwmaRunEvents(sp);
     return sp;
@@ -563,7 +560,7 @@ export function vwmaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = vwmaOpenImpl(sp, core, inReal, inVolume, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     vwmaRunEvents(sp);
     return sp;

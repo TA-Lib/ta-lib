@@ -5,7 +5,6 @@ import { EMAVariation } from '../../enums.ts';
 import { coreOf, fillCapacity, float64, insufficientHistory, nonFiniteBar, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireInt32, requireOutput, sharedMemory, streamFailure } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { PARAM_RANGES, emaLookbackPositional, emaOptionsOf } from '../shared/ema.ts';
@@ -13,6 +12,8 @@ import type { EmaOptions, EmaResult } from '../shared/ema.ts';
 import type { ema } from '../batch/ema.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live EMA stream: one value per closed bar, bit-identical to {@link ema} over
@@ -23,8 +24,8 @@ import type { ema } from '../batch/ema.ts';
  * [ta-lib.org/functions/ema](https://ta-lib.org/functions/ema).
  */
 export class EmaStream {
-  // The first outRangeCount `update` cannot take its fast path at: 0 where a
-  // period of 1 leaves the step, else the ceiling.
+  // The count `update` cannot take its fast path at, `left` bars from now: 0
+  // where a period of 1 leaves the step, else the ceiling.
   /** @internal */
   nextEvent: number = 0;
   /** @internal */
@@ -40,7 +41,7 @@ export class EmaStream {
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -55,7 +56,7 @@ export class EmaStream {
    * `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -66,10 +67,10 @@ export class EmaStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('EMA advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -82,15 +83,37 @@ export class EmaStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeCount >= this.nextEvent) {
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
       return +emaUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('EMA update', 'real');
+    const emaK = this.emaK;
+    const newMA = this.held + emaK * real;
+    const emaBeta2 = this.emaBeta2;
+    this.held = (1.0 - emaBeta2 - emaK) * real;
+    const newMA2 = emaBeta2 * this.backMA + newMA;
+    this.backMA = this.cur_outReal;
+    this.cur_outReal = newMA2;
+    this.left = left - 1;
+    return newMA2;
+  }
+
+  /** @internal */
+  step(real: number): number {
+    let answer = this.cur_outReal;
+    if (this.nextEvent === 0) {
+      answer = real;
+    } else {
+      const emaK = this.emaK;
+      const newMA = this.held + emaK * real;
+      const emaBeta2 = this.emaBeta2;
+      this.held = (1.0 - emaBeta2 - emaK) * real;
+      const newMA2 = emaBeta2 * this.backMA + newMA;
+      this.backMA = answer;
+      answer = newMA2;
     }
-    emaFastStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    this.cur_outReal = answer;
+    return answer;
   }
 
   /**
@@ -115,7 +138,7 @@ export class EmaStream {
     let tempReal = inReal;
     let tempK = sp.emaK * tempReal;
     let newMA = held + tempK;
-    newMA = fma(sp.emaBeta2, backMA, newMA);
+    newMA = sp.emaBeta2 * backMA + newMA;
     return newMA;
   }
 
@@ -139,51 +162,35 @@ export class EmaStream {
     c.cur_outReal = this.cur_outReal;
     c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
 function emaUpdateEvent(sp: EmaStream, real: number): number {
-  if (sp.outRangeBegIdx + sp.outRangeCount > Core.INDEX_MAX) {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
     throw streamFailure('EMA update', RetCode.OUT_OF_RANGE_END_INDEX);
   }
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('EMA update', 'real');
   }
   emaStepImpl(sp, real);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 
-function emaFastStepImpl(sp: EmaStream, inReal: number): void {
-  let tempReal = 0;
-  let tempK = 0;
-  let newMA = 0;
-  tempReal = inReal;
-  tempK = sp.emaK * tempReal;
-  newMA = sp.held + tempK;
-  sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
-  newMA = fma(sp.emaBeta2, sp.backMA, newMA);
-  sp.backMA = sp.cur_outReal;
-  sp.cur_outReal = newMA;
-}
-
 function emaStepImpl(sp: EmaStream, inReal: number): void {
-  let tempReal = 0;
-  let tempK = 0;
-  let newMA = 0;
   if (sp.nextEvent === 0) {
     sp.cur_outReal = inReal;
-    return;
+  } else {
+    const emaK = sp.emaK;
+    const newMA = sp.held + emaK * inReal;
+    const emaBeta2 = sp.emaBeta2;
+    sp.held = (1.0 - emaBeta2 - emaK) * inReal;
+    const newMA2 = emaBeta2 * sp.backMA + newMA;
+    sp.backMA = sp.cur_outReal;
+    sp.cur_outReal = newMA2;
   }
-  tempReal = inReal;
-  tempK = sp.emaK * tempReal;
-  newMA = sp.held + tempK;
-  sp.held = (1.0 - sp.emaBeta2 - sp.emaK) * tempReal;
-  newMA = fma(sp.emaBeta2, sp.backMA, newMA);
-  sp.backMA = sp.cur_outReal;
-  sp.cur_outReal = newMA;
 }
 
 function emaOpenImpl(
@@ -310,7 +317,7 @@ function emaOpenImpl(
     tempK = emaK * tempReal;
     newMA = held + tempK;
     held = emaBackK * tempReal;
-    newMA = fma(emaBeta2, backMA, newMA);
+    newMA = emaBeta2 * backMA + newMA;
     backMA = prevMA;
     prevMA = newMA;
   }
@@ -321,7 +328,7 @@ function emaOpenImpl(
     tempK = emaK * tempReal;
     newMA = held + tempK;
     held = emaBackK * tempReal;
-    newMA = fma(emaBeta2, backMA, newMA);
+    newMA = emaBeta2 * backMA + newMA;
     backMA = prevMA;
     prevMA = newMA;
     outReal[((outIdx++ * outStride) | 0)] = prevMA;
@@ -348,8 +355,8 @@ export function emaOpenAndFillInternal(
   const sp = EmaStream.of();
   const retCode = emaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -375,8 +382,8 @@ export function emaOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = emaOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
   sp.nextEvent = optInTimePeriod === 1 ? 0 : Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -502,7 +509,7 @@ export function emaOpenAndFill(real: ArrayLike<number>, options?: EmaOptions): E
 /** @internal */
 export function emaStepTape(sp: EmaStream, _tape: Float64Array, _tapeBase: number, _tapeMask: number, inReal: number): number {
   emaStepImpl(sp, inReal);
-  sp.outRangeCount++;
+  sp.left--;
   return sp.cur_outReal;
 }
 

@@ -8,12 +8,14 @@ import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
-import { MaStream, maOpenAndFillInternal } from '../stream/ma.ts';
+import { MaStream, maOpenAndFillInternal, maStepTarget } from '../stream/ma.ts';
 import { PARAM_RANGES, disparityLookbackPositional, disparityOptionsOf } from '../shared/disparity.ts';
 import type { DisparityOptions, DisparityResult } from '../shared/disparity.ts';
 import type { disparity } from '../batch/disparity.ts';
 
 /**** Streaming API *****/
+
+const finite = Number.isFinite;
 
 /**
  * A live DISPARITY stream: one value per closed bar, bit-identical to
@@ -34,10 +36,13 @@ export class DisparityStream {
   zeroRun: number = 0;
   /** @internal */
   sub0!: MaStream;
+  // The first count past the ceiling, `left` bars from now.
+  /** @internal */
+  nextEvent: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
   /** @internal */
-  outRangeCount: number = 0;
+  left: number = 0;
 
   private constructor() {}
 
@@ -52,7 +57,7 @@ export class DisparityStream {
    * each `advance` adds one to `count`.
    */
   outRange(): OutRange {
-    return new OutRange(this.outRangeBegIdx, this.outRangeCount);
+    return new OutRange(this.outRangeBegIdx, this.nextEvent - this.left);
   }
 
   /**
@@ -63,10 +68,10 @@ export class DisparityStream {
    *   reached bar `Core.INDEX_MAX`.
    */
   advance(): void {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
+    if (this.outRangeBegIdx + this.nextEvent - this.left > Core.INDEX_MAX) {
       throw streamFailure('DISPARITY advance', RetCode.OUT_OF_RANGE_END_INDEX);
     }
-    this.outRangeCount++;
+    this.left--;
   }
 
   /**
@@ -79,15 +84,23 @@ export class DisparityStream {
    *   `TA_OUT_OF_RANGE_END_INDEX` once `outRange()` has reached bar `Core.INDEX_MAX`.
    */
   update(real: number): number {
-    if (this.outRangeBegIdx + this.outRangeCount > Core.INDEX_MAX) {
-      throw streamFailure('DISPARITY update', RetCode.OUT_OF_RANGE_END_INDEX);
+    const left = this.left;
+    if (left <= 0 || !finite(real)) {
+      return +disparityUpdateEvent(this, real);
     }
-    if (!Number.isFinite(real)) {
-      throw nonFiniteBar('DISPARITY update', 'real');
+    const cur_tempBuffer = this.sub0.step(real);
+    const lookback = this.lookback;
+    let zeroRun = Math.abs(real) <= 0.0 ? this.zeroRun + 1 : 0;
+    let cur_outReal = 0;
+    if (this.windowed !== 0 && zeroRun > lookback) {
+      zeroRun = lookback;
+    } else if (cur_tempBuffer !== 0.0) {
+      cur_outReal = (real - cur_tempBuffer) / cur_tempBuffer * 100.0;
     }
-    disparityStepImpl(this, real);
-    this.outRangeCount++;
-    return this.cur_outReal;
+    this.zeroRun = zeroRun;
+    this.cur_outReal = cur_outReal;
+    this.left = left - 1;
+    return cur_outReal;
   }
 
   /**
@@ -145,32 +158,34 @@ export class DisparityStream {
     c.windowed = this.windowed;
     c.zeroRun = this.zeroRun;
     c.sub0 = this.sub0.clone();
+    c.nextEvent = this.nextEvent;
     c.outRangeBegIdx = this.outRangeBegIdx;
-    c.outRangeCount = this.outRangeCount;
+    c.left = this.left;
     return c;
   }
 }
 
+function disparityUpdateEvent(sp: DisparityStream, real: number): number {
+  if (sp.outRangeBegIdx + sp.nextEvent - sp.left > Core.INDEX_MAX) {
+    throw streamFailure('DISPARITY update', RetCode.OUT_OF_RANGE_END_INDEX);
+  }
+  if (!Number.isFinite(real)) {
+    throw nonFiniteBar('DISPARITY update', 'real');
+  }
+  disparityStepImpl(sp, real);
+  sp.left--;
+  return sp.cur_outReal;
+}
+
 function disparityStepImpl(sp: DisparityStream, inReal: number): void {
-  let average = 0;
-  let x = 0;
-  let cur_tempBuffer = 0;
+  const cur_tempBuffer = sp.sub0.step(inReal);
+  const lookback = sp.lookback;
+  let zeroRun = Math.abs(inReal) <= 0.0 ? sp.zeroRun + 1 : 0;
   let cur_outReal = 0;
-  cur_tempBuffer = sp.sub0.update(inReal);
-  let lookback = sp.lookback;
-  let windowed = sp.windowed;
-  let zeroRun = sp.zeroRun;
-  cur_outReal = cur_tempBuffer;
-  x = inReal;
-  average = cur_outReal;
-  zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
-  if (windowed !== 0 && zeroRun > lookback) {
+  if (sp.windowed !== 0 && zeroRun > lookback) {
     zeroRun = lookback;
-    cur_outReal = 0.0;
-  } else if (average !== 0.0) {
-    cur_outReal = (x - average) / average * 100.0;
-  } else {
-    cur_outReal = 0.0;
+  } else if (cur_tempBuffer !== 0.0) {
+    cur_outReal = (inReal - cur_tempBuffer) / cur_tempBuffer * 100.0;
   }
   sp.zeroRun = zeroRun;
   sp.cur_outReal = cur_outReal;
@@ -258,7 +273,7 @@ function disparityOpenImpl(
   if (outNBElement.value < 1) {
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  sp.sub0 = sub0;
+  sp.sub0 = maStepTarget(sub0);
   sp.lookback = lookback;
   sp.windowed = windowed;
   sp.zeroRun = zeroRun;
@@ -280,7 +295,8 @@ export function disparityOpenAndFillInternal(
   const sp = DisparityStream.of();
   const retCode = disparityOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }
@@ -307,7 +323,8 @@ export function disparityOpenInternal(
   const sink_outReal = new Float64Array(1);
   const retCode = disparityOpenImpl(sp, core, inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
-  sp.outRangeCount = outNBElement.value;
+  sp.nextEvent = Core.INDEX_MAX + 1 - sp.outRangeBegIdx;
+  sp.left = sp.nextEvent - outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
     return sp;
   }

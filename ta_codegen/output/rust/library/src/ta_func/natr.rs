@@ -134,6 +134,7 @@ impl Core {
     /// [`Core::natr_impl`] with four stretches of its last loop side by side, or
     /// `None` where that is not faster. Kept out of it: its own code must stay as
     /// it is without.
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[inline(never)]
     fn natr_long(
@@ -162,6 +163,7 @@ impl Core {
         #[cfg(target_arch = "aarch64")]
         return ta_lib_dispatch::try_neon!(self, natr_long_packed, (startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal));
     }
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
@@ -298,6 +300,7 @@ impl Core {
     /// C-shaped body behind [`Core::natr`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn natr_impl(
         &self,
         startIdx: usize,
@@ -321,6 +324,24 @@ impl Core {
         #[cfg(not(target_arch = "x86_64"))]
         self.natr_impl_scalar(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn natr_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        #[cfg(target_arch = "x86_64")]
+        return ta_lib_dispatch::dispatch_fma!(self, natr_impl_fma, natr_impl_scalar, (startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal));
+        #[cfg(not(target_arch = "x86_64"))]
+        self.natr_impl_scalar(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal)
+    }
     #[cfg(target_arch = "x86_64")]
     #[target_feature(enable = "fma")]
     fn natr_impl_fma(
@@ -337,6 +358,7 @@ impl Core {
     ) -> RetCode {
         self.natr_impl_scalar(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(not(ta_lib_npm))]
     #[inline(always)]
     fn natr_impl_scalar(
         &self,
@@ -542,6 +564,208 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    #[inline(always)]
+    fn natr_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.natr_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx < inClose.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut i: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut nbATR: usize = 0_usize;
+        let mut prevATR: f64 = 0.0_f64;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut tempValue: f64 = 0.0_f64;
+        let mut wAlpha: f64 = 0.0_f64;
+        let mut wBeta: f64 = 0.0_f64;
+        let mut newAvg: f64 = 0.0_f64;
+        let mut back: f64 = 0.0_f64;
+        let mut held: f64 = 0.0_f64;
+        let mut wBeta2: f64 = 0.0_f64;
+        let mut wBack: f64 = 0.0_f64;
+        let mut val2: f64 = 0.0_f64;
+        let mut val3: f64 = 0.0_f64;
+        let mut greatest: f64 = 0.0_f64;
+        let mut tempCY: f64 = 0.0_f64;
+        let mut tempLT: f64 = 0.0_f64;
+        let mut tempHT: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.natr_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        let inClose = &inClose[..=endIdx];
+        wBeta = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
+        wBeta2 = wBeta * wBeta;
+        wBack = 1.0 - wBeta2;
+        wAlpha = settled!(wBack / (1.0 + wBeta));
+        wBack = wBack - wAlpha;
+        today = startIdx - lookbackTotal + 1;
+        periodTotal = 0.0;
+        i = optInTimePeriod as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inClose[today - 1..][.._wn];
+            let _w1 = &inHigh[today - 1 + 1..][.._wn];
+            let _w2 = &inLow[today - 1 + 1..][.._wn];
+            for _wk in 0.._wn {
+                tempLT = _w2[_wk];
+                tempHT = _w1[_wk];
+                tempCY = _w0[_wk];
+                greatest = tempHT - tempLT;
+                val2 = (tempCY - tempHT).abs();
+                greatest = c_max(val2, greatest);
+                val3 = (tempCY - tempLT).abs();
+                greatest = c_max(val3, greatest);
+                periodTotal += greatest;
+                today += 1;
+            }
+        }
+        prevATR = periodTotal / (optInTimePeriod as f64);
+        held = wBeta * prevATR;
+        back = 0.0;
+        i = lookbackTotal - (optInTimePeriod as usize);
+        if i != 0 {
+            let _wn: usize = i;
+            let _w0 = &inClose[today - 1..][.._wn];
+            let _w1 = &inHigh[today - 1 + 1..][.._wn];
+            let _w2 = &inLow[today - 1 + 1..][.._wn];
+            for _wk in 0.._wn {
+                tempLT = _w2[_wk];
+                tempHT = _w1[_wk];
+                tempCY = _w0[_wk];
+                greatest = tempHT - tempLT;
+                val2 = (tempCY - tempHT).abs();
+                greatest = c_max(val2, greatest);
+                val3 = (tempCY - tempLT).abs();
+                greatest = c_max(val3, greatest);
+                newAvg = fmadd!(wAlpha, greatest, held);
+                held = wBack * greatest;
+                newAvg = fmadd!(wBeta2, back, newAvg);
+                back = prevATR;
+                prevATR = newAvg;
+                today += 1;
+            }
+        }
+        outIdx = 1;
+        tempValue = inClose[startIdx];
+        if tempValue != 0.0 {
+            outReal[0] = prevATR / tempValue * 100.0;
+        } else {
+            outReal[0] = 0.0;
+        }
+        nbATR = endIdx - startIdx + 1;
+        if nbATR > 1 {
+            use core::arch::wasm32::*;
+            use ta_lib_dispatch::{load2, store2};
+            let bars: usize = nbATR - 1;
+            let passes = (bars - 1) / 2;
+            let from0 = &inLow[today..][..2 * passes].as_chunks::<2>().0[..passes];
+            let from1 = &inHigh[today..][..2 * passes].as_chunks::<2>().0[..passes];
+            let from2 = &inClose[today - 1..][..2 * passes].as_chunks::<2>().0[..passes];
+            let from3 = &inClose[today..][..2 * passes].as_chunks::<2>().0[..passes];
+            let to0 = &mut outReal[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+            let v12 = f64x2_splat(wAlpha);
+            let v15 = f64x2_splat(wBack);
+            let v17 = f64x2_splat(wBeta2);
+            let v22 = f64x2_splat(0.0);
+            let v26 = f64x2_splat(100.0);
+            let mut c0 = f64x2_splat(held);
+            let mut c1 = f64x2(back, prevATR);
+            let mut c2 = f64x2_splat(prevATR);
+            for i in 0..passes {
+                let v0 = load2(&from0[i]);
+                let v1 = load2(&from1[i]);
+                let v2 = load2(&from2[i]);
+                let v21 = load2(&from3[i]);
+                let v3 = f64x2_sub(v1, v0);
+                let v4 = f64x2_sub(v2, v1);
+                let v5 = f64x2_abs(v4);
+                let v7 = f64x2_pmax(v3, v5);
+                let v8 = f64x2_sub(v2, v0);
+                let v9 = f64x2_abs(v8);
+                let v11 = f64x2_pmax(v7, v9);
+                let v16 = f64x2_mul(v15, v11);
+                let v23 = f64x2_eq(v21, v22);
+                let v13 = i64x2_shuffle::<1, 2>(c0, v16);
+                let v14 = f64x2_add(f64x2_mul(v12, v11), v13);
+                let v19 = f64x2_add(f64x2_mul(v17, c1), v14);
+                let v25 = f64x2_div(v19, v21);
+                let v27 = f64x2_mul(v25, v26);
+                let v28 = v128_andnot(v27, v23);
+                store2(&mut to0[i], v28);
+                c0 = v16;
+                c1 = v19;
+                c2 = v19;
+            }
+            held = f64x2_extract_lane::<1>(c0);
+            back = f64x2_extract_lane::<0>(c1);
+            prevATR = f64x2_extract_lane::<1>(c2);
+            nbATR -= 2 * passes;
+            outIdx += 2 * passes;
+            today += 2 * passes;
+        }
+        while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
+            tempLT = inLow[today];
+            tempHT = inHigh[today];
+            tempCY = inClose[today - 1];
+            greatest = tempHT - tempLT;
+            val2 = (tempCY - tempHT).abs();
+            greatest = c_max(val2, greatest);
+            val3 = (tempCY - tempLT).abs();
+            greatest = c_max(val3, greatest);
+            newAvg = fmadd!(wAlpha, greatest, held);
+            held = wBack * greatest;
+            newAvg = fmadd!(wBeta2, back, newAvg);
+            back = prevATR;
+            prevATR = newAvg;
+            tempValue = inClose[today];
+            if tempValue != 0.0 {
+                outReal[outIdx] = prevATR / tempValue * 100.0;
+            } else {
+                outReal[outIdx] = 0.0;
+            }
+            outIdx += 1;
+            today += 1;
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
     /// Average True Range expressed as a percentage of the current close, making volatility
     /// comparable across price levels and securities. Same computation as ATR, then normalized by
     /// close. Higher values mean greater relative volatility; unit is percent of price.
@@ -665,7 +889,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 

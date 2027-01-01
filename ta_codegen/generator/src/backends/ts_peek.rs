@@ -7,10 +7,12 @@
 //! what it shares is computed by the very operations it replaces.
 //!
 //! It relies on `peek` committing nothing: no handle field and no element reached
-//! through one changes during the call.
+//! through one changes during the call. A step does store its fields, so there each
+//! `sp.<field>` is a name like a local's: every load and store stays where it is,
+//! but for a load of what a local already holds and a store no later read sees.
 
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 
 #[derive(Clone, PartialEq, Debug)]
@@ -656,6 +658,15 @@ fn is_loop(s: &S) -> bool {
 // The rewrites
 // ---------------------------------------------------------------------------
 
+/// A step's `sp.<field>`, held as a name so that a store ends what is known of it.
+fn is_field(name: &str) -> bool {
+    name.starts_with("sp.")
+}
+
+fn is_local_or_number(e: &E) -> bool {
+    matches!(e, E::Num(_)) || matches!(e, E::Name(n) if !is_field(n))
+}
+
 struct Pass {
     taken: HashSet<String>,
     /// The name each new one was made from.
@@ -856,13 +867,13 @@ fn propagate(list: &mut Vec<S>, known: &mut Known) {
         }
         match &mut s {
             S::Let { name, init, .. } => {
-                if matches!(init, E::Num(_)) || matches!(init, E::Name(n) if n != "this" && !n.is_empty()) {
+                if matches!(init, E::Num(_)) || matches!(init, E::Name(n) if n != "this" && !n.is_empty() && !is_field(n)) {
                     known.insert(name.clone(), init.clone());
                 }
             }
             S::Do(E::Set(op, t, v)) if matches!(**t, E::Name(_)) => {
                 let E::Name(n) = &**t else { unreachable!("a name") };
-                let plain = op == "=" && matches!(**v, E::Num(_) | E::Name(_));
+                let plain = op == "=" && (matches!(**v, E::Num(_)) || matches!(&**v, E::Name(v) if !is_field(v)));
                 if op == "=" && (**v == **t || known.get(n).is_some_and(|k| same_value(k, v))) {
                     continue;
                 }
@@ -1226,7 +1237,7 @@ fn is_global_function(e: &E) -> bool {
     matches!(e, E::Member(o, _) if matches!(&**o, E::Name(n) if n == "Math" || n == "Number"))
 }
 
-const PURE: [&str; 3] = ["fma", "fmaSlow", "candleRange"];
+const PURE: [&str; 1] = ["candleRange"];
 
 fn is_pure_callee(f: &E) -> bool {
     is_global_function(f) || matches!(f, E::Name(n) if PURE.contains(&n.as_str()) || SHARED.iter().any(|(_, s)| s == n))
@@ -1243,7 +1254,7 @@ fn is_steady(e: &E) -> bool {
         E::Str(_) | E::New(..) | E::Post(..) | E::Set(..) | E::As(..) => false,
         // A field of the handle, never of a sink or a sub-stream's.
         E::Member(o, f) => is_global_function(e) || (matches!(&**o, E::Name(n) if n == "sp") && !f.is_empty()),
-        E::Index(o, i) => matches!(&**o, E::Member(..)) && is_steady(o) && is_steady(i),
+        E::Index(o, i) => !STORES_ELEMENTS.get() && (matches!(&**o, E::Member(..)) || matches!(&**o, E::Name(n) if is_field(n))) && is_steady(o) && is_steady(i),
         E::Un(op, a) => matches!(op.as_str(), "-" | "+" | "!" | "~") && is_steady(a),
         E::Bin(_, a, b) => is_steady(a) && is_steady(b),
         E::Tern(a, b, c) => is_steady(a) && is_steady(b) && is_steady(c),
@@ -1263,8 +1274,10 @@ enum Way {
 const STORE: i32 = 3;
 const LOAD: i32 = 4;
 
+#[allow(clippy::many_single_char_names)]
 fn cost(e: &E, way: Way) -> i32 {
     let plain = match e {
+        E::Name(n) if is_field(n) => 8,
         E::Name(_) => return if way == Way::Reg { 0 } else { LOAD },
         E::Num(n) => if n == "0" { 2 } else { 4 },
         E::Str(_) => 4,
@@ -1285,7 +1298,14 @@ fn cost(e: &E, way: Way) -> i32 {
             let copies = if args.len() > 2 { args.iter().filter(|a| matches!(a, E::Name(_))).count() } else { 0 };
             cost(f, Way::Reg) + receiver + args.iter().map(|a| cost(a, Way::Reg)).sum::<i32>() + 6 * i32::try_from(copies).expect("a few") + 10
         }
-        E::Set(_, _, v) => cost(v, Way::Acc) + STORE,
+        E::Set(_, t, v) => {
+            cost(v, Way::Acc)
+                + match &**t {
+                    E::Name(n) if is_field(n) => 8,
+                    E::Index(o, i) => cost(o, Way::Reg) + cost(i, Way::Reg) + 6,
+                    _ => STORE,
+                }
+        }
     };
     plain + if way == Way::Reg { STORE } else { 0 }
 }
@@ -1348,8 +1368,9 @@ fn reach<'e>(e: &'e E, way: Way, always: bool, f: &mut dyn FnMut(&'e E, Way, boo
 }
 
 /// Each local computed once and read once computed where it is read instead, but
-/// arithmetic never past a branch, which would start it later.
-fn inline_once(list: &mut Vec<S>) {
+/// arithmetic never past a branch, which would start it later, and a step's choice
+/// between two values not at all, for the same reason.
+fn inline_once(list: &mut Vec<S>, step: bool) {
     let mut at = 0;
     while at < list.len() {
         let one = match &list[at] {
@@ -1359,11 +1380,15 @@ fn inline_once(list: &mut Vec<S>) {
                 let mut uses = 0;
                 each_in(rest, &mut |e| uses += usize::from(matches!(e, E::Name(n) if n == name)));
                 let mut computes = false;
-                each(init, &mut |e| computes |= matches!(e, E::Bin(..) | E::Call(..)));
+                let mut chooses = false;
+                each(init, &mut |e| {
+                    computes |= matches!(e, E::Bin(..) | E::Call(..));
+                    chooses |= matches!(e, E::Tern(..));
+                });
                 let branch = |s: &S| !lists(s).is_empty();
                 let at_use = rest.iter().position(|s| mentions_in(std::slice::from_ref(s), name));
                 at_use.filter(|&j| {
-                    let late = computes && rest[..j].iter().any(branch);
+                    let late = (step && chooses) || (computes && rest[..j].iter().any(branch));
                     uses == 1 && !late && !writes(rest).contains(name) && !in_loop(&rest[j], name) && (j < whole || (j == whole && head && mentions(head_expr(&rest[j]), name)))
                 })
             }
@@ -1377,7 +1402,9 @@ fn inline_once(list: &mut Vec<S>) {
         put(&mut list[at + j], &name, &init);
     }
     for s in list.iter_mut() {
-        lists_mut(s).into_iter().for_each(inline_once);
+        for l in lists_mut(s) {
+            inline_once(l, step);
+        }
     }
 }
 
@@ -1503,7 +1530,7 @@ impl Pass {
             if let S::Let { name, init, .. } = &list[at] {
                 let (name, init) = (name.clone(), init.clone());
                 let kept = !writes(&list[at + 1..]).contains(&name);
-                if kept && is_steady(&init) && !matches!(init, E::Num(_) | E::Name(_)) {
+                if kept && is_steady(&init) && !is_local_or_number(&init) {
                     share_from(&mut list[at + 1..], &init, &name);
                 }
             }
@@ -1511,7 +1538,7 @@ impl Pass {
                 let mut found: Vec<&E> = Vec::new();
                 if let Some(e) = first_expr(&list[at]) {
                     reach(e, Way::Acc, true, &mut |x, _, always| {
-                        if always && !matches!(x, E::Num(_) | E::Name(_)) && !matches!(x, E::Un(op, _) if op == "!") && is_steady(x) && !found.contains(&x) {
+                        if always && !is_local_or_number(x) && !matches!(x, E::Un(op, _) if op == "!") && is_steady(x) && !found.contains(&x) {
                             found.push(x);
                         }
                     });
@@ -1540,6 +1567,7 @@ fn base_name(e: &E) -> String {
     }
     match e {
         E::Member(_, f) => f.clone(),
+        E::Name(n) => n.trim_start_matches("sp.").to_string(),
         E::Index(..) => "elem".to_string(),
         E::Bin(op, ..) if matches!(precedence(op), 1 | 2 | 6 | 7) => "test".to_string(),
         _ => "term".to_string(),
@@ -1563,9 +1591,12 @@ const RENDERED: i32 = 480;
 const RANGED: i32 = 460;
 const HANDED: i32 = 472;
 
+thread_local!(static STORES_ELEMENTS: Cell<bool> = const { Cell::new(false) });
+
 /// The body `list` shortened, calling `candleRange` for each range if `ranges` and
-/// leaving the bar that is not finite for the thrower to find if `bars`.
-fn rewritten(mut list: Vec<S>, signature: &str, ranges: bool, bars: bool) -> Vec<S> {
+/// leaving the bar that is not finite for the thrower to find if `bars`. `stored` is
+/// what is read after it: a step's fields.
+fn rewritten(mut list: Vec<S>, signature: &str, ranges: bool, bars: bool, stored: &HashSet<String>) -> Vec<S> {
     // What the body names beyond its own locals, the parameters first.
     let mut taken: HashSet<String> = tokens(signature).into_iter().filter(|t| is_name(t)).collect();
     let mut declared = HashSet::new();
@@ -1590,7 +1621,9 @@ fn rewritten(mut list: Vec<S>, signature: &str, ranges: bool, bars: bool) -> Vec
     each_in(&list, &mut |e| {
         if let E::Call(f, _) = e {
             if let E::Name(n) = &**f {
-                taken.insert(n.clone());
+                if !declared.contains(n) {
+                    taken.insert(n.clone());
+                }
             }
         }
     });
@@ -1598,16 +1631,16 @@ fn rewritten(mut list: Vec<S>, signature: &str, ranges: bool, bars: bool) -> Vec
     let mut list = pass.distinct(list, &HashMap::new(), &HashSet::new());
     each_in(&list, &mut |e| {
         if let E::Set(_, t, _) | E::Un(_, t) | E::Post(_, t) = e {
-            let stored = matches!(e, E::Set(..) | E::Post(..)) || matches!(e, E::Un(op, _) if op == "++" || op == "--");
-            assert!(!stored || !show(t).starts_with("sp."), "a peek writes its handle: {}", show(e));
+            let writes = matches!(e, E::Set(..) | E::Post(..)) || matches!(e, E::Un(op, _) if op == "++" || op == "--");
+            assert!(!writes || !show(t).starts_with("sp.") || !stored.is_empty() || STORES_ELEMENTS.get(), "a peek writes its handle: {}", show(e));
         }
     });
     let tidy = |list: &mut Vec<S>| loop {
         let before = list.clone();
         propagate(list, &mut HashMap::new());
         each_expr_mut(list, &mut fold);
-        drop_dead(list, &mut HashSet::new(), &Targets::default());
-        inline_once(list);
+        drop_dead(list, &mut stored.clone(), &Targets::default());
+        inline_once(list, !stored.is_empty());
         sink(list);
         if *list == before {
             break;
@@ -1658,16 +1691,689 @@ fn shortened(text: &str, inlined: i32) -> String {
     // Either call costs time, so each only where the `peek` is then inlined.
     let list = [(false, RANGED), (true, HANDED)]
         .into_iter()
-        .map(|(bars, most)| (rewritten(list.clone(), signature, true, bars), most))
+        .map(|(bars, most)| (rewritten(list.clone(), signature, true, bars, &HashSet::new()), most))
         .find_map(|(l, most)| (size(&l) <= 2 * most).then_some(l))
         .or_else(|| {
-            let shorter = rewritten(list.clone(), signature, false, false);
+            let shorter = rewritten(list.clone(), signature, false, false, &HashSet::new());
             (f64::from(size(&shorter)) <= f64::from(size(&list)) * (1.0 - SAVED)).then_some(shorter)
         });
     let Some(list) = list else { return text.to_string() };
     let mut body = String::new();
     print(&list, "    ", &writes(&list), &mut body);
     format!("{}{body}{}", &text[..from], &text[to..])
+}
+
+const MANY_LOOPS: usize = 10;
+
+/// `text`, a stream section, with each `StepImpl` in fewer bytes of bytecode.
+#[must_use]
+pub fn shorten_steps(text: &str) -> String {
+    if AS_RENDERED.get() {
+        return text.to_string();
+    }
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(head) = rest.find("StepImpl(sp: ").and_then(|at| rest[..at].rfind('\n').map(|n| n + 1)) {
+        let from = head + rest[head..].find("{\n").expect("the step's body") + 2;
+        let to = from + rest[from..].find("\n}\n").map_or(0, |n| n + 1);
+        out.push_str(&rest[..from]);
+        out.push_str(&step_body(&rest[head..from], &rest[from..to]).unwrap_or_else(|| rest[from..to].to_string()));
+        rest = &rest[to..];
+    }
+    out + rest
+}
+
+fn step_body(signature: &str, body: &str) -> Option<String> {
+    if !signature.starts_with("function ") {
+        return None;
+    }
+    let toks = tokens(body);
+    if toks.windows(3).any(|t| t[0] == "for" && t[2] == "let") {
+        return None;
+    }
+    // Held across that many loops, the values cost more than the loads they
+    // replace: PERCENTILE's update ran 5% slower.
+    if toks.iter().filter(|t| matches!(t.as_str(), "while" | "for" | "do")).count() > MANY_LOOPS {
+        return None;
+    }
+    let mut reader = Reader { toks, at: 0 };
+    let count = reader.toks.len();
+    let mut list = Vec::new();
+    while reader.at < count {
+        reader.stmt(&mut list);
+    }
+    let (before, touched) = (size(&list), field_accesses(&list));
+    let loops = list.iter().any(has_loop);
+    let mut list = stored_once(without_early_exit(list), signature)?;
+    each_expr_mut(&mut list, &mut |e| compared_apart(e));
+    merge_selects(&mut list);
+    merge_clamps(&mut list);
+    // Small enough to be inlined either way: then what it runs counts, not its bytes.
+    let lighter = !loops && size(&list) <= FOLDED && field_accesses(&list) < touched;
+    if size(&list) >= before && !lighter {
+        return None;
+    }
+    let mut out = String::new();
+    print(&list, "  ", &writes(&list), &mut out);
+    Some(out)
+}
+
+fn names_in(list: &[S], signature: &str) -> HashSet<String> {
+    let mut names: HashSet<String> = tokens(signature).into_iter().filter(|t| is_name(t)).collect();
+    each_stmt(list, &mut |s| {
+        if let S::Let { name, .. } = s {
+            names.insert(name.clone());
+        }
+    });
+    each_in(list, &mut |e| {
+        if let E::Name(n) = e {
+            names.insert(n.clone());
+        }
+    });
+    names
+}
+
+/// `a - b > 0` as `a > b`: a difference of two unequal doubles is never 0.
+fn compared_apart(e: &mut E) {
+    kids_mut(e).into_iter().for_each(compared_apart);
+    if let E::Bin(op, l, zero) = e {
+        if op == ">" && is_zero(zero) {
+            if let E::Bin(minus, a, b) = &mut **l {
+                if minus == "-" {
+                    *e = E::Bin(">".into(), a.clone(), b.clone());
+                }
+            }
+        }
+    }
+}
+
+fn is_zero(e: &E) -> bool {
+    matches!(e, E::Num(n) if n.parse::<f64>() == Ok(0.0))
+}
+
+/// `const s = c ? a : 0` read only by `a > 0 ? s : 0` is `c && a > 0 ? a : 0`.
+fn merge_selects(list: &mut Vec<S>) {
+    let picked = |e: &E| match e {
+        E::Tern(c, a, z) if is_zero(z) => Some(((**c).clone(), (**a).clone())),
+        _ => None,
+    };
+    for i in (0..list.len()).rev() {
+        let S::Let { name, init, .. } = &list[i] else { continue };
+        let Some((c, a)) = picked(init) else { continue };
+        let name = name.clone();
+        let reads = |s: &S| {
+            let mut n = 0;
+            each_in(std::slice::from_ref(s), &mut |e| n += usize::from(matches!(e, E::Name(x) if *x == name)));
+            n
+        };
+        if list[i + 1..].iter().map(reads).sum::<usize>() != 1 {
+            continue;
+        }
+        let at = i + 1 + list[i + 1..].iter().position(|s| reads(s) == 1).expect("the read");
+        // Nothing between may change what the pick reads.
+        if !matches!(a, E::Name(_)) || list[i + 1..at].iter().any(|s| !matches!(s, S::Let { init, .. } if !has_effect(init))) {
+            continue;
+        }
+        let S::Let { init: E::Tern(test, arm, zero), .. } = &list[at] else { continue };
+        let positive = matches!(&**test, E::Bin(op, x, z) if op == ">" && **x == a && is_zero(z));
+        if !positive || **arm != E::Name(name) || !is_zero(zero) {
+            continue;
+        }
+        let both = E::Bin("&&".into(), Box::new(c), test.clone());
+        let zero = zero.clone();
+        let S::Let { init, .. } = &mut list[at] else { unreachable!("a local") };
+        *init = E::Tern(Box::new(both), Box::new(a), zero);
+        list.remove(i);
+    }
+}
+
+/// `const s = c ? a : 0; const u = t + s; const r = t > u ? t : u` is `t` plus the `a` that
+/// is above 0: `t + a` is under `t` only for an `a` under 0. A `t` of `-0` would come out as
+/// `0`, so `t` is a share of a field that takes `r` alone, which such a sum never leaves at `-0`:
+/// `p - p * q`, or `p` times a field no step writes, which is taken to be a weight, never under 0.
+fn merge_clamps(list: &mut Vec<S>) {
+    let local = |s: &S| match s {
+        S::Let { name, init, .. } => Some((name.clone(), init.clone())),
+        _ => None,
+    };
+    let of = |name: &str| Box::new(E::Name(name.to_string()));
+    for at in (0..list.len()).rev() {
+        let Some((sum, E::Bin(plus, left, right))) = local(&list[at]) else { continue };
+        let (E::Name(before), E::Name(share)) = (&*left, &*right) else { continue };
+        let clamp = E::Tern(Box::new(E::Bin(">".into(), of(before), of(&sum))), of(before), of(&sum));
+        let Some((raised, init)) = list.get(at + 1).and_then(local) else { continue };
+        let written = |name: &str| list[..at].iter().position(|s| matches!(s, S::Let { name: n, .. } if n == name));
+        let (Some(first), Some(choice)) = (written(before), written(share)) else { continue };
+        let reads = |name: &str| {
+            let mut count = 0;
+            each_in(list, &mut |e| count += usize::from(matches!(e, E::Name(n) if n == name)));
+            count
+        };
+        // Each of the three is read here alone.
+        if plus != "+" || init != clamp || reads(before) != 3 || reads(&sum) != 2 || reads(share) != 1 {
+            continue;
+        }
+        let (Some((_, start)), Some((_, E::Tern(test, added, zero)))) = (local(&list[first]), local(&list[choice])) else { continue };
+        if !is_zero(&zero) || !matches!(*added, E::Name(_)) || has_effect(&start) || list[first + 1..at].iter().any(|s| !matches!(s, S::Let { init, .. } if !has_effect(init))) {
+            continue;
+        }
+        let weight = |e: &E| matches!(e, E::Name(n) if is_field(n) && !writes_name(list, n));
+        let share_of = match &start {
+            E::Bin(op, p, q) if op == "*" && weight(q) => p,
+            E::Bin(op, p, part) if op == "-" && matches!(&**part, E::Bin(times, q, _) if times == "*" && q == p) => p,
+            _ => continue,
+        };
+        let field = match &**share_of {
+            E::Name(n) if is_field(n) => n.clone(),
+            E::Name(n) => match written(n).and_then(|i| local(&list[i])) {
+                Some((_, E::Name(f))) if is_field(&f) => f,
+                _ => continue,
+            },
+            _ => continue,
+        };
+        let mut writes = Vec::new();
+        each_in(list, &mut |e| if let E::Set(op, to, value) = e {
+            if matches!(&**to, E::Name(n) if *n == field) {
+                writes.push(op == "=" && matches!(&**value, E::Name(n) if *n == raised));
+            }
+        });
+        // A cold block may write the field or the weight.
+        if writes != [true] || calls_cold(list) {
+            continue;
+        }
+        let above = E::Bin(">".into(), added.clone(), zero.clone());
+        if let S::Let { init, .. } = &mut list[choice] {
+            *init = E::Tern(Box::new(E::Bin("&&".into(), test, Box::new(above))), added, zero);
+        }
+        list[at] = S::Let { name: raised, ty: None, init: E::Bin("+".into(), Box::new(start), right) };
+        list.remove(at + 1);
+        list.remove(first);
+    }
+}
+
+/// Whether `e` may be `-0` by itself: it is computed from a name of `bare`, or negates one.
+fn is_bare(e: &E, bare: &HashSet<String>) -> bool {
+    let mut hit = false;
+    each(e, &mut |x| hit |= matches!(x, E::Un(op, _) if op == "-") || matches!(x, E::Name(n) if bare.contains(n)));
+    hit
+}
+
+/// Whether `e` can be `-0` for a zero of one of `signed` that is. A sum is only where both
+/// sides are, a difference where its left side is; `bare` names what a sum adds that may
+/// be `-0` itself.
+fn zero_keeps_its_sign(e: &E, signed: &HashSet<String>, bare: &HashSet<String>) -> bool {
+    let kept = |e: &E| zero_keeps_its_sign(e, signed, bare);
+    let may_be = |e: &E| kept(e) || is_bare(e, bare);
+    match e {
+        E::Name(n) => signed.contains(n),
+        E::Bin(op, a, b) if op == "+" => (kept(a) && may_be(b)) || (kept(b) && may_be(a)),
+        E::Bin(op, a, b) if op == "-" => kept(a) || (kept(b) && may_be(a)),
+        E::Bin(op, ..) if matches!(op.as_str(), "<" | ">" | "<=" | ">=" | "===" | "!==") => false,
+        _ => kids(e).into_iter().any(kept),
+    }
+}
+
+/// Whether no answer of a step shows if `range` was `0` or `-0`: the locals and the fields
+/// that keep its sign are followed, into the next bar too, to the sums that lose it.
+fn zero_sign_is_lost(before: &[S], rest: &[S], range: &str, bare: &HashSet<String>) -> bool {
+    let mut signed = HashSet::from([range.to_string()]);
+    loop {
+        let (known, mut shown) = (signed.len(), false);
+        for part in [before, rest] {
+            each_stmt(part, &mut |s| {
+                let held = match s {
+                    S::Let { name, init, .. } if !has_effect(init) => Some((name, init)),
+                    // An answer is read outside of the step, and so is a field no step reads.
+                    S::Do(E::Set(op, to, value)) if op == "=" => match &**to {
+                        E::Name(n) if is_field(n) && !n.starts_with("sp.cur") && !has_effect(value) && (read_in(before, n) || read_in(rest, n)) => Some((n, &**value)),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                match held {
+                    Some((name, value)) if zero_keeps_its_sign(value, &signed, bare) => {
+                        signed.insert(name.clone());
+                    }
+                    Some(_) => {}
+                    None => shown |= exprs(s).into_iter().any(|e| zero_keeps_its_sign(e, &signed, bare)),
+                }
+            });
+        }
+        if shown || signed.len() == known {
+            return !shown;
+        }
+    }
+}
+
+/// Whether `list` reads `name`, a plain write of it left out.
+fn read_in(list: &[S], name: &str) -> bool {
+    let mut hit = false;
+    each_stmt(list, &mut |s| {
+        for e in exprs(s) {
+            hit |= match e {
+                E::Set(op, to, value) if op == "=" && matches!(&**to, E::Name(_)) => mentions(value, name),
+                e => mentions(e, name),
+            };
+        }
+    });
+    hit
+}
+
+/// The largest of `high - low`, `|high - close|` and `|low - close|` as
+/// `max(high, close) - min(low, close)`, which is another value on a bar whose high is
+/// below its low: whoever runs `list` tests for one first. It is also `0` where the
+/// other is `-0`, so it stands only where the range is added or compared, in this bar or the next.
+fn true_range_of_a_bar(list: &mut Vec<S>, bar: [&str; 2], taken: &HashSet<String>) -> bool {
+    let named = |e: &E, n: &str| matches!(e, E::Name(x) if x == n);
+    let found = (0..list.len()).find_map(|i| Some((i, true_range(&list[i..])?)));
+    let Some((i, (range, [high, low, mut close], used))) = found.filter(|(_, (_, [h, l, _], _))| named(h, bar[0]) && named(l, bar[1])) else { return false };
+    // A price may be `-0`, and so may what is computed from one: the bar's, the close the
+    // range is taken from, and what the step is given.
+    let mut bare: HashSet<String> = bar.iter().map(ToString::to_string).collect();
+    each_in(list, &mut |e| {
+        if let E::Name(n) = e {
+            if !is_field(n) && !declares(list, n) {
+                bare.insert(n.clone());
+            }
+        }
+    });
+    if let E::Name(n) = &close {
+        bare.insert(n.clone());
+    }
+    loop {
+        let known = bare.len();
+        each_stmt(list, &mut |s| {
+            let (name, value) = match s {
+                S::Let { name, init, .. } => (name, init),
+                S::Do(E::Set(_, to, value)) => match &**to {
+                    E::Name(n) => (n, &**value),
+                    _ => return,
+                },
+                _ => return,
+            };
+            if *name != range && is_bare(value, &bare) {
+                bare.insert(name.clone());
+            }
+        });
+        if bare.len() == known {
+            break;
+        }
+    }
+    // What a cold block does with the range is not seen here.
+    if calls_cold(list) || !zero_sign_is_lost(&list[..i], &list[i + used..], &range, &bare) {
+        return false;
+    }
+    let mut new = Vec::new();
+    if let E::Name(n) = &close {
+        if is_field(n) && !taken.contains(&n[3..]) {
+            let local = E::Name(n[3..].to_string());
+            new.push(S::Let { name: n[3..].to_string(), ty: None, init: std::mem::replace(&mut close, local) });
+        }
+    }
+    let math = |f: &str, price: E| Box::new(E::Call(Box::new(E::Name(f.into())), vec![price, close.clone()]));
+    new.push(S::Let { name: range, ty: None, init: E::Bin("-".into(), math("larger", high), math("smaller", low)) });
+    // The held `Math.abs` stays, for what else calls it.
+    new.extend(list[i..i + used].iter().filter(|s| holds_abs(s).is_some()).cloned());
+    list.splice(i..i + used, new);
+    let unread = |list: &[S], s: &S| holds_abs(s).is_some_and(|n| !mentions_in(list, n));
+    let at: Vec<usize> = (0..list.len()).filter(|&i| unread(&list[i + 1..], &list[i])).collect();
+    for i in at.into_iter().rev() {
+        list.remove(i);
+    }
+    true
+}
+
+fn calls_cold(list: &[S]) -> bool {
+    each_expr_mut_any(&mut list.to_vec(), &mut |e| cold_calls(e, &|_| {}))
+}
+
+fn writes_name(list: &[S], name: &str) -> bool {
+    let mut hit = false;
+    each_in(list, &mut |e| hit |= match e {
+        E::Set(_, to, _) | E::Post(_, to) => matches!(&**to, E::Name(n) if n == name),
+        E::Un(op, to) => (op == "++" || op == "--") && matches!(&**to, E::Name(n) if n == name),
+        _ => false,
+    });
+    hit
+}
+
+fn declares(list: &[S], name: &str) -> bool {
+    let mut hit = false;
+    each_stmt(list, &mut |s| hit |= matches!(s, S::Let { name: n, .. } if n == name));
+    hit
+}
+
+fn holds_abs(s: &S) -> Option<&str> {
+    match s {
+        S::Let { name, init, .. } if show(init) == "Math.abs" => Some(name),
+        _ => None,
+    }
+}
+
+/// The true range `list` opens with: its local, the three prices, and how many
+/// statements compute it.
+fn true_range(list: &[S]) -> Option<(String, [E; 3], usize)> {
+    let S::Let { name: range, init: E::Bin(minus, high, low), .. } = list.first()? else { return None };
+    if minus != "-" || !is_local_or_number(high) || !is_local_or_number(low) {
+        return None;
+    }
+    let mut at = 1;
+    let mut raise = |price: &E| -> Option<E> {
+        while holds_abs(list.get(at)?).is_some() {
+            at += 1;
+        }
+        let S::Let { name: gap, init: E::Call(abs, args), .. } = list.get(at)? else { return None };
+        let [E::Bin(op, one, two)] = &args[..] else { return None };
+        let close = if **one == *price { two } else { one };
+        let called = show(abs);
+        if op != "-" || (**one != *price && **two != *price) || (called != "Math.abs" && !list[1..at].iter().any(|s| holds_abs(s) == Some(&called)) && !called.starts_with("abs")) {
+            return None;
+        }
+        let S::If(E::Bin(gt, more, less), then, other) = list.get(at + 1)? else { return None };
+        let [S::Do(E::Set(eq, raised, by))] = &then[..] else { return None };
+        let name = |e: &E, n: &str| matches!(e, E::Name(x) if x == n);
+        if gt != ">" || !name(more, gap) || !name(less, range) || eq != "=" || !name(raised, range) || !name(by, gap) || !other.is_empty() {
+            return None;
+        }
+        if list[at + 2..].iter().any(|s| mentions_in(std::slice::from_ref(s), gap)) {
+            return None;
+        }
+        at += 2;
+        Some((**close).clone())
+    };
+    let close = raise(high)?;
+    if raise(low)? != close || !matches!(close, E::Name(_)) {
+        return None;
+    }
+    Some((range.clone(), [(**high).clone(), (**low).clone(), close], at))
+}
+
+fn has_loop(s: &S) -> bool {
+    is_loop(s) || lists(s).into_iter().flatten().any(has_loop)
+}
+
+/// The loads and stores of the handle's fields `list` spells.
+fn field_accesses(list: &[S]) -> usize {
+    let field = |e: &E| matches!(e, E::Name(n) if is_field(n)) || matches!(e, E::Member(o, _) if **o == E::Name("sp".into()));
+    let mut n = 0;
+    each_in(list, &mut |e| {
+        n += usize::from(field(e));
+        n += match e {
+            E::Set(op, t, _) => usize::from(op != "=" && field(t)),
+            E::Post(_, t) => usize::from(field(t)),
+            E::Un(op, t) => usize::from((op == "++" || op == "--") && field(t)),
+            _ => 0,
+        };
+    });
+    n
+}
+
+/// The most [`size`] gives an `update` with its step inside. V8 also bounds what it
+/// inlines into one caller, so a caller of several streams gains from each call that
+/// is gone, and loses if one `update` nears the limit of 460 bytes for itself.
+const FOLDED: i32 = 640;
+
+/// The same where the step's true range is taken short inside `update`, which pays for
+/// what other streams that hold this one lose of their caller's limit.
+const FOLDED_RANGE: i32 = 846;
+
+/// `text`, a stream section, with the step `update` and `step` call written inside
+/// each, where it has no loop and the whole stays well under what V8 inlines.
+#[must_use]
+pub fn fold_step(text: &str) -> String {
+    if AS_RENDERED.get() {
+        return text.to_string();
+    }
+    let text = folded(text, "update").unwrap_or_else(|| text.to_string());
+    // V8 inlines a function of under 28 bytes whatever its order, and the step it calls
+    // then waits behind the caller's other streams: held inside, the two go in as one.
+    folded(&text, "step").unwrap_or(text)
+}
+
+fn folded(text: &str, name: &str) -> Option<String> {
+    let method = text.find(&format!("\n  {name}("))? + 1;
+    let head = method + text[method..].find("{\n")? + 2;
+    let end = head + text[head..].find("\n  }\n")? + 1;
+    // The test that leaves, then the call, the count and the answer. An unscheduled
+    // `step` has neither test nor count.
+    let from = text[head..end].find("\n    }\n").map_or(head, |i| head + i + "\n    }\n".len());
+    let lines: Vec<&str> = text[from..end].lines().map(|l| l.trim().trim_end_matches(';')).collect();
+    let (call, count, answer) = match lines[..] {
+        [call, count, answer] => (call, Some(count), answer),
+        [call, answer] if from == head => (call, None, answer),
+        _ => return None,
+    };
+    let (step, args) = call.strip_suffix(')')?.split_once("(this, ")?;
+    let count = match count {
+        Some(c) => format!("sp.{};", c.strip_prefix("this.")?),
+        None => String::new(),
+    };
+    let answer = answer.strip_prefix("return this.")?;
+
+    let at = text.find(&format!("\nfunction {step}(sp: "))? + 1;
+    let open = at + text[at..].find(" {\n")? + 3;
+    let close = open + text[open..].find("\n}\n")? + 1;
+    let params: Vec<&str> = text[at..open].split_once(", ")?.1.split(", ").map(|p| p.split(':').next().expect("a name")).collect();
+    let args: Vec<&str> = args.split(", ").collect();
+    let toks = tokens(&text[open..close]);
+    if params.len() != args.len() || toks.iter().any(|t| matches!(t.as_str(), "while" | "for" | "do" | "return" | "throw") || args.contains(&t.as_str())) {
+        return None;
+    }
+    let mut reader = Reader { toks, at: 0 };
+    let mut list = Vec::new();
+    while reader.at < reader.toks.len() {
+        reader.stmt(&mut list);
+    }
+    let bars = params.iter().zip(&args).map(|(p, a)| ((*p).to_string(), (*a).to_string())).collect();
+    each_expr_mut(&mut list, &mut |e| rename(e, &bars));
+    let ended = |mut list: Vec<S>, by: &str| {
+        let mut tail = Reader { toks: tokens(&format!("{by} {count} {ANSWER}(sp.{answer});")), at: 0 };
+        while tail.at < tail.toks.len() {
+            tail.stmt(&mut list);
+        }
+        stored_once(list, &text[method..from])
+    };
+    let mut merged = ended(list.clone(), "")?;
+    // Two arms that each store the answer leave it to be loaded again: held in a local
+    // through them it is stored once. A cold block reads and writes the field itself.
+    let loaded = matches!(merged.last(), Some(S::Do(E::Call(_, v))) if matches!(&v[..], [E::Name(n)] if is_field(n)));
+    if loaded && !each_expr_mut_any(&mut list, &mut |e| cold_calls(e, &|_| {})) {
+        let field = E::Member(Box::new(E::Name("sp".into())), answer.to_string());
+        each_expr_mut(&mut list, &mut |e| replace(e, &field, ANSWER));
+        list.insert(0, S::Let { name: ANSWER.into(), ty: None, init: field });
+        merged = ended(list, &format!("sp.{answer} = {ANSWER};"))?;
+    }
+    let mut list = merged;
+    let Some(S::Do(E::Call(_, value))) = list.pop() else { unreachable!("the answer") };
+    list.push(S::Return(value.into_iter().next()));
+    let mut leaving = text[head..from].to_string();
+    let (mut limit, mut shortened_range) = (FOLDED, false);
+    if name == "update" && args.contains(&"high") && args.contains(&"low") && leaving.contains(BAR_TESTED) {
+        let taken = names_in(&list, &text[method..from]);
+        if true_range_of_a_bar(&mut list, ["high", "low"], &taken) {
+            // Last: comparing what is no number may run the caller's own code.
+            let from = leaving.find(BAR_TESTED).expect("the test of the bar");
+            let end = from + leaving[from..].find(") {\n").expect("its end");
+            leaving.insert_str(end, " || high < low");
+            limit = FOLDED_RANGE;
+            shortened_range = true;
+        }
+    }
+    // The test, a load of the count before it and the call it guards.
+    let tested = i32::try_from(leaving.matches("|| !").count()).expect("a few bars") * 14 + 60;
+    if size(&list) + tested > limit {
+        return None;
+    }
+    let mut body = String::new();
+    print(&list, "    ", &writes(&list), &mut body);
+    let body = regex::Regex::new(r"\bsp\b").expect("a pattern").replace_all(&body, "this");
+    let mut o = format!("{}{leaving}{body}{}", &text[..head], &text[end..]);
+    // 5 bytes fewer a call than the property of the global `Math`.
+    if shortened_range {
+        o = o.replacen("\nconst finite = Number.isFinite;\n", "\nconst finite = Number.isFinite;\nconst larger = Math.max;\nconst smaller = Math.min;\n", 1);
+    }
+    // A step nothing else calls goes with the call.
+    if o.matches(&format!("{step}(")).count() == 1 {
+        let at = o.find(&format!("\nfunction {step}(")).expect("the step");
+        let close = at + o[at..].find("\n}\n").expect("its end") + 3;
+        o.replace_range(at..close, "");
+    }
+    Some(o)
+}
+
+const ANSWER: &str = "answer";
+
+/// The test of its bar in the condition `update` leaves its fast path by.
+const BAR_TESTED: &str = " || !isNumber(";
+
+fn each_expr_mut_any(list: &mut [S], f: &mut dyn FnMut(&mut E) -> bool) -> bool {
+    let mut any = false;
+    each_expr_mut(list, &mut |e| any |= f(e));
+    any
+}
+
+/// `if (c) { a; return; } b` as `if (c) { a } else { b }`.
+fn without_early_exit(mut list: Vec<S>) -> Vec<S> {
+    let exits = |s: &S| matches!(s, S::If(_, a, b) if b.is_empty() && matches!(a.last(), Some(S::Return(None))));
+    if let Some(at) = list.iter().position(exits) {
+        let rest = without_early_exit(list.split_off(at + 1));
+        let Some(S::If(_, a, b)) = list.last_mut() else { unreachable!("the exit") };
+        a.pop();
+        *b = rest;
+    }
+    list
+}
+
+/// The step `list` without the loads and stores it repeats, or `None` where its
+/// fields can change under it: it hands the handle on, or leaves early.
+fn stored_once(mut list: Vec<S>, signature: &str) -> Option<Vec<S>> {
+    each_expr_mut(&mut list, &mut fields_as_names);
+    let mut fields = BTreeSet::new();
+    each_in(&list, &mut |e| {
+        if let E::Name(n) = e {
+            fields.extend(is_field(n).then(|| n.clone()));
+        }
+    });
+    let cold = each_expr_mut_any(&mut list, &mut |e| cold_calls(e, &|args| {
+        args[0] = no_value();
+        args.extend(fields.iter().map(|f| E::Post("++".into(), Box::new(E::Name(f.clone())))));
+    }));
+    let (mut opaque, mut elements) = (false, cold);
+    let mut stored = HashSet::new();
+    each_in(&list, &mut |e| {
+        opaque |= *e == E::Name("sp".into());
+        elements |= matches!(e, E::Call(f, _) if matches!(&**f, E::Member(_, m) if matches!(m.as_str(), "set" | "fill" | "copyWithin")));
+        if let E::Set(_, t, _) | E::Un(_, t) | E::Post(_, t) = e {
+            elements |= matches!(&**t, E::Index(..)) && !matches!(e, E::Un(op, _) if op != "++" && op != "--");
+        }
+        stored.extend(written(e).filter(|n| is_field(n)).map(str::to_string));
+    });
+    each_stmt(&list, &mut |s| opaque |= matches!(s, S::Return(_) | S::Throw(_)));
+    if opaque {
+        return None;
+    }
+    let mut names: HashSet<String> = tokens(signature).into_iter().filter(|t| is_name(t)).collect();
+    each_in(&list, &mut |e| {
+        if let E::Name(n) = e {
+            names.insert(n.clone());
+        }
+    });
+    fields_held_through_loops(&mut list, &mut names);
+    values_held(&mut list, &mut names);
+    let before = STORES_ELEMENTS.replace(elements);
+    let mut list = rewritten(list, signature, false, false, &stored);
+    STORES_ELEMENTS.set(before);
+    each_expr_mut(&mut list, &mut |e| {
+        cold_calls(e, &|args| {
+            args[0] = E::Name("sp".into());
+            args.truncate(args.len() - fields.len());
+        });
+    });
+    Some(list)
+}
+
+/// Has `f` edit the arguments of each call in `e` of a step's cold block, which takes
+/// the handle first. As an argument that reads and writes it, each field the step
+/// names is stored before the call and loaded again after it.
+fn cold_calls(e: &mut E, f: &dyn Fn(&mut Vec<E>)) -> bool {
+    let mut any = false;
+    for k in kids_mut(e) {
+        any |= cold_calls(k, f);
+    }
+    if let E::Call(callee, args) = e {
+        if matches!(&**callee, E::Name(n) if n.trim_end_matches(|c: char| c.is_ascii_digit()).ends_with("Cold")) {
+            f(args);
+            any = true;
+        }
+    }
+    any
+}
+
+fn fields_as_names(e: &mut E) {
+    kids_mut(e).into_iter().for_each(fields_as_names);
+    if let E::Member(o, f) = e {
+        if **o == E::Name("sp".into()) {
+            *e = E::Name(format!("sp.{f}"));
+        }
+    }
+}
+
+/// Each field a loop writes held in a local through it, and stored once behind it. A
+/// loop that runs a cold block, which reads and writes the fields itself, stays.
+fn fields_held_through_loops(list: &mut Vec<S>, names: &mut HashSet<String>) {
+    let mut out = Vec::with_capacity(list.len());
+    for mut s in std::mem::take(list) {
+        let cold = |s: &S| each_expr_mut_any(&mut [s.clone()], &mut |e| cold_calls(e, &|_| {}));
+        if !is_loop(&s) || cold(&s) {
+            for l in lists_mut(&mut s) {
+                fields_held_through_loops(l, names);
+            }
+            out.push(s);
+            continue;
+        }
+        let mut held: Vec<String> = writes_of(&s).into_iter().filter(|n| is_field(n)).collect();
+        held.sort();
+        let locals: HashMap<String, String> = held
+            .iter()
+            .map(|f| {
+                let mut name = f[3..].to_string();
+                while !names.insert(name.clone()) {
+                    name.push('_');
+                }
+                (f.clone(), name)
+            })
+            .collect();
+        out.extend(held.iter().map(|f| S::Let { name: locals[f].clone(), ty: None, init: E::Name(f.clone()) }));
+        let mut one = [s];
+        each_expr_mut(&mut one, &mut |e| rename(e, &locals));
+        out.extend(one);
+        out.extend(held.iter().map(|f| S::Do(E::Set("=".into(), Box::new(E::Name(f.clone())), Box::new(E::Name(locals[f].clone()))))));
+    }
+    *list = out;
+}
+
+/// Each value a statement stores to a field held in a local first, for what reads
+/// the field next.
+fn values_held(list: &mut Vec<S>, names: &mut HashSet<String>) {
+    let mut out = Vec::with_capacity(list.len());
+    for mut s in std::mem::take(list) {
+        for l in lists_mut(&mut s) {
+            values_held(l, names);
+        }
+        match s {
+            S::Do(E::Set(op, t, v)) if matches!(&*t, E::Name(n) if is_field(n)) && !(op == "=" && is_local_or_number(&v)) => {
+                let mut name = base_name(&t);
+                while !names.insert(name.clone()) {
+                    name.push('_');
+                }
+                let value = if op == "=" { *v } else { E::Bin(op.trim_end_matches('=').to_string(), t.clone(), v) };
+                out.push(S::Let { name: name.clone(), ty: None, init: value });
+                out.push(S::Do(E::Set("=".into(), t, Box::new(E::Name(name)))));
+            }
+            s => out.push(s),
+        }
+    }
+    *list = out;
 }
 
 #[cfg(test)]
@@ -1742,5 +2448,173 @@ mod tests {
     #[should_panic(expected = "a peek writes its handle")]
     fn a_store_to_the_handle_is_refused() {
         peek("    sp.a = high;\n    return high;\n");
+    }
+
+    fn step(fields: &str, body: &str) -> String {
+        let class = fields.replace(' ', ": number = 0;\n  ");
+        let head = "function xStepImpl(sp: X, inReal: number, inLow: number): void {\n";
+        let text = format!("class X {{\n  {class}: number = 0;\n  ring: Float64Array = new Float64Array(1);\n}}\n{head}{body}}}\n");
+        let out = super::shorten_steps(&text);
+        let from = out.find(head).expect("the step") + head.len();
+        out[from..out.rfind("}\n").expect("the end")].to_string()
+    }
+
+    #[test]
+    fn a_step_reads_back_nothing_it_stored() {
+        let out = step("a b", "  let t = inReal;\n  sp.a = t;\n  t = sp.a - inLow;\n  sp.b -= sp.b * t;\n  sp.b += sp.a;\n");
+        assert_eq!(out, "  sp.a = inReal;\n  const b = sp.b;\n  sp.b = b - b * (inReal - inLow) + inReal;\n");
+    }
+
+    #[test]
+    fn a_value_read_before_its_field_changes_is_kept() {
+        let out = step("a b", "  let t = sp.a;\n  sp.a = sp.b;\n  sp.b = t;\n");
+        assert_eq!(out, "  let t = sp.a;\n  sp.a = sp.b;\n  sp.b = t;\n");
+        let out = step("a b", "  let t = sp.a;\n  sp.a = sp.b * inReal;\n  sp.b = t + sp.a * sp.a * sp.a;\n");
+        assert_eq!(out, "  const t = sp.a;\n  const a = sp.b * inReal;\n  sp.a = a;\n  sp.b = t + a * a * a;\n");
+    }
+
+    #[test]
+    fn a_field_one_arm_stores_is_read_again_after_it() {
+        let out = step("a b", "  sp.a = inReal;\n  if (inReal > inLow) {\n    sp.a = inLow * inLow;\n  }\n  sp.b = sp.a;\n");
+        assert_eq!(out, "  sp.a = inReal;\n  if (inReal > inLow) {\n    sp.a = inLow * inLow;\n  }\n  sp.b = sp.a;\n");
+    }
+
+    #[test]
+    fn a_store_the_next_one_replaces_is_dropped_unless_read() {
+        let out = step("a b", "  sp.a = inReal;\n  sp.a = inLow;\n");
+        assert_eq!(out, "  sp.a = inLow;\n");
+    }
+
+    #[test]
+    fn a_field_a_loop_writes_is_held_through_it_and_stored_once() {
+        let out = step("a b", "  sp.a = inReal;\n  while (sp.a > inLow) {\n    sp.a -= 1.5;\n  }\n  sp.b = inLow + sp.a;\n");
+        assert_eq!(out, "  let a = inReal;\n  while (a > inLow) {\n    a -= 1.5;\n  }\n  sp.a = a;\n  sp.b = inLow + a;\n");
+        // Where no pass may run, the field keeps what it held.
+        let out = step("a b", "  while (sp.a > inLow) {\n    sp.a -= sp.a * sp.a + sp.a * inReal;\n  }\n");
+        assert!(out.contains("let a = sp.a;") && out.ends_with("  sp.a = a;\n"), "{out}");
+        // The cold block reads and writes the field itself.
+        let looped = |cold: &str| step("a b", &format!("  while (sp.a > inLow) {{\n    sp.a -= sp.a * sp.a + sp.a * inReal;\n{cold}  }}\n"));
+        assert!(looped("").contains("while (a > inLow)"));
+        let out = looped("    xCold0(sp);\n");
+        assert!(out.contains("while (sp.a > inLow)") && out.contains("sp.a = a - ("), "{out}");
+        // A local of the field's name keeps it.
+        let out = step("a b", "  let a = inReal * inLow;\n  while (sp.a > a) {\n    sp.a -= sp.a * sp.a + sp.a * a;\n  }\n  sp.b = a * a;\n");
+        assert!(out.contains("const a = inReal * inLow;") && out.contains("while (a_ > a)") && out.contains("sp.b = a * a;") && out.contains("sp.a = a_;"), "{out}");
+    }
+
+    #[test]
+    fn an_element_is_read_again_after_a_store_to_the_ring() {
+        let body = "  let old = sp.ring[sp.at];\n  sp.ring[sp.at] = inReal;\n  sp.sum = sp.ring[sp.at] - old + sp.sum * old;\n  sp.at = sp.at + 1 + sp.at * sp.at;\n";
+        let out = step("at sum", body);
+        let (load, store) = (out.find("const old = ").expect("the old value"), out.find("[at] = inReal").expect("the store"));
+        assert!(load < store && out[store + 8..].contains("[at]"), "{out}");
+    }
+
+    #[test]
+    fn an_early_exit_becomes_the_other_arm() {
+        let out = step("a b", "  if (sp.a === 1) {\n    sp.b = inReal;\n    return;\n  }\n  let t = inReal;\n  sp.b = sp.b + t * sp.b + sp.a * sp.a;\n");
+        assert!(!out.contains("return") && out.contains("} else {") && out.matches("sp.b = ").count() == 2, "{out}");
+    }
+
+    #[test]
+    fn a_step_that_hands_its_handle_on_stays() {
+        for body in ["  let t = inReal;\n  sp.a = t;\n  xOther(sp);\n  sp.b = sp.a + sp.a;\n", "  sp.a = inReal;\n  if (sp.b > 0) {\n    throw sp.b;\n  }\n  sp.a = sp.b + sp.b;\n", "  let t = inReal;\n  sp.a = t;\n  while (sp.a > 0) {\n    if (sp.b > 0) {\n      return;\n    }\n    sp.a -= 1;\n  }\n"] {
+            assert_eq!(step("a b", body), body);
+        }
+    }
+
+    #[test]
+    fn a_cold_block_finds_every_store_and_its_own_are_read_after_it() {
+        let body = "  sp.a += inReal;\n  sp.b = sp.a * sp.a;\n  sp.a -= inLow * sp.a * sp.a * sp.a * sp.a;\n  let v = sp.b;\n  if (v > sp.a) {\n    v = +xCold0(sp, v);\n  }\n  sp.b = v + sp.a;\n  sp.a = sp.b * sp.b * sp.b * sp.b * sp.b;\n";
+        let out = step("a b", body);
+        assert_eq!(out, "  const a = sp.a + inReal;\n  const b = a * a;\n  sp.b = b;\n  const a_ = a - inLow * a * a * a * a;\n  sp.a = a_;\n  let v = b;\n  if (b > a_) {\n    v = +xCold0(sp, b);\n  }\n  const b_ = v + sp.a;\n  sp.b = b_;\n  sp.a = b_ * b_ * b_ * b_ * b_;\n");
+    }
+
+    #[test]
+    fn an_element_is_read_again_after_a_whole_store() {
+        for store in ["sp.ring.copyWithin(0, 1);", "sp.ring.fill(inReal);", "sp.ring.set(sp.ring.subarray(1));"] {
+            let out = step("a b", &format!("  let t = sp.ring[0];\n  sp.a = t;\n  {store}\n  sp.b = sp.a * sp.a + sp.ring[0];\n"));
+            let at = out.find(&store[8..12]).expect("the store");
+            assert!(out[at + store.len() - 8..].contains("ring[0]"), "{out}");
+        }
+    }
+
+    #[test]
+    fn a_choice_in_a_step_is_made_where_it_was() {
+        let out = step("a b", "  let k = inReal > inLow ? inReal : inLow;\n  sp.a = sp.b * inReal;\n  sp.b = sp.a * sp.a * sp.a * k;\n");
+        assert!(out.starts_with("  const k = inReal > inLow ? inReal : inLow;\n"), "{out}");
+    }
+
+    #[test]
+    fn two_tests_of_one_move_are_made_as_one() {
+        let body = |zero: &str| format!("  const d = inReal - inLow > {zero} ? inReal : 0;\n  const m = inReal > {zero} ? d : 0;\n  sp.a = sp.a - sp.a * m;\n  sp.b = sp.a;\n");
+        let out = step("a b", &body("0.0"));
+        assert!(out.contains("inReal > inLow && inReal > 0.0 ? inReal : 0"), "{out}");
+        assert!(step("a b", &body("1.0")).contains("inReal - inLow > 1.0"), "only a test against 0 loses its difference");
+    }
+
+    #[test]
+    fn a_clamp_behind_a_sum_becomes_a_test_of_what_is_added() {
+        let body = |keep: &str, add: &str| format!("  const d = inReal - inLow;\n  const m = d > sp.b ? d : {add};\n  const kept = sp.a - sp.a * sp.b;\n  const next = kept + m;\n  const best = {keep} > next ? {keep} : next;\n  sp.a = best;\n  sp.c = best;\n");
+        let out = step("a b c", &body("kept", "0.0"));
+        assert!(out.contains("d > 0.0 ? d : 0.0") && !out.contains("> next") && out.matches('?').count() == 1, "{out}");
+        let share = "sp.a - sp.a * sp.b";
+        assert_eq!(step("a b c", &body("kept", "0.0").replace(share, "sp.a * sp.b")).matches('?').count(), 1);
+        let others = [
+            body("d", "0.0"),
+            body("kept", "1.0"),
+            // Each may be `-0`.
+            body("kept", "0.0").replace(share, "-sp.b"),
+            body("kept", "0.0").replace(share, "sp.a * inLow"),
+            body("kept", "0.0").replace(share, "sp.a * sp.b").replace("sp.c = best", "sp.b = best"),
+            body("kept", "0.0").replace(share, "sp.a - sp.b * sp.b"),
+            body("kept", "0.0").replace("sp.a = best", "sp.a = d"),
+            body("kept", "0.0") + "  xCold0(sp);\n",
+            // The share is taken before the write.
+            body("kept", "0.0").replace("  const next", "  sp.b = d;\n  const next"),
+        ];
+        for other in others {
+            assert!(step("a b c", &other).matches('?').count() == 2, "{other}");
+        }
+    }
+
+    fn trange(head: &str, high: &str, answer: &str) -> String {
+        trange_after("", head, high, answer)
+    }
+
+    fn trange_after(above: &str, head: &str, high: &str, answer: &str) -> String {
+        super::fold_step(&format!(
+            "class X {{\n  update(high: number, low: number, close: number): number {{\n    const left = this.left;\n    if (left <= 0{head}) {{\n      return +xUpdateEvent(this, high, low, close);\n    }}\n    xStepImpl(this, high, low, close);\n    this.left = left - 1;\n    return this.cur;\n  }}\n}}\n\nfunction xUpdateEvent(sp: X, high: number, low: number, close: number): number {{\n  xStepImpl(sp, high, low, close);\n  return sp.cur;\n}}\n\nfunction xStepImpl(sp: X, inHigh: number, inLow: number, inClose: number): void {{\n{above}  const last = sp.last;\n  let range = {high} - inLow;\n  const abs = Math.abs;\n  const one = abs({high} - last);\n  if (one > range) {{\n    range = one;\n  }}\n  const two = abs(inLow - last);\n  if (two > range) {{\n    range = two;\n  }}\n  sp.cur = {answer};\n  sp.last = inClose;\n}}\n"
+        ))
+    }
+
+    #[test]
+    fn a_true_range_is_taken_short_only_behind_a_test_of_its_bar() {
+        let short = "larger(high, last) - smaller(low, last)";
+        let tested = " || !isNumber(high) || !isNumber(low) || !isNumber(close)";
+        let out = trange(tested, "inHigh", "sp.cur + range");
+        assert!(out.contains(short) && out.contains("!isNumber(close) || high < low) {"), "{out}");
+        assert!(out.contains("  xStepImpl(sp, high, low, close);") && out.contains("abs(inLow - last)"), "the bar that leaves takes the step as written: {out}");
+        assert!(!trange("", "inHigh", "sp.cur + range").contains(short));
+        assert!(!trange(tested, "inClose", "sp.cur + range").contains(short));
+        for kept in ["range", "range * 2.0", "range / inClose", "-range", "inClose > 0.0 ? range : 0.0", "sp.cur * range", "Math.sqrt(range)"] {
+            assert!(!trange(tested, "inHigh", kept).contains(short), "`{kept}` keeps the sign of a zero");
+        }
+        assert!(trange(tested, "inHigh", "(sp.cur * 13.0 + range) / 14.0").contains(short));
+        for kept in ["range - inClose", "range - sp.cur", "range + inClose", "range + last", "inClose - range", "range + -sp.sum", "range * 0.5 + range"] {
+            assert!(!trange(tested, "inHigh", kept).contains(short), "`{kept}` is `-0` for a range and a price that are");
+        }
+        // A share the next bar adds: two of `-0` add up to `-0`, until something else is added.
+        assert!(trange(tested, "inHigh", "sp.held + range + sp.sum;\n  sp.held = range * 0.5").contains(short));
+        assert!(!trange(tested, "inHigh", "sp.held + range;\n  sp.held = range * 0.5").contains(short));
+        assert!(!trange(tested, "inHigh", "sp.held * inClose;\n  sp.held = range * 0.5").contains(short));
+        // A price of an earlier bar, and one behind a local.
+        assert!(!trange(tested, "inHigh", "sp.held + range;\n  sp.held = inHigh").contains(short));
+        assert!(!trange(tested, "inHigh", "1.0;\n  const c = inClose * 0.5;\n  sp.sum = range + c;\n  sp.b = sp.sum * c").contains(short));
+        assert!(!trange(tested, "inHigh", "1.0;\n  sp.held = range * 0.5").contains(short), "who reads the field is not known");
+        assert!(!trange(tested, "inHigh", "sp.sum + range;\n  sp.sum = -sp.b").contains(short), "a negated zero is `-0`");
+        let above = |line: &str| trange_after(line, tested, "inHigh", "h + range * 0.5;\n  sp.sum = h * h + 1.0;\n  sp.held = range").contains(short);
+        assert!(!above("  const h = sp.held * 0.5;\n") && above("  const h = sp.sum * 0.5;\n  sp.b = sp.held + sp.sum;\n"), "the share is read above the range");
+        assert!(!trange(tested, "inHigh", "sp.sum + range;\n  xCold0(sp)").contains(short), "a cold block may read what the range is in");
     }
 }

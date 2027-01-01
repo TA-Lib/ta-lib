@@ -29,12 +29,13 @@
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
 import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
-import { fma } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, natrLookbackPositional, natrOptionsOf } from '../shared/natr.ts';
 import type { NatrOptions, NatrResult, natrLookback } from '../shared/natr.ts';
+
+/* Using natr_ALT1 for TA_ALT={ALL_API,TS} */
 
 /** @internal */
 export function natrImpl(
@@ -59,6 +60,11 @@ export function natrImpl(
   let tempValue = 0;
   let wAlpha = 0;
   let wBeta = 0;
+  let newAvg = 0;
+  let back = 0;
+  let held = 0;
+  let wBeta2 = 0;
+  let wBack = 0;
   let val2 = 0;
   let val3 = 0;
   let greatest = 0;
@@ -76,88 +82,28 @@ export function natrImpl(
   } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
     return RetCode.BAD_PARAM;
   }
-  /* This function is very similar as ATR, except
-   * it is being normalized as follow:
-   *
-   *    NATR = (ATR(period) / Close) * 100
-   *
-   *
-   * Normalization make the ATR function more relevant
-   * in the folllowing scenario:
-   *    - Long term analysis where the price changes drastically.
-   *    - Cross-market or cross-security ATR comparison.
-   *
-   * More Info:
-   *      Technical Analysis of Stock & Commodities (TASC)
-   *      May 2006 by John Forman
-   */
-  /* Average True Range is the greatest of the following:
-   *
-   *  val1 = distance from today's high to today's low.
-   *  val2 = distance from yesterday's close to today's high.
-   *  val3 = distance from yesterday's close to today's low.
-   *
-   * These value are averaged for the specified period using
-   * Wilder method. This method have an unstable period comparable
-   * to an Exponential Moving Average (EMA).
-   */
   outBegIdx.value = 0;
   outNBElement.value = 0;
-  /* Adjust startIdx to account for the lookback period. */
   lookbackTotal = natrLookbackPositional(optInTimePeriod, core);
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
   }
-  /* Make sure there is still something to evaluate. */
   if (startIdx > endIdx) {
     return RetCode.SUCCESS;
   }
-  /* wAlpha is derived FROM wBeta, never the reverse: only that order makes
-   * wAlpha + wBeta exactly 1 (Sterbenz -- wBeta lands in [0.5, 1)), and it
-   * measures closer to the exact recursion than the 1/period-first spelling
-   * at nearly every period. The order is a gated contract, not a preference:
-   * swapping it reddens the frozen-release comparison.
-   */
   wBeta = (optInTimePeriod - 1) / optInTimePeriod;
-  wAlpha = 1.0 - wBeta;
-  /* The True Range of each bar is computed inline in a single
-   * pass. No temporary buffer is needed.
-   *
-   * The arithmetic order below is the bit-exactness contract
-   * (do not reorder):
-   *  - True Range: start from high-low, then compare/replace
-   *    with the two previous-close distances, in that order.
-   *  - Seed: the first 'period' True Range values are summed,
-   *    accumulated from 0.0 in input order, then divided by
-   *    the period.
-   *  - Wilder smoothing: ONE statement. Splitting it back
-   *    unfuses the multiply-add and puts a second latency on
-   *    the recurrence's dependency chain.
-   *
-   * Each output is normalized by the close of its own bar; a
-   * close of zero yields 0.0.
-   *
-   * In-place (outReal being one of the input arrays) is
-   * supported: each output is written only after every input
-   * read at or before its bar, and the output index is always
-   * smaller than the bar index of any remaining read.
-   */
-  /* The first True Range needs the two price bars at
-   * startIdx-lookbackTotal+1 (a previous close is consumed).
-   */
+  wBeta2 = wBeta * wBeta;
+  wBack = 1.0 - wBeta2;
+  wAlpha = wBack / (1.0 + wBeta);
+  wBack = wBack - wAlpha;
   today = startIdx - lookbackTotal + 1;
-  /* Seed the ATR with a simple average of the True Range
-   * for the first 'period' bars.
-   */
   periodTotal = 0.0;
   i = optInTimePeriod;
   while (i-- > 0) {
-    /* Find the greatest of the 3 values. */
     tempLT = inLow[today];
     tempHT = inHigh[today];
     tempCY = inClose[today - 1];
     greatest = tempHT - tempLT;
-    /* val1 */
     val2 = Math.abs(tempCY - tempHT);
     if (val2 > greatest) {
       greatest = val2;
@@ -170,15 +116,14 @@ export function natrImpl(
     today += 1;
   }
   prevATR = periodTotal / optInTimePeriod;
-  /* Skip the unstable period. */
+  held = wBeta * prevATR;
+  back = 0.0;
   i = lookbackTotal - optInTimePeriod;
   while (i !== 0) {
-    /* Find the greatest of the 3 values. */
     tempLT = inLow[today];
     tempHT = inHigh[today];
     tempCY = inClose[today - 1];
     greatest = tempHT - tempLT;
-    /* val1 */
     val2 = Math.abs(tempCY - tempHT);
     if (val2 > greatest) {
       greatest = val2;
@@ -187,34 +132,27 @@ export function natrImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    newAvg = held + wAlpha * greatest;
+    held = wBack * greatest;
+    newAvg = wBeta2 * back + newAvg;
+    back = prevATR;
+    prevATR = newAvg;
     today += 1;
     i -= 1;
   }
-  /* Now start to write the final NATR in the caller
-   * provided outReal.
-   */
   outIdx = 1;
-  /* NATR is the ATR as a percentage of the close, so it is scale-free and
-   * the divisor only has to be non-zero. An exact test, not the fixed
-   * TA_IS_ZERO band it used to be: a close carries the quote unit, and that
-   * band zeroed the whole output for any instrument quoted below it (#253).
-   */
   tempValue = inClose[startIdx];
   if (tempValue !== 0.0) {
     outReal[0] = prevATR / tempValue * 100.0;
   } else {
     outReal[0] = 0.0;
   }
-  /* Now do the number of requested NATR. */
-  nbATR = endIdx - startIdx;
-  while (nbATR !== 0) {
-    /* Find the greatest of the 3 values. */
+  nbATR = endIdx - startIdx + 1;
+  while (--nbATR !== 0) {
     tempLT = inLow[today];
     tempHT = inHigh[today];
     tempCY = inClose[today - 1];
     greatest = tempHT - tempLT;
-    /* val1 */
     val2 = Math.abs(tempCY - tempHT);
     if (val2 > greatest) {
       greatest = val2;
@@ -223,7 +161,11 @@ export function natrImpl(
     if (val3 > greatest) {
       greatest = val3;
     }
-    prevATR = fma(wBeta, prevATR, wAlpha * greatest);
+    newAvg = held + wAlpha * greatest;
+    held = wBack * greatest;
+    newAvg = wBeta2 * back + newAvg;
+    back = prevATR;
+    prevATR = newAvg;
     tempValue = inClose[today];
     if (tempValue !== 0.0) {
       outReal[outIdx] = prevATR / tempValue * 100.0;
@@ -232,7 +174,6 @@ export function natrImpl(
     }
     outIdx += 1;
     today += 1;
-    nbATR -= 1;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
