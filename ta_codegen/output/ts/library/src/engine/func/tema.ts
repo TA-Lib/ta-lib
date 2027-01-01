@@ -8,12 +8,12 @@ import { temaLookbackPositional, temaOptionsOf } from '../../func/shared/tema.ts
 import type { TemaOptions, TemaResult } from '../../func/shared/tema.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/tema.ts';
 export * from '../../func/batch/tema.ts';
 
-const WASM_FROM_BARS = 125;
+const WASM_FROM_BARS = ARM64 ? 50000 : 1000;
 
 /** @internal */
 export function tema(real: ArrayLike<number>, options?: TemaOptions): TemaResult {

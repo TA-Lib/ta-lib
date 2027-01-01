@@ -8,26 +8,26 @@ import { sqrtLookbackPositional, sqrtOptionsOf } from '../../func/shared/sqrt.ts
 import type { SqrtOptions, SqrtResult } from '../../func/shared/sqrt.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/sqrt.ts';
 export * from '../../func/batch/sqrt.ts';
 
+const WASM_FROM_BARS = ARM64 ? 50000 : 1000;
+
 /** @internal */
 export function sqrt(real: ArrayLike<number>, options?: SqrtOptions): SqrtResult {
-  if (engineRoute.mode !== 0) {
-    let routed: SqrtResult | null;
-    try {
-      routed = sqrtWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('SQRT', sqrtJs(real, options));
-    }
+  let routed: SqrtResult | null;
+  try {
+    routed = sqrtWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('SQRT', sqrtJs(real, options));
   }
   return sqrtJs(real, options);
 }
@@ -40,19 +40,17 @@ export function sqrtPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = sqrtPositionalWasm(startIdx, endIdx, inReal, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('SQRT', sqrtPositionalJs(startIdx, endIdx, inReal, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = sqrtPositionalWasm(startIdx, endIdx, inReal, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('SQRT', sqrtPositionalJs(startIdx, endIdx, inReal, outReal, core));
   }
   return sqrtPositionalJs(startIdx, endIdx, inReal, outReal, core);
 }
@@ -61,6 +59,9 @@ function sqrtWasm(real: ArrayLike<number>, options: SqrtOptions | undefined): Sq
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -91,6 +92,9 @@ function sqrtWasm(real: ArrayLike<number>, options: SqrtOptions | undefined): Sq
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return sqrtBuffered(first, last, lo, lookback, n, real, outReal);
   }
@@ -149,6 +153,9 @@ function sqrtPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -169,6 +176,9 @@ function sqrtPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

@@ -8,12 +8,12 @@ import { rocr100LookbackPositional, rocr100OptionsOf } from '../../func/shared/r
 import type { Rocr100Options, Rocr100Result } from '../../func/shared/rocr100.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/rocr100.ts';
 export * from '../../func/batch/rocr100.ts';
 
-const WASM_FROM_BARS = 500;
+const WASM_FROM_BARS = ARM64 ? 250 : 500;
 
 /** @internal */
 export function rocr100(real: ArrayLike<number>, options?: Rocr100Options): Rocr100Result {

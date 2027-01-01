@@ -8,26 +8,26 @@ import { ulcerLookbackPositional, ulcerOptionsOf } from '../../func/shared/ulcer
 import type { UlcerOptions, UlcerResult } from '../../func/shared/ulcer.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/ulcer.ts';
 export * from '../../func/batch/ulcer.ts';
 
+const WASM_FROM_BARS = ARM64 ? Infinity : 500;
+
 /** @internal */
 export function ulcer(real: ArrayLike<number>, options?: UlcerOptions): UlcerResult {
-  if (engineRoute.mode !== 0) {
-    let routed: UlcerResult | null;
-    try {
-      routed = ulcerWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('ULCER', ulcerJs(real, options));
-    }
+  let routed: UlcerResult | null;
+  try {
+    routed = ulcerWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('ULCER', ulcerJs(real, options));
   }
   return ulcerJs(real, options);
 }
@@ -41,19 +41,17 @@ export function ulcerPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = ulcerPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('ULCER', ulcerPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = ulcerPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('ULCER', ulcerPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
   }
   return ulcerPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
 }
@@ -62,6 +60,9 @@ function ulcerWasm(real: ArrayLike<number>, options: UlcerOptions | undefined): 
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -97,6 +98,9 @@ function ulcerWasm(real: ArrayLike<number>, options: UlcerOptions | undefined): 
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return ulcerBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal);
   }
@@ -155,6 +159,9 @@ function ulcerPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -178,6 +185,9 @@ function ulcerPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

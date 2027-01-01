@@ -8,12 +8,12 @@ import { doscLookbackPositional, doscOptionsOf } from '../../func/shared/dosc.ts
 import type { DoscOptions, DoscResult } from '../../func/shared/dosc.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/dosc.ts';
 export * from '../../func/batch/dosc.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = ARM64 ? 30 : 500;
 
 /** @internal */
 export function dosc(real: ArrayLike<number>, options?: DoscOptions): DoscResult {

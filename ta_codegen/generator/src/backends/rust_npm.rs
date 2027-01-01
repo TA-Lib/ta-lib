@@ -10,7 +10,8 @@ pub const CFG: &str = "ta_lib_npm";
 pub fn merge(text: &str, wasm: &str) -> String {
     let (before, block, after) = batch_block(text);
     let (_, wasm_block, _) = batch_block(wasm);
-    let (own, theirs) = (methods(block), methods(wasm_block));
+    let (own, by_cpu) = (methods(block), by_cpu(wasm_block));
+    let theirs = methods(&by_cpu);
     let guarded = |m: &str, cfg: &str| {
         let (docs, code) = m.split_at(code_start(m));
         [docs.to_string(), format!("    #[cfg({cfg})]\n{code}")]
@@ -34,6 +35,16 @@ pub fn merge(text: &str, wasm: &str) -> String {
     }
     assert!(differ, "a WASM body that renders as the crate's own");
     o + after
+}
+
+/// Whether the engine's `text` picks by CPU.
+#[must_use]
+pub fn picks_by_cpu(text: &str) -> bool {
+    methods(batch_block(text).1).into_iter().any(|m| super::rust_cpu_picks::by_cpu(m).is_some())
+}
+
+fn by_cpu(block: &str) -> String {
+    methods(block).iter().map(|m| super::rust_cpu_picks::by_cpu(m).unwrap_or_else(|| (*m).to_string())).collect()
 }
 
 /// The name a method is called by; the crate has no other item in the block.

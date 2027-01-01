@@ -81,6 +81,7 @@ impl Core {
     /// C-shaped body behind [`Core::maxdd`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn maxdd_impl(
         &self,
         startIdx: usize,
@@ -359,6 +360,23 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn maxdd_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.maxdd_impl_on::<true>(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        } else {
+            self.maxdd_impl_on::<false>(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        }
+    }
     /// The largest percent decline from a running peak to a later value within each N-bar window.
     /// It reads the worst loss an investor holding through the window would have sat on: 0 while
     /// every bar is a new high, and larger as the deepest fall grows; recoveries after the trough
@@ -469,7 +487,285 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn maxdd_impl_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.maxdd_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut local_win: [f64; 30] = [0.0_f64; 30];
+        let mut heap_win: Vec<f64> = Vec::new();
+        let mut win: &mut [f64] = &mut [];
+        let mut local_sufDrawdown: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufDrawdown: Vec<f64> = Vec::new();
+        let mut sufDrawdown: &mut [f64] = &mut [];
+        let mut local_sufPeak: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufPeak: Vec<f64> = Vec::new();
+        let mut sufPeak: &mut [f64] = &mut [];
+        let mut local_recPeak: [f64; 30] = [0.0_f64; 30];
+        let mut heap_recPeak: Vec<f64> = Vec::new();
+        let mut recPeak: &mut [f64] = &mut [];
+        let mut local_recLow: [f64; 30] = [0.0_f64; 30];
+        let mut heap_recLow: Vec<f64> = Vec::new();
+        let mut recLow: &mut [f64] = &mut [];
+        let mut local_recDrawdown: [f64; 30] = [0.0_f64; 30];
+        let mut heap_recDrawdown: Vec<f64> = Vec::new();
+        let mut recDrawdown: &mut [f64] = &mut [];
+        let mut lookback: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut k: usize = 0_usize;
+        let mut blockStart: usize = 0_usize;
+        let mut haveFront: usize = 0_usize;
+        let mut frontLeft: usize = 0_usize;
+        let mut nRec: usize = 0_usize;
+        let mut nLow: usize = 0_usize;
+        let mut sp: usize = 0_usize;
+        lookback = (optInTimePeriod - 1) as usize;
+        if startIdx < lookback {
+            startIdx = lookback;
+        }
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        *outBegIdx = startIdx;
+        outIdx = 0;
+        today = startIdx;
+        // Below this period the rescan of the base is faster.
+        if optInTimePeriod < 10 {
+            while today <= endIdx {
+                let mut peak: f64 = 0.0_f64;
+                let mut value: f64 = 0.0_f64;
+                let mut drawdown: f64 = 0.0_f64;
+                let mut maxDrawdown: f64 = 0.0_f64;
+                peak = 0.0;
+                maxDrawdown = 0.0;
+                // for( i = (optInTimePeriod) as usize; { let _v = i; i = i.wrapping_sub(1); _v } != 0;  )
+                i = optInTimePeriod as usize;
+                while { let _v = i; i = i.wrapping_sub(1); _v } != 0 {
+                    value = inReal[today - i];
+                    if i == ((optInTimePeriod - 1) as usize) || value > peak {
+                        peak = value;
+                    } else if peak != 0.0 {
+                        drawdown = (peak - value) / peak;
+                        maxDrawdown = c_max_on::<LANES>(drawdown, maxDrawdown);
+                    }
+                }
+                outReal[outIdx] = 100.0 * maxDrawdown;
+                outIdx += 1;
+                today += 1;
+            }
+            *outNBElement = outIdx;
+            return RetCode::Success;
+        }
+        // A window is a suffix of the previous block of optInTimePeriod bars and
+        // a prefix of the current one. Every term combined below is a drawdown
+        // the rescan computes from the same two doubles, so the bits match. Every
+        // input read precedes the writes that could reach it and the previous
+        // block is read from a copy, so outReal may alias inReal.
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            win = &mut local_win[..optInTimePeriod as usize];
+        } else {
+            heap_win = vec![0.0_f64; (optInTimePeriod) as usize];
+            win = &mut heap_win;
+        }
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            sufDrawdown = &mut local_sufDrawdown[..optInTimePeriod as usize];
+        } else {
+            heap_sufDrawdown = vec![0.0_f64; (optInTimePeriod) as usize];
+            sufDrawdown = &mut heap_sufDrawdown;
+        }
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            sufPeak = &mut local_sufPeak[..optInTimePeriod as usize];
+        } else {
+            heap_sufPeak = vec![0.0_f64; (optInTimePeriod) as usize];
+            sufPeak = &mut heap_sufPeak;
+        }
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            recPeak = &mut local_recPeak[..optInTimePeriod as usize];
+        } else {
+            heap_recPeak = vec![0.0_f64; (optInTimePeriod) as usize];
+            recPeak = &mut heap_recPeak;
+        }
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            recLow = &mut local_recLow[..optInTimePeriod as usize];
+        } else {
+            heap_recLow = vec![0.0_f64; (optInTimePeriod) as usize];
+            recLow = &mut heap_recLow;
+        }
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            recDrawdown = &mut local_recDrawdown[..optInTimePeriod as usize];
+        } else {
+            heap_recDrawdown = vec![0.0_f64; (optInTimePeriod) as usize];
+            recDrawdown = &mut heap_recDrawdown;
+        }
+        blockStart = startIdx - lookback;
+        haveFront = 0;
+        while blockStart <= endIdx {
+            let mut peak: f64 = 0.0_f64;
+            let mut trough: f64 = 0.0_f64;
+            let mut value: f64 = 0.0_f64;
+            let mut drawdown: f64 = 0.0_f64;
+            let mut maxDrawdown: f64 = 0.0_f64;
+            let mut frontPeak: f64 = 0.0_f64;
+            let mut lowBefore: f64 = 0.0_f64;
+            let mut backLow: f64 = 0.0_f64;
+            let mut allDrawdown: f64 = 0.0_f64;
+            let mut newDrawdown: f64 = 0.0_f64;
+            frontPeak = 0.0;
+            if haveFront != 0 {
+                // The peaks seen from bar i on, each with its run's lowest value
+                // and the largest drawdown of it and every later peak.
+                sp = 0;
+                peak = win[lookback];
+                // for( i = lookback; i >= 0; i -= 1 )
+                i = lookback;
+                loop {
+                    value = win[i];
+                    trough = value;
+                    while sp > 0 && recPeak[sp - 1] <= value {
+                        trough = c_min_on::<LANES>(recLow[sp - 1], trough);
+                        sp -= 1;
+                    }
+                    drawdown = 0.0;
+                    if value > 0.0 {
+                        drawdown = (value - trough) / value;
+                    } else {
+                        cold_arm();
+                    }
+                    if sp > 0 && recDrawdown[sp - 1] > drawdown {
+                        drawdown = recDrawdown[sp - 1];
+                    }
+                    recPeak[sp] = value;
+                    recLow[sp] = trough;
+                    recDrawdown[sp] = drawdown;
+                    sp += 1;
+                    sufDrawdown[i] = drawdown;
+                    peak = c_max_on::<LANES>(value, peak);
+                    sufPeak[i] = peak;
+                    if i == 0 { break; }
+                    i -= 1;
+                }
+            }
+            // frontPeak only falls as the window moves and the back's peaks only
+            // rise, so nLow, the count of back peaks <= frontPeak, moves one way.
+            nRec = 0;
+            nLow = 0;
+            trough = 0.0;
+            backLow = 0.0;
+            allDrawdown = 0.0;
+            newDrawdown = 0.0;
+            k = 0;
+            while k < (optInTimePeriod as usize) && blockStart + k <= endIdx {
+                value = inReal[blockStart + k];
+                win[k] = value;
+                frontLeft = 0;
+                if haveFront != 0 && k != lookback {
+                    frontLeft = 1;
+                    frontPeak = sufPeak[k + 1];
+                    while nLow > 0 && recPeak[nLow - 1] > frontPeak {
+                        nLow -= 1;
+                        if nLow < nRec - 1 && recDrawdown[nLow] > newDrawdown {
+                            newDrawdown = recDrawdown[nLow];
+                        }
+                    }
+                }
+                if nRec == 0 || value > recPeak[nRec - 1] {
+                    if nRec > 0 {
+                        peak = recPeak[nRec - 1];
+                        drawdown = 0.0;
+                        if peak > 0.0 {
+                            drawdown = (peak - trough) / peak;
+                        } else {
+                            cold_arm();
+                        }
+                        recDrawdown[nRec - 1] = drawdown;
+                        allDrawdown = c_max_on::<LANES>(drawdown, allDrawdown);
+                        if nRec - 1 >= nLow && drawdown > newDrawdown {
+                            newDrawdown = drawdown;
+                        }
+                    }
+                    recPeak[nRec] = value;
+                    recLow[nRec] = backLow;
+                    nRec += 1;
+                    trough = value;
+                    if frontLeft != 0 && value <= frontPeak {
+                        nLow += 1;
+                    }
+                } else {
+                    trough = c_min(value, trough);
+                }
+                if k == 0 || value < backLow {
+                    backLow = value;
+                }
+                if blockStart + k >= startIdx {
+                    peak = recPeak[nRec - 1];
+                    drawdown = 0.0;
+                    if peak > 0.0 {
+                        drawdown = (peak - trough) / peak;
+                    } else {
+                        cold_arm();
+                    }
+                    if frontLeft == 0 {
+                        maxDrawdown = allDrawdown;
+                        maxDrawdown = c_max_on::<LANES>(drawdown, maxDrawdown);
+                    } else {
+                        maxDrawdown = sufDrawdown[k + 1];
+                        if nLow > 0 && frontPeak > 0.0 {
+                            lowBefore = backLow;
+                            if nLow < nRec {
+                                lowBefore = recLow[nLow];
+                            }
+                            value = (frontPeak - lowBefore) / frontPeak;
+                            maxDrawdown = c_max_on::<LANES>(value, maxDrawdown);
+                        }
+                        maxDrawdown = c_max_on::<LANES>(newDrawdown, maxDrawdown);
+                        if nLow < nRec && drawdown > maxDrawdown {
+                            maxDrawdown = drawdown;
+                        }
+                    }
+                    outReal[outIdx] = 100.0 * maxDrawdown;
+                    outIdx += 1;
+                }
+                k += 1;
+            }
+            haveFront = 1;
+            blockStart = blockStart + (optInTimePeriod as usize);
+        }
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

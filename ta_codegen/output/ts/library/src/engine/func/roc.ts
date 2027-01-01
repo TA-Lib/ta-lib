@@ -8,12 +8,12 @@ import { rocLookbackPositional, rocOptionsOf } from '../../func/shared/roc.ts';
 import type { RocOptions, RocResult } from '../../func/shared/roc.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/roc.ts';
 export * from '../../func/batch/roc.ts';
 
-const WASM_FROM_BARS = 500;
+const WASM_FROM_BARS = ARM64 ? 250 : 500;
 
 /** @internal */
 export function roc(real: ArrayLike<number>, options?: RocOptions): RocResult {

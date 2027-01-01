@@ -81,6 +81,7 @@ impl Core {
     /// C-shaped body behind [`Core::vhf`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn vhf_impl(
         &self,
         startIdx: usize,
@@ -275,6 +276,23 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn vhf_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.vhf_impl_on::<true>(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        } else {
+            self.vhf_impl_on::<false>(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        }
+    }
     /// Vertical Horizontal Filter: Adam White's trend-versus-range filter, the range a window
     /// covered divided by the path it actually travelled. Bounded in \[0,1]. Values near 1 mean the
     /// market covered most of its path in one direction (trending); values near 0 mean it retraced
@@ -384,7 +402,201 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn vhf_impl_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 28;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.vhf_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut today: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut b: usize = 0_usize;
+        let mut highest: f64 = 0.0_f64;
+        let mut lowest: f64 = 0.0_f64;
+        let mut sumChange: f64 = 0.0_f64;
+        let mut prev: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut x0: f64 = 0.0_f64;
+        let mut x1: f64 = 0.0_f64;
+        let mut x2: f64 = 0.0_f64;
+        let mut d0: f64 = 0.0_f64;
+        let mut d1: f64 = 0.0_f64;
+        let mut d2: f64 = 0.0_f64;
+        let mut sum0: f64 = 0.0_f64;
+        let mut sum1: f64 = 0.0_f64;
+        let mut sum2: f64 = 0.0_f64;
+        let mut sum3: f64 = 0.0_f64;
+        let mut high0: f64 = 0.0_f64;
+        let mut high1: f64 = 0.0_f64;
+        let mut high2: f64 = 0.0_f64;
+        let mut low0: f64 = 0.0_f64;
+        let mut low1: f64 = 0.0_f64;
+        let mut low2: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.vhf_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        outIdx = 0;
+        today = startIdx;
+        // 4 bars a pass. Each change their windows share is taken once and added to
+        // all 4 sums oldest first, as the base adds it: the same bits. From period 4
+        // on, today is always a shared bar. A pass reads its windows before it writes
+        // their outputs, and the next pass reads past them, so outReal may alias
+        // inReal.
+        if optInTimePeriod >= 4 {
+            while today + 3 <= endIdx {
+                b = today - (optInTimePeriod as usize) + 1;
+                x0 = inReal[b];
+                x1 = inReal[b + 1];
+                x2 = inReal[b + 2];
+                d0 = (x0 - inReal[b - 1]).abs();
+                d1 = (x1 - x0).abs();
+                d2 = (x2 - x1).abs();
+                sum0 = d0 + d1 + d2;
+                sum1 = d1 + d2;
+                sum2 = d2;
+                sum3 = 0.0;
+                prev = x2;
+                highest = inReal[today];
+                lowest = highest;
+                for i in b + 3..today + 1 {
+                    tempReal = inReal[i];
+                    d0 = (tempReal - prev).abs();
+                    prev = tempReal;
+                    sum0 += d0;
+                    sum1 += d0;
+                    sum2 += d0;
+                    sum3 += d0;
+                    highest = c_max_on::<LANES>(tempReal, highest);
+                    lowest = c_min_on::<LANES>(tempReal, lowest);
+                }
+                i = today + 1;
+                // Window k drops the k oldest bars and gains the k newest.
+                high2 = if x2 > highest { x2 } else { highest };
+                low2 = if x2 < lowest { x2 } else { lowest };
+                high1 = if x1 > high2 { x1 } else { high2 };
+                low1 = if x1 < low2 { x1 } else { low2 };
+                high0 = if x0 > high1 { x0 } else { high1 };
+                low0 = if x0 < low1 { x0 } else { low1 };
+                tempReal = inReal[today + 1];
+                d0 = (tempReal - prev).abs();
+                prev = tempReal;
+                sum1 += d0;
+                sum2 += d0;
+                sum3 += d0;
+                high1 = c_max_on::<LANES>(tempReal, high1);
+                low1 = c_min_on::<LANES>(tempReal, low1);
+                high2 = c_max_on::<LANES>(tempReal, high2);
+                low2 = c_min_on::<LANES>(tempReal, low2);
+                highest = c_max_on::<LANES>(tempReal, highest);
+                lowest = c_min_on::<LANES>(tempReal, lowest);
+                tempReal = inReal[today + 2];
+                d0 = (tempReal - prev).abs();
+                prev = tempReal;
+                sum2 += d0;
+                sum3 += d0;
+                high2 = c_max_on::<LANES>(tempReal, high2);
+                low2 = c_min_on::<LANES>(tempReal, low2);
+                highest = c_max_on::<LANES>(tempReal, highest);
+                lowest = c_min_on::<LANES>(tempReal, lowest);
+                tempReal = inReal[today + 3];
+                d0 = (tempReal - prev).abs();
+                prev = tempReal;
+                sum3 += d0;
+                highest = c_max_on::<LANES>(tempReal, highest);
+                lowest = c_min_on::<LANES>(tempReal, lowest);
+                if sum0 > 0.0 {
+                    outReal[outIdx] = (high0 - low0) / sum0;
+                } else {
+                    outReal[outIdx] = 0.0;
+                }
+                if sum1 > 0.0 {
+                    outReal[outIdx + 1] = (high1 - low1) / sum1;
+                } else {
+                    outReal[outIdx + 1] = 0.0;
+                }
+                if sum2 > 0.0 {
+                    outReal[outIdx + 2] = (high2 - low2) / sum2;
+                } else {
+                    outReal[outIdx + 2] = 0.0;
+                }
+                if sum3 > 0.0 {
+                    outReal[outIdx + 3] = (highest - lowest) / sum3;
+                } else {
+                    outReal[outIdx + 3] = 0.0;
+                }
+                outIdx += 4;
+                today += 4;
+            }
+        }
+        while today <= endIdx {
+            // The two windows are NOT co-terminal: the extrema span the
+            // optInTimePeriod newest closes, while the optInTimePeriod changes reach
+            // one bar further back. That is what makes the lookback optInTimePeriod
+            // rather than optInTimePeriod-1.
+            highest = inReal[today];
+            lowest = highest;
+            prev = highest;
+            sumChange = 0.0;
+            // for( i = optInTimePeriod; i >= 0; i -= 1 )
+            i = optInTimePeriod as usize;
+            loop {
+                tempReal = inReal[today - i];
+                if i < (optInTimePeriod as usize) {
+                    sumChange += (tempReal - prev).abs();
+                    highest = c_max_on::<LANES>(tempReal, highest);
+                    lowest = c_min_on::<LANES>(tempReal, lowest);
+                }
+                prev = tempReal;
+                if i == 0 { break; }
+                i -= 1;
+            }
+            // A fresh sum of non-negative magnitudes is exactly zero only on an
+            // exactly flat window, which forces highest-lowest to zero too. Guard on
+            // exact zero, never an epsilon band: a band carries the quote unit and
+            // zeroes the filter for anything priced under it (issue #253).
+            if sumChange > 0.0 {
+                outReal[outIdx] = (highest - lowest) / sumChange;
+            } else {
+                outReal[outIdx] = 0.0;
+            }
+            outIdx += 1;
+            today += 1;
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

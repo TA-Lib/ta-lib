@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/willr.ts';
 export * from '../../func/batch/willr.ts';
 
-const WASM_FROM_BARS = 500;
+const WASM_FROM_BARS = 60;
 
 /** @internal */
 export function willr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: WillrOptions): WillrResult {

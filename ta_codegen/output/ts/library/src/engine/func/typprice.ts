@@ -8,13 +8,13 @@ import { typpriceLookbackPositional, typpriceOptionsOf } from '../../func/shared
 import type { TyppriceOptions, TyppriceResult } from '../../func/shared/typprice.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/typprice.ts';
 export * from '../../func/batch/typprice.ts';
 
-const WASM_FROM_BARS = 5000;
-const WASM_TO_BARS = 10000;
+const WASM_FROM_BARS = ARM64 ? 5000 : 2500;
+const WASM_TO_BARS = ARM64 ? Infinity : 5000;
 
 /** @internal */
 export function typprice(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: TyppriceOptions): TyppriceResult {

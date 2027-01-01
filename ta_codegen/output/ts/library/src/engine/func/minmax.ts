@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/minmax.ts';
 export * from '../../func/batch/minmax.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = 60;
 
 /** @internal */
 export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): MinmaxResult {

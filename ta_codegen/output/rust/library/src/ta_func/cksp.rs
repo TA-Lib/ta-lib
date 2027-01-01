@@ -146,6 +146,7 @@ impl Core {
     ) -> RetCode {
         self.cksp_impl_scalar(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop)
     }
+    #[cfg(not(ta_lib_npm))]
     #[inline(always)]
     fn cksp_impl_scalar(
         &self,
@@ -584,6 +585,29 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    #[inline(always)]
+    fn cksp_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        optInTimePeriod: i32,
+        optInMultiplier: f64,
+        optInStopPeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outHighStop: &mut [f64],
+        outLowStop: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.cksp_impl_scalar_on::<true>(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop)
+        } else {
+            self.cksp_impl_scalar_on::<false>(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop)
+        }
+    }
     /// Chande and Kroll's two-line volatility stop. The highest high is offset down, and the lowest
     /// low up, by a multiple of the Average True Range, and each line then takes the extreme of its
     /// own recent values, so it moves only when a new extreme enters the stop window or an old one
@@ -733,7 +757,444 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn cksp_impl_scalar_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInTimePeriod: i32,
+        mut optInMultiplier: f64,
+        mut optInStopPeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outHighStop: &mut [f64],
+        outLowStop: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 10;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        if optInMultiplier == Self::REAL_DEFAULT {
+            optInMultiplier = 1e0;
+        } else if !((optInMultiplier >= 0e0) && (optInMultiplier <= Self::REAL_MAX)) {
+            return RetCode::BadParam;
+        }
+        if optInStopPeriod == i32::MIN {
+            optInStopPeriod = 9;
+        } else if optInStopPeriod < 1 || optInStopPeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.cksp_lookback(optInTimePeriod, optInMultiplier, optInStopPeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx < inClose.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outHighStop.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outLowStop.len());
+        if outHighStop.as_ptr() == outLowStop.as_ptr() {
+            return RetCode::BadParam;
+        }
+        let mut startIdx = startIdx;
+        let mut local_hhBuf: [f64; 30] = [0.0_f64; 30];
+        let mut heap_hhBuf: Vec<f64> = Vec::new();
+        let mut hhBuf: &mut [f64] = &mut [];
+        let mut hhBuf_Idx: usize = 0;
+        let mut local_llBuf: [f64; 30] = [0.0_f64; 30];
+        let mut heap_llBuf: Vec<f64> = Vec::new();
+        let mut llBuf: &mut [f64] = &mut [];
+        let mut local_hsBuf: [f64; 30] = [0.0_f64; 30];
+        let mut heap_hsBuf: Vec<f64> = Vec::new();
+        let mut hsBuf: &mut [f64] = &mut [];
+        let mut hsBuf_Idx: usize = 0;
+        let mut local_lsBuf: [f64; 30] = [0.0_f64; 30];
+        let mut heap_lsBuf: Vec<f64> = Vec::new();
+        let mut lsBuf: &mut [f64] = &mut [];
+        let mut i: usize = 0_usize;
+        let mut ip: usize = 0_usize;
+        let mut iq: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut lastP: usize = 0_usize;
+        let mut lastQ: usize = 0_usize;
+        let mut prevATR: f64 = 0.0_f64;
+        let mut periodTotal: f64 = 0.0_f64;
+        let mut wAlpha: f64 = 0.0_f64;
+        let mut wBeta: f64 = 0.0_f64;
+        let mut val2: f64 = 0.0_f64;
+        let mut val3: f64 = 0.0_f64;
+        let mut greatest: f64 = 0.0_f64;
+        let mut tempCY: f64 = 0.0_f64;
+        let mut tempLT: f64 = 0.0_f64;
+        let mut tempHT: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut hhPre: f64 = 0.0_f64;
+        let mut llPre: f64 = 0.0_f64;
+        let mut hsPre: f64 = 0.0_f64;
+        let mut lsPre: f64 = 0.0_f64;
+        let mut sufHi: f64 = 0.0_f64;
+        let mut sufLo: f64 = 0.0_f64;
+        let mut highest: f64 = 0.0_f64;
+        let mut lowest: f64 = 0.0_f64;
+        let mut band: f64 = 0.0_f64;
+        let mut highStop: f64 = 0.0_f64;
+        let mut lowStop: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.cksp_lookback(optInTimePeriod, optInMultiplier, optInStopPeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        let inClose = &inClose[..=endIdx];
+        // Four rolling extrema, van Herk / Gil-Werman, one buffer each: the window
+        // ending in slot j is the current block's prefix extremum joined with the
+        // previous block's suffix extremum from slot j+1. A slot holds the raw value
+        // while its block is filling and is turned into the suffix extremum, in
+        // place, when the block completes; slot j+1 is always still the previous
+        // block's when slot j is filled. The high and low sides share an index.
+        //
+        // The extrema are exact, so both outputs must stay bit-identical to
+        // TA_MAX( TA_MAX(high) - x*TA_ATR ) and its mirror, whatever the block
+        // phase; only the sign of a zero tied between +0.0 and -0.0 is free.
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            hhBuf = &mut local_hhBuf[..optInTimePeriod as usize];
+        } else {
+            heap_hhBuf = vec![0.0_f64; (optInTimePeriod) as usize];
+            hhBuf = &mut heap_hhBuf;
+        }
+        hhBuf_Idx = 0;
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            llBuf = &mut local_llBuf[..optInTimePeriod as usize];
+        } else {
+            heap_llBuf = vec![0.0_f64; (optInTimePeriod) as usize];
+            llBuf = &mut heap_llBuf;
+        }
+        if optInStopPeriod < 1 { return RetCode::InternalError; }
+        if optInStopPeriod as usize <= 30usize {
+            hsBuf = &mut local_hsBuf[..optInStopPeriod as usize];
+        } else {
+            heap_hsBuf = vec![0.0_f64; (optInStopPeriod) as usize];
+            hsBuf = &mut heap_hsBuf;
+        }
+        hsBuf_Idx = 0;
+        if optInStopPeriod < 1 { return RetCode::InternalError; }
+        if optInStopPeriod as usize <= 30usize {
+            lsBuf = &mut local_lsBuf[..optInStopPeriod as usize];
+        } else {
+            heap_lsBuf = vec![0.0_f64; (optInStopPeriod) as usize];
+            lsBuf = &mut heap_lsBuf;
+        }
+        lastP = (optInTimePeriod - 1) as usize;
+        lastQ = (optInStopPeriod - 1) as usize;
+        // The Average True Range is carried inline rather than taken from a call,
+        // because the two stages advance together one bar at a time and a
+        // whole-range buffer between them would not stream.
+        //
+        // The arithmetic order below is the bit-exactness contract with TA_ATR (do
+        // not reorder): True Range from high-low, then the two previous-close
+        // distances in that order; the seed summed from 0.0 over the first 'period'
+        // True Ranges and divided once; the same two Wilder coefficients, wBeta
+        // rounded and wAlpha derived from it, in one fused statement.
+        wBeta = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
+        wAlpha = 1.0 - wBeta;
+        today = startIdx - lookbackTotal + 1;
+        periodTotal = 0.0;
+        i = optInTimePeriod as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inClose[today - 1..][.._wn];
+            let _w1 = &inHigh[today - 1 + 1..][.._wn];
+            let _w2 = &inLow[today - 1 + 1..][.._wn];
+            for _wk in 0.._wn {
+                tempLT = _w2[_wk];
+                tempHT = _w1[_wk];
+                tempCY = _w0[_wk];
+                greatest = tempHT - tempLT;
+                // val1
+                val2 = (tempCY - tempHT).abs();
+                greatest = c_max(val2, greatest);
+                val3 = (tempCY - tempLT).abs();
+                greatest = c_max(val3, greatest);
+                periodTotal += greatest;
+                today += 1;
+            }
+        }
+        prevATR = periodTotal / (optInTimePeriod as f64);
+        // Skip the bars the lookback adds for the unstable period. Taking the count
+        // from the lookback rather than naming the setting keeps the two from
+        // disagreeing.
+        i = lookbackTotal - lastQ - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
+        if i != 0 {
+            let _wn: usize = i;
+            let _w0 = &inClose[today - 1..][.._wn];
+            let _w1 = &inHigh[today - 1 + 1..][.._wn];
+            let _w2 = &inLow[today - 1 + 1..][.._wn];
+            for _wk in 0.._wn {
+                tempLT = _w2[_wk];
+                tempHT = _w1[_wk];
+                tempCY = _w0[_wk];
+                greatest = tempHT - tempLT;
+                // val1
+                val2 = (tempCY - tempHT).abs();
+                greatest = c_max(val2, greatest);
+                val3 = (tempCY - tempLT).abs();
+                greatest = c_max(val3, greatest);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+                today += 1;
+            }
+        }
+        // prevATR is now the Average True Range of bar today-1, the first bar with
+        // a first stop. Its extreme window is one whole block, taken straight from
+        // the input.
+        highest = inHigh[today - 1];
+        lowest = inLow[today - 1];
+        hhBuf[lastP] = highest;
+        llBuf[lastP] = lowest;
+        ip = lastP;
+        if ip > 0 {
+            let _wn: usize = ip;
+            let _w0 = &mut hhBuf[ip - _wn..][.._wn];
+            let _w1 = &inHigh[today - 1 - lastP + (ip - _wn)..][.._wn];
+            let _w2 = &inLow[today - 1 - lastP + (ip - _wn)..][.._wn];
+            let _w3 = &mut llBuf[ip - _wn..][.._wn];
+            for _wk in (0.._wn).rev() {
+                ip -= 1;
+                tempHT = _w1[_wk];
+                tempLT = _w2[_wk];
+                highest = c_max_on::<LANES>(tempHT, highest);
+                lowest = c_min_on::<LANES>(tempLT, lowest);
+                _w0[_wk] = highest;
+                _w3[_wk] = lowest;
+            }
+        }
+        hhPre = highest;
+        llPre = lowest;
+        // The multiple of the ATR is formed on its own, never fused into the
+        // offset, so that each first stop is TA_MAX - x*TA_ATR (or its mirror) as a
+        // caller composing the three functions would compute it.
+        band = (optInMultiplier as f64) * prevATR;
+        highStop = highest - band;
+        lowStop = lowest + band;
+        hsPre = highStop;
+        lsPre = lowStop;
+        hsBuf[hsBuf_Idx] = highStop;
+        lsBuf[hsBuf_Idx] = lowStop;
+        hsBuf_Idx += 1;
+        if hsBuf_Idx >= hsBuf.len() { hsBuf_Idx = 0; }
+        // Fill the first stop window, through startIdx inclusive.
+        carry!(let prevATR_c = prevATR);
+        while today <= startIdx {
+            tempLT = inLow[today];
+            tempHT = inHigh[today];
+            tempCY = inClose[today - 1];
+            greatest = tempHT - tempLT;
+            // val1
+            val2 = (tempCY - tempHT).abs();
+            greatest = c_max(val2, greatest);
+            val3 = (tempCY - tempLT).abs();
+            greatest = c_max(val3, greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+            // Keep this shape: the prefix extreme selected in a local, the
+            // block-start override after it, one store. A store made only when the
+            // bar sets a new extreme, or the override ahead of the select, compiles
+            // to a data-dependent branch in the stream step, where the prefix lives
+            // in the handle.
+            highest = hhPre;
+            lowest = llPre;
+            highest = c_max_on::<LANES>(tempHT, highest);
+            lowest = c_min_on::<LANES>(tempLT, lowest);
+            if hhBuf_Idx == 0 {
+                highest = tempHT;
+                lowest = tempLT;
+            }
+            hhPre = highest;
+            llPre = lowest;
+            if hhBuf_Idx < lastP {
+                tempReal = hhBuf[hhBuf_Idx + 1];
+                highest = c_max_on::<LANES>(tempReal, highest);
+                tempReal = llBuf[hhBuf_Idx + 1];
+                lowest = c_min_on::<LANES>(tempReal, lowest);
+            }
+            hhBuf[hhBuf_Idx] = tempHT;
+            llBuf[hhBuf_Idx] = tempLT;
+            hhBuf_Idx += 1;
+            if hhBuf_Idx >= hhBuf.len() { hhBuf_Idx = 0; }
+            if hhBuf_Idx == 0 {
+                sufHi = hhBuf[lastP];
+                sufLo = llBuf[lastP];
+                ip = lastP;
+                if ip > 1 {
+                    let _wn: usize = ip - 1;
+                    let _w0 = &mut hhBuf[ip - _wn..][.._wn];
+                    let _w1 = &mut llBuf[ip - _wn..][.._wn];
+                    for _wk in (0.._wn).rev() {
+                        ip -= 1;
+                        tempReal = _w0[_wk];
+                        sufHi = c_max_on::<LANES>(tempReal, sufHi);
+                        _w0[_wk] = sufHi;
+                        tempReal = _w1[_wk];
+                        sufLo = c_min_on::<LANES>(tempReal, sufLo);
+                        _w1[_wk] = sufLo;
+                    }
+                }
+            }
+            band = (optInMultiplier as f64) * prevATR;
+            highStop = highest - band;
+            lowStop = lowest + band;
+            hsPre = c_max_on::<LANES>(highStop, hsPre);
+            lsPre = c_min_on::<LANES>(lowStop, lsPre);
+            hsBuf[hsBuf_Idx] = highStop;
+            lsBuf[hsBuf_Idx] = lowStop;
+            hsBuf_Idx += 1;
+            if hsBuf_Idx >= hsBuf.len() { hsBuf_Idx = 0; }
+            today += 1;
+        }
+        // The first stop window is one whole block as well: its extremes are the
+        // prefix extremes, and the block is complete.
+        sufHi = hsBuf[lastQ];
+        sufLo = lsBuf[lastQ];
+        iq = lastQ;
+        if iq > 1 {
+            let _wn: usize = iq - 1;
+            let _w0 = &mut hsBuf[iq - _wn..][.._wn];
+            let _w1 = &mut lsBuf[iq - _wn..][.._wn];
+            for _wk in (0.._wn).rev() {
+                iq -= 1;
+                tempReal = _w0[_wk];
+                sufHi = c_max_on::<LANES>(tempReal, sufHi);
+                _w0[_wk] = sufHi;
+                tempReal = _w1[_wk];
+                sufLo = c_min_on::<LANES>(tempReal, sufLo);
+                _w1[_wk] = sufLo;
+            }
+        }
+        outHighStop[0] = hsPre;
+        outLowStop[0] = lsPre;
+        outIdx = 1;
+        carry!(let prevATR_c = prevATR);
+        while today <= endIdx {
+            tempLT = inLow[today];
+            tempHT = inHigh[today];
+            tempCY = inClose[today - 1];
+            greatest = tempHT - tempLT;
+            // val1
+            val2 = (tempCY - tempHT).abs();
+            greatest = c_max(val2, greatest);
+            val3 = (tempCY - tempLT).abs();
+            greatest = c_max(val3, greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
+            highest = hhPre;
+            lowest = llPre;
+            highest = c_max(tempHT, highest);
+            lowest = c_min(tempLT, lowest);
+            if hhBuf_Idx == 0 {
+                highest = tempHT;
+                lowest = tempLT;
+            }
+            hhPre = highest;
+            llPre = lowest;
+            if hhBuf_Idx < lastP {
+                tempReal = hhBuf[hhBuf_Idx + 1];
+                highest = c_max_on::<LANES>(tempReal, highest);
+                tempReal = llBuf[hhBuf_Idx + 1];
+                lowest = c_min_on::<LANES>(tempReal, lowest);
+            }
+            hhBuf[hhBuf_Idx] = tempHT;
+            llBuf[hhBuf_Idx] = tempLT;
+            hhBuf_Idx += 1;
+            if hhBuf_Idx >= hhBuf.len() { hhBuf_Idx = 0; }
+            band = (optInMultiplier as f64) * prevATR;
+            highStop = highest - band;
+            lowStop = lowest + band;
+            highest = hsPre;
+            lowest = lsPre;
+            highest = c_max_on::<LANES>(highStop, highest);
+            lowest = c_min_on::<LANES>(lowStop, lowest);
+            if hsBuf_Idx == 0 {
+                highest = highStop;
+                lowest = lowStop;
+            }
+            hsPre = highest;
+            lsPre = lowest;
+            if hsBuf_Idx < lastQ {
+                tempReal = hsBuf[hsBuf_Idx + 1];
+                highest = c_max_on::<LANES>(tempReal, highest);
+                tempReal = lsBuf[hsBuf_Idx + 1];
+                lowest = c_min_on::<LANES>(tempReal, lowest);
+            }
+            hsBuf[hsBuf_Idx] = highStop;
+            lsBuf[hsBuf_Idx] = lowStop;
+            hsBuf_Idx += 1;
+            if hsBuf_Idx >= hsBuf.len() { hsBuf_Idx = 0; }
+            outHighStop[outIdx] = highest;
+            outLowStop[outIdx] = lowest;
+            // A completed block becomes its suffix extrema. Nothing this bar reads
+            // them, so both passes stay below the output stores, where the peek
+            // frame never runs them.
+            if hhBuf_Idx == 0 {
+                sufHi = hhBuf[lastP];
+                sufLo = llBuf[lastP];
+                ip = lastP;
+                if ip > 1 {
+                    let _wn: usize = ip - 1;
+                    let _w0 = &mut hhBuf[ip - _wn..][.._wn];
+                    let _w1 = &mut llBuf[ip - _wn..][.._wn];
+                    for _wk in (0.._wn).rev() {
+                        ip -= 1;
+                        tempReal = _w0[_wk];
+                        sufHi = c_max_on::<LANES>(tempReal, sufHi);
+                        _w0[_wk] = sufHi;
+                        tempReal = _w1[_wk];
+                        sufLo = c_min_on::<LANES>(tempReal, sufLo);
+                        _w1[_wk] = sufLo;
+                    }
+                }
+            }
+            if hsBuf_Idx == 0 {
+                sufHi = hsBuf[lastQ];
+                sufLo = lsBuf[lastQ];
+                iq = lastQ;
+                if iq > 1 {
+                    let _wn: usize = iq - 1;
+                    let _w0 = &mut hsBuf[iq - _wn..][.._wn];
+                    let _w1 = &mut lsBuf[iq - _wn..][.._wn];
+                    for _wk in (0.._wn).rev() {
+                        iq -= 1;
+                        tempReal = _w0[_wk];
+                        sufHi = c_max_on::<LANES>(tempReal, sufHi);
+                        _w0[_wk] = sufHi;
+                        tempReal = _w1[_wk];
+                        sufLo = c_min_on::<LANES>(tempReal, sufLo);
+                        _w1[_wk] = sufLo;
+                    }
+                }
+            }
+            outIdx += 1;
+            today += 1;
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

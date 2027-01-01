@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/zscore.ts';
 export * from '../../func/batch/zscore.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function zscore(real: ArrayLike<number>, options?: ZscoreOptions): ZscoreResult {

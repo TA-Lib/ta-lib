@@ -8,26 +8,26 @@ import { asiLookbackPositional, asiOptionsOf } from '../../func/shared/asi.ts';
 import type { AsiOptions, AsiResult } from '../../func/shared/asi.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/asi.ts';
 export * from '../../func/batch/asi.ts';
 
+const WASM_FROM_BARS = ARM64 ? 30 : 500;
+
 /** @internal */
 export function asi(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AsiOptions): AsiResult {
-  if (engineRoute.mode !== 0) {
-    let routed: AsiResult | null;
-    try {
-      routed = asiWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('ASI', asiJs(prices, options));
-    }
+  let routed: AsiResult | null;
+  try {
+    routed = asiWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('ASI', asiJs(prices, options));
   }
   return asiJs(prices, options);
 }
@@ -44,19 +44,17 @@ export function asiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = asiPositionalWasm(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('ASI', asiPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = asiPositionalWasm(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('ASI', asiPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core));
   }
   return asiPositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outReal, core);
 }
@@ -72,6 +70,9 @@ function asiWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low
   const n = seriesLength(inOpenArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -110,6 +111,9 @@ function asiWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return asiBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, optInLimitMove, outReal);
   }
@@ -183,6 +187,9 @@ function asiPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -209,6 +216,9 @@ function asiPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inOpen, inHigh, inLow, inClose], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

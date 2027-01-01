@@ -8,12 +8,12 @@ import { kstLookbackPositional, kstOptionsOf } from '../../func/shared/kst.ts';
 import type { KstOptions, KstResult } from '../../func/shared/kst.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/kst.ts';
 export * from '../../func/batch/kst.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = ARM64 ? 125 : 250;
 
 /** @internal */
 export function kst(real: ArrayLike<number>, options?: KstOptions): KstResult {

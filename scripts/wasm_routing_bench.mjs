@@ -19,7 +19,7 @@
 // outputs; `params` does too, with every optional parameter at its default in
 // the object; `buffered` passes output buffers allocated once per bar count;
 // `abstract` calls a parameter holder of ta-lib/js/abstract against one of
-// ta-lib/abstract, both bound once per bar count.
+// ta-lib/abstract, each bound once per window.
 //
 // --tail=K asks for the last K bars (startIdx n - K) of an n-bar input; not with
 // `abstract`. --engine=table leaves the default entry in table mode instead of
@@ -199,8 +199,14 @@ const COMPONENTS = [
 ];
 // Real inputs take close, then open, high, low in call order (BETA, CORREL, ADD...).
 const REAL_ORDER = ['close', 'open', 'high', 'low'];
-const maxBars = bars[bars.length - 1];
-const base = series(maxBars);
+// An arm's calls take windows of the series in turn: over one short input the CPU
+// learns every branch by heart, which flatters the arm that branches. A Zen 4 still
+// learns some over 65,536 bars, and misses its cache over 262,144.
+const FEED_BARS = 131072;
+// Under 131 bars this shortens the walk, which hardly moves the ratio.
+const MAX_WINDOWS = 1000;
+const base = series(Math.max(FEED_BARS, bars[bars.length - 1]));
+const windowsOf = (n) => Math.min(MAX_WINDOWS, Math.max(1, Math.floor(FEED_BARS / n)));
 
 // Special case, keyed on the input's name: MAVP's `periods` must hold periods
 // within the default [minPeriod, maxPeriod], or every bar clamps to one period.
@@ -212,16 +218,16 @@ function periods(n) {
   return a;
 }
 
-function argsFor(n) {
+function argsFor(n, at) {
   const args = [];
   let reals = 0;
   for (const input of info.inputs) {
     if (input.type === InputType.PRICE) {
       const p = {};
-      for (const [flag, name] of COMPONENTS) if (input.flags & flag) p[name] = base[name].slice(0, n);
+      for (const [flag, name] of COMPONENTS) if (input.flags & flag) p[name] = base[name].slice(at, at + n);
       args.push(p);
     } else if (input.type === InputType.REAL) {
-      args.push(input.key === 'periods' ? periods(n) : base[REAL_ORDER[reals++ % REAL_ORDER.length]].slice(0, n));
+      args.push(input.key === 'periods' ? periods(n) : base[REAL_ORDER[reals++ % REAL_ORDER.length]].slice(at, at + n));
     } else {
       console.error(`${FUNC}: input ${input.paramName} of type ${input.type} is not supported`);
       process.exit(2);
@@ -236,13 +242,15 @@ globalThis.__wasmRoutingSink = sink;
 
 // Each arm's loop is compiled from its own source (new Function), so the two
 // loops have separate feedback: a shared loop would see two call targets and
-// stop inlining either.
-function runner(fn, bound, call, read) {
+// stop inlining either. `call` names the window `w` of the `count`, which goes
+// on from one run to the next, so the slower arm reaches the last ones too.
+function runner(fn, bound, call, read, count) {
   const names = Object.keys(bound);
   const body =
+    `let w = 0;\n` +
     `return function run(reps) {\n` +
     `  const t0 = process.hrtime.bigint();\n` +
-    `  for (let i = 0; i < reps; i++) {\n` +
+    `  for (let i = 0; i < reps; i++, w = w + 1 < ${count} ? w + 1 : 0) {\n` +
     `    const r = ${call};\n` +
     `    sink[i & 15] = ${read};\n` +
     `  }\n` +
@@ -276,18 +284,18 @@ function holder(lib, args, outs, c) {
   return h;
 }
 
-// Each arm: `once()` makes the calls the bit check compares, one per entry of
-// `cores`, and `run` is its timed loop; both make the same calls on the same
-// bound state.
+// Each arm: `once()` makes the calls the bit check compares, on the first window,
+// one per entry of `cores`, and `run` is its timed loop over every window.
 const pick = cores.length === 1 ? 'o0' : '((i & 1) === 0 ? o0 : o1)';
 const each = (same) => (got, ref) => got.length === ref.length && got.every((g, k) => same(g, ref[k]));
-function armsFor(n, args) {
-  const named = Object.fromEntries(args.map((a, i) => ['a' + i, a]));
-  const list = Object.keys(named).join(', ');
+function armsFor(n, windows) {
+  const args = windows[0], count = windows.length;
+  const named = Object.fromEntries(args.map((_, i) => ['a' + i, windows.map((w) => w[i])]));
+  const list = Object.keys(named).map((a) => a + '[w]').join(', ');
   const read = `r[${JSON.stringify(outKey)}][0]`;
   const tail = opt.tail === undefined ? [] : [['startIdx', n - opt.tail]];
   if (opt.form === 'options' && tail.length === 0 && core === undefined) {
-    const arm = (fn) => ({ once: () => [fn(...args, {})], run: runner(fn, named, `f(${list}, {})`, read) });
+    const arm = (fn) => ({ once: () => [fn(...args, {})], run: runner(fn, named, `f(${list}, {})`, read, count) });
     return { js: arm(jsFn), wasm: arm(wasmFn), same: each(sameBits), out: (ref) => ref[0][outKey] };
   }
   const objects = (entries) => Object.fromEntries(cores.map((c, k) => ['o' + k, Object.fromEntries([...entries, ...tail, ...coreKey(c)])]));
@@ -295,7 +303,7 @@ function armsFor(n, args) {
     const params = opt.form === 'params' ? info.optInputs.map((p) => [p.key, p.defaultValue]) : [];
     const arm = (fn) => {
       const os = objects(params);
-      return { once: () => Object.values(os).map((o) => fn(...args, o)), run: runner(fn, { ...named, ...os }, `f(${list}, ${pick})`, read) };
+      return { once: () => Object.values(os).map((o) => fn(...args, o)), run: runner(fn, { ...named, ...os }, `f(${list}, ${pick})`, read, count) };
     };
     return { js: arm(jsFn), wasm: arm(wasmFn), same: each(sameBits), out: (ref) => ref[0][outKey] };
   }
@@ -303,7 +311,7 @@ function armsFor(n, args) {
     const arm = (fn) => {
       const bufs = blank(n);
       const os = objects(info.outputs.map((x, k) => [x.key === 'values' ? x.paramName : x.key, bufs[k]]));
-      return { bufs, once: () => Object.values(os).map((o) => fn(...args, o)), run: runner(fn, { ...named, ...os }, `f(${list}, ${pick})`, read) };
+      return { bufs, once: () => Object.values(os).map((o) => fn(...args, o)), run: runner(fn, { ...named, ...os }, `f(${list}, ${pick})`, read, count) };
     };
     const a = { js: arm(jsFn), wasm: arm(wasmFn) };
     const into = (r, bufs) => info.outputs.every((x, k) => r[x.key].buffer === bufs[k].buffer);
@@ -315,9 +323,10 @@ function armsFor(n, args) {
   }
   const arm = (lib) => {
     const bufs = blank(n);
-    const [h, g] = cores.map((c) => holder(lib, args, bufs, c));
-    const call = g === undefined ? 'f.call(0, e)' : '((i & 1) === 0 ? f : g).call(0, e)';
-    return { bufs, once: () => [h, g].filter((x) => x !== undefined).map((x) => x.call(0, n - 1)), run: runner(h, { g, e: n - 1 }, call, 'r.count') };
+    const holders = cores.map((c) => windows.map((a) => holder(lib, a, bufs, c)));
+    const [h, g] = holders;
+    const call = g === undefined ? 'f[w].call(0, e)' : '((i & 1) === 0 ? f : g)[w].call(0, e)';
+    return { bufs, once: () => holders.map((x) => x[0].call(0, n - 1)), run: runner(h, { g, e: n - 1 }, call, 'r.count', count) };
   };
   const a = { js: arm(meta), wasm: arm(routedAbstract) };
   return {
@@ -397,7 +406,7 @@ for (const n of bars) {
 
 let warmed = false;
 for (const n of measured) {
-  const form = armsFor(n, argsFor(n));
+  const form = armsFor(n, Array.from({ length: windowsOf(n) }, (_, w) => argsFor(n, w * n)));
 
   hooks.resetFallThroughs();
   const entered = hooks.moduleCalls();

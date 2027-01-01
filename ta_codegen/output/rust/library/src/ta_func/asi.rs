@@ -76,6 +76,7 @@ impl Core {
     /// C-shaped body behind [`Core::asi`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn asi_impl(
         &self,
         startIdx: usize,
@@ -165,6 +166,26 @@ impl Core {
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
         return RetCode::Success;
+    }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn asi_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inOpen: &[f64],
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        optInLimitMove: f64,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.asi_impl_on::<true>(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outBegIdx, outNBElement, outReal)
+        } else {
+            self.asi_impl_on::<false>(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outBegIdx, outNBElement, outReal)
+        }
     }
     /// Wilder's Accumulative Swing Index: the running total of the Swing Index (SI), a line meant
     /// to trace the market's real swings through the noise of the daily closes. Wilder draws
@@ -303,7 +324,97 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn asi_impl_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inOpen: &[f64],
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInLimitMove: f64,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInLimitMove == Self::REAL_DEFAULT {
+            optInLimitMove = 3e0;
+        } else if !((optInLimitMove >= 1e-8) && (optInLimitMove <= Self::REAL_MAX)) {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.asi_lookback(optInLimitMove).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inOpen.len());
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx < inClose.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut outIdx: usize = 0_usize;
+        let mut prevClose: f64 = 0.0_f64;
+        let mut prevBody: f64 = 0.0_f64;
+        let mut tempOpen: f64 = 0.0_f64;
+        let mut tempHigh: f64 = 0.0_f64;
+        let mut tempLow: f64 = 0.0_f64;
+        let mut tempClose: f64 = 0.0_f64;
+        let mut body: f64 = 0.0_f64;
+        let mut n: f64 = 0.0_f64;
+        let mut up: f64 = 0.0_f64;
+        let mut dn: f64 = 0.0_f64;
+        let mut rg: f64 = 0.0_f64;
+        let mut k: f64 = 0.0_f64;
+        let mut r: f64 = 0.0_f64;
+        let mut swing: f64 = 0.0_f64;
+        let mut sum: f64 = 0.0_f64;
+        let inOpen = &inOpen[..=endIdx];
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        let inClose = &inClose[..=endIdx];
+        // SI's per-bar statements, kept identical: the regression test holds this
+        // function bit for bit to CUMSUM over SI. Bar startIdx is read before the
+        // anchor store, which may overwrite it when outReal aliases an input.
+        prevClose = inClose[startIdx];
+        prevBody = prevClose - inOpen[startIdx];
+        sum = 0.0;
+        outReal[0] = sum;
+        outIdx = 1;
+        for i in startIdx + 1..endIdx + 1 {
+            tempOpen = inOpen[i];
+            tempHigh = inHigh[i];
+            tempLow = inLow[i];
+            tempClose = inClose[i];
+            body = tempClose - tempOpen;
+            n = tempClose - prevClose;
+            n += 0.5 * body;
+            n += 0.25 * prevBody;
+            up = (tempHigh - prevClose).abs();
+            dn = (tempLow - prevClose).abs();
+            rg = (tempHigh - tempLow).abs();
+            k = c_max_on::<LANES>(up, dn);
+            r = c_max_on::<LANES>(up - 0.5 * dn, dn - 0.5 * up);
+            r = c_max(r, rg);
+            r += 0.25 * prevBody.abs();
+            if r == 0.0 {
+                swing = 0.0;
+            } else {
+                swing = 50.0 * (n / r) * (k / (optInLimitMove as f64));
+            }
+            sum += swing;
+            outReal[outIdx] = sum;
+            outIdx += 1;
+            prevClose = tempClose;
+            prevBody = body;
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

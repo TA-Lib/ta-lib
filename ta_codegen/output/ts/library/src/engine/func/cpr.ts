@@ -8,12 +8,12 @@ import { cprLookbackPositional, cprOptionsOf } from '../../func/shared/cpr.ts';
 import type { CprOptions, CprResult } from '../../func/shared/cpr.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/cpr.ts';
 export * from '../../func/batch/cpr.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = ARM64 ? 60 : 125;
 
 /** @internal */
 export function cpr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CprOptions): CprResult {

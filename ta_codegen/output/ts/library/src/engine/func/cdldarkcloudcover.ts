@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdldarkcloudcover.ts';
 export * from '../../func/batch/cdldarkcloudcover.ts';
 
-const WASM_FROM_BARS = 1000;
+const WASM_FROM_BARS = 60;
 
 /** @internal */
 export function cdldarkcloudcover(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdldarkcloudcoverOptions): CdldarkcloudcoverResult {

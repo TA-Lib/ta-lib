@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/tsf.ts';
 export * from '../../func/batch/tsf.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function tsf(real: ArrayLike<number>, options?: TsfOptions): TsfResult {

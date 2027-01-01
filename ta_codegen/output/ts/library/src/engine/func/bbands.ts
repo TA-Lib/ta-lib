@@ -9,12 +9,12 @@ import type { BbandsOptions, BbandsResult } from '../../func/shared/bbands.ts';
 import type { MAType } from '../../enums.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/bbands.ts';
 export * from '../../func/batch/bbands.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = ARM64 ? 250 : 500;
 
 /** @internal */
 export function bbands(real: ArrayLike<number>, options?: BbandsOptions): BbandsResult {

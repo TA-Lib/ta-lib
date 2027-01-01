@@ -8,12 +8,12 @@ import { midpointLookbackPositional, midpointOptionsOf } from '../../func/shared
 import type { MidpointOptions, MidpointResult } from '../../func/shared/midpoint.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/midpoint.ts';
 export * from '../../func/batch/midpoint.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = ARM64 ? 30 : 60;
 
 /** @internal */
 export function midpoint(real: ArrayLike<number>, options?: MidpointOptions): MidpointResult {

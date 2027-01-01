@@ -11,7 +11,7 @@ pub const TRANSCENDENTAL_FLAG: &str = "uses_transcendental";
 
 const OUT_DIR: &str = "wasm";
 
-fn is_transcendental(func: &FuncDef) -> bool {
+pub(super) fn is_transcendental(func: &FuncDef) -> bool {
     func.flags.iter().any(|f| f == TRANSCENDENTAL_FLAG)
 }
 

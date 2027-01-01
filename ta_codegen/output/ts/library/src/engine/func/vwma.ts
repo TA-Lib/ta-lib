@@ -8,12 +8,12 @@ import { vwmaLookbackPositional, vwmaOptionsOf } from '../../func/shared/vwma.ts
 import type { VwmaOptions, VwmaResult } from '../../func/shared/vwma.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/vwma.ts';
 export * from '../../func/batch/vwma.ts';
 
-const WASM_FROM_BARS = 1000;
+const WASM_FROM_BARS = ARM64 ? 125 : 250;
 
 /** @internal */
 export function vwma(real: ArrayLike<number>, prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: VwmaOptions): VwmaResult {

@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, i
 export * from '../../func/shared/var.ts';
 export * from '../../func/batch/var.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = 125;
 
 /** @internal */
 export function var_(real: ArrayLike<number>, options?: VarOptions): VarResult {

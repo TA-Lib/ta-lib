@@ -8,12 +8,12 @@ import { t3LookbackPositional, t3OptionsOf } from '../../func/shared/t3.ts';
 import type { T3Options, T3Result } from '../../func/shared/t3.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/t3.ts';
 export * from '../../func/batch/t3.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = ARM64 ? Infinity : 5000;
 
 /** @internal */
 export function t3(real: ArrayLike<number>, options?: T3Options): T3Result {

@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/pvi.ts';
 export * from '../../func/batch/pvi.ts';
 
+const WASM_FROM_BARS = 500;
+
 /** @internal */
 export function pvi(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: PviOptions): PviResult {
-  if (engineRoute.mode !== 0) {
-    let routed: PviResult | null;
-    try {
-      routed = pviWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('PVI', pviJs(prices, options));
-    }
+  let routed: PviResult | null;
+  try {
+    routed = pviWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('PVI', pviJs(prices, options));
   }
   return pviJs(prices, options);
 }
@@ -41,19 +41,17 @@ export function pviPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = pviPositionalWasm(startIdx, endIdx, inClose, inVolume, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('PVI', pviPositionalJs(startIdx, endIdx, inClose, inVolume, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = pviPositionalWasm(startIdx, endIdx, inClose, inVolume, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('PVI', pviPositionalJs(startIdx, endIdx, inClose, inVolume, outReal, core));
   }
   return pviPositionalJs(startIdx, endIdx, inClose, inVolume, outReal, core);
 }
@@ -67,6 +65,9 @@ function pviWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
   const n = seriesLength(inCloseArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -100,6 +101,9 @@ function pviWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return pviBuffered(first, last, lo, lookback, n, inCloseArg, inVolumeArg, outReal);
   }
@@ -163,6 +167,9 @@ function pviPositionalWasm(startIdx: number, endIdx: number, inClose: ArrayLike<
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -186,6 +193,9 @@ function pviPositionalWasm(startIdx: number, endIdx: number, inClose: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inClose, inVolume], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

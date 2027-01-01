@@ -107,6 +107,7 @@ impl Core {
     ) -> RetCode {
         self.skew_impl_scalar(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(not(ta_lib_npm))]
     #[inline(always)]
     fn skew_impl_scalar(
         &self,
@@ -287,6 +288,24 @@ impl Core {
         *outBegIdx = startIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    #[inline(always)]
+    fn skew_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.skew_impl_scalar_on::<true>(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        } else {
+            self.skew_impl_scalar_on::<false>(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        }
+    }
     /// An estimate, from the trailing window, of the skewness of the distribution its values come
     /// from: the third standardised moment. An asymmetry measure: above 0 the distribution has a
     /// longer tail above its mean, below 0 a longer tail below it, and a symmetric window reads 0.
@@ -400,7 +419,186 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn skew_impl_scalar_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 30;
+        } else if optInTimePeriod < 3 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.skew_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut shift: f64 = 0.0_f64;
+        let mut total1: f64 = 0.0_f64;
+        let mut total2: f64 = 0.0_f64;
+        let mut total3: f64 = 0.0_f64;
+        let mut dev: f64 = 0.0_f64;
+        let mut dev2: f64 = 0.0_f64;
+        let mut residue: f64 = 0.0_f64;
+        let mut residueSq: f64 = 0.0_f64;
+        let mut moment2: f64 = 0.0_f64;
+        let mut moment3: f64 = 0.0_f64;
+        let mut dPeriod: f64 = 0.0_f64;
+        let mut coef: f64 = 0.0_f64;
+        let mut invPeriod: f64 = 0.0_f64;
+        let mut skewness: f64 = 0.0_f64;
+        let mut peak2: f64 = 0.0_f64;
+        let mut denominator: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut trailingIdx: usize = 0_usize;
+        let mut windowStart: usize = 0_usize;
+        let mut nbInitialElementNeeded: usize = 0_usize;
+        let mut barsSinceReseed: usize = 0_usize;
+        let mut reseedPeriod: usize = 0_usize;
+        nbInitialElementNeeded = (optInTimePeriod - 1) as usize;
+        if startIdx < nbInitialElementNeeded {
+            startIdx = nbInitialElementNeeded;
+        }
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        // G1 = n*sqrt(n-1)/(n-2) * M3 / M2^(3/2), over the central sums M2 and
+        // M3. The n-2 is why the range starts at 3, and the n-1 lookback hands the
+        // estimator a full window at the first emitted bar.
+        dPeriod = optInTimePeriod as f64;
+        coef = settled!(dPeriod * (dPeriod - 1.0).sqrt() / (dPeriod - 2.0));
+        invPeriod = settled!(1.0 / dPeriod);
+        // Deviations are measured against a shift near the window, and the
+        // central sums are recovered from them below. The periodic rebuild bounds
+        // the rounding the slide accumulates, and is the only way out of a NaN or
+        // Inf input, on which every trigger comparison is false.
+        reseedPeriod = (32 * optInTimePeriod) as usize;
+        trailingIdx = startIdx - nbInitialElementNeeded;
+        shift = inReal[trailingIdx];
+        total1 = 0.0;
+        total2 = 0.0;
+        total3 = 0.0;
+        // for( j = trailingIdx; j < startIdx; j += 1 )
+        j = trailingIdx;
+        while j < startIdx {
+            dev = inReal[j] - shift;
+            dev2 = dev * dev;
+            total1 += dev;
+            total2 += dev2;
+            total3 += dev2 * dev;
+            j += 1;
+        }
+        i = startIdx;
+        outIdx = 0;
+        barsSinceReseed = reseedPeriod;
+        peak2 = total2;
+        loop {
+            dev = inReal[i] - shift;
+            dev2 = dev * dev;
+            total1 += dev;
+            total2 += dev2;
+            total3 += dev2 * dev;
+            peak2 = c_max_on::<LANES>(total2, peak2);
+            residue = total1 * invPeriod;
+            residueSq = residue * residue;
+            moment2 = total2 - dPeriod * residueSq;
+            moment3 = fmadd!(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+            // Each bar rounds the cubic sum by at most eps times the peak second
+            // sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
+            // 1000x before the rebuild at 1% of the peak.
+            barsSinceReseed -= 1;
+            if moment2 < 0.01 * peak2 || barsSinceReseed <= 0 {
+                barsSinceReseed = reseedPeriod;
+                windowStart = i - nbInitialElementNeeded;
+                tempReal = 0.0;
+                for j in windowStart..i + 1 {
+                    tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                total1 = 0.0;
+                total2 = 0.0;
+                total3 = 0.0;
+                for j in windowStart..i + 1 {
+                    dev = inReal[j] - shift;
+                    dev2 = dev * dev;
+                    total1 += dev;
+                    total2 += dev2;
+                    total3 += dev2 * dev;
+                }
+                residue = total1 * invPeriod;
+                residueSq = residue * residue;
+                moment2 = total2 - dPeriod * residueSq;
+                moment3 = fmadd!(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+                // The left-to-right sum can miss the mean by more than the window's
+                // spread, and the trigger would then fire again on every bar. Adding
+                // the measured miss back lands within about an ulp of the mean, where
+                // a flat window's deviations are exactly 0. Keep this threshold the
+                // trigger's.
+                if moment2 < 0.01 * total2 {
+                    shift += residue;
+                    total1 = 0.0;
+                    total2 = 0.0;
+                    total3 = 0.0;
+                    for j in windowStart..i + 1 {
+                        dev = inReal[j] - shift;
+                        dev2 = dev * dev;
+                        total1 += dev;
+                        total2 += dev2;
+                        total3 += dev2 * dev;
+                    }
+                    residue = total1 * invPeriod;
+                    residueSq = residue * residue;
+                    moment2 = total2 - dPeriod * residueSq;
+                    moment3 = fmadd!(2.0 * dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
+                }
+                peak2 = total2;
+            }
+            // A window of equal values is symmetric, and reaches here with every
+            // deviation exactly 0. The bound is the smallest normal double, not a
+            // scale: a denominator under it comes with cubed deviations that have
+            // lost their precision in the subnormals.
+            denominator = moment2 * moment2.sqrt();
+            if denominator < 2.2250738585072014e-308 {
+                skewness = 0.0;
+            } else {
+                skewness = coef * moment3 / denominator;
+            }
+            // inReal and outReal may be the same buffer: read the trailing value
+            // before the output write.
+            dev = inReal[trailingIdx] - shift;
+            dev2 = dev * dev;
+            total1 -= dev;
+            total2 -= dev2;
+            total3 -= dev2 * dev;
+            trailingIdx += 1;
+            outReal[outIdx] = skewness;
+            outIdx += 1;
+            i += 1;
+            if !(i <= endIdx) { break; }
+        }
+        *outNBElement = outIdx;
+        *outBegIdx = startIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

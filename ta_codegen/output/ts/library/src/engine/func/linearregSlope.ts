@@ -8,26 +8,26 @@ import { linearregSlopeLookbackPositional, linearregSlopeOptionsOf } from '../..
 import type { LinearregSlopeOptions, LinearregSlopeResult } from '../../func/shared/linearregSlope.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/linearregSlope.ts';
 export * from '../../func/batch/linearregSlope.ts';
 
+const WASM_FROM_BARS = ARM64 ? Infinity : 500;
+
 /** @internal */
 export function linearregSlope(real: ArrayLike<number>, options?: LinearregSlopeOptions): LinearregSlopeResult {
-  if (engineRoute.mode !== 0) {
-    let routed: LinearregSlopeResult | null;
-    try {
-      routed = linearregSlopeWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('LINEARREG_SLOPE', linearregSlopeJs(real, options));
-    }
+  let routed: LinearregSlopeResult | null;
+  try {
+    routed = linearregSlopeWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('LINEARREG_SLOPE', linearregSlopeJs(real, options));
   }
   return linearregSlopeJs(real, options);
 }
@@ -41,19 +41,17 @@ export function linearregSlopePositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = linearregSlopePositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('LINEARREG_SLOPE', linearregSlopePositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = linearregSlopePositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('LINEARREG_SLOPE', linearregSlopePositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
   }
   return linearregSlopePositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
 }
@@ -62,6 +60,9 @@ function linearregSlopeWasm(real: ArrayLike<number>, options: LinearregSlopeOpti
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -97,6 +98,9 @@ function linearregSlopeWasm(real: ArrayLike<number>, options: LinearregSlopeOpti
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return linearregSlopeBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal, core);
   }
@@ -158,6 +162,9 @@ function linearregSlopePositionalWasm(startIdx: number, endIdx: number, inReal: 
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -181,6 +188,9 @@ function linearregSlopePositionalWasm(startIdx: number, endIdx: number, inReal: 
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

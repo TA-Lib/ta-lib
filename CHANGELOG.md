@@ -62,6 +62,10 @@ Batch calls, with factors measured in C:
 npm package, batch calls in the WebAssembly engine: CDLXSIDEGAP3METHODS, CDL3OUTSIDE, CDLENGULFING
 and PERCENTRANK ~2x or more on x86-64. Also MOM, the ROC family, SQRT and others. (#661)
 
+npm package, batch calls: the choice between TypeScript and WebAssembly now depends on the processor.
+At 1,000 bars PLUS_DI and MINUS_DI are ~3x faster, and ADX, ADXR, RSI, CMO, PLUS_DM, MINUS_DM, CPR,
+VHF and STOCHF ~2x.
+
 Rust streams, built as a dependency with cargo's default release profile:
 - `update` is at least 10% faster for about a third of the functions, `peek` for about a quarter (#777)
 

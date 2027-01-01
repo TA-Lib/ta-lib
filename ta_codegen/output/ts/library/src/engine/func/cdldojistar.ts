@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdldojistar.ts';
 export * from '../../func/batch/cdldojistar.ts';
 
-const WASM_FROM_BARS = 125;
+const WASM_FROM_BARS = 30;
 
 /** @internal */
 export function cdldojistar(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdldojistarOptions): CdldojistarResult {

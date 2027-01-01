@@ -9,12 +9,12 @@ import type { DisparityOptions, DisparityResult } from '../../func/shared/dispar
 import type { MAType } from '../../enums.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/disparity.ts';
 export * from '../../func/batch/disparity.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = ARM64 ? 125 : 250;
 
 /** @internal */
 export function disparity(real: ArrayLike<number>, options?: DisparityOptions): DisparityResult {

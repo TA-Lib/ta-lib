@@ -78,6 +78,7 @@ pub mod rust_npm;
 pub mod rust_pairs;
 pub mod rust_prune;
 pub mod rust_respell;
+pub mod rust_cpu_picks;
 pub mod lockstep;
 pub mod window;
 pub mod rust_stream;

@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/adr.ts';
 export * from '../../func/batch/adr.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function adr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AdrOptions): AdrResult {
