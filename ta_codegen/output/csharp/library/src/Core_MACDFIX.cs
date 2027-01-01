@@ -79,6 +79,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode MacdfixImpl( int startIdx,
                                  int endIdx,
                                  ReadOnlySpan<double> inReal,
@@ -195,10 +196,15 @@ public partial class Core
          prevFast = inReal[0];
          prevSlow = inReal[0];
          today = 1;
-         while( today <= startIdx - lookbackSignal ) {
-            tempReal = inReal[today++];
-            prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+         if( today <= startIdx - lookbackSignal ) {
+            int _wn = startIdx - lookbackSignal - today + 1;
+            var _w0 = inReal.Slice(today, _wn);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               tempReal = _w0[_wk];
+               prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
+               prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+            }
+            today += _wn;
          }
          macdValue = prevFast - prevSlow;
          prevSignal = macdValue;
@@ -225,10 +231,15 @@ public partial class Core
          /* Advance both EMA through their unstable period, up to the
           * first MACD-line bar.
           */
-         while( today <= startIdx - lookbackSignal ) {
-            tempReal = inReal[today++];
-            prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+         if( today <= startIdx - lookbackSignal ) {
+            int _wn = startIdx - lookbackSignal - today + 1;
+            var _w0 = inReal.Slice(today, _wn);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               tempReal = _w0[_wk];
+               prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
+               prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+            }
+            today += _wn;
          }
          macdValue = prevFast - prevSlow;
          /* Seed the signal EMA with a simple average of the first
@@ -250,12 +261,17 @@ public partial class Core
       /* Advance everything in lockstep through the unstable period
        * of the signal EMA, up to the first output bar.
        */
-      while( today <= startIdx ) {
-         tempReal = inReal[today++];
-         prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
-         macdValue = prevFast - prevSlow;
-         prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * macdValue);
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal = _w0[_wk];
+            prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+            macdValue = prevFast - prevSlow;
+            prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * macdValue);
+         }
+         today += _wn;
       }
       /* Stable zone: keep advancing in lockstep and write the three
        * outputs.
@@ -268,26 +284,35 @@ public partial class Core
       outMACDSignal[0] = signalValue;
       outMACDHist[0] = macdValue - signalValue;
       outIdx = 1;
-      while( today <= endIdx ) {
-         tempReal = inReal[today++];
-         prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
-         macdValue = prevFast - prevSlow;
-         prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * macdValue);
-         signalValue = prevSignal;
-         if( optInSignalPeriod == 1 ) {
-            signalValue = macdValue;
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w1 = outMACD.Slice(outIdx, _w0.Length);
+         var _w3 = outMACDSignal.Slice(outIdx, _w0.Length);
+         var _w2 = outMACDHist.Slice(outIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal = _w0[_wk];
+            prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+            macdValue = prevFast - prevSlow;
+            prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * macdValue);
+            signalValue = prevSignal;
+            if( optInSignalPeriod == 1 ) {
+               signalValue = macdValue;
+            }
+            _w1[_wk] = macdValue;
+            _w3[_wk] = signalValue;
+            _w2[_wk] = macdValue - signalValue;
          }
-         outMACD[outIdx] = macdValue;
-         outMACDSignal[outIdx] = signalValue;
-         outMACDHist[outIdx] = macdValue - signalValue;
-         outIdx += 1;
+         outIdx += _wn;
+         today += _wn;
       }
       /* All done! Indicate the output limits and return success. */
       outBegIdx = startIdx;
       outNBElement = outIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode MacdfixImpl( int startIdx,
                                  int endIdx,
                                  ReadOnlySpan<float> inReal,
@@ -364,10 +389,15 @@ public partial class Core
          prevFast = (double)inReal[0];
          prevSlow = (double)inReal[0];
          today = 1;
-         while( today <= startIdx - lookbackSignal ) {
-            tempReal = (double)inReal[today++];
-            prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+         if( today <= startIdx - lookbackSignal ) {
+            int _wn = startIdx - lookbackSignal - today + 1;
+            var _w0 = inReal.Slice(today, _wn);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               tempReal = (double)_w0[_wk];
+               prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
+               prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+            }
+            today += _wn;
          }
          macdValue = prevFast - prevSlow;
          prevSignal = macdValue;
@@ -386,10 +416,15 @@ public partial class Core
          }
          prevSlow = tempReal / optInSlowPeriod;
          prevFast = prevFast / optInFastPeriod;
-         while( today <= startIdx - lookbackSignal ) {
-            tempReal = (double)inReal[today++];
-            prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+         if( today <= startIdx - lookbackSignal ) {
+            int _wn = startIdx - lookbackSignal - today + 1;
+            var _w0 = inReal.Slice(today, _wn);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               tempReal = (double)_w0[_wk];
+               prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
+               prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+            }
+            today += _wn;
          }
          macdValue = prevFast - prevSlow;
          prevSignal = 0.0;
@@ -404,12 +439,17 @@ public partial class Core
          }
          prevSignal = prevSignal / optInSignalPeriod;
       }
-      while( today <= startIdx ) {
-         tempReal = (double)inReal[today++];
-         prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
-         macdValue = prevFast - prevSlow;
-         prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * macdValue);
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal = (double)_w0[_wk];
+            prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+            macdValue = prevFast - prevSlow;
+            prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * macdValue);
+         }
+         today += _wn;
       }
       signalValue = prevSignal;
       if( optInSignalPeriod == 1 ) {
@@ -419,20 +459,28 @@ public partial class Core
       outMACDSignal[0] = signalValue;
       outMACDHist[0] = macdValue - signalValue;
       outIdx = 1;
-      while( today <= endIdx ) {
-         tempReal = (double)inReal[today++];
-         prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
-         prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
-         macdValue = prevFast - prevSlow;
-         prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * macdValue);
-         signalValue = prevSignal;
-         if( optInSignalPeriod == 1 ) {
-            signalValue = macdValue;
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w1 = outMACD.Slice(outIdx, _w0.Length);
+         var _w3 = outMACDSignal.Slice(outIdx, _w0.Length);
+         var _w2 = outMACDHist.Slice(outIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal = (double)_w0[_wk];
+            prevFast = Math.FusedMultiplyAdd(fastBeta, prevFast, fastK * tempReal);
+            prevSlow = Math.FusedMultiplyAdd(slowBeta, prevSlow, slowK * tempReal);
+            macdValue = prevFast - prevSlow;
+            prevSignal = Math.FusedMultiplyAdd(signalBeta, prevSignal, signalK * macdValue);
+            signalValue = prevSignal;
+            if( optInSignalPeriod == 1 ) {
+               signalValue = macdValue;
+            }
+            _w1[_wk] = macdValue;
+            _w3[_wk] = signalValue;
+            _w2[_wk] = macdValue - signalValue;
          }
-         outMACD[outIdx] = macdValue;
-         outMACDSignal[outIdx] = signalValue;
-         outMACDHist[outIdx] = macdValue - signalValue;
-         outIdx += 1;
+         outIdx += _wn;
+         today += _wn;
       }
       outBegIdx = startIdx;
       outNBElement = outIdx;

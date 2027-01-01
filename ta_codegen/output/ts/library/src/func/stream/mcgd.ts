@@ -216,8 +216,8 @@ function mcgdOpenImpl(
   }
   outIdx = 1;
   outReal[((0 * outStride) | 0)] = prevMD;
-  nbMCGD = endIdx - startIdx + 1;
-  while (--nbMCGD !== 0) {
+  nbMCGD = endIdx - startIdx;
+  while (nbMCGD !== 0) {
     tempReal = inReal[today];
     ratio = tempReal / prevMD;
     tempMD = prevMD + (tempReal - prevMD) / (period * (ratio * ratio * (ratio * ratio)));
@@ -226,6 +226,7 @@ function mcgdOpenImpl(
     }
     outReal[((outIdx++ * outStride) | 0)] = prevMD;
     today += 1;
+    nbMCGD -= 1;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

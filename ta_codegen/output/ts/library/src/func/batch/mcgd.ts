@@ -89,8 +89,8 @@ export function mcgdImpl(
   }
   outIdx = 1;
   outReal[0] = prevMD;
-  nbMCGD = endIdx - startIdx + 1;
-  while (--nbMCGD !== 0) {
+  nbMCGD = endIdx - startIdx;
+  while (nbMCGD !== 0) {
     tempReal = inReal[today];
     ratio = tempReal / prevMD;
     tempMD = prevMD + (tempReal - prevMD) / (period * (ratio * ratio * (ratio * ratio)));
@@ -99,6 +99,7 @@ export function mcgdImpl(
     }
     outReal[outIdx++] = prevMD;
     today += 1;
+    nbMCGD -= 1;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

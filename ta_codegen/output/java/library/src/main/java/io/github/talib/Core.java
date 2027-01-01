@@ -17448,8 +17448,8 @@ public final class Core {
       outIdx = 1;
       outReal[0] = prevATR;
       /* Now do the number of requested ATR. */
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          /* Find the greatest of the 3 values. */
          tempLT = inLow[today];
          tempHT = inHigh[today];
@@ -17467,6 +17467,7 @@ public final class Core {
          prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
          outReal[outIdx++] = prevATR;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -17559,8 +17560,8 @@ public final class Core {
       }
       outIdx = 1;
       outReal[0] = prevATR;
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          tempLT = (double)inLow[today];
          tempHT = (double)inHigh[today];
          tempCY = (double)inClose[today - 1];
@@ -17576,6 +17577,7 @@ public final class Core {
          prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
          outReal[outIdx++] = prevATR;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -18040,8 +18042,8 @@ public final class Core {
       outIdx = 1;
       outReal[0 * outStride] = prevATR;
       /* Now do the number of requested ATR. */
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          /* Find the greatest of the 3 values. */
          tempLT = inLow[today];
          tempHT = inHigh[today];
@@ -18059,6 +18061,7 @@ public final class Core {
          prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
          outReal[outIdx++ * outStride] = prevATR;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -180119,8 +180122,8 @@ public final class Core {
       }
       outIdx = 1;
       outReal[0] = prevMD;
-      nbMCGD = endIdx - startIdx + 1;
-      while( --nbMCGD != 0 ) {
+      nbMCGD = endIdx - startIdx;
+      while( nbMCGD != 0 ) {
          tempReal = inReal[today];
          ratio = tempReal / prevMD;
          tempMD = prevMD + (tempReal - prevMD) / (period * (ratio * ratio * (ratio * ratio)));
@@ -180129,6 +180132,7 @@ public final class Core {
          }
          outReal[outIdx++] = prevMD;
          today += 1;
+         nbMCGD -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -180189,8 +180193,8 @@ public final class Core {
       }
       outIdx = 1;
       outReal[0] = prevMD;
-      nbMCGD = endIdx - startIdx + 1;
-      while( --nbMCGD != 0 ) {
+      nbMCGD = endIdx - startIdx;
+      while( nbMCGD != 0 ) {
          tempReal = (double)inReal[today];
          ratio = tempReal / prevMD;
          tempMD = prevMD + (tempReal - prevMD) / (period * (ratio * ratio * (ratio * ratio)));
@@ -180199,6 +180203,7 @@ public final class Core {
          }
          outReal[outIdx++] = prevMD;
          today += 1;
+         nbMCGD -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -180566,8 +180571,8 @@ public final class Core {
       }
       outIdx = 1;
       outReal[0 * outStride] = prevMD;
-      nbMCGD = endIdx - startIdx + 1;
-      while( --nbMCGD != 0 ) {
+      nbMCGD = endIdx - startIdx;
+      while( nbMCGD != 0 ) {
          tempReal = inReal[today];
          ratio = tempReal / prevMD;
          tempMD = prevMD + (tempReal - prevMD) / (period * (ratio * ratio * (ratio * ratio)));
@@ -180576,6 +180581,7 @@ public final class Core {
          }
          outReal[outIdx++ * outStride] = prevMD;
          today += 1;
+         nbMCGD -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -194190,8 +194196,8 @@ public final class Core {
          outReal[0] = 0.0;
       }
       /* Now do the number of requested NATR. */
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          /* Find the greatest of the 3 values. */
          tempLT = inLow[today];
          tempHT = inHigh[today];
@@ -194215,6 +194221,7 @@ public final class Core {
          }
          outIdx += 1;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -194313,8 +194320,8 @@ public final class Core {
       } else {
          outReal[0] = 0.0;
       }
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          tempLT = (double)inLow[today];
          tempHT = (double)inHigh[today];
          tempCY = (double)inClose[today - 1];
@@ -194336,6 +194343,7 @@ public final class Core {
          }
          outIdx += 1;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -194849,8 +194857,8 @@ public final class Core {
          outReal[0 * outStride] = 0.0;
       }
       /* Now do the number of requested NATR. */
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          /* Find the greatest of the 3 values. */
          tempLT = inLow[today];
          tempHT = inHigh[today];
@@ -194874,6 +194882,7 @@ public final class Core {
          }
          outIdx += 1;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -210482,11 +210491,12 @@ public final class Core {
       outIdx = 1;
       outReal[0] = prevRMA;
       /* Now do the number of requested RMA. */
-      nbRMA = endIdx - startIdx + 1;
-      while( --nbRMA != 0 ) {
+      nbRMA = endIdx - startIdx;
+      while( nbRMA != 0 ) {
          prevRMA = Math.fma(wBeta, prevRMA, wAlpha * inReal[today]);
          outReal[outIdx++] = prevRMA;
          today += 1;
+         nbRMA -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -210547,11 +210557,12 @@ public final class Core {
       }
       outIdx = 1;
       outReal[0] = prevRMA;
-      nbRMA = endIdx - startIdx + 1;
-      while( --nbRMA != 0 ) {
+      nbRMA = endIdx - startIdx;
+      while( nbRMA != 0 ) {
          prevRMA = Math.fma(wBeta, prevRMA, wAlpha * (double)inReal[today]);
          outReal[outIdx++] = prevRMA;
          today += 1;
+         nbRMA -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -210949,11 +210960,12 @@ public final class Core {
       outIdx = 1;
       outReal[0 * outStride] = prevRMA;
       /* Now do the number of requested RMA. */
-      nbRMA = endIdx - startIdx + 1;
-      while( --nbRMA != 0 ) {
+      nbRMA = endIdx - startIdx;
+      while( nbRMA != 0 ) {
          prevRMA = Math.fma(wBeta, prevRMA, wAlpha * inReal[today]);
          outReal[outIdx++ * outStride] = prevRMA;
          today += 1;
+         nbRMA -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;

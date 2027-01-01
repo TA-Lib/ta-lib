@@ -76,6 +76,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode RvolImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<double> inVolume,
@@ -181,11 +182,15 @@ public partial class Core
           */
          nullRun = 0;
          i = trailingIdx;
-         while( i < startIdx ) {
-            periodTotal += (double)inVolume[i];
-            liveIn = (Math.Abs(inVolume[i]) <= 0.0) ? 0 : 1;
-            nullRun = (nullRun + 1) & (liveIn - 1);
-            i = i + 1;
+         if( i < startIdx ) {
+            int _wn = startIdx - i;
+            var _w0 = inVolume.Slice(i, _wn);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               periodTotal += (double)_w0[_wk];
+               liveIn = (Math.Abs(_w0[_wk]) <= 0.0) ? 0 : 1;
+               nullRun = (nullRun + 1) & (liveIn - 1);
+            }
+            i += _wn;
          }
          /* Up to the first dead window, sma.c's running sum and re-sum make each
           * baseline bit-identical to the moving average of the same period at the
@@ -263,6 +268,7 @@ public partial class Core
       outBegIdx = startIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode RvolImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<float> inVolume,
@@ -356,11 +362,15 @@ public partial class Core
          periodTotal = 0.0;
          nullRun = 0;
          i = trailingIdx;
-         while( i < startIdx ) {
-            periodTotal += (double)inVolume[i];
-            liveIn = (Math.Abs((double)inVolume[i]) <= 0.0) ? 0 : 1;
-            nullRun = (nullRun + 1) & (liveIn - 1);
-            i = i + 1;
+         if( i < startIdx ) {
+            int _wn = startIdx - i;
+            var _w0 = inVolume.Slice(i, _wn);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               periodTotal += (double)_w0[_wk];
+               liveIn = (Math.Abs((double)_w0[_wk]) <= 0.0) ? 0 : 1;
+               nullRun = (nullRun + 1) & (liveIn - 1);
+            }
+            i += _wn;
          }
          resumInterval = 4096;
          while( resumInterval < 32 * (int)optInTimePeriod ) {

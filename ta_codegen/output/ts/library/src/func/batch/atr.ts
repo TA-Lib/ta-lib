@@ -174,8 +174,8 @@ export function atrImpl(
   outIdx = 1;
   outReal[0] = prevATR;
   /* Now do the number of requested ATR. */
-  nbATR = endIdx - startIdx + 1;
-  while (--nbATR !== 0) {
+  nbATR = endIdx - startIdx;
+  while (nbATR !== 0) {
     /* Find the greatest of the 3 values. */
     tempLT = inLow[today];
     tempHT = inHigh[today];
@@ -193,6 +193,7 @@ export function atrImpl(
     prevATR = fma(wBeta, prevATR, wAlpha * greatest);
     outReal[outIdx++] = prevATR;
     today += 1;
+    nbATR -= 1;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

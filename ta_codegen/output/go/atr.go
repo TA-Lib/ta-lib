@@ -120,28 +120,29 @@ func (c *Core) atrImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	}
 	outIdx = 1
 	outReal[0] = prevATR
-	nbATR = endIdx - startIdx + 1
-	for {
-		nbATR--
-		if !(nbATR != 0) {
-			break
+	nbATR = endIdx - startIdx
+	if _n6 := int(nbATR); _n6 > 0 {
+		_r8 := inLow[today:][:_n6]
+		_r9 := inHigh[today:][:_n6]
+		_r10 := inClose[today-1:][:_n6]
+		_r11 := outReal[outIdx:][:_n6]
+		for _k7 := range _r8 {
+			tempLT = _r8[_k7]
+			tempHT = _r9[_k7]
+			tempCY = _r10[_k7]
+			greatest = tempHT - tempLT
+			val2 = math.Abs(tempCY - tempHT)
+			if val2 > greatest {
+				greatest = val2
+			}
+			val3 = math.Abs(tempCY - tempLT)
+			if val3 > greatest {
+				greatest = val3
+			}
+			prevATR = math.FMA(wBeta, prevATR, float64(wAlpha*greatest))
+			_r11[_k7] = prevATR
 		}
-		tempLT = inLow[today]
-		tempHT = inHigh[today]
-		tempCY = inClose[today-1]
-		greatest = tempHT - tempLT
-		val2 = math.Abs(tempCY - tempHT)
-		if val2 > greatest {
-			greatest = val2
-		}
-		val3 = math.Abs(tempCY - tempLT)
-		if val3 > greatest {
-			greatest = val3
-		}
-		prevATR = math.FMA(wBeta, prevATR, float64(wAlpha*greatest))
-		outReal[outIdx] = prevATR
-		outIdx++
-		today += 1
+		outIdx += int32(_n6)
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
@@ -457,12 +458,8 @@ func (c *Core) atrOpenImpl(sp *ATRStream, inHigh, inLow, inClose []float64, star
 	}
 	outIdx = 1
 	outReal[0*outStride] = prevATR
-	nbATR = endIdx - startIdx + 1
-	for {
-		nbATR--
-		if !(nbATR != 0) {
-			break
-		}
+	nbATR = endIdx - startIdx
+	for nbATR != 0 {
 		tempLT = inLow[today]
 		tempHT = inHigh[today]
 		tempCY = inClose[today-1]
@@ -479,6 +476,7 @@ func (c *Core) atrOpenImpl(sp *ATRStream, inHigh, inLow, inClose []float64, star
 		outReal[outIdx*outStride] = prevATR
 		outIdx++
 		today += 1
+		nbATR -= 1
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx

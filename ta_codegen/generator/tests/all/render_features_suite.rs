@@ -1270,12 +1270,14 @@ fn an_ordered_step_is_picked_without_a_branch() {
     let ts = backends::ts_peek::as_rendered(|| backends::ts::generate(&func, &enums, registry, helpers));
     let update = csharp.lines().find(|l| l.contains("sp.prevOBV = sp.prevOBV + Pick(MaskLt(")).unwrap_or_else(|| panic!("C#:\n{csharp}"));
     assert!(update.contains(") - Pick(MaskLt("), "C#: outside a loop the two picks run side by side:\n{update}");
-    for (lang, src, pick, tiers) in [("Java", &java, "prevOBV + (Double.longBitsToDouble(", 4), ("C#", &csharp, "prevOBV + Pick(MaskLt(", 4), ("TS", &ts, "prevOBV + orderStepPick[+(", 3)] {
-        let one_add = |l: &str| lang == "Java" || !l.contains(" - ") || (lang == "C#" && l.contains("sp.prevOBV"));
+    for (lang, src, pick, tiers) in [("Java", &java, "prevOBV + (Double.longBitsToDouble(", 4), ("C#", &csharp, "prevOBV + (Pick(MaskLt(", 3), ("TS", &ts, "prevOBV + orderStepPick[+(", 3)] {
+        let one_add = |l: &str| lang != "TS" || !l.contains(" - ");
         let picked = src.lines().filter(|l| l.contains(pick) && one_add(l)).count();
         let branched = src.lines().filter(|l| l.trim_start().starts_with("if") && l.contains("tempReal > ")).count();
         assert_eq!((picked, branched), (tiers, 1), "{lang}: {tiers} tiers pick, the peek alone branches:\n{src}");
     }
+    // The two picks of the addend wait on neither each other nor the total.
+    assert_eq!(csharp.matches("-0.0) - KeepIfLt(tempReal, prevReal, ").count(), 3, "C#:\n{csharp}");
 }
 
 /// A stream handle's step keeps a pick into its own state a ternary, and lowers
@@ -1451,10 +1453,11 @@ TA_RetCode max( int    startIdx,
     }
 }
 
-/// C# hands a square-root map loop to `SqrtRun` in the batch body, and keeps
-/// the loop when the map does more or its bound moves with the loop.
+/// C# runs a square-root map a vector at a time in the batch body, scaled or
+/// not, and leaves as written a loop whose bound moves with it and one that
+/// reads ahead of the slot it stores.
 #[test]
-fn csharp_runs_a_square_root_map_through_the_packed_helper() {
+fn csharp_runs_a_square_root_map_a_vector_at_a_time() {
     let source = r#"
 int max_lookback( int optInTimePeriod )
 {
@@ -1493,21 +1496,43 @@ TA_RetCode max( int    startIdx,
     let cs = backends::csharp::generate(&func, &enums, make_registry(), make_helpers());
     let flat: String = cs.split_whitespace().collect::<Vec<_>>().join(" ");
     for needle in [
-        "i = startIdx; outIdx = 0; int _sq0 = SqrtRun(inReal, i, endIdx + 1, outReal, outIdx); i += _sq0; outIdx += _sq0;",
-        "i = 0; int _sq1 = SqrtRun(outReal, i, outIdx, outReal, i, k); i += _sq1;",
-        "var _w0 = outReal.Slice(i, _wn); int _wk = 0; for( ; _wk <= _w0.Length - 4; _wk += 4 ) { double _ld2 = _w0[_wk]; _w0[_wk] = Math.Sqrt(_ld2) + k; double _ld3 = _w0[_wk + 1];",
+        "if( !StoresAhead(_vi0, _vo0) ) { var _vr0 = MemoryMarshal.Cast<double, Vector<double>>(_vi0); var _vw0 = MemoryMarshal.Cast<double, Vector<double>>(_vo0).Slice(0, _vr0.Length); for( int _vk = 0; _vk < _vr0.Length; _vk++ ) { _vw0[_vk] = Vector.SquareRoot(_vr0[_vk]); }",
+        "_vw0[_vk] = Vector.SquareRoot(_vr0[_vk]) * _vc0;",
+        "_vw0[_vk] = Vector.SquareRoot(_vr0[_vk]) + _vc0;",
         "for( i = 0, j = 0; i < j + outIdx; i += 1, j += 1 ) {",
-        "var _w0 = inReal.Slice(i + 1, _w1.Length); int _wk = 0; for( ; _wk <= _w1.Length - 4; _wk += 4 ) { double _ld8 = _w0[_wk];",
+        "var _w0 = inReal.Slice(i + 1, _w1.Length); int _wk = 0; for( ; _wk <= _w1.Length - 4; _wk += 4 ) {",
     ] {
         assert!(flat.contains(needle), "C# output missing `{needle}`:\n{cs}");
     }
 }
 
-/// C# runs a bar loop that waits on a divide four bars per `Vector256` in the
-/// batch body, and leaves as written each loop with no true divide or whose
-/// shape the rule does not prove keeps every bit.
+/// The scalar tail keeps its parentheses, so a lane that drops them differs from
+/// it silently.
 #[test]
-fn csharp_runs_a_wide_loop_four_bars_at_a_time() {
+fn csharp_wide_lanes_keep_the_parentheses_of_a_sum() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../input/mult/mult.c");
+    let mult = std::fs::read_to_string(dir).unwrap();
+    for (value, lanes) in [
+        ("(1.0-inReal0[i])*inReal1[i]", "(Vector.Create(1.0) - _vr0[_vk]) * _vr1[_vk]"),
+        ("(sqrt(inReal0[i])+inReal1[i])/inReal0[i]", "(Vector.SquareRoot(_vr0[_vk]) + _vr1[_vk]) / _vr0[_vk]"),
+        ("(double)(inReal0[i]+inReal1[i])/inReal0[i]", "(_vr0[_vk] + _vr1[_vk]) / _vr0[_vk]"),
+        ("inReal0[i]-(1.0-inReal1[i])", "_vr0[_vk] - (Vector.Create(1.0) - _vr1[_vk])"),
+    ] {
+        let source = mult.replace("inReal0[i]*inReal1[i]", value);
+        assert_ne!(source, mult);
+        let (func, enums) = load_indicator_with_source("mult", &source);
+        let cs = backends::csharp::generate(&func, &enums, make_registry(), make_helpers());
+        assert!(cs.contains(&format!("_vw0[_vk] = {lanes};")), "{value}: missing `{lanes}`:\n{cs}");
+    }
+}
+
+/// C# runs an elementwise bar loop a vector at a time in the batch body, and a
+/// guarded running sum of quotients four bars per `Vector256`, or two per
+/// `Vector128` where only that is accelerated. It leaves as
+/// written each loop whose shape the rule does not prove keeps every bit: one
+/// that reads another bar than its own, or carries a value to the next.
+#[test]
+fn csharp_runs_a_wide_loop_a_vector_at_a_time() {
     let source = r#"
 int add_lookback( void )
 {
@@ -1578,13 +1603,18 @@ TA_RetCode add( int    startIdx,
     let (func, enums) = load_indicator_with_source("add", source);
     let cs = backends::csharp::generate(&func, &enums, make_registry(), make_helpers());
     let flat: String = cs.split_whitespace().collect::<Vec<_>>().join(" ");
-    assert_eq!(cs.matches("Vector256.IsHardwareAccelerated").count(), 2, "{cs}");
+    assert_eq!(cs.matches("Vector.IsHardwareAccelerated").count(), 3, "{cs}");
+    assert_eq!(cs.matches("if( Vector256.IsHardwareAccelerated").count(), 1, "{cs}");
+    assert_eq!(cs.matches("} else if( Vector128.IsHardwareAccelerated").count(), 1, "{cs}");
     for needle in [
-        "Vector256.CopyTo((Vector256.Create(_v0.Slice(_vk, 4)) / Vector256.Create(k)) - Vector256.Create(_v1.Slice(_vk, 4)), _v2.Slice(_vk, 4));",
-        "for( ; _vk <= _vn - 4; _vk += 4 )",
-        "var _vt = Vector256.ConditionalSelect(Vector256.GreaterThan(_v_x, Vector256.Create(0.0)), _v_x / Vector256.Create(_v0.Slice(_vk, 4)), Vector256.Create(-0.0)); s += _vt.GetElement(0); _v2[_vk] = s; s += _vt.GetElement(1); _v2[_vk + 1] = s;",
-        "if( _vn > 4 )",
-        "for( ; _vk < _vn - 4; _vk += 4 )",
+        "if( !StoresAhead(_vi0, _vo0) && !StoresAhead(_vi1, _vo0) ) {",
+        "for( int _vk = 0; _vk < _vr0.Length; _vk++ ) { _vw0[_vk] = (_vr0[_vk] / _vc0) - _vr1[_vk]; } _vn = _vr0.Length * Vector<double>.Count; outIdx += _vn; i += _vn;",
+        "var _v_x = _vr0[_vk] / _vr1[_vk]; _vw0[_vk] = Vector.ConditionalSelect(Vector.Equals(_v_x, Vector.Create(0.0)), Vector.Create(0.0), _v_x);",
+        "s = Math.FusedMultiplyAdd(x, _w1[_wk], s); _w2[_wk] = s;",
+        "_w2[_wk] = _w0[_wk] / k - prev; prev = _w1[_wk];",
+        "var _vt = Vector256.ConditionalSelect(Vector256.GreaterThan(_v_x, Vector256.Create(0.0)), _v_x / _vr0[_vk], Vector256.Create(-0.0)); s += _vt.GetElement(0); _vo0[_vk * 4] = s; s += _vt.GetElement(1); _vo0[_vk * 4 + 1] = s;",
+        "int _vn = endIdx - i + 1 - 1; if( _vn >= 4 )",
+        "_v_x / _vr0[_vk], Vector128.Create(-0.0)); s += _vt.GetElement(0); _vo0[_vk * 2] = s; s += _vt.GetElement(1); _vo0[_vk * 2 + 1] = s; } _vn = _vr0.Length * 2;",
     ] {
         assert!(flat.contains(needle), "C# output missing `{needle}`:\n{cs}");
     }
@@ -1603,39 +1633,45 @@ fn csharp_wide_loops_fire_on_exactly_these_functions() {
     };
     let bop = flat("bop");
     for needle in [
-        "outIdx = 0; i = startIdx; if( Vector256.IsHardwareAccelerated ) { int _vn = endIdx - i + 1; if( _vn > 4 ) {",
-        "var _v0 = inHigh.Slice(i, _vn); var _v1 = inLow.Slice(i, _vn); var _v2 = inClose.Slice(i, _vn); var _v3 = inOpen.Slice(i, _vn); var _v4 = outReal.Slice(outIdx, _vn); int _vk = 0;",
-        "if( !StoresAhead(_v0, _v4) && !StoresAhead(_v1, _v4) && !StoresAhead(_v2, _v4) && !StoresAhead(_v3, _v4) ) { for( ; _vk < _vn - 4; _vk += 4 ) {",
-        "var _v_tempReal = Vector256.Create(_v0.Slice(_vk, 4)) - Vector256.Create(_v1.Slice(_vk, 4)); Vector256.CopyTo(Vector256.AndNot((Vector256.Create(_v2.Slice(_vk, 4)) - Vector256.Create(_v3.Slice(_vk, 4))) / _v_tempReal, Vector256.LessThanOrEqual(_v_tempReal, Vector256.Create(0.0))), _v4.Slice(_vk, 4)); } } i += _vk; outIdx += _vk; } } for( ; i <= endIdx; i += 1 ) {",
+        "outIdx = 0; i = startIdx; if( Vector.IsHardwareAccelerated ) { int _vn = endIdx - i + 1 - 1; if( _vn >= Vector<double>.Count ) {",
+        "var _vi0 = inHigh.Slice(i, _vn); var _vi1 = inLow.Slice(i, _vn); var _vi2 = inClose.Slice(i, _vn); var _vi3 = inOpen.Slice(i, _vn); var _vo0 = outReal.Slice(outIdx, _vn);",
+        "if( !StoresAhead(_vi0, _vo0) && !StoresAhead(_vi1, _vo0) && !StoresAhead(_vi2, _vo0) && !StoresAhead(_vi3, _vo0) ) {",
+        "var _v_tempReal = _vr0[_vk] - _vr1[_vk]; _vw0[_vk] = Vector.ConditionalSelect(Vector.LessThanOrEqual(_v_tempReal, Vector.Create(0.0)), Vector.Create(0.0), (_vr2[_vk] - _vr3[_vk]) / _v_tempReal); } _vn = _vr0.Length * Vector<double>.Count; i += _vn; outIdx += _vn; } } } for( ; i <= endIdx; i += 1 ) {",
     ] {
         assert!(bop.contains(needle), "BOP's C# missing `{needle}`:\n{bop}");
     }
     let ad = flat("ad");
     for needle in [
-        "ad = 0.0; if( Vector256.IsHardwareAccelerated ) { int _vn = nbBar; if( _vn > 4 ) {",
-        "var _v_high = Vector256.Create(_v0.Slice(_vk, 4)); var _v_low = Vector256.Create(_v1.Slice(_vk, 4)); var _v_tmp = _v_high - _v_low; var _v_close = Vector256.Create(_v2.Slice(_vk, 4));",
-        "var _vt = Vector256.ConditionalSelect(Vector256.GreaterThan(_v_tmp, Vector256.Create(0.0)), (((_v_close - _v_low) - (_v_high - _v_close)) / _v_tmp) * Vector256.Create(_v3.Slice(_vk, 4)), Vector256.Create(-0.0));",
-        "ad += _vt.GetElement(3); _v4[_vk + 3] = ad; } } nbBar -= _vk; currentBar += _vk; outIdx += _vk; } } while( nbBar != 0 ) {",
+        "ad = 0.0; if( Vector256.IsHardwareAccelerated ) { int _vn = nbBar - 1; if( _vn >= 4 ) {",
+        "var _v_high = _vr0[_vk]; var _v_low = _vr1[_vk]; var _v_tmp = _v_high - _v_low; var _v_close = _vr2[_vk];",
+        "var _vt = Vector256.ConditionalSelect(Vector256.GreaterThan(_v_tmp, Vector256.Create(0.0)), (((_v_close - _v_low) - (_v_high - _v_close)) / _v_tmp) * _vr3[_vk], Vector256.Create(-0.0));",
+        "ad += _vt.GetElement(3); _vo0[_vk * 4 + 3] = ad; } _vn = _vr0.Length * 4; nbBar -= _vn; currentBar += _vn; outIdx += _vn; } } } else if( Vector128.IsHardwareAccelerated ) { int _vn = nbBar - 1; if( _vn >= 2 ) {",
+        "ad += _vt.GetElement(1); _vo0[_vk * 2 + 1] = ad; } _vn = _vr0.Length * 2; nbBar -= _vn; currentBar += _vn; outIdx += _vn; } } } while( nbBar != 0 ) {",
     ] {
         assert!(ad.contains(needle), "AD's C# missing `{needle}`:\n{ad}");
     }
-    // Where `Vector256` is not accelerated, the loop after the passes is the
+    // Where `Vector` is not accelerated, the loop after the passes is the
     // whole loop: DIV keeps its windowed form there.
     let div = flat("div");
-    let needle = "i += _vk; } } if( i <= endIdx ) { int _wn = endIdx - i + 1; var _w2 = outReal.Slice(outIdx, _wn);";
+    let needle = "i += _vn; } } } if( i <= endIdx ) { int _wn = endIdx - i + 1; var _w2 = outReal.Slice(outIdx, _wn);";
     assert!(div.contains(needle), "DIV's C# missing `{needle}`:\n{div}");
 
     let mut fired = Vec::new();
-    for name in discover_indicators() {
+    for name in discover_indicators().into_iter().filter(|n| !n.starts_with("synth")) {
         let (func, enums) = load_indicator(&name);
-        if backends::csharp::generate(&func, &enums, registry, helpers).contains("Vector256.IsHardwareAccelerated") {
+        if backends::csharp::generate(&func, &enums, registry, helpers).contains(".IsHardwareAccelerated") {
             fired.push(name);
         }
     }
     fired.sort();
     // Each one needs its case in the C# suite's WideLoopTest, the only gate
-    // that computes one in place.
-    let mut want: Vec<&str> = ["ad", "bop", "div", "typprice"].into_iter().filter(|n| common::swept(n)).collect();
+    // that computes one in place. No plain copy is one, nor a pass
+    // that loads after it stores, which in place a vector would cover.
+    let mut want: Vec<&str> = [
+        "ad", "add", "adr", "avgprice", "bbands", "bop", "ceil", "div", "eri", "floor", "kc", "kdj", "macdext", "maenv",
+        "marketfi", "medprice", "mom", "mult", "qstick", "roc", "rocp", "rocr", "rocr100", "rvir", "sqrt", "stddev", "sub", "typprice", "wclprice",
+    ]
+    .into_iter().filter(|n| common::swept(n)).collect();
     want.sort_unstable();
     assert_eq!(fired, want);
 }
@@ -1717,17 +1753,28 @@ fn cs_windowed_loops(batch: &str) -> Vec<CsWindowed> {
     out
 }
 
+/// CE and VORTEX carry a value through their warm-up alone, ATR and RSI through
+/// the loop to the last bar too.
+#[test]
+fn csharp_slices_a_warm_up_only_with_the_main_loop() {
+    for (name, sliced) in [("ce", false), ("vortex", false), ("atr", true), ("rsi", true)] {
+        let (func, enums) = common::load_indicator(name);
+        let cs = backends::csharp::generate(&func, &enums, make_registry(), make_helpers());
+        let overloads: Vec<&str> = cs.split("RetCode ").filter(|s| s.contains("_w0.Length") || s.contains("_wn")).collect();
+        assert_eq!(overloads.len(), if sliced { 2 } else { 0 }, "{name}: the double and the float overload");
+    }
+}
+
 /// A C# lockstep loop runs `_wk` over slices all cut as long as the first and
 /// tested against that one's length: RyuJIT then drops every check, and with
 /// any other length it silently keeps them. An unrolled group reaches at most
 /// `_wk + width - 1` from `_wk <= len - width` and touches nothing but those
 /// slices; its tail runs the rest over the same ones. Each copy, and the tail,
 /// must be copy 0 moved by its offset: a dropped statement or an unfused FMA
-/// in one copy changes values only there, and only nightly runs C#. ADD's comma update,
-/// MOM's three steps in one statement and TRANGE's scalar selects reach that
+/// in one copy changes values only there, and only nightly runs C#.
+/// CPR's three outputs and TRANGE's scalar selects reach that
 /// shape with no index read or stepped inside. A loop that carries a scalar
-/// from one pass to the next stays as written: EMA windows its copy loops, not
-/// its recurrence.
+/// from one pass to the next, as OBV's, is not unrolled.
 #[test]
 fn csharp_lockstep_loops_run_over_equal_slices() {
     let step = regex::Regex::new(r"^\s*\w+(\+\+|--| \+= 1| -= 1)").unwrap();
@@ -1738,7 +1785,7 @@ fn csharp_lockstep_loops_run_over_equal_slices() {
         cs[..cs.find("/**** Streaming API").expect("a streaming section")].to_string()
     };
     if !common::sweep_filtered() {
-        for (name, arrays) in [("add", &["inReal0", "inReal1", "outReal"][..]), ("mom", &["inReal", "outReal"]), ("trange", &["inHigh", "inLow", "inClose", "outReal"])] {
+        for (name, arrays) in [("cpr", &["inHigh", "inLow", "inClose"][..]), ("trange", &["inHigh", "inLow", "inClose", "outReal"])] {
             let body = batch(name);
             let loops = cs_windowed_loops(&body);
             assert_eq!(loops.iter().filter(|l| l.width > 1).count(), 2, "{name}: one unrolled loop over windows per overload:\n{body}");

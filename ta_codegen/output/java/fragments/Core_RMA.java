@@ -138,11 +138,12 @@
       outIdx = 1;
       outReal[0] = prevRMA;
       /* Now do the number of requested RMA. */
-      nbRMA = endIdx - startIdx + 1;
-      while( --nbRMA != 0 ) {
+      nbRMA = endIdx - startIdx;
+      while( nbRMA != 0 ) {
          prevRMA = Math.fma(wBeta, prevRMA, wAlpha * inReal[today]);
          outReal[outIdx++] = prevRMA;
          today += 1;
+         nbRMA -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -203,11 +204,12 @@
       }
       outIdx = 1;
       outReal[0] = prevRMA;
-      nbRMA = endIdx - startIdx + 1;
-      while( --nbRMA != 0 ) {
+      nbRMA = endIdx - startIdx;
+      while( nbRMA != 0 ) {
          prevRMA = Math.fma(wBeta, prevRMA, wAlpha * (double)inReal[today]);
          outReal[outIdx++] = prevRMA;
          today += 1;
+         nbRMA -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -605,11 +607,12 @@
       outIdx = 1;
       outReal[0 * outStride] = prevRMA;
       /* Now do the number of requested RMA. */
-      nbRMA = endIdx - startIdx + 1;
-      while( --nbRMA != 0 ) {
+      nbRMA = endIdx - startIdx;
+      while( nbRMA != 0 ) {
          prevRMA = Math.fma(wBeta, prevRMA, wAlpha * inReal[today]);
          outReal[outIdx++ * outStride] = prevRMA;
          today += 1;
+         nbRMA -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;

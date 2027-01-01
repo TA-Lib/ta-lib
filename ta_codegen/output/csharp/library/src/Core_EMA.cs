@@ -80,6 +80,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode EmaImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<double> inReal,
@@ -207,6 +208,7 @@ public partial class Core
       outNBElement = outIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode EmaImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<float> inReal,

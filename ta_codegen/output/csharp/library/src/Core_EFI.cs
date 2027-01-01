@@ -73,6 +73,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode EfiImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<double> inClose,
@@ -128,12 +129,18 @@ public partial class Core
          outIdx = 0;
          today = startIdx;
          prevClose = inClose[today - 1];
-         while( today <= endIdx ) {
-            force = (inClose[today] - prevClose) * inVolume[today];
-            prevClose = inClose[today];
-            outReal[outIdx] = force;
-            outIdx = outIdx + 1;
-            today = today + 1;
+         if( today <= endIdx ) {
+            int _wn = endIdx - today + 1;
+            var _w0 = inClose.Slice(today, _wn);
+            var _w1 = inVolume.Slice(today, _w0.Length);
+            var _w2 = outReal.Slice(outIdx, _w0.Length);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               force = (_w0[_wk] - prevClose) * _w1[_wk];
+               prevClose = _w0[_wk];
+               _w2[_wk] = force;
+            }
+            outIdx += _wn;
+            today += _wn;
          }
          outNBElement = outIdx;
          return RetCode.Success ;
@@ -217,6 +224,7 @@ public partial class Core
       outNBElement = outIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode EfiImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<float> inClose,
@@ -272,12 +280,18 @@ public partial class Core
          outIdx = 0;
          today = startIdx;
          prevClose = (double)inClose[today - 1];
-         while( today <= endIdx ) {
-            force = ((double)inClose[today] - prevClose) * (double)inVolume[today];
-            prevClose = (double)inClose[today];
-            outReal[outIdx] = force;
-            outIdx = outIdx + 1;
-            today = today + 1;
+         if( today <= endIdx ) {
+            int _wn = endIdx - today + 1;
+            var _w0 = inClose.Slice(today, _wn);
+            var _w1 = inVolume.Slice(today, _w0.Length);
+            var _w2 = outReal.Slice(outIdx, _w0.Length);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               force = ((double)_w0[_wk] - prevClose) * (double)_w1[_wk];
+               prevClose = (double)_w0[_wk];
+               _w2[_wk] = force;
+            }
+            outIdx += _wn;
+            today += _wn;
          }
          outNBElement = outIdx;
          return RetCode.Success ;

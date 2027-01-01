@@ -211,8 +211,8 @@
       outIdx = 1;
       outReal[0] = prevATR;
       /* Now do the number of requested ATR. */
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          /* Find the greatest of the 3 values. */
          tempLT = inLow[today];
          tempHT = inHigh[today];
@@ -230,6 +230,7 @@
          prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
          outReal[outIdx++] = prevATR;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -322,8 +323,8 @@
       }
       outIdx = 1;
       outReal[0] = prevATR;
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          tempLT = (double)inLow[today];
          tempHT = (double)inHigh[today];
          tempCY = (double)inClose[today - 1];
@@ -339,6 +340,7 @@
          prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
          outReal[outIdx++] = prevATR;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -803,8 +805,8 @@
       outIdx = 1;
       outReal[0 * outStride] = prevATR;
       /* Now do the number of requested ATR. */
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          /* Find the greatest of the 3 values. */
          tempLT = inLow[today];
          tempHT = inHigh[today];
@@ -822,6 +824,7 @@
          prevATR = Math.fma(wBeta, prevATR, wAlpha * greatest);
          outReal[outIdx++ * outStride] = prevATR;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;

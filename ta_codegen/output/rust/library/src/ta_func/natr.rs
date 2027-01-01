@@ -274,9 +274,9 @@ impl Core {
         } else {
             outReal[0] = 0.0;
         }
-        nbATR = endIdx - startIdx + 1;
-        if nbATR > 1 {
-            let bars = (nbATR - 1) as usize;
+        nbATR = endIdx - startIdx;
+        if nbATR != 0 {
+            let bars = nbATR as usize;
             let warm = warm(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }, false);
             Lanes {
                 bars,
@@ -514,9 +514,9 @@ impl Core {
             outReal[0] = 0.0;
         }
         // Now do the number of requested NATR.
-        nbATR = endIdx - startIdx + 1;
+        nbATR = endIdx - startIdx;
         carry!(let prevATR_c = prevATR);
-        while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
+        while nbATR != 0 {
             // Find the greatest of the 3 values.
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -536,6 +536,7 @@ impl Core {
             }
             outIdx += 1;
             today += 1;
+            nbATR -= 1;
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
@@ -913,9 +914,9 @@ impl Core {
             outReal[0] = 0.0;
         }
         // Now do the number of requested NATR.
-        nbATR = endIdx - startIdx + 1;
+        nbATR = endIdx - startIdx;
         carry!(let prevATR_c = prevATR);
-        while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
+        while nbATR != 0 {
             // Find the greatest of the 3 values.
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -935,6 +936,7 @@ impl Core {
             }
             outIdx += 1;
             today += 1;
+            nbATR -= 1;
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;

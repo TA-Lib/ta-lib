@@ -95,6 +95,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode KamaImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<double> inReal,
@@ -256,95 +257,114 @@ public partial class Core
       /* Skip the unstable period. Do the whole processing
        * needed for KAMA, but do not write it in the output.
        */
-      while( today <= startIdx ) {
-         tempReal = inReal[today];
-         tempReal2 = inReal[trailingIdx++];
-         periodROC = tempReal - tempReal2;
-         /* Adjust sumROC1:
-          *  - Remove trailing ROC1
-          *  - Add new ROC1
-          */
-         sumROC1 -= Math.Abs(trailingValue - tempReal2);
-         sumROC1 += Math.Abs(tempReal - inReal[today - 1]);
-         /* Once a whole window of flat bars has gone by, every 1-day change it
-          * spans is exactly zero, so the sum is known to be exactly zero, the
-          * residue can be dropped, and the efficiency ratio is 1.
-          */
-         live = (Math.Abs(tempReal - inReal[today - 1]) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (live - 1);
-         if( nullRun >= optInTimePeriod ) {
-            nullRun = optInTimePeriod;
-            sumROC1 = 0.0;
-            tempReal = 1.0;
-         } else if( sumROC1 <= 0.0 ||
-             sumROC1 <= periodROC ) /* Calculate the efficiency ratio */
-         {
-            tempReal = 1.0;
-         } else {
-            tempReal = Math.Abs(periodROC / sumROC1);
-            tempReal = MinLt(1.0, tempReal);
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0_1 = inReal.Slice(today - 1 + 1, _wn);
+         var _w1 = inReal.Slice(trailingIdx, _w0_1.Length);
+         var _w0 = inReal.Slice(today - 1, _w0_1.Length);
+         for( int _wk = 0; _wk < _w0_1.Length; _wk++ ) {
+            tempReal = _w0_1[_wk];
+            tempReal2 = _w1[_wk];
+            periodROC = tempReal - tempReal2;
+            /* Adjust sumROC1:
+             *  - Remove trailing ROC1
+             *  - Add new ROC1
+             */
+            sumROC1 -= Math.Abs(trailingValue - tempReal2);
+            sumROC1 += Math.Abs(tempReal - _w0[_wk]);
+            /* Once a whole window of flat bars has gone by, every 1-day change it
+             * spans is exactly zero, so the sum is known to be exactly zero, the
+             * residue can be dropped, and the efficiency ratio is 1.
+             */
+            live = (Math.Abs(tempReal - _w0[_wk]) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (live - 1);
+            if( nullRun >= optInTimePeriod ) {
+               nullRun = optInTimePeriod;
+               sumROC1 = 0.0;
+               tempReal = 1.0;
+            } else if( sumROC1 <= 0.0 ||
+                sumROC1 <= periodROC ) /* Calculate the efficiency ratio */
+            {
+               tempReal = 1.0;
+            } else {
+               tempReal = Math.Abs(periodROC / sumROC1);
+               tempReal = MinLt(1.0, tempReal);
+            }
+            /* Save the trailing value. Do this because inReal
+             * and outReal can be pointers to the same buffer.
+             */
+            trailingValue = tempReal2;
+            /* Calculate the smoothing constant */
+            tempReal = Math.FusedMultiplyAdd(tempReal, constDiff, constMax);
+            tempReal *= tempReal;
+            /* Calculate the KAMA like an EMA, using the
+             * smoothing constant as the adaptive factor.
+             */
+            prevKAMA = Math.FusedMultiplyAdd(_w0_1[_wk] - prevKAMA, tempReal, prevKAMA);
          }
-         /* Save the trailing value. Do this because inReal
-          * and outReal can be pointers to the same buffer.
-          */
-         trailingValue = tempReal2;
-         /* Calculate the smoothing constant */
-         tempReal = Math.FusedMultiplyAdd(tempReal, constDiff, constMax);
-         tempReal *= tempReal;
-         /* Calculate the KAMA like an EMA, using the
-          * smoothing constant as the adaptive factor.
-          */
-         prevKAMA = Math.FusedMultiplyAdd(inReal[today++] - prevKAMA, tempReal, prevKAMA);
+         today += _wn;
+         trailingIdx += _wn;
       }
       /* Write the first value. */
       outReal[0] = prevKAMA;
       outIdx = 1;
       outBegIdx = today - 1;
       /* Do the KAMA calculation for the requested range. */
-      while( today <= endIdx ) {
-         tempReal = inReal[today];
-         tempReal2 = inReal[trailingIdx++];
-         periodROC = tempReal - tempReal2;
-         /* Adjust sumROC1:
-          *  - Remove trailing ROC1
-          *  - Add new ROC1
-          */
-         sumROC1 -= Math.Abs(trailingValue - tempReal2);
-         sumROC1 += Math.Abs(tempReal - inReal[today - 1]);
-         /* Once a whole window of flat bars has gone by, every 1-day change it
-          * spans is exactly zero, so the sum is known to be exactly zero, the
-          * residue can be dropped, and the efficiency ratio is 1.
-          */
-         live = (Math.Abs(tempReal - inReal[today - 1]) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (live - 1);
-         if( nullRun >= optInTimePeriod ) {
-            nullRun = optInTimePeriod;
-            sumROC1 = 0.0;
-            tempReal = 1.0;
-         } else if( sumROC1 <= 0.0 ||
-             sumROC1 <= periodROC ) /* Calculate the efficiency ratio */
-         {
-            tempReal = 1.0;
-         } else {
-            tempReal = Math.Abs(periodROC / sumROC1);
-            tempReal = MinLt(1.0, tempReal);
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0_1 = inReal.Slice(today - 1 + 1, _wn);
+         var _w1 = inReal.Slice(trailingIdx, _w0_1.Length);
+         var _w0 = inReal.Slice(today - 1, _w0_1.Length);
+         var _w2 = outReal.Slice(outIdx, _w0_1.Length);
+         for( int _wk = 0; _wk < _w0_1.Length; _wk++ ) {
+            tempReal = _w0_1[_wk];
+            tempReal2 = _w1[_wk];
+            periodROC = tempReal - tempReal2;
+            /* Adjust sumROC1:
+             *  - Remove trailing ROC1
+             *  - Add new ROC1
+             */
+            sumROC1 -= Math.Abs(trailingValue - tempReal2);
+            sumROC1 += Math.Abs(tempReal - _w0[_wk]);
+            /* Once a whole window of flat bars has gone by, every 1-day change it
+             * spans is exactly zero, so the sum is known to be exactly zero, the
+             * residue can be dropped, and the efficiency ratio is 1.
+             */
+            live = (Math.Abs(tempReal - _w0[_wk]) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (live - 1);
+            if( nullRun >= optInTimePeriod ) {
+               nullRun = optInTimePeriod;
+               sumROC1 = 0.0;
+               tempReal = 1.0;
+            } else if( sumROC1 <= 0.0 ||
+                sumROC1 <= periodROC ) /* Calculate the efficiency ratio */
+            {
+               tempReal = 1.0;
+            } else {
+               tempReal = Math.Abs(periodROC / sumROC1);
+               tempReal = MinLt(1.0, tempReal);
+            }
+            /* Save the trailing value. Do this because inReal
+             * and outReal can be pointers to the same buffer.
+             */
+            trailingValue = tempReal2;
+            /* Calculate the smoothing constant */
+            tempReal = Math.FusedMultiplyAdd(tempReal, constDiff, constMax);
+            tempReal *= tempReal;
+            /* Calculate the KAMA like an EMA, using the
+             * smoothing constant as the adaptive factor.
+             */
+            prevKAMA = Math.FusedMultiplyAdd(_w0_1[_wk] - prevKAMA, tempReal, prevKAMA);
+            _w2[_wk] = prevKAMA;
          }
-         /* Save the trailing value. Do this because inReal
-          * and outReal can be pointers to the same buffer.
-          */
-         trailingValue = tempReal2;
-         /* Calculate the smoothing constant */
-         tempReal = Math.FusedMultiplyAdd(tempReal, constDiff, constMax);
-         tempReal *= tempReal;
-         /* Calculate the KAMA like an EMA, using the
-          * smoothing constant as the adaptive factor.
-          */
-         prevKAMA = Math.FusedMultiplyAdd(inReal[today++] - prevKAMA, tempReal, prevKAMA);
-         outReal[outIdx++] = prevKAMA;
+         outIdx += _wn;
+         today += _wn;
+         trailingIdx += _wn;
       }
       outNBElement = outIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode KamaImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<float> inReal,
@@ -454,55 +474,73 @@ public partial class Core
       tempReal = Math.FusedMultiplyAdd(tempReal, constDiff, constMax);
       tempReal *= tempReal;
       prevKAMA = Math.FusedMultiplyAdd((double)inReal[today++] - prevKAMA, tempReal, prevKAMA);
-      while( today <= startIdx ) {
-         tempReal = (double)inReal[today];
-         tempReal2 = (double)inReal[trailingIdx++];
-         periodROC = tempReal - tempReal2;
-         sumROC1 -= Math.Abs(trailingValue - tempReal2);
-         sumROC1 += Math.Abs(tempReal - (double)inReal[today - 1]);
-         live = (Math.Abs(tempReal - (double)inReal[today - 1]) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (live - 1);
-         if( nullRun >= optInTimePeriod ) {
-            nullRun = optInTimePeriod;
-            sumROC1 = 0.0;
-            tempReal = 1.0;
-         } else if( sumROC1 <= 0.0 || sumROC1 <= periodROC ) {
-            tempReal = 1.0;
-         } else {
-            tempReal = Math.Abs(periodROC / sumROC1);
-            tempReal = MinLt(1.0, tempReal);
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0_1 = inReal.Slice(today - 1 + 1, _wn);
+         var _w1 = inReal.Slice(trailingIdx, _w0_1.Length);
+         var _w0 = inReal.Slice(today - 1, _w0_1.Length);
+         for( int _wk = 0; _wk < _w0_1.Length; _wk++ ) {
+            tempReal = (double)_w0_1[_wk];
+            tempReal2 = (double)_w1[_wk];
+            periodROC = tempReal - tempReal2;
+            sumROC1 -= Math.Abs(trailingValue - tempReal2);
+            sumROC1 += Math.Abs(tempReal - (double)_w0[_wk]);
+            live = (Math.Abs(tempReal - (double)_w0[_wk]) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (live - 1);
+            if( nullRun >= optInTimePeriod ) {
+               nullRun = optInTimePeriod;
+               sumROC1 = 0.0;
+               tempReal = 1.0;
+            } else if( sumROC1 <= 0.0 || sumROC1 <= periodROC ) {
+               tempReal = 1.0;
+            } else {
+               tempReal = Math.Abs(periodROC / sumROC1);
+               tempReal = MinLt(1.0, tempReal);
+            }
+            trailingValue = tempReal2;
+            tempReal = Math.FusedMultiplyAdd(tempReal, constDiff, constMax);
+            tempReal *= tempReal;
+            prevKAMA = Math.FusedMultiplyAdd((double)_w0_1[_wk] - prevKAMA, tempReal, prevKAMA);
          }
-         trailingValue = tempReal2;
-         tempReal = Math.FusedMultiplyAdd(tempReal, constDiff, constMax);
-         tempReal *= tempReal;
-         prevKAMA = Math.FusedMultiplyAdd((double)inReal[today++] - prevKAMA, tempReal, prevKAMA);
+         today += _wn;
+         trailingIdx += _wn;
       }
       outReal[0] = prevKAMA;
       outIdx = 1;
       outBegIdx = today - 1;
-      while( today <= endIdx ) {
-         tempReal = (double)inReal[today];
-         tempReal2 = (double)inReal[trailingIdx++];
-         periodROC = tempReal - tempReal2;
-         sumROC1 -= Math.Abs(trailingValue - tempReal2);
-         sumROC1 += Math.Abs(tempReal - (double)inReal[today - 1]);
-         live = (Math.Abs(tempReal - (double)inReal[today - 1]) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (live - 1);
-         if( nullRun >= optInTimePeriod ) {
-            nullRun = optInTimePeriod;
-            sumROC1 = 0.0;
-            tempReal = 1.0;
-         } else if( sumROC1 <= 0.0 || sumROC1 <= periodROC ) {
-            tempReal = 1.0;
-         } else {
-            tempReal = Math.Abs(periodROC / sumROC1);
-            tempReal = MinLt(1.0, tempReal);
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0_1 = inReal.Slice(today - 1 + 1, _wn);
+         var _w1 = inReal.Slice(trailingIdx, _w0_1.Length);
+         var _w0 = inReal.Slice(today - 1, _w0_1.Length);
+         var _w2 = outReal.Slice(outIdx, _w0_1.Length);
+         for( int _wk = 0; _wk < _w0_1.Length; _wk++ ) {
+            tempReal = (double)_w0_1[_wk];
+            tempReal2 = (double)_w1[_wk];
+            periodROC = tempReal - tempReal2;
+            sumROC1 -= Math.Abs(trailingValue - tempReal2);
+            sumROC1 += Math.Abs(tempReal - (double)_w0[_wk]);
+            live = (Math.Abs(tempReal - (double)_w0[_wk]) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (live - 1);
+            if( nullRun >= optInTimePeriod ) {
+               nullRun = optInTimePeriod;
+               sumROC1 = 0.0;
+               tempReal = 1.0;
+            } else if( sumROC1 <= 0.0 || sumROC1 <= periodROC ) {
+               tempReal = 1.0;
+            } else {
+               tempReal = Math.Abs(periodROC / sumROC1);
+               tempReal = MinLt(1.0, tempReal);
+            }
+            trailingValue = tempReal2;
+            tempReal = Math.FusedMultiplyAdd(tempReal, constDiff, constMax);
+            tempReal *= tempReal;
+            prevKAMA = Math.FusedMultiplyAdd((double)_w0_1[_wk] - prevKAMA, tempReal, prevKAMA);
+            _w2[_wk] = prevKAMA;
          }
-         trailingValue = tempReal2;
-         tempReal = Math.FusedMultiplyAdd(tempReal, constDiff, constMax);
-         tempReal *= tempReal;
-         prevKAMA = Math.FusedMultiplyAdd((double)inReal[today++] - prevKAMA, tempReal, prevKAMA);
-         outReal[outIdx++] = prevKAMA;
+         outIdx += _wn;
+         today += _wn;
+         trailingIdx += _wn;
       }
       outNBElement = outIdx;
       return RetCode.Success ;

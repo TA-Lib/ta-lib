@@ -69,21 +69,20 @@ func (c *Core) mcgdImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	}
 	outIdx = 1
 	outReal[0] = prevMD
-	nbMCGD = endIdx - startIdx + 1
-	for {
-		nbMCGD--
-		if !(nbMCGD != 0) {
-			break
+	nbMCGD = endIdx - startIdx
+	if _n3 := int(nbMCGD); _n3 > 0 {
+		_r5 := inReal[today:][:_n3]
+		_r6 := outReal[outIdx:][:_n3]
+		for _k4 := range _r5 {
+			tempReal = _r5[_k4]
+			ratio = tempReal / prevMD
+			tempMD = prevMD + (tempReal-prevMD)/float64(period*float64(float64(ratio*ratio)*float64(ratio*ratio)))
+			if isFinite(tempMD) {
+				prevMD = tempMD
+			}
+			_r6[_k4] = prevMD
 		}
-		tempReal = inReal[today]
-		ratio = tempReal / prevMD
-		tempMD = prevMD + (tempReal-prevMD)/float64(period*float64(float64(ratio*ratio)*float64(ratio*ratio)))
-		if isFinite(tempMD) {
-			prevMD = tempMD
-		}
-		outReal[outIdx] = prevMD
-		outIdx++
-		today += 1
+		outIdx += int32(_n3)
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
@@ -334,12 +333,8 @@ func (c *Core) mcgdOpenImpl(sp *MCGDStream, inReal []float64, startIdx, optInTim
 	}
 	outIdx = 1
 	outReal[0*outStride] = prevMD
-	nbMCGD = endIdx - startIdx + 1
-	for {
-		nbMCGD--
-		if !(nbMCGD != 0) {
-			break
-		}
+	nbMCGD = endIdx - startIdx
+	for nbMCGD != 0 {
 		tempReal = inReal[today]
 		ratio = tempReal / prevMD
 		tempMD = prevMD + (tempReal-prevMD)/float64(period*float64(float64(ratio*ratio)*float64(ratio*ratio)))
@@ -349,6 +344,7 @@ func (c *Core) mcgdOpenImpl(sp *MCGDStream, inReal []float64, startIdx, optInTim
 		outReal[outIdx*outStride] = prevMD
 		outIdx++
 		today += 1
+		nbMCGD -= 1
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx

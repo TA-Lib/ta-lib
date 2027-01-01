@@ -110,6 +110,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode DoscImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<double> inReal,
@@ -495,6 +496,7 @@ public partial class Core
       outBegIdx = startIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode DoscImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<float> inReal,

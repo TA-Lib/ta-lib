@@ -186,10 +186,10 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_RMA_Long( int    startIdx
    }
    outIdx = 1;
    outReal[0] = prevRMA;
-   nbRMA = endIdx - startIdx + 1;
-   if( nbRMA > 1 )
+   nbRMA = endIdx - startIdx;
+   if( nbRMA != 0 )
    {
-      nbBar = (int)(nbRMA - 1);
+      nbBar = (int)(nbRMA);
       TA_RMA_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), &inReal[today], &outReal[outIdx], prevRMA, wBeta, wAlpha );
       nbRMA -= nbBar;
       outIdx += nbBar;
@@ -295,12 +295,13 @@ TA_LIB_API TA_RetCode TA_RMA( int    startIdx,
    outIdx = 1;
    outReal[0] = prevRMA;
    /* Now do the number of requested RMA. */
-   nbRMA = endIdx - startIdx + 1;
-   while( --nbRMA != 0 )
+   nbRMA = endIdx - startIdx;
+   while( nbRMA != 0 )
    {
       prevRMA = fma(wBeta, prevRMA, wAlpha * inReal[today]);
       outReal[outIdx++] = prevRMA;
       today += 1;
+      nbRMA -= 1;
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -373,12 +374,13 @@ TA_RetCode TA_S_RMA( int    startIdx,
    }
    outIdx = 1;
    outReal[0] = prevRMA;
-   nbRMA = endIdx - startIdx + 1;
-   while( --nbRMA != 0 )
+   nbRMA = endIdx - startIdx;
+   while( nbRMA != 0 )
    {
       prevRMA = fma(wBeta, prevRMA, wAlpha * (double)inReal[today]);
       outReal[outIdx++] = prevRMA;
       today += 1;
+      nbRMA -= 1;
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -494,12 +496,13 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_RMA_OpenImpl( struct TA_RMA_Stream **str
       outIdx = 1;
       outReal[0 * outStride] = prevRMA;
       /* Now do the number of requested RMA. */
-      nbRMA = endIdx - startIdx + 1;
-      while( --nbRMA != 0 )
+      nbRMA = endIdx - startIdx;
+      while( nbRMA != 0 )
       {
          prevRMA = fma(wBeta, prevRMA, wAlpha * inReal[today]);
          outReal[outIdx++ * outStride] = prevRMA;
          today += 1;
+         nbRMA -= 1;
       }
       *outBegIdx= startIdx;
       *outNBElement= outIdx;

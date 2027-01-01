@@ -145,8 +145,8 @@ impl Core {
         }
         outIdx = 1;
         outReal[0] = prevMD;
-        nbMCGD = endIdx - startIdx + 1;
-        while { nbMCGD = nbMCGD.wrapping_sub(1); nbMCGD } != 0 {
+        nbMCGD = endIdx - startIdx;
+        while nbMCGD != 0 {
             tempReal = inReal[today];
             ratio = tempReal / prevMD;
             tempMD = prevMD + (tempReal - prevMD) / (period * (ratio * ratio * (ratio * ratio)));
@@ -156,6 +156,7 @@ impl Core {
             outReal[outIdx] = prevMD;
             outIdx += 1;
             today += 1;
+            nbMCGD -= 1;
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
@@ -387,8 +388,8 @@ impl Core {
         }
         outIdx = 1;
         outReal[0] = prevMD;
-        nbMCGD = endIdx - startIdx + 1;
-        while { nbMCGD = nbMCGD.wrapping_sub(1); nbMCGD } != 0 {
+        nbMCGD = endIdx - startIdx;
+        while nbMCGD != 0 {
             tempReal = inReal[today];
             ratio = tempReal / prevMD;
             tempMD = prevMD + (tempReal - prevMD) / (period * (ratio * ratio * (ratio * ratio)));
@@ -397,6 +398,7 @@ impl Core {
             }
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevMD;
             today += 1;
+            nbMCGD -= 1;
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;

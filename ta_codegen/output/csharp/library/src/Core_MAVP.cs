@@ -112,6 +112,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode MavpImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<double> inReal,
@@ -258,20 +259,27 @@ public partial class Core
       if( optInMinPeriod == optInMaxPeriod ) {
          maxUsed = minUsed;
       } else {
-         for( i = 0; i < outputSize; i += 1 ) {
-            /* Clamp in the real domain, then narrow: C leaves an out-of-range
-             * narrowing undefined. Each select keeps the input on the side where
-             * its comparison is true, so a NaN takes the minimum.
-             * Keep every statement a select: in Rust an if here keeps every
-             * bounds check and mispredicts on a varying period series.
-             */
-            tempPeriod = inPeriods[startIdx + i];
-            tempPeriod = MaxGt(tempPeriod, minPeriodReal);
-            tempPeriod = MinLt(tempPeriod, maxPeriodReal);
-            tempInt = (int)tempPeriod;
-            localPeriodArray[i] = tempInt;
-            minUsed = (tempInt < minUsed) ? tempInt : minUsed;
-            maxUsed = (tempInt > maxUsed) ? tempInt : maxUsed;
+         i = 0;
+         if( i < outputSize ) {
+            int _wn = outputSize - i;
+            var _w0 = inPeriods.Slice(startIdx + i, _wn);
+            var _w1 = localPeriodArray.Slice(i, _w0.Length);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               /* Clamp in the real domain, then narrow: C leaves an out-of-range
+                * narrowing undefined. Each select keeps the input on the side where
+                * its comparison is true, so a NaN takes the minimum.
+                * Keep every statement a select: in Rust an if here keeps every
+                * bounds check and mispredicts on a varying period series.
+                */
+               tempPeriod = _w0[_wk];
+               tempPeriod = MaxGt(tempPeriod, minPeriodReal);
+               tempPeriod = MinLt(tempPeriod, maxPeriodReal);
+               tempInt = (int)tempPeriod;
+               _w1[_wk] = tempInt;
+               minUsed = (tempInt < minUsed) ? tempInt : minUsed;
+               maxUsed = (tempInt > maxUsed) ? tempInt : maxUsed;
+            }
+            i += _wn;
          }
       }
       /* Bound the bucket table before sizing it.
@@ -416,6 +424,7 @@ public partial class Core
       outNBElement = outputSize;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode MavpImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<float> inReal,
@@ -518,14 +527,21 @@ public partial class Core
       if( optInMinPeriod == optInMaxPeriod ) {
          maxUsed = minUsed;
       } else {
-         for( i = 0; i < outputSize; i += 1 ) {
-            tempPeriod = (double)inPeriods[startIdx + i];
-            tempPeriod = MaxGt(tempPeriod, minPeriodReal);
-            tempPeriod = MinLt(tempPeriod, maxPeriodReal);
-            tempInt = (int)tempPeriod;
-            localPeriodArray[i] = tempInt;
-            minUsed = (tempInt < minUsed) ? tempInt : minUsed;
-            maxUsed = (tempInt > maxUsed) ? tempInt : maxUsed;
+         i = 0;
+         if( i < outputSize ) {
+            int _wn = outputSize - i;
+            var _w0 = inPeriods.Slice(startIdx + i, _wn);
+            var _w1 = localPeriodArray.Slice(i, _w0.Length);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               tempPeriod = (double)_w0[_wk];
+               tempPeriod = MaxGt(tempPeriod, minPeriodReal);
+               tempPeriod = MinLt(tempPeriod, maxPeriodReal);
+               tempInt = (int)tempPeriod;
+               _w1[_wk] = tempInt;
+               minUsed = (tempInt < minUsed) ? tempInt : minUsed;
+               maxUsed = (tempInt > maxUsed) ? tempInt : maxUsed;
+            }
+            i += _wn;
          }
       }
       if( maxUsed < minUsed || maxUsed - minUsed > 100000 ) {

@@ -65,6 +65,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlinvertedhammerImpl( int startIdx,
                                            int endIdx,
                                            ReadOnlySpan<double> inOpen,
@@ -238,6 +239,7 @@ public partial class Core
          return RetCode.Success ;
       }
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlinvertedhammerImpl( int startIdx,
                                            int endIdx,
                                            ReadOnlySpan<float> inOpen,

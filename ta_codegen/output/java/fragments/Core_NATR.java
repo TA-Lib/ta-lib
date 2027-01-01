@@ -246,8 +246,8 @@
          outReal[0] = 0.0;
       }
       /* Now do the number of requested NATR. */
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          /* Find the greatest of the 3 values. */
          tempLT = inLow[today];
          tempHT = inHigh[today];
@@ -271,6 +271,7 @@
          }
          outIdx += 1;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -369,8 +370,8 @@
       } else {
          outReal[0] = 0.0;
       }
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          tempLT = (double)inLow[today];
          tempHT = (double)inHigh[today];
          tempCY = (double)inClose[today - 1];
@@ -392,6 +393,7 @@
          }
          outIdx += 1;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
@@ -905,8 +907,8 @@
          outReal[0 * outStride] = 0.0;
       }
       /* Now do the number of requested NATR. */
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 ) {
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 ) {
          /* Find the greatest of the 3 values. */
          tempLT = inLow[today];
          tempHT = inHigh[today];
@@ -930,6 +932,7 @@
          }
          outIdx += 1;
          today += 1;
+         nbATR -= 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;

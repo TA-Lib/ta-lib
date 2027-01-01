@@ -258,10 +258,10 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_ATR_Long( int    startIdx
    }
    outIdx = 1;
    outReal[0] = prevATR;
-   nbATR = endIdx - startIdx + 1;
-   if( nbATR > 1 )
+   nbATR = endIdx - startIdx;
+   if( nbATR != 0 )
    {
-      nbBar = (int)(nbATR - 1);
+      nbBar = (int)(nbATR);
       TA_ATR_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), &inLow[today], &inHigh[today], &inClose[today-1], &outReal[outIdx], prevATR, wBeta, wAlpha );
       nbATR -= nbBar;
       outIdx += nbBar;
@@ -438,8 +438,8 @@ TA_LIB_API TA_RetCode TA_ATR( int    startIdx,
    outIdx = 1;
    outReal[0] = prevATR;
    /* Now do the number of requested ATR. */
-   nbATR = endIdx - startIdx + 1;
-   while( --nbATR != 0 )
+   nbATR = endIdx - startIdx;
+   while( nbATR != 0 )
    {
       /* Find the greatest of the 3 values. */
       tempLT = inLow[today];
@@ -460,6 +460,7 @@ TA_LIB_API TA_RetCode TA_ATR( int    startIdx,
       prevATR = fma(wBeta, prevATR, wAlpha * greatest);
       outReal[outIdx++] = prevATR;
       today += 1;
+      nbATR -= 1;
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -572,8 +573,8 @@ TA_RetCode TA_S_ATR( int    startIdx,
    }
    outIdx = 1;
    outReal[0] = prevATR;
-   nbATR = endIdx - startIdx + 1;
-   while( --nbATR != 0 )
+   nbATR = endIdx - startIdx;
+   while( nbATR != 0 )
    {
       tempLT = (double)inLow[today];
       tempHT = (double)inHigh[today];
@@ -592,6 +593,7 @@ TA_RetCode TA_S_ATR( int    startIdx,
       prevATR = fma(wBeta, prevATR, wAlpha * greatest);
       outReal[outIdx++] = prevATR;
       today += 1;
+      nbATR -= 1;
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -797,8 +799,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ATR_OpenImpl( struct TA_ATR_Stream **str
       outIdx = 1;
       outReal[0 * outStride] = prevATR;
       /* Now do the number of requested ATR. */
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 )
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 )
       {
          /* Find the greatest of the 3 values. */
          tempLT = inLow[today];
@@ -819,6 +821,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_ATR_OpenImpl( struct TA_ATR_Stream **str
          prevATR = fma(wBeta, prevATR, wAlpha * greatest);
          outReal[outIdx++ * outStride] = prevATR;
          today += 1;
+         nbATR -= 1;
       }
       *outBegIdx= startIdx;
       *outNBElement= outIdx;

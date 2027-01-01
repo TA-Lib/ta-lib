@@ -209,9 +209,9 @@ impl Core {
         }
         outIdx = 1;
         outReal[0] = prevRMA;
-        nbRMA = endIdx - startIdx + 1;
-        if nbRMA > 1 {
-            let bars = (nbRMA - 1) as usize;
+        nbRMA = endIdx - startIdx;
+        if nbRMA != 0 {
+            let bars = nbRMA as usize;
             let warm = warm(if optInTimePeriod > 1 { (44 * (2 * optInTimePeriod - 1) + 1) / 2 } else { 0 }, false);
             Lanes {
                 bars,
@@ -360,23 +360,16 @@ impl Core {
         outIdx = 1;
         outReal[0] = prevRMA;
         // Now do the number of requested RMA.
-        nbRMA = endIdx - startIdx + 1;
+        nbRMA = endIdx - startIdx;
         carry!(let prevRMA_c = prevRMA);
-        if nbRMA > 1 {
-            let _wn: usize = nbRMA - 1;
+        if nbRMA != 0 {
+            let _wn: usize = nbRMA;
             let _w0 = &inReal[today..][.._wn];
             let _w1 = &mut outReal[outIdx..][.._wn];
             for _wk in 0.._wn {
                 prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * _w0[_wk]);
                 _w1[_wk] = prevRMA;
                 outIdx += 1;
-            }
-        } else {
-            while { nbRMA = nbRMA.wrapping_sub(1); nbRMA } != 0 {
-                prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * inReal[today]);
-                outReal[outIdx] = prevRMA;
-                outIdx += 1;
-                today += 1;
             }
         }
         *outBegIdx = startIdx;
@@ -660,12 +653,13 @@ impl Core {
         outIdx = 1;
         outReal[0] = prevRMA;
         // Now do the number of requested RMA.
-        nbRMA = endIdx - startIdx + 1;
+        nbRMA = endIdx - startIdx;
         carry!(let prevRMA_c = prevRMA);
-        while { nbRMA = nbRMA.wrapping_sub(1); nbRMA } != 0 {
+        while nbRMA != 0 {
             prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * inReal[today]);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevRMA;
             today += 1;
+            nbRMA -= 1;
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;

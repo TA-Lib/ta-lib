@@ -99,6 +99,7 @@ public partial class Core
       trailingValueRef = trailingValue;
       return periodTotal;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode SmaImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<double> inReal,
@@ -274,6 +275,7 @@ public partial class Core
       trailingValueRef = trailingValue;
       return periodTotal;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode SmaImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<float> inReal,

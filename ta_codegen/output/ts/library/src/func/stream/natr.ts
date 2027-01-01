@@ -375,8 +375,8 @@ function natrOpenImpl(
     outReal[((0 * outStride) | 0)] = 0.0;
   }
   /* Now do the number of requested NATR. */
-  nbATR = endIdx - startIdx + 1;
-  while (--nbATR !== 0) {
+  nbATR = endIdx - startIdx;
+  while (nbATR !== 0) {
     /* Find the greatest of the 3 values. */
     tempLT = inLow[today];
     tempHT = inHigh[today];
@@ -400,6 +400,7 @@ function natrOpenImpl(
     }
     outIdx += 1;
     today += 1;
+    nbATR -= 1;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

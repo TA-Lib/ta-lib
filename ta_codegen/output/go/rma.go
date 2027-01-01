@@ -88,16 +88,15 @@ func (c *Core) rmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	}
 	outIdx = 1
 	outReal[0] = prevRMA
-	nbRMA = endIdx - startIdx + 1
-	for {
-		nbRMA--
-		if !(nbRMA != 0) {
-			break
+	nbRMA = endIdx - startIdx
+	if _n4 := int(nbRMA); _n4 > 0 {
+		_r6 := inReal[today:][:_n4]
+		_r7 := outReal[outIdx:][:_n4]
+		for _k5 := range _r6 {
+			prevRMA = math.FMA(wBeta, prevRMA, float64(wAlpha*_r6[_k5]))
+			_r7[_k5] = prevRMA
 		}
-		prevRMA = math.FMA(wBeta, prevRMA, float64(wAlpha*inReal[today]))
-		outReal[outIdx] = prevRMA
-		outIdx++
-		today += 1
+		outIdx += int32(_n4)
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
@@ -346,16 +345,13 @@ func (c *Core) rmaOpenImpl(sp *RMAStream, inReal []float64, startIdx, optInTimeP
 	}
 	outIdx = 1
 	outReal[0*outStride] = prevRMA
-	nbRMA = endIdx - startIdx + 1
-	for {
-		nbRMA--
-		if !(nbRMA != 0) {
-			break
-		}
+	nbRMA = endIdx - startIdx
+	for nbRMA != 0 {
 		prevRMA = math.FMA(wBeta, prevRMA, float64(wAlpha*inReal[today]))
 		outReal[outIdx*outStride] = prevRMA
 		outIdx++
 		today += 1
+		nbRMA -= 1
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
