@@ -689,17 +689,13 @@ public partial class Core
          double sumSq;
          int i;
          double cur_outReal;
-         int pkSlot0;
          double pkVal0;
-         int pkIdx0;
-         pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          peak = 0.0;
          scale = 0.0;
          sumSq = 0.0;
          for( i = sp.optInTimePeriod; i-- != 0;  ) {
-            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            value = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+            value = (i != 0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0;
             if( i == sp.optInTimePeriod - 1 || value > peak ) {
                peak = value;
                scale = 0.0;
@@ -739,12 +735,12 @@ public partial class Core
       double drawdown;
       double sumSq;
       int i;
-      sp.win_i_inReal[sp.winPos_i] = inReal;
+      sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
       peak = 0.0;
       scale = 0.0;
       sumSq = 0.0;
       for( i = sp.optInTimePeriod; i-- != 0;  ) {
-         value = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+         value = sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
          if( i == sp.optInTimePeriod - 1 || value > peak ) {
             peak = value;
             scale = 0.0;
@@ -756,6 +752,7 @@ public partial class Core
          sumSq += drawdown * drawdown;
       }
       sp.cur_outReal = Math.Sqrt(sumSq / sp.optInTimePeriod);
+      sp.win_i_inReal[sp.winPos_i] = inReal;
       sp.winPos_i = sp.winPos_i + 1;
       if( sp.winPos_i >= sp.winCap_i ) {
          sp.winPos_i = 0;
@@ -832,7 +829,7 @@ public partial class Core
       if( cap_i < 1 || cap_i > historyLen ) {
          return RetCode.InternalError;
       }
-      double[] capWin_i_inReal = new double[cap_i];
+      double[] capWin_i_inReal = new double[2 * cap_i];
       inReal.Slice(historyLen - cap_i, cap_i).CopyTo(capWin_i_inReal);
       sp.optInTimePeriod = optInTimePeriod;
       sp.winPos_i = 0;

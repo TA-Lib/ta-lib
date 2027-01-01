@@ -256,7 +256,8 @@ pub struct WindowFold {
 /// is that loop's counter, bounded by a parameter expression (LINEARREG's
 /// `for(i=P; i--!=0;)`, AVGDEV's `for(i=0; i<P; i++)`). The stream keeps the
 /// last `cap` bars (current bar included) in a ring written BEFORE the
-/// transition body; reads become `win[(pos + cap - w) % cap]`, so the loaded
+/// transition body; reads become `win[(pos + cap - w) % cap]`, or
+/// `win[pos + cap - w]` where each bar is stored [`twice`](WindowSpec::twice), so the loaded
 /// value sequence — and therefore the FP summation order — is exactly the
 /// batch's. O(cap) work per update, same as the batch's own per-bar rescan.
 ///
@@ -278,6 +279,18 @@ pub struct WindowSpec {
     pub min_off: i64,
     /// Input arrays read through it, in signature order.
     pub arrays: Vec<String>,
+    /// Whether each bar is stored twice, `cap` slots apart, so that a rescan
+    /// runs straight: only where a bar rescans, not where a rare rebuild does,
+    /// which would pay the second store on every bar.
+    pub twice: bool,
+}
+
+impl WindowSpec {
+    /// `cap`, a capacity in the target language, as the number of slots.
+    #[must_use]
+    pub fn slots(&self, cap: &str) -> String {
+        if self.twice { format!("2 * {cap}") } else { cap.to_string() }
+    }
 }
 
 /// One CIRCBUF-backed batch buffer carried as stream state. The batch loop
@@ -2336,7 +2349,7 @@ pub fn analyze_region_scoped<'a>(
     let steady_stmts = fold_derived_reads(&steady_stmts, &derived_slots);
     let (steady_stmts, folded_windows) =
         apply_window_folds(steady_stmts, &window_folds, &cursor, &bar_inputs);
-    let all_windows = assemble_windows(scanned_windows, &window_floors, &bar_inputs);
+    let all_windows = assemble_windows(scanned_windows, &window_floors, &bar_inputs, &steady_stmts);
     let window_count = all_windows.len();
     let mut windows: Vec<WindowSpec> = Vec::new();
     for w in all_windows {
@@ -6889,11 +6902,29 @@ fn assemble_windows(
     scanned: Vec<(String, Expr, BTreeSet<String>)>,
     floors: &BTreeMap<String, i64>,
     bar_inputs: &[String],
+    steady: &[Statement],
 ) -> Vec<WindowSpec> {
+    // An arm chosen by a value the bars change is not taken on every bar; one
+    // chosen by a parameter alone is.
+    let moving = assigned_in(steady);
+    let every_bar = rewrite_stmts(steady, &|e| e, &|s| match s {
+        Statement::If { condition, .. } if moving.iter().any(|v| expr_mentions(&condition, v)) => Some(Statement::Expr(condition)),
+        other => Some(other),
+    });
+    let rescans = |var: &str| {
+        let mut found = false;
+        for s in &every_bar {
+            walk_stmt_exprs_deep(s, &mut |e| {
+                found |= matches!(e, Expr::ArrayAccess(a, i) if bar_inputs.contains(a) && expr_mentions(i, var));
+            });
+        }
+        found
+    };
     scanned
         .into_iter()
         .map(|(var, cap, arrs)| WindowSpec {
             min_off: floors[&var],
+            twice: rescans(&var),
             var,
             cap,
             arrays: bar_inputs
@@ -8309,6 +8340,12 @@ pub trait NameMap {
     fn hoists_wrapped_slot(&self) -> bool {
         false
     }
+    /// Whether a peek load `buf[S - i]` asks `i != 0`, not whether its index is
+    /// the slot `S`: a compiler can take the first out of a loop over `i`, but
+    /// V8 and C2 ran it slower.
+    fn tests_slot_offset(&self) -> bool {
+        false
+    }
     /// A state-struct field (carried scalar, param, or lag slot).
     fn state(&self, name: &str) -> String;
     /// The scalar `update` parameter carrying `array`'s current bar.
@@ -8858,20 +8895,34 @@ fn push_parity_flip(out: &mut Vec<Statement>, parity: &ParitySpec, names: &dyn N
     });
 }
 
-/// `win[pos] = bar;` — the current bar enters the window before the body.
+/// `win[pos] = bar;`, or `win[pos + cap]` where each bar is stored twice — the
+/// current bar enters the window before the body.
 fn window_prewrite(win: &WindowSpec, arr: &str, names: &dyn NameMap) -> Statement {
     Statement::Assign {
-        target: Expr::ArrayAccess(
-            names.win_buf(&win.var, arr),
-            Box::new(Expr::Var(names.win_pos(&win.var))),
-        ),
+        target: Expr::ArrayAccess(names.win_buf(&win.var, arr), Box::new(window_top(win, names))),
         value: Expr::Var(names.bar(arr)),
         compound: false,
     }
 }
 
-/// Advance a window's write position (wrap at capacity).
+/// The slot holding the current bar while the body runs.
+fn window_top(win: &WindowSpec, names: &dyn NameMap) -> Expr {
+    if !win.twice {
+        return Expr::Var(names.win_pos(&win.var));
+    }
+    Expr::BinOp(Box::new(Expr::Var(names.win_pos(&win.var))), BinOp::Add, Box::new(Expr::Var(names.win_cap(&win.var))))
+}
+
+/// Advance a window's write position (wrap at capacity). A bar's second store
+/// stays after every read, or a peek has to carry it.
 fn push_window_advance(out: &mut Vec<Statement>, win: &WindowSpec, names: &dyn NameMap) {
+    for arr in win.arrays.iter().filter(|_| win.twice) {
+        out.push(Statement::Assign {
+            target: Expr::ArrayAccess(names.win_buf(&win.var, arr), Box::new(Expr::Var(names.win_pos(&win.var)))),
+            value: Expr::Var(names.bar(arr)),
+            compound: false,
+        });
+    }
     out.push(Statement::Assign {
         target: Expr::Var(names.win_pos(&win.var)),
         value: Expr::BinOp(
@@ -9381,13 +9432,11 @@ fn ring_cursor_read(ring: &RingSpec, array: &str, off: Expr, names: &dyn NameMap
 }
 
 /// Read column `array` of rescan window `w0` at offset `w0` bars back --
-/// `win[(pos + cap - w0) % cap]`, with slot `pos` holding the current bar
-/// (written before the transition body).
+/// with the current bar's slot written before the transition body.
 ///
-/// `w0` is a window offset in `[0, cap-1]`, so `pos + cap - w0` is in
-/// `[1, 2*cap)` and the modulo is a single conditional subtract: emit
-/// `X >= cap ? X - cap : X` rather than a per-element runtime integer division,
-/// which brings the stream window-rescan to batch@last's cost (#110).
+/// `win[(pos + cap - w0) % cap]`: `w0` is in `[0, cap-1]`, so `pos + cap - w0`
+/// is in `[1, 2*cap)` and one conditional subtract is the modulo. A window
+/// stored `twice` needs none.
 ///
 /// Bottom-up rewriting may already have state-mapped the offset var, so the
 /// window is resolved by either spelling.
@@ -9401,25 +9450,13 @@ fn window_buf_read(
         .windows()
         .iter()
         .find(|win| win.var == w0 || names.state(&win.var) == w0)?;
-    let cap = Expr::Var(names.win_cap(&win.var));
+    let cap = || Expr::Var(names.win_cap(&win.var));
     let x = Expr::BinOp(
-        Box::new(Expr::BinOp(
-            Box::new(Expr::Var(names.win_pos(&win.var))),
-            BinOp::Add,
-            Box::new(cap.clone()),
-        )),
+        Box::new(Expr::BinOp(Box::new(Expr::Var(names.win_pos(&win.var))), BinOp::Add, Box::new(cap()))),
         BinOp::Sub,
         Box::new(Expr::Var(w0.to_string())),
     );
-    let idx = Expr::Ternary(
-        Box::new(Expr::BinOp(
-            Box::new(x.clone()),
-            BinOp::GreaterEq,
-            Box::new(cap.clone()),
-        )),
-        Box::new(Expr::BinOp(Box::new(x.clone()), BinOp::Sub, Box::new(cap))),
-        Box::new(x),
-    );
+    let idx = if win.twice { x } else { wrap_sum(x, cap()) };
     Some(Expr::ArrayAccess(
         names.win_buf(&win.var, array),
         Box::new(idx),
@@ -10174,7 +10211,8 @@ fn widest_peek(
     // no business moving.
     let wide = transition_buffers_with_state_arrays(model, names);
     let hoist = names.hoists_wrapped_slot();
-    let elected = if peek_with(transition, &wide, &model.temps, slot_cast.clone(), unshadowed, hoist).is_ok() {
+    let offset = names.tests_slot_offset();
+    let elected = if peek_with(transition, &wide, &model.temps, slot_cast.clone(), unshadowed, hoist, offset).is_ok() {
         wide
     } else {
         transition_buffers(model, names)
@@ -10186,6 +10224,7 @@ fn widest_peek(
         slot_cast,
         unshadowed,
         hoist,
+        offset,
     )
 }
 
@@ -10831,7 +10870,7 @@ pub fn peek_transition(
     temps: &[(String, VarType)],
     slot_cast: Option<VarType>,
 ) -> Result<PeekTransition, String> {
-    peek_with(transition, buffers, temps, slot_cast, &[], false)
+    peek_with(transition, buffers, temps, slot_cast, &[], false, false)
 }
 
 /// [`peek_transition`] where a load equal to `unshadowed[i].0` skips the
@@ -10843,6 +10882,7 @@ fn peek_with(
     slot_cast: Option<VarType>,
     unshadowed: &[(Expr, Expr)],
     hoist_wrapped: bool,
+    slot_offset: bool,
 ) -> Result<PeekTransition, String> {
     // A peek carries nothing to the next bar, which is all `UNLIKELY` is for. Kept,
     // it can cost a call per peek: clang's hot/cold splitting marks the hinted
@@ -10878,9 +10918,9 @@ fn peek_with(
         unshadowed,
         slot_cast,
         hoist_wrapped,
+        slot_offset,
         armed: BTreeMap::new(),
         pending: Vec::new(),
-        idx_temps: Vec::new(),
         slot_owners: Vec::new(),
         cond_depth: 0,
         slot_exprs: Vec::new(),
@@ -11068,17 +11108,6 @@ fn validate_peekable(
     Ok(())
 }
 
-/// No load, dereference or call: the value depends only on the names it reads.
-fn reads_no_memory(e: &Expr) -> bool {
-    let mut found = false;
-    walk_expr(e, &mut |x| {
-        if matches!(x, Expr::ArrayAccess(..) | Expr::PointerDeref(_) | Expr::FuncCall(..)) {
-            found = true;
-        }
-    });
-    !found
-}
-
 /// Scalars and integer arithmetic only: a value that stays the same while none
 /// of the names in it is reassigned.
 fn is_scalar_arith(e: &Expr) -> bool {
@@ -11252,21 +11281,19 @@ struct PeekRewrite<'a> {
     unshadowed: &'a [(Expr, Expr)],
     slot_cast: Option<VarType>,
     hoist_wrapped: bool,
+    slot_offset: bool,
     /// Buffer -> indices into `out.shadows` whose store may have run.
     armed: BTreeMap<String, Vec<usize>>,
     /// Slot loads hoisted out of the statement being rewritten.
     pending: Vec<Statement>,
-    /// Hoisted pure indices of the statement list being rewritten, whose temp
-    /// still holds them; `None` once a name the index reads may have been
-    /// written since. A nested body starts empty: its entry runs after header
-    /// writes and its loop runs again, so only siblings may share a temp.
-    idx_temps: Vec<Option<(Expr, String)>>,
     /// Slot expressions stored to by the plain statements of the list being
     /// rewritten since its last control statement, with the shadow whose
     /// `slot_var` holds them. A later store to the same slot there shares that
     /// local. Sound because no load of the later store's ring can run after
     /// the earlier store and before the later one has run too: then the one
-    /// seed stands for both. Scoped and forgotten like `idx_temps`.
+    /// seed stands for both. `None` once a name the slot reads may have been
+    /// written since. A nested body starts empty: its entry runs after header
+    /// writes and its loop runs again, so only siblings may share a local.
     slot_owners: Vec<Option<(Expr, usize)>>,
     /// How many conditional operands deep the expression walk is. A hoist
     /// evaluates its index where the statement begins, so it is sound only at
@@ -11286,15 +11313,12 @@ struct PeekRewrite<'a> {
 impl PeekRewrite<'_> {
     fn stmts(&mut self, list: &[Statement]) -> Vec<Statement> {
         let mut out = Vec::with_capacity(list.len());
-        let enclosing = std::mem::take(&mut self.idx_temps);
         let enclosing_slots = std::mem::take(&mut self.slot_owners);
         for s in list {
             let outer = std::mem::take(&mut self.pending);
-            let known = self.idx_temps.len();
             let rewritten = self.stmt(s);
             let hoisted = std::mem::replace(&mut self.pending, outer);
             let written = names_written(std::slice::from_ref(s));
-            self.forget_idx_temps(&written);
             if matches!(s, Statement::Assign { .. } | Statement::VarDecl { .. } | Statement::Expr(_)) {
                 forget_reading(&mut self.slot_owners, &written);
             } else {
@@ -11302,7 +11326,6 @@ impl PeekRewrite<'_> {
             }
             if matches!(&rewritten, Statement::Block { body } if body.is_empty()) {
                 debug_assert!(hoisted.is_empty(), "a dropped store hoists nothing");
-                self.idx_temps.truncate(known);
                 continue;
             }
             if hoisted.is_empty() {
@@ -11313,7 +11336,6 @@ impl PeekRewrite<'_> {
                 out.push(Statement::Block { body });
             }
         }
-        self.idx_temps = enclosing;
         self.slot_owners = enclosing_slots;
         out
     }
@@ -11324,10 +11346,6 @@ impl PeekRewrite<'_> {
         let out = self.stmts(list);
         self.ran[known..].fill(false);
         out
-    }
-
-    fn forget_idx_temps(&mut self, written: &BTreeSet<String>) {
-        forget_reading(&mut self.idx_temps, written);
     }
 
     /// Rewrite arms from the same entry state and union what they arm, so one
@@ -11628,25 +11646,14 @@ impl PeekRewrite<'_> {
                          the original skipped"
                     );
                     let slot = self.as_slot(idx);
-                    // Two loads at one wrapped index (one per ring) share a temp:
-                    // computing it twice costs V8 the hoist's whole gain.
-                    let pure = !has_side_effect(&slot) && reads_no_memory(&slot);
-                    let known = self.idx_temps.iter().flatten().find(|(e, _)| *e == slot);
-                    if let (true, Some((_, t))) = (pure, known) {
-                        Expr::Var(t.clone())
-                    } else {
-                        let t = format!("pkIdx{}", self.out.slot_temps.len());
-                        self.out.slot_temps.push(t.clone());
-                        if pure {
-                            self.idx_temps.push(Some((slot.clone(), t.clone())));
-                        }
-                        self.pending.push(Statement::Assign {
-                            target: Expr::Var(t.clone()),
-                            value: slot,
-                            compound: false,
-                        });
-                        Expr::Var(t)
-                    }
+                    let t = format!("pkIdx{}", self.out.slot_temps.len());
+                    self.out.slot_temps.push(t.clone());
+                    self.pending.push(Statement::Assign {
+                        target: Expr::Var(t.clone()),
+                        value: slot,
+                        compound: false,
+                    });
+                    Expr::Var(t)
                 } else {
                     idx
                 };
@@ -11656,12 +11663,13 @@ impl PeekRewrite<'_> {
                 };
                 for k in armed {
                     let sh = &self.out.shadows[k];
+                    let (at, slot) = match &idx {
+                        Expr::BinOp(l, BinOp::Sub, i) if self.slot_offset && self.ran[k] && self.slot_exprs[k].as_ref() == Some(l.as_ref()) => (i.as_ref().clone(), Expr::IntLiteral(0)),
+                        _ if hoisted => (idx.clone(), Expr::Var(sh.slot_var.clone())),
+                        _ => (self.as_slot(idx.clone()), Expr::Var(sh.slot_var.clone())),
+                    };
                     out = Expr::Ternary(
-                        Box::new(Expr::BinOp(
-                            Box::new(if hoisted { idx.clone() } else { self.as_slot(idx.clone()) }),
-                            BinOp::NotEq,
-                            Box::new(Expr::Var(sh.slot_var.clone())),
-                        )),
+                        Box::new(Expr::BinOp(Box::new(at), BinOp::NotEq, Box::new(slot))),
                         Box::new(out),
                         Box::new(Expr::Var(sh.val_var.clone())),
                     );
@@ -12267,6 +12275,37 @@ mod tests {
         assert_eq!(selects(&[store("other"), store("pos"), read()]), 0, "the later store hits it");
         let ints = peek_transition(&[store("pos"), read()], &[("buf".to_string(), true)], &[], None).expect("peekable");
         assert_eq!(ints.shadows[0].slot_var, "pkSlot0", "an integer value would lose its type");
+    }
+
+    /// `pos - i` lands on the stored bar at `i == 0` only once the store ran.
+    #[test]
+    fn an_offset_tests_for_the_stored_bar_only_after_its_store() {
+        let v = |n: &str| Expr::Var(n.into());
+        let bin = |a: Expr, op: BinOp, b: Expr| Expr::BinOp(Box::new(a), op, Box::new(b));
+        let store = || buf_store("buf", v("pos"), v("bar"));
+        let read = || Statement::Assign {
+            target: v("x"),
+            value: Expr::ArrayAccess("buf".into(), Box::new(bin(v("pos"), BinOp::Sub, v("i")))),
+            compound: false,
+        };
+        let tests = |list: &[Statement]| {
+            let out = peek_with(list, &[("buf".to_string(), false)], &[], None, &[], false, true).expect("peekable");
+            let mut found = Vec::new();
+            for st in &out.body {
+                walk_stmt_exprs(st, &mut |top| {
+                    walk_expr(top, &mut |e| {
+                        if let Expr::Ternary(c, ..) = e {
+                            found.push(c.as_ref().clone());
+                        }
+                    });
+                });
+            }
+            found
+        };
+        let by_offset = bin(v("i"), BinOp::NotEq, Expr::IntLiteral(0));
+        assert_eq!(tests(&[store(), read()]), [by_offset]);
+        let maybe = Statement::If { condition: v("go"), then_body: vec![store()], else_body: Vec::new(), cond_comments: Vec::new() };
+        assert_eq!(tests(&[maybe, read()]), [bin(bin(v("pos"), BinOp::Sub, v("i")), BinOp::NotEq, v("pkSlot0"))]);
     }
 
     #[test]

@@ -343,12 +343,12 @@ impl Core {
         let mut todayMean: f64 = 0.0_f64;
         let mut todayDev: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
-        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
+        sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inReal;
         todaySum = 0.0;
         // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
         i = 0;
         while i < (sp.optInTimePeriod as usize) {
-            todaySum += sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+            todaySum += sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
             i += 1;
         }
         todayMean = todaySum / (sp.optInTimePeriod as f64);
@@ -356,11 +356,12 @@ impl Core {
         // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
         i = 0;
         while i < (sp.optInTimePeriod as usize) {
-            todayDev += (sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] - todayMean).abs();
+            todayDev += (sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] - todayMean).abs();
             i += 1;
         }
         *outReal = todayDev / (sp.optInTimePeriod as f64);
         sp.cur_outReal = *outReal;
+        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
         sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
         if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
@@ -437,8 +438,8 @@ impl Core {
         if cap_i < 1 || cap_i > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        let mut win_i_inReal: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inReal.copy_from_slice(&inReal[historyLen - cap_i as usize..]);
+        let mut win_i_inReal: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inReal[..cap_i as usize].copy_from_slice(&inReal[historyLen - cap_i as usize..]);
         let state = AvgdevStreamState {
             optInTimePeriod,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
@@ -611,13 +612,13 @@ impl AvgdevStream {
             let mut i: usize = 0_usize;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            pkSlot0 = sp.winPos_i as usize;
+            pkSlot0 = ((sp.winPos_i as usize) + (sp.winCap_i as usize)) as usize;
             pkVal0 = inReal;
             todaySum = 0.0;
             // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
             i = 0;
             while i < (sp.optInTimePeriod as usize) {
-                todaySum += if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
+                todaySum += if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal0 };
                 i += 1;
             }
             todayMean = todaySum / (sp.optInTimePeriod as f64);
@@ -625,7 +626,7 @@ impl AvgdevStream {
             // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
             i = 0;
             while i < (sp.optInTimePeriod as usize) {
-                todayDev += ((if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 }) - todayMean).abs();
+                todayDev += ((if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal0 }) - todayMean).abs();
                 i += 1;
             }
             *outReal = todayDev / (sp.optInTimePeriod as f64);

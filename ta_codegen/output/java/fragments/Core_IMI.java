@@ -419,15 +419,13 @@
          int pkSlot0;
          double pkVal0;
          double pkVal1;
-         int pkIdx0;
-         pkSlot0 = sp.winPos_i;
+         pkSlot0 = sp.winPos_i + sp.winCap_i;
          pkVal0 = inOpen;
          pkVal1 = inClose;
          upsum = 0.0;
          downsum = 0.0;
          for( i = sp.optInTimePeriod - 1; i >= 0; i -= 1 ) {
-            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            diff = ((pkIdx0 != pkSlot0) ? sp.win_i_inClose[pkIdx0] : pkVal1) - ((pkIdx0 != pkSlot0) ? sp.win_i_inOpen[pkIdx0] : pkVal0);
+            diff = ((sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] : pkVal1) - ((sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inOpen[sp.winPos_i + sp.winCap_i - i] : pkVal0);
             /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
              * compiles a ternary to a branch and gcc an if/else; either mispredicts
              * on random data, though the if/else retires fewer instructions.
@@ -475,12 +473,12 @@
       int i;
       double diff;
       double up;
-      sp.win_i_inOpen[sp.winPos_i] = inOpen;
-      sp.win_i_inClose[sp.winPos_i] = inClose;
+      sp.win_i_inOpen[sp.winPos_i + sp.winCap_i] = inOpen;
+      sp.win_i_inClose[sp.winPos_i + sp.winCap_i] = inClose;
       upsum = 0.0;
       downsum = 0.0;
       for( i = sp.optInTimePeriod - 1; i >= 0; i -= 1 ) {
-         diff = sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] - sp.win_i_inOpen[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+         diff = sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] - sp.win_i_inOpen[sp.winPos_i + sp.winCap_i - i];
          /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
           * compiles a ternary to a branch and gcc an if/else; either mispredicts
           * on random data, though the if/else retires fewer instructions.
@@ -494,6 +492,8 @@
        * oscillator, so no up/down bias returns its neutral center, 50.0.
        */
       sp.cur_outReal = (upsum + downsum == 0.0) ? 50.0 : 100.0 * (upsum / (upsum + downsum));
+      sp.win_i_inOpen[sp.winPos_i] = inOpen;
+      sp.win_i_inClose[sp.winPos_i] = inClose;
       sp.winPos_i = sp.winPos_i + 1;
       if( sp.winPos_i >= sp.winCap_i ) {
          sp.winPos_i = 0;
@@ -561,9 +561,9 @@
       if( cap_i < 1 || cap_i > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
-      double[] capWin_i_inOpen = new double[cap_i];
+      double[] capWin_i_inOpen = new double[2 * cap_i];
       System.arraycopy(inOpen, historyLen - cap_i, capWin_i_inOpen, 0, cap_i);
-      double[] capWin_i_inClose = new double[cap_i];
+      double[] capWin_i_inClose = new double[2 * cap_i];
       System.arraycopy(inClose, historyLen - cap_i, capWin_i_inClose, 0, cap_i);
       sp.optInTimePeriod = optInTimePeriod;
       sp.winPos_i = 0;

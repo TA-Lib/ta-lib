@@ -590,8 +590,7 @@
          int pkSlot0;
          double pkVal0;
          double pkVal1;
-         int pkIdx0;
-         pkSlot0 = sp.winPos_i;
+         pkSlot0 = sp.winPos_i + sp.winCap_i;
          pkVal0 = inHigh;
          pkVal1 = inLow;
          pivotHigh = 0.0;
@@ -599,9 +598,8 @@
          otherHigh = 0.0;
          otherLow = 0.0;
          for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 ) {
-            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            tempHigh = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-            tempLow = (pkIdx0 != pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
+            tempHigh = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i] : pkVal0;
+            tempLow = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i] : pkVal1;
             if( i == sp.optInRightBars ) {
                pivotHigh = tempHigh;
                pivotLow = tempLow;
@@ -691,15 +689,15 @@
       double otherLow;
       double tempHigh;
       double tempLow;
-      sp.win_i_inHigh[sp.winPos_i] = inHigh;
-      sp.win_i_inLow[sp.winPos_i] = inLow;
+      sp.win_i_inHigh[sp.winPos_i + sp.winCap_i] = inHigh;
+      sp.win_i_inLow[sp.winPos_i + sp.winCap_i] = inLow;
       pivotHigh = 0.0;
       pivotLow = 0.0;
       otherHigh = 0.0;
       otherLow = 0.0;
       for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 ) {
-         tempHigh = sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-         tempLow = sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+         tempHigh = sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i];
+         tempLow = sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i];
          if( i == sp.optInRightBars ) {
             pivotHigh = tempHigh;
             pivotLow = tempLow;
@@ -728,6 +726,8 @@
       } else {
          sp.cur_outSwingLow = 0;
       }
+      sp.win_i_inHigh[sp.winPos_i] = inHigh;
+      sp.win_i_inLow[sp.winPos_i] = inLow;
       sp.winPos_i = sp.winPos_i + 1;
       if( sp.winPos_i >= sp.winCap_i ) {
          sp.winPos_i = 0;
@@ -826,9 +826,9 @@
       if( cap_i < 1 || cap_i > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
-      double[] capWin_i_inHigh = new double[cap_i];
+      double[] capWin_i_inHigh = new double[2 * cap_i];
       System.arraycopy(inHigh, historyLen - cap_i, capWin_i_inHigh, 0, cap_i);
-      double[] capWin_i_inLow = new double[cap_i];
+      double[] capWin_i_inLow = new double[2 * cap_i];
       System.arraycopy(inLow, historyLen - cap_i, capWin_i_inLow, 0, cap_i);
       sp.optInLeftBars = optInLeftBars;
       sp.optInRightBars = optInRightBars;

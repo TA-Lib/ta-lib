@@ -397,8 +397,8 @@ impl Core {
         let mut otherLow: f64 = 0.0_f64;
         let mut tempHigh: f64 = 0.0_f64;
         let mut tempLow: f64 = 0.0_f64;
-        sp.win_i_inHigh[sp.winPos_i as usize] = inHigh;
-        sp.win_i_inLow[sp.winPos_i as usize] = inLow;
+        sp.win_i_inHigh[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inHigh;
+        sp.win_i_inLow[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inLow;
         pivotHigh = 0.0;
         pivotLow = 0.0;
         otherHigh = 0.0;
@@ -406,8 +406,8 @@ impl Core {
         // for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 )
         i = (sp.optInLeftBars + sp.optInRightBars) as usize;
         loop {
-            tempHigh = sp.win_i_inHigh[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
-            tempLow = sp.win_i_inLow[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+            tempHigh = sp.win_i_inHigh[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
+            tempLow = sp.win_i_inLow[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
             if i == (sp.optInRightBars as usize) {
                 pivotHigh = tempHigh;
                 pivotLow = tempLow;
@@ -435,6 +435,8 @@ impl Core {
         }
         sp.cur_outSwingHigh = *outSwingHigh;
         sp.cur_outSwingLow = *outSwingLow;
+        sp.win_i_inHigh[sp.winPos_i as usize] = inHigh;
+        sp.win_i_inLow[sp.winPos_i as usize] = inLow;
         sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
         if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
@@ -531,10 +533,10 @@ impl Core {
         if cap_i < 1 || cap_i > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        let mut win_i_inHigh: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inHigh.copy_from_slice(&inHigh[historyLen - cap_i as usize..]);
-        let mut win_i_inLow: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inLow.copy_from_slice(&inLow[historyLen - cap_i as usize..]);
+        let mut win_i_inHigh: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inHigh[..cap_i as usize].copy_from_slice(&inHigh[historyLen - cap_i as usize..]);
+        let mut win_i_inLow: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inLow[..cap_i as usize].copy_from_slice(&inLow[historyLen - cap_i as usize..]);
         let state = FractalStreamState {
             optInLeftBars,
             optInRightBars,
@@ -732,7 +734,7 @@ impl FractalStream {
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkVal1: f64 = 0.0_f64;
-            pkSlot0 = sp.winPos_i as usize;
+            pkSlot0 = ((sp.winPos_i as usize) + (sp.winCap_i as usize)) as usize;
             pkVal0 = inHigh;
             pkVal1 = inLow;
             pivotHigh = 0.0;
@@ -742,8 +744,8 @@ impl FractalStream {
             // for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 )
             i = (sp.optInLeftBars + sp.optInRightBars) as usize;
             loop {
-                tempHigh = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inHigh[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
-                tempLow = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inLow[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal1 };
+                tempHigh = if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inHigh[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal0 };
+                tempLow = if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inLow[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal1 };
                 if i == (sp.optInRightBars as usize) {
                     pivotHigh = tempHigh;
                     pivotLow = tempLow;

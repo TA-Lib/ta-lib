@@ -110,15 +110,13 @@ export class UlcerStream {
     let cur_outReal = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkIdx0 = 0;
-    pkSlot0 = sp.winPos_i;
+    pkSlot0 = sp.winPos_i + sp.winCap_i;
     pkVal0 = inReal;
     peak = 0.0;
     scale = 0.0;
     sumSq = 0.0;
     for (i = sp.optInTimePeriod; i-- !== 0; ) {
-      pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-      value = (pkIdx0 !== pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+      value = (sp.winPos_i + sp.winCap_i - i !== pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0;
       if (i === sp.optInTimePeriod - 1 || value > peak) {
         peak = value;
         scale = 0.0;
@@ -164,12 +162,12 @@ function ulcerStepImpl(sp: UlcerStream, inReal: number): void {
   let drawdown = 0;
   let sumSq = 0;
   let i = 0;
-  sp.win_i_inReal[sp.winPos_i] = inReal;
+  sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
   peak = 0.0;
   scale = 0.0;
   sumSq = 0.0;
   for (i = sp.optInTimePeriod; i-- !== 0; ) {
-    value = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+    value = sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
     if (i === sp.optInTimePeriod - 1 || value > peak) {
       peak = value;
       scale = 0.0;
@@ -181,6 +179,7 @@ function ulcerStepImpl(sp: UlcerStream, inReal: number): void {
     sumSq += drawdown * drawdown;
   }
   sp.cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
+  sp.win_i_inReal[sp.winPos_i] = inReal;
   sp.winPos_i = sp.winPos_i + 1;
   if (sp.winPos_i >= sp.winCap_i) {
     sp.winPos_i = 0;
@@ -262,7 +261,8 @@ function ulcerOpenImpl(
   if (cap_i < 1 || cap_i > historyLen) {
     return RetCode.INTERNAL_ERROR;
   }
-  const capWin_i_inReal = inReal.slice(historyLen - cap_i, historyLen);
+  const capWin_i_inReal = new Float64Array(2 * cap_i);
+  capWin_i_inReal.set(inReal.subarray(historyLen - cap_i, historyLen), 0);
   sp.optInTimePeriod = optInTimePeriod;
   sp.winPos_i = 0;
   sp.winCap_i = cap_i;

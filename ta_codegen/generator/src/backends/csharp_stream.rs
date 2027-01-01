@@ -201,6 +201,9 @@ fn bar_params(func: &FuncDef) -> (String, String) {
 struct CsStreamNames;
 
 impl streaming::NameMap for CsStreamNames {
+    fn tests_slot_offset(&self) -> bool {
+        true
+    }
     fn hoists_wrapped_slot(&self) -> bool {
         true
     }
@@ -249,6 +252,9 @@ impl streaming::NameMap for CsStreamNames {
 struct CsTapeNames(streaming::TapeNames);
 
 impl streaming::NameMap for CsTapeNames {
+    fn tests_slot_offset(&self) -> bool {
+        true
+    }
     fn hoists_wrapped_slot(&self) -> bool {
         true
     }
@@ -2895,7 +2901,7 @@ fn emit_capture(
         let _ = writeln!(o, "         return RetCode.InternalError;");
         let _ = writeln!(o, "      }}");
         for arr in &win.arrays {
-            let _ = writeln!(o, "      double[] capWin_{v}_{arr} = new double[cap_{v}];");
+            let _ = writeln!(o, "      double[] capWin_{v}_{arr} = new double[{}];", win.slots(&format!("cap_{v}")));
             let _ = writeln!(
                 o,
                 "      {arr}.Slice(historyLen - cap_{v}, cap_{v}).CopyTo(capWin_{v}_{arr});"
@@ -4909,6 +4915,9 @@ struct CsComposedNames {
 }
 
 impl streaming::NameMap for CsComposedNames {
+    fn tests_slot_offset(&self) -> bool {
+        true
+    }
     fn hoists_wrapped_slot(&self) -> bool {
         true
     }

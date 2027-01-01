@@ -884,13 +884,9 @@ public partial class Core
          double trueHigh;
          double trueLow;
          double cur_outReal;
-         int pkSlot0;
          double pkVal0;
          double pkVal1;
          double pkVal2;
-         int pkIdx0;
-         int pkIdx1;
-         pkSlot0 = sp.winPos_i;
          pkVal0 = inHigh;
          pkVal1 = inLow;
          pkVal2 = inClose;
@@ -904,9 +900,8 @@ public partial class Core
          prevClose = 0.0;
          for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
             if( i < sp.optInTimePeriod ) {
-               pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-               tempHT = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-               tempLT = (pkIdx0 != pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
+               tempHT = (i != 0) ? sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i] : pkVal0;
+               tempLT = (i != 0) ? sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i] : pkVal1;
                trueHigh = tempHT;
                trueHigh = MaxGt(prevClose, trueHigh);
                trueLow = tempLT;
@@ -915,8 +910,7 @@ public partial class Core
                highest = MaxGt(trueHigh, highest);
                lowest = MinLt(trueLow, lowest);
             }
-            pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            prevClose = (pkIdx1 != pkSlot0) ? sp.win_i_inClose[pkIdx1] : pkVal2;
+            prevClose = (i != 0) ? sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] : pkVal2;
          }
          /* The seeds are the raw extrema of today's bar, which its own true
           * high and low always enclose, so they never outrun the true box.
@@ -963,9 +957,9 @@ public partial class Core
       double prevClose;
       double trueHigh;
       double trueLow;
-      sp.win_i_inHigh[sp.winPos_i] = inHigh;
-      sp.win_i_inLow[sp.winPos_i] = inLow;
-      sp.win_i_inClose[sp.winPos_i] = inClose;
+      sp.win_i_inHigh[sp.winPos_i + sp.winCap_i] = inHigh;
+      sp.win_i_inLow[sp.winPos_i + sp.winCap_i] = inLow;
+      sp.win_i_inClose[sp.winPos_i + sp.winCap_i] = inClose;
       /* Re-summed oldest to newest every bar, never a running total: a
        * running total leaves a residue on a window of zero true ranges, which
        * the exact guard below would then read as a trend.
@@ -976,8 +970,8 @@ public partial class Core
       prevClose = 0.0;
       for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
          if( i < sp.optInTimePeriod ) {
-            tempHT = sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-            tempLT = sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+            tempHT = sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i];
+            tempLT = sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i];
             trueHigh = tempHT;
             trueHigh = MaxGt(prevClose, trueHigh);
             trueLow = tempLT;
@@ -986,7 +980,7 @@ public partial class Core
             highest = MaxGt(trueHigh, highest);
             lowest = MinLt(trueLow, lowest);
          }
-         prevClose = sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+         prevClose = sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i];
       }
       /* The seeds are the raw extrema of today's bar, which its own true
        * high and low always enclose, so they never outrun the true box.
@@ -1002,6 +996,9 @@ public partial class Core
       } else {
          sp.cur_outReal = 100.0 * (Math.Log10(sumTR / (highest - lowest)) / sp.logPeriod);
       }
+      sp.win_i_inHigh[sp.winPos_i] = inHigh;
+      sp.win_i_inLow[sp.winPos_i] = inLow;
+      sp.win_i_inClose[sp.winPos_i] = inClose;
       sp.winPos_i = sp.winPos_i + 1;
       if( sp.winPos_i >= sp.winCap_i ) {
          sp.winPos_i = 0;
@@ -1103,11 +1100,11 @@ public partial class Core
       if( cap_i < 1 || cap_i > historyLen ) {
          return RetCode.InternalError;
       }
-      double[] capWin_i_inHigh = new double[cap_i];
+      double[] capWin_i_inHigh = new double[2 * cap_i];
       inHigh.Slice(historyLen - cap_i, cap_i).CopyTo(capWin_i_inHigh);
-      double[] capWin_i_inLow = new double[cap_i];
+      double[] capWin_i_inLow = new double[2 * cap_i];
       inLow.Slice(historyLen - cap_i, cap_i).CopyTo(capWin_i_inLow);
-      double[] capWin_i_inClose = new double[cap_i];
+      double[] capWin_i_inClose = new double[2 * cap_i];
       inClose.Slice(historyLen - cap_i, cap_i).CopyTo(capWin_i_inClose);
       sp.optInTimePeriod = optInTimePeriod;
       sp.logPeriod = logPeriod;

@@ -10451,18 +10451,16 @@ class Core {
              double cur_outReal;
              int pkSlot0;
              double pkVal0;
-             int pkIdx0;
              if( sp.left < 0 ) {
                 cur_outReal = inReal;
                 return cur_outReal ;
              }
-             pkSlot0 = sp.winPos_j;
+             pkSlot0 = sp.winPos_j + sp.winCap_j;
              pkVal0 = inReal;
              sum = 0.0;
              w = 0;
              for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-                pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-                sum += sp.cb_weights[w] * ((pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0);
+                sum += sp.cb_weights[w] * ((sp.winPos_j + sp.winCap_j - j != pkSlot0) ? sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j] : pkVal0);
                 w += 1;
              }
              cur_outReal = sum;
@@ -10498,14 +10496,15 @@ class Core {
           double sum;
           int j;
           int w;
-          sp.win_j_inReal[sp.winPos_j] = inReal;
+          sp.win_j_inReal[sp.winPos_j + sp.winCap_j] = inReal;
           sum = 0.0;
           w = 0;
           for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-             sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+             sum += sp.cb_weights[w] * sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j];
              w += 1;
           }
           sp.cur_outReal = sum;
+          sp.win_j_inReal[sp.winPos_j] = inReal;
           sp.winPos_j = sp.winPos_j + 1;
           if( sp.winPos_j >= sp.winCap_j ) {
              sp.winPos_j = 0;
@@ -10632,7 +10631,7 @@ class Core {
           if( cap_j < 1 || cap_j > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_j_inReal = new double[cap_j];
+          double[] capWin_j_inReal = new double[2 * cap_j];
           System.arraycopy(inReal, historyLen - cap_j, capWin_j_inReal, 0, cap_j);
           int capCb_weights = maxIdx_weights + 1;
           if( capCb_weights > historyLen + 1 ) {
@@ -18345,20 +18344,16 @@ class Core {
              double cur_outReal;
              int pkSlot0;
              double pkVal0;
-             int pkIdx0;
-             int pkIdx1;
-             pkSlot0 = sp.winPos_i;
+             pkSlot0 = sp.winPos_i + sp.winCap_i;
              pkVal0 = inReal;
              todaySum = 0.0;
              for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-                pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                todaySum += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+                todaySum += (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0;
              }
              todayMean = todaySum / sp.optInTimePeriod;
              todayDev = 0.0;
              for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-                pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                todayDev += Math.abs(((pkIdx1 != pkSlot0) ? sp.win_i_inReal[pkIdx1] : pkVal0) - todayMean);
+                todayDev += Math.abs(((sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0) - todayMean);
              }
              cur_outReal = todayDev / sp.optInTimePeriod;
              return cur_outReal;
@@ -18394,17 +18389,18 @@ class Core {
           double todayMean;
           double todayDev;
           int i;
-          sp.win_i_inReal[sp.winPos_i] = inReal;
+          sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
           todaySum = 0.0;
           for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-             todaySum += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+             todaySum += sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
           }
           todayMean = todaySum / sp.optInTimePeriod;
           todayDev = 0.0;
           for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-             todayDev += Math.abs(sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] - todayMean);
+             todayDev += Math.abs(sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] - todayMean);
           }
           sp.cur_outReal = todayDev / sp.optInTimePeriod;
+          sp.win_i_inReal[sp.winPos_i] = inReal;
           sp.winPos_i = sp.winPos_i + 1;
           if( sp.winPos_i >= sp.winCap_i ) {
              sp.winPos_i = 0;
@@ -18468,7 +18464,7 @@ class Core {
           if( cap_i < 1 || cap_i > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_i_inReal = new double[cap_i];
+          double[] capWin_i_inReal = new double[2 * cap_i];
           System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
           sp.optInTimePeriod = optInTimePeriod;
           sp.winPos_i = 0;
@@ -93413,9 +93409,7 @@ class Core {
              double pkVal0;
              double pkVal1;
              double pkVal2;
-             int pkIdx0;
-             int pkIdx1;
-             pkSlot0 = sp.winPos_i;
+             pkSlot0 = sp.winPos_i + sp.winCap_i;
              pkVal0 = inHigh;
              pkVal1 = inLow;
              pkVal2 = inClose;
@@ -93429,9 +93423,8 @@ class Core {
              prevClose = 0.0;
              for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
                 if( i < sp.optInTimePeriod ) {
-                   pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                   tempHT = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-                   tempLT = (pkIdx0 != pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
+                   tempHT = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i] : pkVal0;
+                   tempLT = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i] : pkVal1;
                    trueHigh = tempHT;
                    if( prevClose > trueHigh ) {
                       trueHigh = prevClose;
@@ -93448,8 +93441,7 @@ class Core {
                       lowest = tempLT;
                    }
                 }
-                pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                prevClose = (pkIdx1 != pkSlot0) ? sp.win_i_inClose[pkIdx1] : pkVal2;
+                prevClose = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] : pkVal2;
              }
              /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
               * a NaN box, or a NaN sum over a non-empty box, must reach the log
@@ -93500,9 +93492,9 @@ class Core {
           double prevClose;
           double trueHigh;
           double trueLow;
-          sp.win_i_inHigh[sp.winPos_i] = inHigh;
-          sp.win_i_inLow[sp.winPos_i] = inLow;
-          sp.win_i_inClose[sp.winPos_i] = inClose;
+          sp.win_i_inHigh[sp.winPos_i + sp.winCap_i] = inHigh;
+          sp.win_i_inLow[sp.winPos_i + sp.winCap_i] = inLow;
+          sp.win_i_inClose[sp.winPos_i + sp.winCap_i] = inClose;
           /* Re-summed oldest to newest every bar, never a running total: a
            * running total leaves a residue on a window of zero true ranges, which
            * the exact guard below would then read as a trend.
@@ -93513,8 +93505,8 @@ class Core {
           prevClose = 0.0;
           for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
              if( i < sp.optInTimePeriod ) {
-                tempHT = sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-                tempLT = sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+                tempHT = sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i];
+                tempLT = sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i];
                 trueHigh = tempHT;
                 if( prevClose > trueHigh ) {
                    trueHigh = prevClose;
@@ -93531,7 +93523,7 @@ class Core {
                    lowest = tempLT;
                 }
              }
-             prevClose = sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+             prevClose = sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i];
           }
           /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
            * a NaN box, or a NaN sum over a non-empty box, must reach the log
@@ -93544,6 +93536,9 @@ class Core {
           } else {
              sp.cur_outReal = 100.0 * (Math.log10(sumTR / (highest - lowest)) / sp.logPeriod);
           }
+          sp.win_i_inHigh[sp.winPos_i] = inHigh;
+          sp.win_i_inLow[sp.winPos_i] = inLow;
+          sp.win_i_inClose[sp.winPos_i] = inClose;
           sp.winPos_i = sp.winPos_i + 1;
           if( sp.winPos_i >= sp.winCap_i ) {
              sp.winPos_i = 0;
@@ -93647,11 +93642,11 @@ class Core {
           if( cap_i < 1 || cap_i > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_i_inHigh = new double[cap_i];
+          double[] capWin_i_inHigh = new double[2 * cap_i];
           System.arraycopy(inHigh, historyLen - cap_i, capWin_i_inHigh, 0, cap_i);
-          double[] capWin_i_inLow = new double[cap_i];
+          double[] capWin_i_inLow = new double[2 * cap_i];
           System.arraycopy(inLow, historyLen - cap_i, capWin_i_inLow, 0, cap_i);
-          double[] capWin_i_inClose = new double[cap_i];
+          double[] capWin_i_inClose = new double[2 * cap_i];
           System.arraycopy(inClose, historyLen - cap_i, capWin_i_inClose, 0, cap_i);
           sp.optInTimePeriod = optInTimePeriod;
           sp.logPeriod = logPeriod;
@@ -94686,9 +94681,7 @@ class Core {
              double pkVal0;
              double pkVal1;
              double pkVal2;
-             int pkIdx0;
-             int pkIdx1;
-             pkSlot0 = sp.winPos_i;
+             pkSlot0 = sp.winPos_i + sp.winCap_i;
              pkVal0 = inHigh;
              pkVal1 = inLow;
              pkVal2 = inClose;
@@ -94702,9 +94695,8 @@ class Core {
              prevClose = 0.0;
              for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
                 if( i < sp.optInTimePeriod ) {
-                   pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                   tempHT = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-                   tempLT = (pkIdx0 != pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
+                   tempHT = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i] : pkVal0;
+                   tempLT = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i] : pkVal1;
                    trueHigh = tempHT;
                    if( prevClose > trueHigh ) {
                       trueHigh = prevClose;
@@ -94721,8 +94713,7 @@ class Core {
                       lowest = trueLow;
                    }
                 }
-                pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                prevClose = (pkIdx1 != pkSlot0) ? sp.win_i_inClose[pkIdx1] : pkVal2;
+                prevClose = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] : pkVal2;
              }
              /* The seeds are the raw extrema of today's bar, which its own true
               * high and low always enclose, so they never outrun the true box.
@@ -94776,9 +94767,9 @@ class Core {
           double prevClose;
           double trueHigh;
           double trueLow;
-          sp.win_i_inHigh[sp.winPos_i] = inHigh;
-          sp.win_i_inLow[sp.winPos_i] = inLow;
-          sp.win_i_inClose[sp.winPos_i] = inClose;
+          sp.win_i_inHigh[sp.winPos_i + sp.winCap_i] = inHigh;
+          sp.win_i_inLow[sp.winPos_i + sp.winCap_i] = inLow;
+          sp.win_i_inClose[sp.winPos_i + sp.winCap_i] = inClose;
           /* Re-summed oldest to newest every bar, never a running total: a
            * running total leaves a residue on a window of zero true ranges, which
            * the exact guard below would then read as a trend.
@@ -94789,8 +94780,8 @@ class Core {
           prevClose = 0.0;
           for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
              if( i < sp.optInTimePeriod ) {
-                tempHT = sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-                tempLT = sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+                tempHT = sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i];
+                tempLT = sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i];
                 trueHigh = tempHT;
                 if( prevClose > trueHigh ) {
                    trueHigh = prevClose;
@@ -94807,7 +94798,7 @@ class Core {
                    lowest = trueLow;
                 }
              }
-             prevClose = sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+             prevClose = sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i];
           }
           /* The seeds are the raw extrema of today's bar, which its own true
            * high and low always enclose, so they never outrun the true box.
@@ -94823,6 +94814,9 @@ class Core {
           } else {
              sp.cur_outReal = 100.0 * (Math.log10(sumTR / (highest - lowest)) / sp.logPeriod);
           }
+          sp.win_i_inHigh[sp.winPos_i] = inHigh;
+          sp.win_i_inLow[sp.winPos_i] = inLow;
+          sp.win_i_inClose[sp.winPos_i] = inClose;
           sp.winPos_i = sp.winPos_i + 1;
           if( sp.winPos_i >= sp.winCap_i ) {
              sp.winPos_i = 0;
@@ -94929,11 +94923,11 @@ class Core {
           if( cap_i < 1 || cap_i > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_i_inHigh = new double[cap_i];
+          double[] capWin_i_inHigh = new double[2 * cap_i];
           System.arraycopy(inHigh, historyLen - cap_i, capWin_i_inHigh, 0, cap_i);
-          double[] capWin_i_inLow = new double[cap_i];
+          double[] capWin_i_inLow = new double[2 * cap_i];
           System.arraycopy(inLow, historyLen - cap_i, capWin_i_inLow, 0, cap_i);
-          double[] capWin_i_inClose = new double[cap_i];
+          double[] capWin_i_inClose = new double[2 * cap_i];
           System.arraycopy(inClose, historyLen - cap_i, capWin_i_inClose, 0, cap_i);
           sp.optInTimePeriod = optInTimePeriod;
           sp.logPeriod = logPeriod;
@@ -123017,8 +123011,7 @@ class Core {
              int pkSlot0;
              double pkVal0;
              double pkVal1;
-             int pkIdx0;
-             pkSlot0 = sp.winPos_i;
+             pkSlot0 = sp.winPos_i + sp.winCap_i;
              pkVal0 = inHigh;
              pkVal1 = inLow;
              pivotHigh = 0.0;
@@ -123026,9 +123019,8 @@ class Core {
              otherHigh = 0.0;
              otherLow = 0.0;
              for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 ) {
-                pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                tempHigh = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-                tempLow = (pkIdx0 != pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
+                tempHigh = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i] : pkVal0;
+                tempLow = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i] : pkVal1;
                 if( i == sp.optInRightBars ) {
                    pivotHigh = tempHigh;
                    pivotLow = tempLow;
@@ -123118,15 +123110,15 @@ class Core {
           double otherLow;
           double tempHigh;
           double tempLow;
-          sp.win_i_inHigh[sp.winPos_i] = inHigh;
-          sp.win_i_inLow[sp.winPos_i] = inLow;
+          sp.win_i_inHigh[sp.winPos_i + sp.winCap_i] = inHigh;
+          sp.win_i_inLow[sp.winPos_i + sp.winCap_i] = inLow;
           pivotHigh = 0.0;
           pivotLow = 0.0;
           otherHigh = 0.0;
           otherLow = 0.0;
           for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 ) {
-             tempHigh = sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-             tempLow = sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+             tempHigh = sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i];
+             tempLow = sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i];
              if( i == sp.optInRightBars ) {
                 pivotHigh = tempHigh;
                 pivotLow = tempLow;
@@ -123155,6 +123147,8 @@ class Core {
           } else {
              sp.cur_outSwingLow = 0;
           }
+          sp.win_i_inHigh[sp.winPos_i] = inHigh;
+          sp.win_i_inLow[sp.winPos_i] = inLow;
           sp.winPos_i = sp.winPos_i + 1;
           if( sp.winPos_i >= sp.winCap_i ) {
              sp.winPos_i = 0;
@@ -123253,9 +123247,9 @@ class Core {
           if( cap_i < 1 || cap_i > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_i_inHigh = new double[cap_i];
+          double[] capWin_i_inHigh = new double[2 * cap_i];
           System.arraycopy(inHigh, historyLen - cap_i, capWin_i_inHigh, 0, cap_i);
-          double[] capWin_i_inLow = new double[cap_i];
+          double[] capWin_i_inLow = new double[2 * cap_i];
           System.arraycopy(inLow, historyLen - cap_i, capWin_i_inLow, 0, cap_i);
           sp.optInLeftBars = optInLeftBars;
           sp.optInRightBars = optInRightBars;
@@ -138626,8 +138620,7 @@ class Core {
              double trailingWMAValue = sp.trailingWMAValue;
              int pkSlot0;
              double pkVal0;
-             int pkIdx0;
-             pkSlot0 = sp.winPos_i;
+             pkSlot0 = sp.winPos_i + sp.winCap_i;
              pkVal0 = inReal;
              adjustedPrevPeriod = Math.fma(0.075, period, 0.54);
              todayValue = inReal;
@@ -138751,8 +138744,7 @@ class Core {
              /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
              tempReal = 0.0;
              for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
-                pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                tempReal += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+                tempReal += (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0;
              }
              if( DCPeriodInt > 0 ) {
                 tempReal = tempReal / (double)DCPeriodInt;
@@ -138805,7 +138797,7 @@ class Core {
           double DCPeriod;
           int ringPosL_trailingWMAIdx;
           int ringCapL_trailingWMAIdx;
-          sp.win_i_inReal[sp.winPos_i] = inReal;
+          sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
           adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
           todayValue = inReal;
           sp.periodWMASub += todayValue;
@@ -138954,7 +138946,7 @@ class Core {
           /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
           tempReal = 0.0;
           for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
-             tempReal += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+             tempReal += sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
           }
           if( DCPeriodInt > 0 ) {
              tempReal = tempReal / (double)DCPeriodInt;
@@ -138971,6 +138963,7 @@ class Core {
           ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx + 1;
           ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx & (ringPosL_trailingWMAIdx - ringCapL_trailingWMAIdx >> 31);
           sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
+          sp.win_i_inReal[sp.winPos_i] = inReal;
           sp.winPos_i = sp.winPos_i + 1;
           if( sp.winPos_i >= sp.winCap_i ) {
              sp.winPos_i = 0;
@@ -139363,7 +139356,7 @@ class Core {
           if( cap_i < 1 || cap_i > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_i_inReal = new double[cap_i];
+          double[] capWin_i_inReal = new double[2 * cap_i];
           System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
           sp.period = period;
           sp.periodWMASum = periodWMASum;
@@ -140956,8 +140949,7 @@ class Core {
              double pkVal0;
              int pkSlot1;
              double pkVal1;
-             int pkIdx0;
-             pkSlot0 = sp.winPos_j;
+             pkSlot0 = sp.winPos_j + sp.winCap_j;
              pkVal0 = inReal;
              adjustedPrevPeriod = Math.fma(0.075, period, 0.54);
              todayValue = inReal;
@@ -141151,8 +141143,7 @@ class Core {
              /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
              tempReal = 0.0;
              for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
-                pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-                tempReal += (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
+                tempReal += (sp.winPos_j + sp.winCap_j - j != pkSlot0) ? sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j] : pkVal0;
              }
              if( DCPeriodInt > 0 ) {
                 tempReal = tempReal / (double)DCPeriodInt;
@@ -141235,7 +141226,7 @@ class Core {
           double prevLeadSine;
           int ringPosL_trailingWMAIdx;
           int ringCapL_trailingWMAIdx;
-          sp.win_j_inReal[sp.winPos_j] = inReal;
+          sp.win_j_inReal[sp.winPos_j + sp.winCap_j] = inReal;
           adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
           todayValue = inReal;
           sp.periodWMASub += todayValue;
@@ -141456,7 +141447,7 @@ class Core {
           /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
           tempReal = 0.0;
           for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
-             tempReal += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+             tempReal += sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j];
           }
           if( DCPeriodInt > 0 ) {
              tempReal = tempReal / (double)DCPeriodInt;
@@ -141496,6 +141487,7 @@ class Core {
           ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx + 1;
           ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx & (ringPosL_trailingWMAIdx - ringCapL_trailingWMAIdx >> 31);
           sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
+          sp.win_j_inReal[sp.winPos_j] = inReal;
           sp.winPos_j = sp.winPos_j + 1;
           if( sp.winPos_j >= sp.winCap_j ) {
              sp.winPos_j = 0;
@@ -142025,7 +142017,7 @@ class Core {
           if( cap_j < 1 || cap_j > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_j_inReal = new double[cap_j];
+          double[] capWin_j_inReal = new double[2 * cap_j];
           System.arraycopy(inReal, historyLen - cap_j, capWin_j_inReal, 0, cap_j);
           int capCb_smoothPrice = maxIdx_smoothPrice + 1;
           if( capCb_smoothPrice > historyLen + 1 ) {
@@ -145388,15 +145380,13 @@ class Core {
              int pkSlot0;
              double pkVal0;
              double pkVal1;
-             int pkIdx0;
-             pkSlot0 = sp.winPos_i;
+             pkSlot0 = sp.winPos_i + sp.winCap_i;
              pkVal0 = inOpen;
              pkVal1 = inClose;
              upsum = 0.0;
              downsum = 0.0;
              for( i = sp.optInTimePeriod - 1; i >= 0; i -= 1 ) {
-                pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                diff = ((pkIdx0 != pkSlot0) ? sp.win_i_inClose[pkIdx0] : pkVal1) - ((pkIdx0 != pkSlot0) ? sp.win_i_inOpen[pkIdx0] : pkVal0);
+                diff = ((sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] : pkVal1) - ((sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inOpen[sp.winPos_i + sp.winCap_i - i] : pkVal0);
                 /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
                  * compiles a ternary to a branch and gcc an if/else; either mispredicts
                  * on random data, though the if/else retires fewer instructions.
@@ -145444,12 +145434,12 @@ class Core {
           int i;
           double diff;
           double up;
-          sp.win_i_inOpen[sp.winPos_i] = inOpen;
-          sp.win_i_inClose[sp.winPos_i] = inClose;
+          sp.win_i_inOpen[sp.winPos_i + sp.winCap_i] = inOpen;
+          sp.win_i_inClose[sp.winPos_i + sp.winCap_i] = inClose;
           upsum = 0.0;
           downsum = 0.0;
           for( i = sp.optInTimePeriod - 1; i >= 0; i -= 1 ) {
-             diff = sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] - sp.win_i_inOpen[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+             diff = sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] - sp.win_i_inOpen[sp.winPos_i + sp.winCap_i - i];
              /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
               * compiles a ternary to a branch and gcc an if/else; either mispredicts
               * on random data, though the if/else retires fewer instructions.
@@ -145463,6 +145453,8 @@ class Core {
            * oscillator, so no up/down bias returns its neutral center, 50.0.
            */
           sp.cur_outReal = (upsum + downsum == 0.0) ? 50.0 : 100.0 * (upsum / (upsum + downsum));
+          sp.win_i_inOpen[sp.winPos_i] = inOpen;
+          sp.win_i_inClose[sp.winPos_i] = inClose;
           sp.winPos_i = sp.winPos_i + 1;
           if( sp.winPos_i >= sp.winCap_i ) {
              sp.winPos_i = 0;
@@ -145530,9 +145522,9 @@ class Core {
           if( cap_i < 1 || cap_i > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_i_inOpen = new double[cap_i];
+          double[] capWin_i_inOpen = new double[2 * cap_i];
           System.arraycopy(inOpen, historyLen - cap_i, capWin_i_inOpen, 0, cap_i);
-          double[] capWin_i_inClose = new double[cap_i];
+          double[] capWin_i_inClose = new double[2 * cap_i];
           System.arraycopy(inClose, historyLen - cap_i, capWin_i_inClose, 0, cap_i);
           sp.optInTimePeriod = optInTimePeriod;
           sp.winPos_i = 0;
@@ -178659,15 +178651,13 @@ class Core {
              double cur_outReal;
              int pkSlot0;
              double pkVal0;
-             int pkIdx0;
-             pkSlot0 = sp.winPos_i;
+             pkSlot0 = sp.winPos_i + sp.winCap_i;
              pkVal0 = inReal;
              peak = 0.0;
              trough = 0.0;
              maxDrawdown = 0.0;
              for( i = sp.optInTimePeriod; i-- != 0;  ) {
-                pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                value = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+                value = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0;
                 if( i == sp.optInTimePeriod - 1 || value > peak ) {
                    if( peak > 0.0 ) {
                       drawdown = (peak - trough) / peak;
@@ -178723,12 +178713,12 @@ class Core {
           double drawdown;
           double maxDrawdown;
           int i;
-          sp.win_i_inReal[sp.winPos_i] = inReal;
+          sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
           peak = 0.0;
           trough = 0.0;
           maxDrawdown = 0.0;
           for( i = sp.optInTimePeriod; i-- != 0;  ) {
-             value = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+             value = sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
              if( i == sp.optInTimePeriod - 1 || value > peak ) {
                 if( peak > 0.0 ) {
                    drawdown = (peak - trough) / peak;
@@ -178749,6 +178739,7 @@ class Core {
              }
           }
           sp.cur_outReal = 100.0 * maxDrawdown;
+          sp.win_i_inReal[sp.winPos_i] = inReal;
           sp.winPos_i = sp.winPos_i + 1;
           if( sp.winPos_i >= sp.winCap_i ) {
              sp.winPos_i = 0;
@@ -178832,7 +178823,7 @@ class Core {
           if( cap_i < 1 || cap_i > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_i_inReal = new double[cap_i];
+          double[] capWin_i_inReal = new double[2 * cap_i];
           System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
           sp.optInTimePeriod = optInTimePeriod;
           sp.winPos_i = 0;
@@ -198897,14 +198888,12 @@ class Core {
              double cur_outReal;
              int pkSlot0;
              double pkVal0;
-             int pkIdx0;
-             pkSlot0 = sp.winPos_i;
+             pkSlot0 = sp.winPos_i + sp.winCap_i;
              pkVal0 = inReal;
              current = inReal;
              count = 0;
              for( i = sp.optInTimePeriod; i >= 1; i -= 1 ) {
-                pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                if( ((pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0) < current ) {
+                if( ((sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0) < current ) {
                    count += 1;
                 }
              }
@@ -198944,11 +198933,11 @@ class Core {
           int i;
           int count;
           double current;
-          sp.win_i_inReal[sp.winPos_i] = inReal;
+          sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
           current = inReal;
           count = 0;
           for( i = sp.optInTimePeriod; i >= 1; i -= 1 ) {
-             if( sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] < current ) {
+             if( sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] < current ) {
                 count += 1;
              }
           }
@@ -198956,6 +198945,7 @@ class Core {
            * doubles and the reference implementations round the first way.
            */
           sp.cur_outReal = (double)count / (double)sp.optInTimePeriod * 100.0;
+          sp.win_i_inReal[sp.winPos_i] = inReal;
           sp.winPos_i = sp.winPos_i + 1;
           if( sp.winPos_i >= sp.winCap_i ) {
              sp.winPos_i = 0;
@@ -199018,7 +199008,7 @@ class Core {
           if( cap_i < 1 || cap_i > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_i_inReal = new double[cap_i];
+          double[] capWin_i_inReal = new double[2 * cap_i];
           System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
           sp.optInTimePeriod = optInTimePeriod;
           sp.winPos_i = 0;
@@ -258134,15 +258124,13 @@ class Core {
              double cur_outReal;
              int pkSlot0;
              double pkVal0;
-             int pkIdx0;
-             pkSlot0 = sp.winPos_i;
+             pkSlot0 = sp.winPos_i + sp.winCap_i;
              pkVal0 = inReal;
              peak = 0.0;
              scale = 0.0;
              sumSq = 0.0;
              for( i = sp.optInTimePeriod; i-- != 0;  ) {
-                pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                value = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+                value = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0;
                 if( i == sp.optInTimePeriod - 1 || value > peak ) {
                    peak = value;
                    scale = 0.0;
@@ -258189,12 +258177,12 @@ class Core {
           double drawdown;
           double sumSq;
           int i;
-          sp.win_i_inReal[sp.winPos_i] = inReal;
+          sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
           peak = 0.0;
           scale = 0.0;
           sumSq = 0.0;
           for( i = sp.optInTimePeriod; i-- != 0;  ) {
-             value = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+             value = sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
              if( i == sp.optInTimePeriod - 1 || value > peak ) {
                 peak = value;
                 scale = 0.0;
@@ -258206,6 +258194,7 @@ class Core {
              sumSq += drawdown * drawdown;
           }
           sp.cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
+          sp.win_i_inReal[sp.winPos_i] = inReal;
           sp.winPos_i = sp.winPos_i + 1;
           if( sp.winPos_i >= sp.winCap_i ) {
              sp.winPos_i = 0;
@@ -258279,7 +258268,7 @@ class Core {
           if( cap_i < 1 || cap_i > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_i_inReal = new double[cap_i];
+          double[] capWin_i_inReal = new double[2 * cap_i];
           System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
           sp.optInTimePeriod = optInTimePeriod;
           sp.winPos_i = 0;
@@ -264776,8 +264765,7 @@ class Core {
              double cur_outReal;
              int pkSlot0;
              double pkVal0;
-             int pkIdx0;
-             pkSlot0 = sp.winPos_i;
+             pkSlot0 = sp.winPos_i + sp.winCap_i;
              pkVal0 = inReal;
              /* The two windows are NOT co-terminal: the extrema span the
               * optInTimePeriod newest closes, while the optInTimePeriod changes reach
@@ -264789,8 +264777,7 @@ class Core {
              prev = highest;
              sumChange = 0.0;
              for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
-                pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                tempReal = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+                tempReal = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0;
                 if( i < sp.optInTimePeriod ) {
                    sumChange += Math.abs(tempReal - prev);
                    if( tempReal > highest ) {
@@ -264847,7 +264834,7 @@ class Core {
           double sumChange;
           double prev;
           double tempReal;
-          sp.win_i_inReal[sp.winPos_i] = inReal;
+          sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
           /* The two windows are NOT co-terminal: the extrema span the
            * optInTimePeriod newest closes, while the optInTimePeriod changes reach
            * one bar further back. That is what makes the lookback optInTimePeriod
@@ -264858,7 +264845,7 @@ class Core {
           prev = highest;
           sumChange = 0.0;
           for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
-             tempReal = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+             tempReal = sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
              if( i < sp.optInTimePeriod ) {
                 sumChange += Math.abs(tempReal - prev);
                 if( tempReal > highest ) {
@@ -264880,6 +264867,7 @@ class Core {
           } else {
              sp.cur_outReal = 0.0;
           }
+          sp.win_i_inReal[sp.winPos_i] = inReal;
           sp.winPos_i = sp.winPos_i + 1;
           if( sp.winPos_i >= sp.winCap_i ) {
              sp.winPos_i = 0;
@@ -264966,7 +264954,7 @@ class Core {
           if( cap_i < 1 || cap_i > historyLen ) {
              return RetCode.INTERNAL_ERROR;
           }
-          double[] capWin_i_inReal = new double[cap_i];
+          double[] capWin_i_inReal = new double[2 * cap_i];
           System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
           sp.optInTimePeriod = optInTimePeriod;
           sp.winPos_i = 0;
@@ -278496,7 +278484,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "e93fb66a70108530";
+    static final String SPLICED_GENCODE_DIGEST = "cce39b634c02365f";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

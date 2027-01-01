@@ -562,7 +562,7 @@ impl Core {
             return Err(RetCode::InternalError);
         }
         let mut win_i_inReal: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inReal.copy_from_slice(&inReal[historyLen - cap_i as usize..]);
+        win_i_inReal[..cap_i as usize].copy_from_slice(&inReal[historyLen - cap_i as usize..]);
         let cbSize_sqDrawdown: usize = maxIdx_sqDrawdown + 1;
         if cbSize_sqDrawdown > historyLen + 1 {
             return Err(RetCode::InternalError);

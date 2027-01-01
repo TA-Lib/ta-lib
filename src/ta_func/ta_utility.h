@@ -68,6 +68,13 @@
    #define TA_OPEN_INLINE
 #endif
 
+/* First in a loop body, keeps gcc from vectorizing the loop. */
+#if defined( __GNUC__ ) && !defined( __clang__ )
+   #define TA_SCALAR_LOOP() __asm__( "" )
+#else
+   #define TA_SCALAR_LOOP() ((void)0)
+#endif
+
 /* A step with a rare arm: the arm counts against the size at which a compiler
  * stops inlining the step into Update, though it hardly runs. A hint only. */
 #if defined( __GNUC__ )

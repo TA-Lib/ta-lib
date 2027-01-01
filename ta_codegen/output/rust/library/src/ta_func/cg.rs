@@ -1495,7 +1495,7 @@ impl Core {
             return Err(RetCode::InternalError);
         }
         let mut win_j_inReal: Vec<f64> = vec![0.0_f64; cap_j as usize];
-        win_j_inReal.copy_from_slice(&inReal[historyLen - cap_j as usize..]);
+        win_j_inReal[..cap_j as usize].copy_from_slice(&inReal[historyLen - cap_j as usize..]);
         let state = CgStreamState {
             lookbackTotal: lookbackTotal as u32,
             limbs: limbs as u32,

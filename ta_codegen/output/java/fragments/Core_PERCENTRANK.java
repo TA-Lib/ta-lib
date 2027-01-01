@@ -433,14 +433,12 @@
          double cur_outReal;
          int pkSlot0;
          double pkVal0;
-         int pkIdx0;
-         pkSlot0 = sp.winPos_i;
+         pkSlot0 = sp.winPos_i + sp.winCap_i;
          pkVal0 = inReal;
          current = inReal;
          count = 0;
          for( i = sp.optInTimePeriod; i >= 1; i -= 1 ) {
-            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            if( ((pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0) < current ) {
+            if( ((sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0) < current ) {
                count += 1;
             }
          }
@@ -480,11 +478,11 @@
       int i;
       int count;
       double current;
-      sp.win_i_inReal[sp.winPos_i] = inReal;
+      sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
       current = inReal;
       count = 0;
       for( i = sp.optInTimePeriod; i >= 1; i -= 1 ) {
-         if( sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] < current ) {
+         if( sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] < current ) {
             count += 1;
          }
       }
@@ -492,6 +490,7 @@
        * doubles and the reference implementations round the first way.
        */
       sp.cur_outReal = (double)count / (double)sp.optInTimePeriod * 100.0;
+      sp.win_i_inReal[sp.winPos_i] = inReal;
       sp.winPos_i = sp.winPos_i + 1;
       if( sp.winPos_i >= sp.winCap_i ) {
          sp.winPos_i = 0;
@@ -554,7 +553,7 @@
       if( cap_i < 1 || cap_i > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
-      double[] capWin_i_inReal = new double[cap_i];
+      double[] capWin_i_inReal = new double[2 * cap_i];
       System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
       sp.optInTimePeriod = optInTimePeriod;
       sp.winPos_i = 0;

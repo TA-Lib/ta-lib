@@ -689,7 +689,7 @@ func (sp *HT_TRENDMODEStream) Update(inReal float64) (int32, error) {
 	var winCap_j int32
 	var winPos_j int32
 	var win_j_inReal []float64
-	sp.win_j_inReal[sp.winPos_j] = inReal
+	sp.win_j_inReal[sp.winPos_j+sp.winCap_j] = inReal
 	adjustedPrevPeriod = math.FMA(0.075, sp.period, 0.54)
 	todayValue = inReal
 	sp.periodWMASub += todayValue
@@ -878,13 +878,7 @@ func (sp *HT_TRENDMODEStream) Update(inReal float64) (int32, error) {
 	winPos_j = sp.winPos_j
 	win_j_inReal = sp.win_j_inReal
 	for j = 0; j < min(50, DCPeriodInt); j += 1 {
-		var _T5 int32
-		if winPos_j+winCap_j-j >= winCap_j {
-			_T5 = winPos_j + winCap_j - j - winCap_j
-		} else {
-			_T5 = winPos_j + winCap_j - j
-		}
-		tempReal += win_j_inReal[_T5]
+		tempReal += win_j_inReal[winPos_j+winCap_j-j]
 	}
 	if DCPeriodInt > 0 {
 		tempReal = tempReal / float64(DCPeriodInt)
@@ -923,6 +917,7 @@ func (sp *HT_TRENDMODEStream) Update(inReal float64) (int32, error) {
 		ringPosL_trailingWMAIdx = 0
 	}
 	sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx
+	sp.win_j_inReal[sp.winPos_j] = inReal
 	sp.winPos_j = sp.winPos_j + 1
 	if sp.winPos_j >= sp.winCap_j {
 		sp.winPos_j = 0
@@ -1005,11 +1000,9 @@ func (sp *HT_TRENDMODEStream) Peek(inReal float64) (int32, error) {
 	sine := sp.sine
 	smoothPeriod := sp.smoothPeriod
 	trailingWMAValue := sp.trailingWMAValue
-	var pkSlot0 int32
 	var pkVal0 float64
-	var pkSlot1 int32
+	var pkSlot0 int32
 	var pkVal1 float64
-	pkSlot0 = sp.winPos_j
 	pkVal0 = inReal
 	adjustedPrevPeriod = math.FMA(0.075, period, 0.54)
 	todayValue = inReal
@@ -1018,7 +1011,7 @@ func (sp *HT_TRENDMODEStream) Peek(inReal float64) (int32, error) {
 	periodWMASum += float64(todayValue * 4.0)
 	smoothedValue = float64(periodWMASum * 0.1)
 	periodWMASum -= periodWMASub
-	pkSlot1 = sp.smoothPrice_Idx
+	pkSlot0 = sp.smoothPrice_Idx
 	pkVal1 = smoothedValue
 	if sp.streamParity == 0 {
 		hilbertTempReal = float64(sp.a * smoothedValue)
@@ -1118,7 +1111,7 @@ func (sp *HT_TRENDMODEStream) Peek(inReal float64) (int32, error) {
 		cb_smoothPrice = sp.cb_smoothPrice
 		for i = 0; i < DCPeriodInt; i += 1 {
 			var _T0 float64
-			if idx != pkSlot1 {
+			if idx != pkSlot0 {
 				_T0 = cb_smoothPrice[idx]
 			} else {
 				_T0 = pkVal1
@@ -1140,7 +1133,7 @@ func (sp *HT_TRENDMODEStream) Peek(inReal float64) (int32, error) {
 			sinAngle = math.Sin(tempReal)
 			cosAngle = math.Cos(tempReal)
 			var _T1 float64
-			if idx != pkSlot1 {
+			if idx != pkSlot0 {
 				_T1 = cb_smoothPrice[idx]
 			} else {
 				_T1 = pkVal1
@@ -1182,25 +1175,13 @@ func (sp *HT_TRENDMODEStream) Peek(inReal float64) (int32, error) {
 	winPos_j = sp.winPos_j
 	win_j_inReal = sp.win_j_inReal
 	for j = 0; j < min(50, DCPeriodInt); j += 1 {
-		var _T2 int32
-		if winPos_j+winCap_j-j >= winCap_j {
-			_T2 = winPos_j + winCap_j - j - winCap_j
+		var _T2 float64
+		if j != 0 {
+			_T2 = win_j_inReal[winPos_j+winCap_j-j]
 		} else {
-			_T2 = winPos_j + winCap_j - j
+			_T2 = pkVal0
 		}
-		var _T4 float64
-		if _T2 != pkSlot0 {
-			var _T3 int32
-			if winPos_j+winCap_j-j >= winCap_j {
-				_T3 = winPos_j + winCap_j - j - winCap_j
-			} else {
-				_T3 = winPos_j + winCap_j - j
-			}
-			_T4 = win_j_inReal[_T3]
-		} else {
-			_T4 = pkVal0
-		}
-		tempReal += _T4
+		tempReal += _T2
 	}
 	if DCPeriodInt > 0 {
 		tempReal = tempReal / float64(DCPeriodInt)
@@ -1690,7 +1671,7 @@ func (c *Core) htTrendmodeOpenImpl(sp *HT_TRENDMODEStream, inReal []float64, sta
 	if cap_j < 1 || cap_j > historyLen {
 		return InternalError
 	}
-	capWin_j_inReal := make([]float64, cap_j)
+	capWin_j_inReal := make([]float64, 2*cap_j)
 	copy(capWin_j_inReal, inReal[historyLen-cap_j:historyLen])
 	capCb_smoothPrice := maxIdx_smoothPrice + 1
 	if capCb_smoothPrice > historyLen+1 {

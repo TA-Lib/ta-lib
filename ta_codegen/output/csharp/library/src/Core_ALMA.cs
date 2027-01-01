@@ -686,20 +686,16 @@ public partial class Core
          int j;
          int w;
          double cur_outReal;
-         int pkSlot0;
          double pkVal0;
-         int pkIdx0;
          if( sp.left < 0 ) {
             cur_outReal = inReal;
             return cur_outReal ;
          }
-         pkSlot0 = sp.winPos_j;
          pkVal0 = inReal;
          sum = 0.0;
          w = 0;
          for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-            pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-            sum += sp.cb_weights[w] * ((pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0);
+            sum += sp.cb_weights[w] * ((j != 0) ? sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j] : pkVal0);
             w += 1;
          }
          cur_outReal = sum;
@@ -729,14 +725,15 @@ public partial class Core
       double sum;
       int j;
       int w;
-      sp.win_j_inReal[sp.winPos_j] = inReal;
+      sp.win_j_inReal[sp.winPos_j + sp.winCap_j] = inReal;
       sum = 0.0;
       w = 0;
       for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-         sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+         sum += sp.cb_weights[w] * sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j];
          w += 1;
       }
       sp.cur_outReal = sum;
+      sp.win_j_inReal[sp.winPos_j] = inReal;
       sp.winPos_j = sp.winPos_j + 1;
       if( sp.winPos_j >= sp.winCap_j ) {
          sp.winPos_j = 0;
@@ -868,7 +865,7 @@ public partial class Core
       if( cap_j < 1 || cap_j > historyLen ) {
          return RetCode.InternalError;
       }
-      double[] capWin_j_inReal = new double[cap_j];
+      double[] capWin_j_inReal = new double[2 * cap_j];
       inReal.Slice(historyLen - cap_j, cap_j).CopyTo(capWin_j_inReal);
       int capCb_weights = maxIdx_weights + 1;
       if( capCb_weights > historyLen + 1 ) {

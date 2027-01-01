@@ -626,7 +626,7 @@ struct HtTrendlineStreamState {
     period: f64,
     win_i_inReal: Box<[f64]>,
     periodWMASum: f64,
-    streamParity: u32,
+    winPos_i: u32,
     winCap_i: u32,
     periodWMASub: f64,
     ringPos_trailingWMAIdx: u32,
@@ -634,7 +634,7 @@ struct HtTrendlineStreamState {
     trailingWMAValue: f64,
     hilbertIdx: u32,
     iTrend1: f64,
-    winPos_i: u32,
+    streamParity: u32,
     iTrend2: f64,
     _pad0: u64,
     iTrend3: f64,
@@ -786,7 +786,7 @@ impl Core {
         let mut DCPeriod: f64 = 0.0_f64;
         let mut ringPosL_trailingWMAIdx: usize = 0_usize;
         let mut ringCapL_trailingWMAIdx: usize = 0_usize;
-        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
+        sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inReal;
         adjustedPrevPeriod = fmadd!(0.075 as f64, sp.period, 0.54);
         todayValue = inReal;
         sp.periodWMASub += todayValue;
@@ -934,7 +934,7 @@ impl Core {
         // for( i = 0; i < 50 && ((i) as i32) < DCPeriodInt; i += 1 )
         i = 0;
         while i < 50 && (i as i32) < DCPeriodInt {
-            tempReal += sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+            tempReal += sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
             i += 1;
         }
         if DCPeriodInt > 0 {
@@ -957,6 +957,7 @@ impl Core {
             ringPosL_trailingWMAIdx = 0;
         }
         sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx as u32;
+        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
         sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
         if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
@@ -1374,8 +1375,8 @@ impl Core {
         if cap_i < 1 || cap_i > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        let mut win_i_inReal: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inReal.copy_from_slice(&inReal[historyLen - cap_i as usize..]);
+        let mut win_i_inReal: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inReal[..cap_i as usize].copy_from_slice(&inReal[historyLen - cap_i as usize..]);
         let state = HtTrendlineStreamState {
             period,
             periodWMASum,
@@ -1705,7 +1706,7 @@ impl HtTrendlineStream {
             let mut smoothPeriod = sp.smoothPeriod;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            pkSlot0 = sp.winPos_i as usize;
+            pkSlot0 = ((sp.winPos_i as usize) + (sp.winCap_i as usize)) as usize;
             pkVal0 = inReal;
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
             todayValue = inReal;
@@ -1825,7 +1826,7 @@ impl HtTrendlineStream {
             // for( i = 0; i < 50 && ((i) as i32) < DCPeriodInt; i += 1 )
             i = 0;
             while i < 50 && (i as i32) < DCPeriodInt {
-                tempReal += if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
+                tempReal += if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal0 };
                 i += 1;
             }
             if DCPeriodInt > 0 {

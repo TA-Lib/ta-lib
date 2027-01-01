@@ -305,14 +305,14 @@ impl Core {
         let mut i: usize = 0_usize;
         let mut diff: f64 = 0.0_f64;
         let mut up: f64 = 0.0_f64;
-        sp.win_i_inOpen[sp.winPos_i as usize] = inOpen;
-        sp.win_i_inClose[sp.winPos_i as usize] = inClose;
+        sp.win_i_inOpen[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inOpen;
+        sp.win_i_inClose[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inClose;
         upsum = 0.0;
         downsum = 0.0;
         // for( i = sp.optInTimePeriod - 1; i >= 0; i -= 1 )
         i = (sp.optInTimePeriod - 1) as usize;
         loop {
-            diff = sp.win_i_inClose[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] - sp.win_i_inOpen[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+            diff = sp.win_i_inClose[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] - sp.win_i_inOpen[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
             // max(diff, 0) spelled with fabs is branch-free in every backend. Java
             // compiles a ternary to a branch and gcc an if/else; either mispredicts
             // on random data, though the if/else retires fewer instructions.
@@ -327,6 +327,8 @@ impl Core {
         // oscillator, so no up/down bias returns its neutral center, 50.0.
         *outReal = if upsum + downsum == 0.0 { 50.0 } else { 100.0 * (upsum / (upsum + downsum)) };
         sp.cur_outReal = *outReal;
+        sp.win_i_inOpen[sp.winPos_i as usize] = inOpen;
+        sp.win_i_inClose[sp.winPos_i as usize] = inClose;
         sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
         if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
@@ -398,10 +400,10 @@ impl Core {
         if cap_i < 1 || cap_i > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        let mut win_i_inOpen: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inOpen.copy_from_slice(&inOpen[historyLen - cap_i as usize..]);
-        let mut win_i_inClose: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inClose.copy_from_slice(&inClose[historyLen - cap_i as usize..]);
+        let mut win_i_inOpen: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inOpen[..cap_i as usize].copy_from_slice(&inOpen[historyLen - cap_i as usize..]);
+        let mut win_i_inClose: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inClose[..cap_i as usize].copy_from_slice(&inClose[historyLen - cap_i as usize..]);
         let state = ImiStreamState {
             optInTimePeriod,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
@@ -586,7 +588,7 @@ impl ImiStream {
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkVal1: f64 = 0.0_f64;
-            pkSlot0 = sp.winPos_i as usize;
+            pkSlot0 = ((sp.winPos_i as usize) + (sp.winCap_i as usize)) as usize;
             pkVal0 = inOpen;
             pkVal1 = inClose;
             upsum = 0.0;
@@ -594,7 +596,7 @@ impl ImiStream {
             // for( i = sp.optInTimePeriod - 1; i >= 0; i -= 1 )
             i = (sp.optInTimePeriod - 1) as usize;
             loop {
-                diff = (if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inClose[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal1 }) - (if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inOpen[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 });
+                diff = (if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inClose[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal1 }) - (if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inOpen[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal0 });
                 // max(diff, 0) spelled with fabs is branch-free in every backend. Java
                 // compiles a ternary to a branch and gcc an if/else; either mispredicts
                 // on random data, though the if/else retires fewer instructions.

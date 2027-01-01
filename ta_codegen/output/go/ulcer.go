@@ -337,7 +337,7 @@ func (sp *ULCERStream) Update(inReal float64) (float64, error) {
 	var winCap_i int32
 	var winPos_i int32
 	var win_i_inReal []float64
-	sp.win_i_inReal[sp.winPos_i] = inReal
+	sp.win_i_inReal[sp.winPos_i+sp.winCap_i] = inReal
 	peak = 0.0
 	scale = 0.0
 	sumSq = 0.0
@@ -346,18 +346,12 @@ func (sp *ULCERStream) Update(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = optInTimePeriod; ; {
-		_C5 := i != 0
+		_C2 := i != 0
 		i--
-		if !_C5 {
+		if !_C2 {
 			break
 		}
-		var _T4 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T4 = winPos_i + winCap_i - i - winCap_i
-		} else {
-			_T4 = winPos_i + winCap_i - i
-		}
-		value = win_i_inReal[_T4]
+		value = win_i_inReal[winPos_i+winCap_i-i]
 		if i == optInTimePeriod-1 || value > peak {
 			peak = value
 			scale = 0.0
@@ -369,6 +363,7 @@ func (sp *ULCERStream) Update(inReal float64) (float64, error) {
 		sumSq += float64(drawdown * drawdown)
 	}
 	sp.cur_outReal = math.Sqrt(sumSq / float64(sp.optInTimePeriod))
+	sp.win_i_inReal[sp.winPos_i] = inReal
 	sp.winPos_i = sp.winPos_i + 1
 	if sp.winPos_i >= sp.winCap_i {
 		sp.winPos_i = 0
@@ -393,9 +388,7 @@ func (sp *ULCERStream) Peek(inReal float64) (float64, error) {
 	var winPos_i int32
 	var win_i_inReal []float64
 	var cur_outReal float64
-	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot0 = sp.winPos_i
 	pkVal0 = inReal
 	peak = 0.0
 	scale = 0.0
@@ -405,30 +398,18 @@ func (sp *ULCERStream) Peek(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = optInTimePeriod; ; {
-		_C3 := i != 0
+		_C1 := i != 0
 		i--
-		if !_C3 {
+		if !_C1 {
 			break
 		}
-		var _T0 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T0 = winPos_i + winCap_i - i - winCap_i
+		var _T0 float64
+		if i != 0 {
+			_T0 = win_i_inReal[winPos_i+winCap_i-i]
 		} else {
-			_T0 = winPos_i + winCap_i - i
+			_T0 = pkVal0
 		}
-		var _T2 float64
-		if _T0 != pkSlot0 {
-			var _T1 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T1 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T1 = winPos_i + winCap_i - i
-			}
-			_T2 = win_i_inReal[_T1]
-		} else {
-			_T2 = pkVal0
-		}
-		value = _T2
+		value = _T0
 		if i == optInTimePeriod-1 || value > peak {
 			peak = value
 			scale = 0.0
@@ -498,9 +479,9 @@ func (c *Core) ulcerOpenImpl(sp *ULCERStream, inReal []float64, startIdx, optInT
 		scale = 0.0
 		sumSq = 0.0
 		for i = optInTimePeriod; ; {
-			_C6 := i != 0
+			_C3 := i != 0
 			i--
-			if !_C6 {
+			if !_C3 {
 				break
 			}
 			value = inReal[today-i]
@@ -523,7 +504,7 @@ func (c *Core) ulcerOpenImpl(sp *ULCERStream, inReal []float64, startIdx, optInT
 	if cap_i < 1 || cap_i > historyLen {
 		return InternalError
 	}
-	capWin_i_inReal := make([]float64, cap_i)
+	capWin_i_inReal := make([]float64, 2*cap_i)
 	copy(capWin_i_inReal, inReal[historyLen-cap_i:historyLen])
 	sp.optInTimePeriod = optInTimePeriod
 	sp.winPos_i = 0

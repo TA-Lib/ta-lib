@@ -335,16 +335,16 @@ static void TA_FRACTAL_StepImpl( struct TA_FRACTAL_Stream *sp, double inHigh, do
    double tempHigh;
    double tempLow;
 
-   sp->win_i_inHigh[sp->winPos_i] = inHigh;
-   sp->win_i_inLow[sp->winPos_i] = inLow;
+   sp->win_i_inHigh[sp->winPos_i + sp->winCap_i] = inHigh;
+   sp->win_i_inLow[sp->winPos_i + sp->winCap_i] = inLow;
    pivotHigh = 0.0;
    pivotLow = 0.0;
    otherHigh = 0.0;
    otherLow = 0.0;
    for( i = sp->optInLeftBars + sp->optInRightBars; i >= 0; i -= 1 )
    {
-      tempHigh = sp->win_i_inHigh[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
-      tempLow = sp->win_i_inLow[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
+      tempHigh = sp->win_i_inHigh[sp->winPos_i + sp->winCap_i - i];
+      tempLow = sp->win_i_inLow[sp->winPos_i + sp->winCap_i - i];
       if( i == sp->optInRightBars )
       {
          pivotHigh = tempHigh;
@@ -384,6 +384,8 @@ static void TA_FRACTAL_StepImpl( struct TA_FRACTAL_Stream *sp, double inHigh, do
    }
    sp->cur_outSwingHigh = *outSwingHigh;
    sp->cur_outSwingLow = *outSwingLow;
+   sp->win_i_inHigh[sp->winPos_i] = inHigh;
+   sp->win_i_inLow[sp->winPos_i] = inLow;
    sp->winPos_i = sp->winPos_i + 1;
    if( sp->winPos_i >= sp->winCap_i )
    {
@@ -484,12 +486,14 @@ static TA_OPEN_INLINE TA_RetCode TA_FRACTAL_OpenBody( struct TA_FRACTAL_Stream *
       sp->optInRightBars = optInRightBars;
       sp->winCap_i = (int)(optInLeftBars + optInRightBars + 1);
       if( sp->winCap_i < 1 || sp->winCap_i > historyLen ) { TA_FRACTAL_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(427); }
-      sp->win_i_inHigh = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inHigh = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inHigh ) { TA_FRACTAL_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inHigh, inHigh + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
-      sp->win_i_inLow = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inHigh + sp->winCap_i, sp->win_i_inHigh, sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inLow = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inLow ) { TA_FRACTAL_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inLow, inLow + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inLow + sp->winCap_i, sp->win_i_inLow, sizeof(double) * (size_t)sp->winCap_i );
       sp->winPos_i = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -608,7 +612,6 @@ TA_LIB_API TA_RetCode TA_FRACTAL_Peek( const TA_FRACTAL_Stream *stream, double i
    double tempLow;
    double *win_i_inHigh;
    double *win_i_inLow;
-   int pkSlot0 = -1;
    double pkVal0 = 0.0;
    double pkVal1 = 0.0;
 
@@ -616,7 +619,6 @@ TA_LIB_API TA_RetCode TA_FRACTAL_Peek( const TA_FRACTAL_Stream *stream, double i
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) ) return TA_BAD_PARAM;
    win_i_inHigh = sp->win_i_inHigh;
    win_i_inLow = sp->win_i_inLow;
-   pkSlot0 = sp->winPos_i;
    pkVal0 = inHigh;
    pkVal1 = inLow;
    pivotHigh = 0.0;
@@ -625,8 +627,8 @@ TA_LIB_API TA_RetCode TA_FRACTAL_Peek( const TA_FRACTAL_Stream *stream, double i
    otherLow = 0.0;
    for( i = sp->optInLeftBars + sp->optInRightBars; i >= 0; i -= 1 )
    {
-      tempHigh = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inHigh[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0;
-      tempLow = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inLow[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal1;
+      tempHigh = (i != 0) ? win_i_inHigh[sp->winPos_i + sp->winCap_i - i] : pkVal0;
+      tempLow = (i != 0) ? win_i_inLow[sp->winPos_i + sp->winCap_i - i] : pkVal1;
       if( i == sp->optInRightBars )
       {
          pivotHigh = tempHigh;
@@ -711,12 +713,12 @@ TA_LIB_API TA_RetCode TA_FRACTAL_Clone( const TA_FRACTAL_Stream *stream, TA_FRAC
    sp->win_i_inHigh = NULL;
    sp->win_i_inLow = NULL;
    if( stream->win_i_inHigh )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inHigh = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inHigh ) { TA_FRACTAL_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inHigh, stream->win_i_inHigh, sizeof(double) * copyN ); }
    if( stream->win_i_inLow )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inLow = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inLow ) { TA_FRACTAL_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inLow, stream->win_i_inLow, sizeof(double) * copyN ); }

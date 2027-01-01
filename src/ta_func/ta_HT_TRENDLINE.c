@@ -903,7 +903,7 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDLINE_StepImpl( struct TA_HT_TRENDLINE_
    int ringPosL_trailingWMAIdx;
    int ringCapL_trailingWMAIdx;
 
-   sp->win_i_inReal[sp->winPos_i] = inReal;
+   sp->win_i_inReal[sp->winPos_i + sp->winCap_i] = inReal;
    adjustedPrevPeriod = fma(0.075, sp->period, 0.54);
    todayValue = inReal;
    sp->periodWMASub += todayValue;
@@ -1063,7 +1063,7 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDLINE_StepImpl( struct TA_HT_TRENDLINE_
    tempReal = 0.0;
    for( i = 0; i < min(50,DCPeriodInt); i += 1 )
    {
-      tempReal += sp->win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
+      tempReal += sp->win_i_inReal[sp->winPos_i + sp->winCap_i - i];
    }
    if( DCPeriodInt > 0 )
    {
@@ -1085,6 +1085,7 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDLINE_StepImpl( struct TA_HT_TRENDLINE_
       ringPosL_trailingWMAIdx = 0;
    }
    sp->ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
+   sp->win_i_inReal[sp->winPos_i] = inReal;
    sp->winPos_i = sp->winPos_i + 1;
    if( sp->winPos_i >= sp->winCap_i )
    {
@@ -1549,9 +1550,10 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_TRENDLINE_OpenImpl( struct TA_HT_TREN
       sp->ringPos_trailingWMAIdx = 0;
       sp->winCap_i = (int)(50);
       if( sp->winCap_i < 1 || sp->winCap_i > historyLen ) { TA_HT_TRENDLINE_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(333); }
-      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inReal ) { TA_HT_TRENDLINE_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inReal, inReal + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inReal + sp->winCap_i, sp->win_i_inReal, sizeof(double) * (size_t)sp->winCap_i );
       sp->winPos_i = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -1692,7 +1694,6 @@ TA_LIB_API TA_RetCode TA_HT_TRENDLINE_Peek( const TA_HT_TRENDLINE_Stream *stream
    double trailingWMAValue;
    double *ring_trailingWMAIdx_inReal;
    double *win_i_inReal;
-   int pkSlot0 = -1;
    double pkVal0 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1732,7 +1733,6 @@ TA_LIB_API TA_RetCode TA_HT_TRENDLINE_Peek( const TA_HT_TRENDLINE_Stream *stream
    trailingWMAValue = sp->trailingWMAValue;
    ring_trailingWMAIdx_inReal = sp->ring_trailingWMAIdx_inReal;
    win_i_inReal = sp->win_i_inReal;
-   pkSlot0 = sp->winPos_i;
    pkVal0 = inReal;
    adjustedPrevPeriod = fma(0.075, period, 0.54);
    todayValue = inReal;
@@ -1885,7 +1885,7 @@ TA_LIB_API TA_RetCode TA_HT_TRENDLINE_Peek( const TA_HT_TRENDLINE_Stream *stream
    tempReal = 0.0;
    for( i = 0; i < min(50,DCPeriodInt); i += 1 )
    {
-      tempReal += (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0;
+      tempReal += (i != 0) ? win_i_inReal[sp->winPos_i + sp->winCap_i - i] : pkVal0;
    }
    if( DCPeriodInt > 0 )
    {
@@ -1947,7 +1947,7 @@ TA_LIB_API TA_RetCode TA_HT_TRENDLINE_Clone( const TA_HT_TRENDLINE_Stream *strea
      if( !sp->ring_trailingWMAIdx_inReal ) { TA_HT_TRENDLINE_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->ring_trailingWMAIdx_inReal, stream->ring_trailingWMAIdx_inReal, sizeof(double) * copyN ); }
    if( stream->win_i_inReal )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inReal ) { TA_HT_TRENDLINE_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inReal, stream->win_i_inReal, sizeof(double) * copyN ); }

@@ -111,7 +111,7 @@ export class ChoptrStream {
       throw nonFiniteBar('CHOPTR peek', !finite(high) ? 'high' : !finite(low) ? 'low' : 'close');
     }
     const sp = this;
-    const pkSlot0 = sp.winPos_i;
+    const pkSlot0 = sp.winPos_i + sp.winCap_i;
     let highest = high;
     let lowest = low;
     let sumTR = 0.0;
@@ -121,14 +121,11 @@ export class ChoptrStream {
     let tempLT = 0;
     let trueHigh = 0;
     let trueLow = 0;
-    let pkIdx0 = 0;
     for (i = sp.optInTimePeriod; i >= 0; i -= 1) {
       if (i < sp.optInTimePeriod) {
-        const winCap_i = sp.winCap_i;
-        const term = pkSlot0 + winCap_i - i;
-        pkIdx0 = term >= winCap_i ? term - winCap_i : term;
-        tempHT = pkIdx0 !== pkSlot0 ? sp.win_i_inHigh[pkIdx0] : high;
-        tempLT = pkIdx0 !== pkSlot0 ? sp.win_i_inLow[pkIdx0] : low;
+        const term = pkSlot0 - i;
+        tempHT = term !== pkSlot0 ? sp.win_i_inHigh[term] : high;
+        tempLT = term !== pkSlot0 ? sp.win_i_inLow[term] : low;
         trueHigh = tempHT;
         if (prevClose > tempHT) {
           trueHigh = prevClose;
@@ -145,10 +142,8 @@ export class ChoptrStream {
           lowest = trueLow;
         }
       }
-      const winCap_i2 = sp.winCap_i;
-      const term2 = pkSlot0 + winCap_i2 - i;
-      const pkIdx1 = term2 >= winCap_i2 ? term2 - winCap_i2 : term2;
-      prevClose = pkIdx1 !== pkSlot0 ? sp.win_i_inClose[pkIdx1] : close;
+      const term2 = pkSlot0 - i;
+      prevClose = term2 !== pkSlot0 ? sp.win_i_inClose[term2] : close;
     }
     return sumTR <= 0.0 ? 100.0 : 100.0 * (Math.log10(sumTR / (highest - lowest)) / sp.logPeriod);
   }
@@ -190,9 +185,9 @@ function choptrStepImpl(sp: ChoptrStream, inHigh: number, inLow: number, inClose
   let prevClose = 0;
   let trueHigh = 0;
   let trueLow = 0;
-  sp.win_i_inHigh[sp.winPos_i] = inHigh;
-  sp.win_i_inLow[sp.winPos_i] = inLow;
-  sp.win_i_inClose[sp.winPos_i] = inClose;
+  sp.win_i_inHigh[sp.winPos_i + sp.winCap_i] = inHigh;
+  sp.win_i_inLow[sp.winPos_i + sp.winCap_i] = inLow;
+  sp.win_i_inClose[sp.winPos_i + sp.winCap_i] = inClose;
   /* Re-summed oldest to newest every bar, never a running total: a
    * running total leaves a residue on a window of zero true ranges, which
    * the exact guard below would then read as a trend.
@@ -203,8 +198,8 @@ function choptrStepImpl(sp: ChoptrStream, inHigh: number, inLow: number, inClose
   prevClose = 0.0;
   for (i = sp.optInTimePeriod; i >= 0; i -= 1) {
     if (i < sp.optInTimePeriod) {
-      tempHT = sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-      tempLT = sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+      tempHT = sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i];
+      tempLT = sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i];
       trueHigh = tempHT;
       if (prevClose > trueHigh) {
         trueHigh = prevClose;
@@ -221,7 +216,7 @@ function choptrStepImpl(sp: ChoptrStream, inHigh: number, inLow: number, inClose
         lowest = trueLow;
       }
     }
-    prevClose = sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+    prevClose = sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i];
   }
   /* The seeds are the raw extrema of today's bar, which its own true
    * high and low always enclose, so they never outrun the true box.
@@ -237,6 +232,9 @@ function choptrStepImpl(sp: ChoptrStream, inHigh: number, inLow: number, inClose
   } else {
     sp.cur_outReal = 100.0 * (Math.log10(sumTR / (highest - lowest)) / sp.logPeriod);
   }
+  sp.win_i_inHigh[sp.winPos_i] = inHigh;
+  sp.win_i_inLow[sp.winPos_i] = inLow;
+  sp.win_i_inClose[sp.winPos_i] = inClose;
   sp.winPos_i = sp.winPos_i + 1;
   if (sp.winPos_i >= sp.winCap_i) {
     sp.winPos_i = 0;
@@ -354,9 +352,12 @@ function choptrOpenImpl(
   if (cap_i < 1 || cap_i > historyLen) {
     return RetCode.INTERNAL_ERROR;
   }
-  const capWin_i_inHigh = inHigh.slice(historyLen - cap_i, historyLen);
-  const capWin_i_inLow = inLow.slice(historyLen - cap_i, historyLen);
-  const capWin_i_inClose = inClose.slice(historyLen - cap_i, historyLen);
+  const capWin_i_inHigh = new Float64Array(2 * cap_i);
+  capWin_i_inHigh.set(inHigh.subarray(historyLen - cap_i, historyLen), 0);
+  const capWin_i_inLow = new Float64Array(2 * cap_i);
+  capWin_i_inLow.set(inLow.subarray(historyLen - cap_i, historyLen), 0);
+  const capWin_i_inClose = new Float64Array(2 * cap_i);
+  capWin_i_inClose.set(inClose.subarray(historyLen - cap_i, historyLen), 0);
   sp.optInTimePeriod = optInTimePeriod;
   sp.logPeriod = logPeriod;
   sp.winPos_i = 0;

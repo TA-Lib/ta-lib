@@ -240,7 +240,7 @@ export class HtTrendmodeStream {
     let prev_jQ_Odd = sp.prev_jQ_Odd;
     const sine = sp.sine;
     const smoothPeriod = sp.smoothPeriod;
-    const pkSlot0 = sp.winPos_j;
+    const pkSlot0 = sp.winPos_j + sp.winCap_j;
     const _p = 0.075 * period;
     const _t = 134217729 * 0.075;
     const _ah = _t - (_t - 0.075);
@@ -544,10 +544,8 @@ export class HtTrendmodeStream {
     let tempReal4 = 0.0;
     let j = 0;
     for (j = 0; j < 50 && j < DCPeriodInt; j += 1) {
-      const winCap_j = sp.winCap_j;
-      const term5 = pkSlot0 + winCap_j - j;
-      const pkIdx0 = term5 >= winCap_j ? term5 - winCap_j : term5;
-      tempReal4 += pkIdx0 !== pkSlot0 ? sp.win_j_inReal[pkIdx0] : real;
+      const term5 = pkSlot0 - j;
+      tempReal4 += term5 !== pkSlot0 ? sp.win_j_inReal[term5] : real;
     }
     if (DCPeriodInt > 0) {
       tempReal4 = tempReal4 / DCPeriodInt;
@@ -683,7 +681,7 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
   let prevLeadSine = 0;
   let ringPosL_trailingWMAIdx = 0;
   let ringCapL_trailingWMAIdx = 0;
-  sp.win_j_inReal[sp.winPos_j] = inReal;
+  sp.win_j_inReal[sp.winPos_j + sp.winCap_j] = inReal;
   {
     const _a: number = 0.075, _b: number = sp.period, _c: number = 0.54;
     const _p = _a * _b;
@@ -1046,7 +1044,7 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
   /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
   tempReal = 0.0;
   for (j = 0; j < 50 && j < DCPeriodInt; j += 1) {
-    tempReal += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+    tempReal += sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j];
   }
   if (DCPeriodInt > 0) {
     tempReal = tempReal / DCPeriodInt;
@@ -1086,6 +1084,7 @@ function htTrendmodeStepImpl(sp: HtTrendmodeStream, inReal: number): void {
   ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx + 1;
   ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx & (ringPosL_trailingWMAIdx - ringCapL_trailingWMAIdx >> 31);
   sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
+  sp.win_j_inReal[sp.winPos_j] = inReal;
   sp.winPos_j = sp.winPos_j + 1;
   if (sp.winPos_j >= sp.winCap_j) {
     sp.winPos_j = 0;
@@ -1767,7 +1766,8 @@ function htTrendmodeOpenImpl(
   if (cap_j < 1 || cap_j > historyLen) {
     return RetCode.INTERNAL_ERROR;
   }
-  const capWin_j_inReal = inReal.slice(historyLen - cap_j, historyLen);
+  const capWin_j_inReal = new Float64Array(2 * cap_j);
+  capWin_j_inReal.set(inReal.subarray(historyLen - cap_j, historyLen), 0);
   const capCb_smoothPrice = maxIdx_smoothPrice + 1;
   if (capCb_smoothPrice > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;

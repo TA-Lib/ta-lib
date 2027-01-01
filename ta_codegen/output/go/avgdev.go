@@ -289,20 +289,14 @@ func (sp *AVGDEVStream) Update(inReal float64) (float64, error) {
 	var winCap_i int32
 	var winPos_i int32
 	var win_i_inReal []float64
-	sp.win_i_inReal[sp.winPos_i] = inReal
+	sp.win_i_inReal[sp.winPos_i+sp.winCap_i] = inReal
 	todaySum = 0.0
 	optInTimePeriod = sp.optInTimePeriod
 	winCap_i = sp.winCap_i
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = 0; i < optInTimePeriod; i += 1 {
-		var _T6 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T6 = winPos_i + winCap_i - i - winCap_i
-		} else {
-			_T6 = winPos_i + winCap_i - i
-		}
-		todaySum += win_i_inReal[_T6]
+		todaySum += win_i_inReal[winPos_i+winCap_i-i]
 	}
 	todayMean = todaySum / float64(sp.optInTimePeriod)
 	todayDev = 0.0
@@ -311,15 +305,10 @@ func (sp *AVGDEVStream) Update(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = 0; i < optInTimePeriod; i += 1 {
-		var _T7 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T7 = winPos_i + winCap_i - i - winCap_i
-		} else {
-			_T7 = winPos_i + winCap_i - i
-		}
-		todayDev += math.Abs(win_i_inReal[_T7] - todayMean)
+		todayDev += math.Abs(win_i_inReal[winPos_i+winCap_i-i] - todayMean)
 	}
 	sp.cur_outReal = todayDev / float64(sp.optInTimePeriod)
+	sp.win_i_inReal[sp.winPos_i] = inReal
 	sp.winPos_i = sp.winPos_i + 1
 	if sp.winPos_i >= sp.winCap_i {
 		sp.winPos_i = 0
@@ -342,9 +331,7 @@ func (sp *AVGDEVStream) Peek(inReal float64) (float64, error) {
 	var winPos_i int32
 	var win_i_inReal []float64
 	var cur_outReal float64
-	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot0 = sp.winPos_i
 	pkVal0 = inReal
 	todaySum = 0.0
 	optInTimePeriod = sp.optInTimePeriod
@@ -352,25 +339,13 @@ func (sp *AVGDEVStream) Peek(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = 0; i < optInTimePeriod; i += 1 {
-		var _T0 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T0 = winPos_i + winCap_i - i - winCap_i
+		var _T0 float64
+		if i != 0 {
+			_T0 = win_i_inReal[winPos_i+winCap_i-i]
 		} else {
-			_T0 = winPos_i + winCap_i - i
+			_T0 = pkVal0
 		}
-		var _T2 float64
-		if _T0 != pkSlot0 {
-			var _T1 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T1 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T1 = winPos_i + winCap_i - i
-			}
-			_T2 = win_i_inReal[_T1]
-		} else {
-			_T2 = pkVal0
-		}
-		todaySum += _T2
+		todaySum += _T0
 	}
 	todayMean = todaySum / float64(sp.optInTimePeriod)
 	todayDev = 0.0
@@ -379,25 +354,13 @@ func (sp *AVGDEVStream) Peek(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = 0; i < optInTimePeriod; i += 1 {
-		var _T3 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T3 = winPos_i + winCap_i - i - winCap_i
+		var _T1 float64
+		if i != 0 {
+			_T1 = win_i_inReal[winPos_i+winCap_i-i]
 		} else {
-			_T3 = winPos_i + winCap_i - i
+			_T1 = pkVal0
 		}
-		var _T5 float64
-		if _T3 != pkSlot0 {
-			var _T4 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T4 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T4 = winPos_i + winCap_i - i
-			}
-			_T5 = win_i_inReal[_T4]
-		} else {
-			_T5 = pkVal0
-		}
-		todayDev += math.Abs(_T5 - todayMean)
+		todayDev += math.Abs(_T1 - todayMean)
 	}
 	cur_outReal = todayDev / float64(sp.optInTimePeriod)
 	return cur_outReal, nil
@@ -470,7 +433,7 @@ func (c *Core) avgdevOpenImpl(sp *AVGDEVStream, inReal []float64, startIdx, optI
 	if cap_i < 1 || cap_i > historyLen {
 		return InternalError
 	}
-	capWin_i_inReal := make([]float64, cap_i)
+	capWin_i_inReal := make([]float64, 2*cap_i)
 	copy(capWin_i_inReal, inReal[historyLen-cap_i:historyLen])
 	sp.optInTimePeriod = optInTimePeriod
 	sp.winPos_i = 0

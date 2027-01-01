@@ -367,7 +367,8 @@ function ulcerRollOpenImpl(
   if (cap_i < 1 || cap_i > historyLen) {
     return RetCode.INTERNAL_ERROR;
   }
-  const capWin_i_inReal = inReal.slice(historyLen - cap_i, historyLen);
+  const capWin_i_inReal = new Float64Array(cap_i);
+  capWin_i_inReal.set(inReal.subarray(historyLen - cap_i, historyLen), 0);
   const capCb_sqDrawdown = maxIdx_sqDrawdown + 1;
   if (capCb_sqDrawdown > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;

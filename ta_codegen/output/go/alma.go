@@ -370,7 +370,7 @@ func (sp *ALMAStream) Update(inReal float64) (float64, error) {
 	var winCap_j int32
 	var winPos_j int32
 	var win_j_inReal []float64
-	sp.win_j_inReal[sp.winPos_j] = inReal
+	sp.win_j_inReal[sp.winPos_j+sp.winCap_j] = inReal
 	sum = 0.0
 	w = 0
 	cb_weights = sp.cb_weights
@@ -379,16 +379,11 @@ func (sp *ALMAStream) Update(inReal float64) (float64, error) {
 	winPos_j = sp.winPos_j
 	win_j_inReal = sp.win_j_inReal
 	for j = lookbackTotal; j >= 0; j -= 1 {
-		var _T4 int32
-		if winPos_j+winCap_j-j >= winCap_j {
-			_T4 = winPos_j + winCap_j - j - winCap_j
-		} else {
-			_T4 = winPos_j + winCap_j - j
-		}
-		sum += float64(cb_weights[w] * win_j_inReal[_T4])
+		sum += float64(cb_weights[w] * win_j_inReal[winPos_j+winCap_j-j])
 		w += 1
 	}
 	sp.cur_outReal = sum
+	sp.win_j_inReal[sp.winPos_j] = inReal
 	sp.winPos_j = sp.winPos_j + 1
 	if sp.winPos_j >= sp.winCap_j {
 		sp.winPos_j = 0
@@ -411,13 +406,11 @@ func (sp *ALMAStream) Peek(inReal float64) (float64, error) {
 	var winPos_j int32
 	var win_j_inReal []float64
 	var cur_outReal float64
-	var pkSlot0 int32
 	var pkVal0 float64
 	if sp.optInTimePeriod == 1 {
 		cur_outReal = inReal
 		return cur_outReal, nil
 	}
-	pkSlot0 = sp.winPos_j
 	pkVal0 = inReal
 	sum = 0.0
 	w = 0
@@ -427,25 +420,13 @@ func (sp *ALMAStream) Peek(inReal float64) (float64, error) {
 	winPos_j = sp.winPos_j
 	win_j_inReal = sp.win_j_inReal
 	for j = lookbackTotal; j >= 0; j -= 1 {
-		var _T0 int32
-		if winPos_j+winCap_j-j >= winCap_j {
-			_T0 = winPos_j + winCap_j - j - winCap_j
+		var _T0 float64
+		if j != 0 {
+			_T0 = win_j_inReal[winPos_j+winCap_j-j]
 		} else {
-			_T0 = winPos_j + winCap_j - j
+			_T0 = pkVal0
 		}
-		var _T2 float64
-		if _T0 != pkSlot0 {
-			var _T1 int32
-			if winPos_j+winCap_j-j >= winCap_j {
-				_T1 = winPos_j + winCap_j - j - winCap_j
-			} else {
-				_T1 = winPos_j + winCap_j - j
-			}
-			_T2 = win_j_inReal[_T1]
-		} else {
-			_T2 = pkVal0
-		}
-		sum += float64(cb_weights[w] * _T2)
+		sum += float64(cb_weights[w] * _T0)
 		w += 1
 	}
 	cur_outReal = sum
@@ -576,7 +557,7 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 	if cap_j < 1 || cap_j > historyLen {
 		return InternalError
 	}
-	capWin_j_inReal := make([]float64, cap_j)
+	capWin_j_inReal := make([]float64, 2*cap_j)
 	copy(capWin_j_inReal, inReal[historyLen-cap_j:historyLen])
 	capCb_weights := maxIdx_weights + 1
 	if capCb_weights > historyLen+1 {
@@ -714,13 +695,13 @@ func almaPeekTape(sp *ALMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 	cb_weights = sp.cb_weights
 	lookbackTotal = sp.lookbackTotal
 	for j = lookbackTotal; j >= 0; j -= 1 {
-		var _T5 float64
+		var _T1 float64
 		if (tapeBase-j)&tapeMask != pkSlot0 {
-			_T5 = tape[(tapeBase-j)&tapeMask]
+			_T1 = tape[(tapeBase-j)&tapeMask]
 		} else {
-			_T5 = pkVal0
+			_T1 = pkVal0
 		}
-		sum += float64(cb_weights[w] * _T5)
+		sum += float64(cb_weights[w] * _T1)
 		w += 1
 	}
 	cur_outReal = sum

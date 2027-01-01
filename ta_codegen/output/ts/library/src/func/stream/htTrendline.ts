@@ -212,7 +212,7 @@ export class HtTrendlineStream {
     let prev_jQ_Even = sp.prev_jQ_Even;
     let prev_jQ_Odd = sp.prev_jQ_Odd;
     const smoothPeriod = sp.smoothPeriod;
-    const pkSlot0 = sp.winPos_i;
+    const pkSlot0 = sp.winPos_i + sp.winCap_i;
     const _p = 0.075 * period;
     const _t = 134217729 * 0.075;
     const _ah = _t - (_t - 0.075);
@@ -459,10 +459,8 @@ export class HtTrendlineStream {
     let tempReal3 = 0.0;
     let i = 0;
     for (i = 0; i < 50 && i < DCPeriodInt; i += 1) {
-      const winCap_i = sp.winCap_i;
-      const term5 = pkSlot0 + winCap_i - i;
-      const pkIdx0 = term5 >= winCap_i ? term5 - winCap_i : term5;
-      tempReal3 += pkIdx0 !== pkSlot0 ? sp.win_i_inReal[pkIdx0] : real;
+      const term5 = pkSlot0 - i;
+      tempReal3 += term5 !== pkSlot0 ? sp.win_i_inReal[term5] : real;
     }
     if (DCPeriodInt > 0) {
       tempReal3 = tempReal3 / DCPeriodInt;
@@ -559,7 +557,7 @@ function htTrendlineStepImpl(sp: HtTrendlineStream, inReal: number): void {
   let DCPeriod = 0;
   let ringPosL_trailingWMAIdx = 0;
   let ringCapL_trailingWMAIdx = 0;
-  sp.win_i_inReal[sp.winPos_i] = inReal;
+  sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
   {
     const _a: number = 0.075, _b: number = sp.period, _c: number = 0.54;
     const _p = _a * _b;
@@ -850,7 +848,7 @@ function htTrendlineStepImpl(sp: HtTrendlineStream, inReal: number): void {
   /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
   tempReal = 0.0;
   for (i = 0; i < 50 && i < DCPeriodInt; i += 1) {
-    tempReal += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+    tempReal += sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
   }
   if (DCPeriodInt > 0) {
     tempReal = tempReal / DCPeriodInt;
@@ -867,6 +865,7 @@ function htTrendlineStepImpl(sp: HtTrendlineStream, inReal: number): void {
   ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx + 1;
   ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx & (ringPosL_trailingWMAIdx - ringCapL_trailingWMAIdx >> 31);
   sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
+  sp.win_i_inReal[sp.winPos_i] = inReal;
   sp.winPos_i = sp.winPos_i + 1;
   if (sp.winPos_i >= sp.winCap_i) {
     sp.winPos_i = 0;
@@ -1409,7 +1408,8 @@ function htTrendlineOpenImpl(
   if (cap_i < 1 || cap_i > historyLen) {
     return RetCode.INTERNAL_ERROR;
   }
-  const capWin_i_inReal = inReal.slice(historyLen - cap_i, historyLen);
+  const capWin_i_inReal = new Float64Array(2 * cap_i);
+  capWin_i_inReal.set(inReal.subarray(historyLen - cap_i, historyLen), 0);
   sp.period = period;
   sp.periodWMASum = periodWMASum;
   sp.periodWMASub = periodWMASub;

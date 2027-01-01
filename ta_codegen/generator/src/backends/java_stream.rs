@@ -2926,7 +2926,7 @@ fn emit_capture(
         let _ = writeln!(o, "         return RetCode.INTERNAL_ERROR;");
         let _ = writeln!(o, "      }}");
         for arr in &win.arrays {
-            let _ = writeln!(o, "      double[] capWin_{v}_{arr} = new double[cap_{v}];");
+            let _ = writeln!(o, "      double[] capWin_{v}_{arr} = new double[{}];", win.slots(&format!("cap_{v}")));
             let _ = writeln!(
                 o,
                 "      System.arraycopy({arr}, historyLen - cap_{v}, capWin_{v}_{arr}, 0, cap_{v});"

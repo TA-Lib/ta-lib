@@ -43,6 +43,9 @@ use super::handle_layout;
 struct CNames;
 
 impl streaming::NameMap for CNames {
+    fn tests_slot_offset(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         format!("sp->{name}")
     }
@@ -88,6 +91,9 @@ impl streaming::NameMap for CNames {
 struct CTapeNames(streaming::TapeNames);
 
 impl streaming::NameMap for CTapeNames {
+    fn tests_slot_offset(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         streaming::NameMap::state(&CNames, name)
     }
@@ -820,7 +826,7 @@ fn clone_buffer_lines(model: &StreamModel, n: &str) -> (Vec<String>, Vec<String>
     for win in model.windows() {
         let v = &win.var;
         for arr in &win.arrays {
-            one(format!("win_{v}_{arr}"), format!("sp->winCap_{v}"), "double", &mut disown, &mut dup);
+            one(format!("win_{v}_{arr}"), win.slots(&format!("sp->winCap_{v}")), "double", &mut disown, &mut dup);
         }
     }
     for circ in model.circs() {
@@ -1694,6 +1700,9 @@ struct ComposedNames {
 }
 
 impl streaming::NameMap for ComposedNames {
+    fn tests_slot_offset(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         format!("sp->{name}")
     }
@@ -4287,6 +4296,54 @@ fn emit_step(
     let _ = writeln!(o, "}}\n");
 }
 
+/// A loop that only sums reals over a window holding the bar just stored, kept
+/// scalar: gcc would load two bars at once, and a load wider than that store
+/// waits for it to leave the core. The sums run in order either way. gcc keeps a
+/// loop with two bounds scalar by itself.
+fn scalar_window_sums(model: &StreamModel, names: &dyn streaming::NameMap, stmts: &[Statement]) -> Vec<Statement> {
+    let stored: BTreeSet<String> =
+        model.windows().iter().filter(|w| w.twice).flat_map(|w| w.arrays.iter().map(|a| names.win_buf(&w.var, a))).collect();
+    let real = |v: &str| model.temps.iter().any(|(n, t)| n == v && matches!(t, VarType::Real));
+    let sums = |body: &[Statement]| {
+        let mut loads = false;
+        for s in body {
+            streaming::walk_stmt_exprs(s, &mut |top| {
+                streaming::walk_expr(top, &mut |e| loads |= matches!(e, Expr::ArrayAccess(a, _) if stored.contains(a)));
+            });
+        }
+        loads
+            && body.iter().all(|s| matches!(s, Statement::Assign { .. } | Statement::VarDecl { .. } | Statement::Expr(_) | Statement::Comment(_)))
+            && body.iter().any(|s| matches!(s, Statement::Assign { target: Expr::Var(v), compound: true, .. } if real(v)))
+    };
+    let kept = |condition: &Expr, body: Vec<Statement>| {
+        if matches!(condition, Expr::BinOp(_, crate::ir::BinOp::And, _)) || !sums(&body) {
+            return body;
+        }
+        std::iter::once(Statement::Expr(Expr::FuncCall("SCALAR_LOOP".to_string(), Vec::new()))).chain(body).collect()
+    };
+    streaming::rewrite_stmts(stmts, &|e| e, &|s| {
+        Some(match s {
+            Statement::For { var, count, body } => {
+                let body = kept(&count, body);
+                Statement::For { var, count, body }
+            }
+            Statement::ForC { init, condition, update, body } => {
+                let body = kept(&condition, body);
+                Statement::ForC { init, condition, update, body }
+            }
+            Statement::While { condition, body } => {
+                let body = kept(&condition, body);
+                Statement::While { condition, body }
+            }
+            Statement::DoWhile { condition, body } => {
+                let body = kept(&condition, body);
+                Statement::DoWhile { condition, body }
+            }
+            other => other,
+        })
+    })
+}
+
 /// The transition's own early exits are valueless — it is a `void` transition —
 /// but a peek frame is emitted straight into `Peek`, which answers a `RetCode`.
 /// The only one the corpus carries is the param-degenerate identity
@@ -4899,6 +4956,10 @@ fn emit_step_inner(
             let (locals, pt) = peek_localized(model, names, pt, &answered);
             (pt.body, pt.shadows, pt.slot_temps, locals)
         }
+    };
+    let transition = match frame {
+        StepFrame::Commit => scalar_window_sums(model, names, &transition),
+        StepFrame::Peek => transition,
     };
     let transition = counts_as_adds(&apply_step_scalars(&transition, &elected));
     let temps = match frame {
@@ -6191,19 +6252,28 @@ fn alloc_and_capture(
         for arr in &win.arrays {
             let _ = writeln!(
                 s,
-                "{pad}sp->win_{v}_{arr} = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_{v} );"
+                "{pad}sp->win_{v}_{arr} = (double *)TA_Malloc( sizeof(double) * {} );",
+                win.slots(&format!("(size_t)sp->winCap_{v}"))
             );
             let _ = writeln!(s, "{pad}if( !sp->win_{v}_{arr} ) {{ {pre}{sp_fail}TA_{n}_ReleaseImpl( sp ); return TA_ALLOC_ERR; }}");
             // Fill with the history tail: slot cap-1 = last bar, so the next
             // update writes the new bar at pos 0 and (pos+cap-w)%cap walks
-            // back w bars.
+            // back w bars. No update reads an upper slot before it is written;
+            // the second copy only makes a clone's bytes defined.
             if with_state {
                 let _ = writeln!(
                     s,
                     "{pad}memcpy( sp->win_{v}_{arr}, {arr} + (historyLen - sp->winCap_{v}), sizeof(double) * (size_t)sp->winCap_{v} );"
                 );
+                if win.twice {
+                    let _ = writeln!(
+                        s,
+                        "{pad}memcpy( sp->win_{v}_{arr} + sp->winCap_{v}, sp->win_{v}_{arr}, sizeof(double) * (size_t)sp->winCap_{v} );"
+                    );
+                }
             } else {
-                let _ = writeln!(s, "{pad}sp->win_{v}_{arr}[0] = 0.0;");
+                let upper = if win.twice { format!("sp->win_{v}_{arr}[1] = ") } else { String::new() };
+                let _ = writeln!(s, "{pad}sp->win_{v}_{arr}[0] = {upper}0.0;");
             }
         }
         let _ = writeln!(s, "{pad}sp->winPos_{v} = 0;");

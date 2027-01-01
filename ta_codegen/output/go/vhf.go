@@ -344,7 +344,7 @@ func (sp *VHFStream) Update(inReal float64) (float64, error) {
 	var winCap_i int32
 	var winPos_i int32
 	var win_i_inReal []float64
-	sp.win_i_inReal[sp.winPos_i] = inReal
+	sp.win_i_inReal[sp.winPos_i+sp.winCap_i] = inReal
 	highest = inReal
 	lowest = highest
 	prev = highest
@@ -354,13 +354,7 @@ func (sp *VHFStream) Update(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = optInTimePeriod; i >= 0; i -= 1 {
-		var _T3 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T3 = winPos_i + winCap_i - i - winCap_i
-		} else {
-			_T3 = winPos_i + winCap_i - i
-		}
-		tempReal = win_i_inReal[_T3]
+		tempReal = win_i_inReal[winPos_i+winCap_i-i]
 		if i < optInTimePeriod {
 			sumChange += math.Abs(tempReal - prev)
 			if tempReal > highest {
@@ -377,6 +371,7 @@ func (sp *VHFStream) Update(inReal float64) (float64, error) {
 	} else {
 		sp.cur_outReal = 0.0
 	}
+	sp.win_i_inReal[sp.winPos_i] = inReal
 	sp.winPos_i = sp.winPos_i + 1
 	if sp.winPos_i >= sp.winCap_i {
 		sp.winPos_i = 0
@@ -401,9 +396,7 @@ func (sp *VHFStream) Peek(inReal float64) (float64, error) {
 	var winPos_i int32
 	var win_i_inReal []float64
 	var cur_outReal float64
-	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot0 = sp.winPos_i
 	pkVal0 = inReal
 	highest = inReal
 	lowest = highest
@@ -414,25 +407,13 @@ func (sp *VHFStream) Peek(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = optInTimePeriod; i >= 0; i -= 1 {
-		var _T0 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T0 = winPos_i + winCap_i - i - winCap_i
+		var _T0 float64
+		if i != 0 {
+			_T0 = win_i_inReal[winPos_i+winCap_i-i]
 		} else {
-			_T0 = winPos_i + winCap_i - i
+			_T0 = pkVal0
 		}
-		var _T2 float64
-		if _T0 != pkSlot0 {
-			var _T1 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T1 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T1 = winPos_i + winCap_i - i
-			}
-			_T2 = win_i_inReal[_T1]
-		} else {
-			_T2 = pkVal0
-		}
-		tempReal = _T2
+		tempReal = _T0
 		if i < optInTimePeriod {
 			sumChange += math.Abs(tempReal - prev)
 			if tempReal > highest {
@@ -533,7 +514,7 @@ func (c *Core) vhfOpenImpl(sp *VHFStream, inReal []float64, startIdx, optInTimeP
 	if cap_i < 1 || cap_i > historyLen {
 		return InternalError
 	}
-	capWin_i_inReal := make([]float64, cap_i)
+	capWin_i_inReal := make([]float64, 2*cap_i)
 	copy(capWin_i_inReal, inReal[historyLen-cap_i:historyLen])
 	sp.optInTimePeriod = optInTimePeriod
 	sp.winPos_i = 0

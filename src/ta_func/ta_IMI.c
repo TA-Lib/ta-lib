@@ -223,13 +223,14 @@ static void TA_IMI_StepImpl( struct TA_IMI_Stream *sp, double inOpen, double inC
    double diff;
    double up;
 
-   sp->win_i_inOpen[sp->winPos_i] = inOpen;
-   sp->win_i_inClose[sp->winPos_i] = inClose;
+   sp->win_i_inOpen[sp->winPos_i + sp->winCap_i] = inOpen;
+   sp->win_i_inClose[sp->winPos_i + sp->winCap_i] = inClose;
    upsum = 0.0;
    downsum = 0.0;
    for( i = sp->optInTimePeriod - 1; i >= 0; i -= 1 )
    {
-      diff = sp->win_i_inClose[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] - sp->win_i_inOpen[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
+      TA_SCALAR_LOOP();
+      diff = sp->win_i_inClose[sp->winPos_i + sp->winCap_i - i] - sp->win_i_inOpen[sp->winPos_i + sp->winCap_i - i];
       /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
        * compiles a ternary to a branch and gcc an if/else; either mispredicts
        * on random data, though the if/else retires fewer instructions.
@@ -244,6 +245,8 @@ static void TA_IMI_StepImpl( struct TA_IMI_Stream *sp, double inOpen, double inC
     */
    *outReal= (upsum + downsum == 0.0) ? 50.0 : 100.0 * (upsum / (upsum + downsum));
    sp->cur_outReal = *outReal;
+   sp->win_i_inOpen[sp->winPos_i] = inOpen;
+   sp->win_i_inClose[sp->winPos_i] = inClose;
    sp->winPos_i = sp->winPos_i + 1;
    if( sp->winPos_i >= sp->winCap_i )
    {
@@ -307,12 +310,14 @@ static TA_OPEN_INLINE TA_RetCode TA_IMI_OpenBody( struct TA_IMI_Stream **stream,
       sp->optInTimePeriod = optInTimePeriod;
       sp->winCap_i = (int)(optInTimePeriod - 1 + 1);
       if( sp->winCap_i < 1 || sp->winCap_i > historyLen ) { TA_IMI_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(337); }
-      sp->win_i_inOpen = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inOpen = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inOpen ) { TA_IMI_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inOpen, inOpen + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
-      sp->win_i_inClose = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inOpen + sp->winCap_i, sp->win_i_inOpen, sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inClose = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inClose ) { TA_IMI_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inClose, inClose + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inClose + sp->winCap_i, sp->win_i_inClose, sizeof(double) * (size_t)sp->winCap_i );
       sp->winPos_i = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -420,7 +425,6 @@ TA_LIB_API TA_RetCode TA_IMI_Peek( const TA_IMI_Stream *stream, double inOpen, d
    double up;
    double *win_i_inClose;
    double *win_i_inOpen;
-   int pkSlot0 = -1;
    double pkVal0 = 0.0;
    double pkVal1 = 0.0;
 
@@ -428,14 +432,13 @@ TA_LIB_API TA_RetCode TA_IMI_Peek( const TA_IMI_Stream *stream, double inOpen, d
    if( !TA_IS_FINITE( inOpen ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
    win_i_inClose = sp->win_i_inClose;
    win_i_inOpen = sp->win_i_inOpen;
-   pkSlot0 = sp->winPos_i;
    pkVal0 = inOpen;
    pkVal1 = inClose;
    upsum = 0.0;
    downsum = 0.0;
    for( i = sp->optInTimePeriod - 1; i >= 0; i -= 1 )
    {
-      diff = ((((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inClose[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal1) - ((((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inOpen[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0);
+      diff = ((i != 0) ? win_i_inClose[sp->winPos_i + sp->winCap_i - i] : pkVal1) - ((i != 0) ? win_i_inOpen[sp->winPos_i + sp->winCap_i - i] : pkVal0);
       /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
        * compiles a ternary to a branch and gcc an if/else; either mispredicts
        * on random data, though the if/else retires fewer instructions.
@@ -495,12 +498,12 @@ TA_LIB_API TA_RetCode TA_IMI_Clone( const TA_IMI_Stream *stream, TA_IMI_Stream *
    sp->win_i_inOpen = NULL;
    sp->win_i_inClose = NULL;
    if( stream->win_i_inOpen )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inOpen = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inOpen ) { TA_IMI_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inOpen, stream->win_i_inOpen, sizeof(double) * copyN ); }
    if( stream->win_i_inClose )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inClose = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inClose ) { TA_IMI_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inClose, stream->win_i_inClose, sizeof(double) * copyN ); }

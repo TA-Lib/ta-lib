@@ -107,14 +107,12 @@ export class PercentrankStream {
     let cur_outReal = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkIdx0 = 0;
-    pkSlot0 = sp.winPos_i;
+    pkSlot0 = sp.winPos_i + sp.winCap_i;
     pkVal0 = inReal;
     current = inReal;
     count = 0;
     for (i = sp.optInTimePeriod; i >= 1; i -= 1) {
-      pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-      count += +(((pkIdx0 !== pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0) < current);
+      count += +(((sp.winPos_i + sp.winCap_i - i !== pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0) < current);
     }
     /* Divide, then scale. (count/N)*100 and 100*count/N are different
      * doubles and the reference implementations round the first way.
@@ -151,16 +149,17 @@ function percentrankStepImpl(sp: PercentrankStream, inReal: number): void {
   let i = 0;
   let count = 0;
   let current = 0;
-  sp.win_i_inReal[sp.winPos_i] = inReal;
+  sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
   current = inReal;
   count = 0;
   for (i = sp.optInTimePeriod; i >= 1; i -= 1) {
-    count += +(sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] < current);
+    count += +(sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] < current);
   }
   /* Divide, then scale. (count/N)*100 and 100*count/N are different
    * doubles and the reference implementations round the first way.
    */
   sp.cur_outReal = count / sp.optInTimePeriod * 100.0;
+  sp.win_i_inReal[sp.winPos_i] = inReal;
   sp.winPos_i = sp.winPos_i + 1;
   if (sp.winPos_i >= sp.winCap_i) {
     sp.winPos_i = 0;
@@ -230,7 +229,8 @@ function percentrankOpenImpl(
   if (cap_i < 1 || cap_i > historyLen) {
     return RetCode.INTERNAL_ERROR;
   }
-  const capWin_i_inReal = inReal.slice(historyLen - cap_i, historyLen);
+  const capWin_i_inReal = new Float64Array(2 * cap_i);
+  capWin_i_inReal.set(inReal.subarray(historyLen - cap_i, historyLen), 0);
   sp.optInTimePeriod = optInTimePeriod;
   sp.winPos_i = 0;
   sp.winCap_i = cap_i;

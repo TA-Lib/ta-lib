@@ -798,11 +798,11 @@ struct HtTrendmodeStreamState {
     periodWMASum: f64,
     cb_smoothPrice: Box<[f64]>,
     periodWMASub: f64,
+    winPos_j: u32,
+    winCap_j: u32,
+    trailingWMAValue: f64,
     smoothPrice_Idx: u32,
     maxIdx_smoothPrice: u32,
-    trailingWMAValue: f64,
-    streamParity: u32,
-    winCap_j: u32,
     iTrend1: f64,
     ringPos_trailingWMAIdx: u32,
     ringCap_trailingWMAIdx: u32,
@@ -813,7 +813,7 @@ struct HtTrendmodeStreamState {
     detrender_Odd: [f64; 3 as usize],
     daysInTrend: u32,
     detrender_Even: [f64; 3 as usize],
-    winPos_j: u32,
+    streamParity: u32,
     prev_detrender_Odd: f64,
     cur_outInteger: i32,
     prev_detrender_Even: f64,
@@ -988,7 +988,7 @@ impl Core {
         let mut prevLeadSine: f64 = 0.0_f64;
         let mut ringPosL_trailingWMAIdx: usize = 0_usize;
         let mut ringCapL_trailingWMAIdx: usize = 0_usize;
-        sp.win_j_inReal[sp.winPos_j as usize] = inReal;
+        sp.win_j_inReal[(sp.winPos_j as usize) + (sp.winCap_j as usize)] = inReal;
         adjustedPrevPeriod = fmadd!(0.075 as f64, sp.period, 0.54);
         todayValue = inReal;
         sp.periodWMASub += todayValue;
@@ -1212,7 +1212,7 @@ impl Core {
         // for( j = 0; j < 50 && ((j) as i32) < DCPeriodInt; j += 1 )
         j = 0;
         while j < 50 && (j as i32) < DCPeriodInt {
-            tempReal += sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize];
+            tempReal += sp.win_j_inReal[(sp.winPos_j as usize) + (sp.winCap_j as usize) - j];
             j += 1;
         }
         if DCPeriodInt > 0 {
@@ -1258,6 +1258,7 @@ impl Core {
             ringPosL_trailingWMAIdx = 0;
         }
         sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx as u32;
+        sp.win_j_inReal[sp.winPos_j as usize] = inReal;
         sp.winPos_j = ((sp.winPos_j as usize) + 1) as u32;
         if (sp.winPos_j as usize) >= (sp.winCap_j as usize) {
             sp.winPos_j = 0;
@@ -1801,8 +1802,8 @@ impl Core {
         if cap_j < 1 || cap_j > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        let mut win_j_inReal: Vec<f64> = vec![0.0_f64; cap_j as usize];
-        win_j_inReal.copy_from_slice(&inReal[historyLen - cap_j as usize..]);
+        let mut win_j_inReal: Vec<f64> = vec![0.0_f64; 2 * cap_j as usize];
+        win_j_inReal[..cap_j as usize].copy_from_slice(&inReal[historyLen - cap_j as usize..]);
         let cbSize_smoothPrice: usize = maxIdx_smoothPrice + 1;
         if cbSize_smoothPrice > historyLen + 1 {
             return Err(RetCode::InternalError);
@@ -2163,7 +2164,7 @@ impl HtTrendmodeStream {
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
-            pkSlot0 = sp.winPos_j as usize;
+            pkSlot0 = ((sp.winPos_j as usize) + (sp.winCap_j as usize)) as usize;
             pkVal0 = inReal;
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
             todayValue = inReal;
@@ -2357,7 +2358,7 @@ impl HtTrendmodeStream {
             // for( j = 0; j < 50 && ((j) as i32) < DCPeriodInt; j += 1 )
             j = 0;
             while j < 50 && (j as i32) < DCPeriodInt {
-                tempReal += if ((if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] } else { pkVal0 };
+                tempReal += if (((sp.winPos_j as usize) + (sp.winCap_j as usize) - j) as usize) != pkSlot0 { sp.win_j_inReal[(sp.winPos_j as usize) + (sp.winCap_j as usize) - j] } else { pkVal0 };
                 j += 1;
             }
             if DCPeriodInt > 0 {

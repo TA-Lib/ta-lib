@@ -3648,11 +3648,12 @@ fn emit_capture(
         for arr in &win.arrays {
             let _ = writeln!(
                 o,
-                "        let mut win_{v}_{arr}: Vec<f64> = vec![0.0_f64; cap_{v} as usize];"
+                "        let mut win_{v}_{arr}: Vec<f64> = vec![0.0_f64; {}];",
+                win.slots(&format!("cap_{v} as usize"))
             );
             let _ = writeln!(
                 o,
-                "        win_{v}_{arr}.copy_from_slice(&{arr}[historyLen - cap_{v} as usize..]);"
+                "        win_{v}_{arr}[..cap_{v} as usize].copy_from_slice(&{arr}[historyLen - cap_{v} as usize..]);"
             );
         }
     }

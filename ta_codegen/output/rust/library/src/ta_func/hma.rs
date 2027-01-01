@@ -1256,7 +1256,7 @@ impl Core {
                 return Err(RetCode::InternalError);
             }
             let mut win_jFull_inReal: Vec<f64> = vec![0.0_f64; cap_jFull as usize];
-            win_jFull_inReal.copy_from_slice(&inReal[historyLen - cap_jFull as usize..]);
+            win_jFull_inReal[..cap_jFull as usize].copy_from_slice(&inReal[historyLen - cap_jFull as usize..]);
             let state = HmaStreamState {
                 optInTimePeriod,
                 dividerFull,
@@ -1573,13 +1573,13 @@ impl Core {
                 return Err(RetCode::InternalError);
             }
             let mut win_jFull_inReal: Vec<f64> = vec![0.0_f64; cap_jFull as usize];
-            win_jFull_inReal.copy_from_slice(&inReal[historyLen - cap_jFull as usize..]);
+            win_jFull_inReal[..cap_jFull as usize].copy_from_slice(&inReal[historyLen - cap_jFull as usize..]);
             let cap_jHalf: i64 = (lookbackHalf + 1) as i64;
             if cap_jHalf < 1 || cap_jHalf > historyLen as i64 {
                 return Err(RetCode::InternalError);
             }
             let mut win_jHalf_inReal: Vec<f64> = vec![0.0_f64; cap_jHalf as usize];
-            win_jHalf_inReal.copy_from_slice(&inReal[historyLen - cap_jHalf as usize..]);
+            win_jHalf_inReal[..cap_jHalf as usize].copy_from_slice(&inReal[historyLen - cap_jHalf as usize..]);
             let cbSize_dRing: usize = maxIdx_dRing + 1;
             if cbSize_dRing > historyLen + 1 {
                 return Err(RetCode::InternalError);
