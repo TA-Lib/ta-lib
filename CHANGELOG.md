@@ -76,6 +76,10 @@ peek ~4x, LINEARREG and TSF update ~2.5x. (#778)
 Streams: PERCENTRANK ~3x to 5x and CRSI ~2x in C and Rust. Also DX, ADX, ADXR, ALMA, ULCER, IMI and
 VHF. (#745, #785)
 
+Streams of MAX, MIN, MINMAX, MIDPOINT, MIDPRICE, WILLR, DONCHIAN, FISHER, ICHIMOKU and SQZMOM: `update`
+is up to ~3x faster in C, Rust and Java, ~2.5x in C# and Go. `peek` is faster too. TypeScript, and
+Java's MAX and MIN, are unchanged. (5356a0389f)
+
 TypeScript streams: `peek` is about 2x faster for 45 functions, most of them candlestick patterns.
 VORTEX ~4x, SAR and SAREXT ~3x. (#779)
 
