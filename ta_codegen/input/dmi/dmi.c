@@ -46,7 +46,7 @@ TA_RetCode dmi(int startIdx, int endIdx,
    double prevHigh, kept, prevLow, prevClose, invADXPeriod;
    double prevMinusDM, prevPlusDM, prevTR;
    double price, tempReal, diffP, diffM;
-   double minusSel, plusSel, minusDM1, plusDM1;
+   double up, down, minusDM1, plusDM1, top, bottom;
    double sumDX, prevADX, plusDI, minusDI;
    double heldMinusDM, heldPlusDM, heldTR;
 
@@ -92,18 +92,18 @@ TA_RetCode dmi(int startIdx, int endIdx,
       diffM    = prevLow-price;   /* Minus Delta */
       prevLow  = price;
 
-      /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
-       * directly, or testing the sign first, lets gcc thread the selects back into
-       * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
-       */
-      minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-      plusSel  = (diffP - diffM > 0.0) ? diffP : 0.0;
-      minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-      plusDM1  = (diffP > 0.0) ? plusSel  : 0.0;
+      /* A move counts only above 0 and above the other one. */
+      up       = (diffP > 0.0) ? diffP : 0.0;
+      down     = (diffM > 0.0) ? diffM : 0.0;
+      minusDM1 = (diffM > up) ? diffM : 0.0;
+      plusDM1  = (diffP > down) ? diffP : 0.0;
       prevMinusDM += minusDM1;
       prevPlusDM  += plusDM1;
 
-      tempReal = ta_true_range(prevHigh, prevLow, prevClose);
+      /* The true range of a bar, from its span with the previous close. */
+      top      = (prevClose > prevHigh) ? prevClose : prevHigh;
+      bottom   = (prevClose < prevLow) ? prevClose : prevLow;
+      tempReal = top - bottom;
       prevTR += tempReal;
       prevClose = inClose[today];
    }
@@ -122,16 +122,18 @@ TA_RetCode dmi(int startIdx, int endIdx,
       diffM    = prevLow-price;   /* Minus Delta */
       prevLow  = price;
 
-      minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-      plusSel  = (diffP - diffM > 0.0) ? diffP : 0.0;
-      minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-      plusDM1  = (diffP > 0.0) ? plusSel  : 0.0;
+      up       = (diffP > 0.0) ? diffP : 0.0;
+      down     = (diffM > 0.0) ? diffM : 0.0;
+      minusDM1 = (diffM > up) ? diffM : 0.0;
+      plusDM1  = (diffP > down) ? diffP : 0.0;
       heldMinusDM = prevMinusDM * kept;
       prevMinusDM = heldMinusDM + minusDM1;
       heldPlusDM = prevPlusDM * kept;
       prevPlusDM = heldPlusDM + plusDM1;
 
-      tempReal = ta_true_range(prevHigh, prevLow, prevClose);
+      top      = (prevClose > prevHigh) ? prevClose : prevHigh;
+      bottom   = (prevClose < prevLow) ? prevClose : prevLow;
+      tempReal = top - bottom;
       heldTR = prevTR * kept;
       prevTR = heldTR + tempReal;
       prevClose = inClose[today];
@@ -161,16 +163,18 @@ TA_RetCode dmi(int startIdx, int endIdx,
       diffM    = prevLow-price;   /* Minus Delta */
       prevLow  = price;
 
-      minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-      plusSel  = (diffP - diffM > 0.0) ? diffP : 0.0;
-      minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-      plusDM1  = (diffP > 0.0) ? plusSel  : 0.0;
+      up       = (diffP > 0.0) ? diffP : 0.0;
+      down     = (diffM > 0.0) ? diffM : 0.0;
+      minusDM1 = (diffM > up) ? diffM : 0.0;
+      plusDM1  = (diffP > down) ? diffP : 0.0;
       heldMinusDM = prevMinusDM * kept;
       prevMinusDM = heldMinusDM + minusDM1;
       heldPlusDM = prevPlusDM * kept;
       prevPlusDM = heldPlusDM + plusDM1;
 
-      tempReal = ta_true_range(prevHigh, prevLow, prevClose);
+      top      = (prevClose > prevHigh) ? prevClose : prevHigh;
+      bottom   = (prevClose < prevLow) ? prevClose : prevLow;
+      tempReal = top - bottom;
       heldTR = prevTR * kept;
       prevTR = heldTR + tempReal;
       prevClose = inClose[today];
@@ -209,16 +213,18 @@ TA_RetCode dmi(int startIdx, int endIdx,
       diffM    = prevLow-price;   /* Minus Delta */
       prevLow  = price;
 
-      minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-      plusSel  = (diffP - diffM > 0.0) ? diffP : 0.0;
-      minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-      plusDM1  = (diffP > 0.0) ? plusSel  : 0.0;
+      up       = (diffP > 0.0) ? diffP : 0.0;
+      down     = (diffM > 0.0) ? diffM : 0.0;
+      minusDM1 = (diffM > up) ? diffM : 0.0;
+      plusDM1  = (diffP > down) ? diffP : 0.0;
       heldMinusDM = prevMinusDM * kept;
       prevMinusDM = heldMinusDM + minusDM1;
       heldPlusDM = prevPlusDM * kept;
       prevPlusDM = heldPlusDM + plusDM1;
 
-      tempReal = ta_true_range(prevHigh, prevLow, prevClose);
+      top      = (prevClose > prevHigh) ? prevClose : prevHigh;
+      bottom   = (prevClose < prevLow) ? prevClose : prevLow;
+      tempReal = top - bottom;
       heldTR = prevTR * kept;
       prevTR = heldTR + tempReal;
       prevClose = inClose[today];

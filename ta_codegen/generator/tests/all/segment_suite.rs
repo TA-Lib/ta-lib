@@ -11,7 +11,7 @@ const KERNELS: &[(&str, usize, bool, i64)] = &[
     ("ADX", 3, false, 4),
     ("ATR", 1, false, 8),
     ("CMO", 2, false, 4),
-    ("DMI", 4, false, 9),
+    ("DMI", 4, false, 8),
     ("DX", 3, false, 8),
     ("MINUS_DI", 2, false, 9),
     ("MINUS_DM", 1, false, 3),

@@ -49,19 +49,15 @@ macro_rules! lanes_pass {
         let inClose_1 = $x[2][$bar - 1];
         let v2 = sub(inHigh, inHigh_1);
         let v5 = sub(inLow_1, inLow);
-        let v20 = add(mul(prevMinusDM, $k[0]), keep(less(all(0.0), v5), keep(less(all(0.0), sub(v5, v2)), v5)));
-        let v23 = add(mul(prevPlusDM, $k[0]), keep(less(all(0.0), v2), keep(less(all(0.0), sub(v2, v5)), v2)));
-        let v24 = sub(inHigh, inLow);
-        let v27 = abs(sub(inHigh, inClose_1));
-        let v29 = larger(v27, v24);
-        let v31 = abs(sub(inLow, inClose_1));
-        let v36 = add(mul(prevTR, $k[0]), larger(v31, v29));
-        let v37 = add(v20, v23);
-        let v50 = pick(less_eq(all(2.2250738585072014e-308), v37), sub(prevADX, mul(sub(prevADX, mul(all(100.0), div(abs(sub(v20, v23)), v37))), $k[1])), prevADX);
-        let v51 = less_eq(all(2.2250738585072014e-308), v36);
-        let v56 = keep(v51, mul(all(100.0), div(v20, v36)));
-        let v57 = keep(v51, mul(all(100.0), div(v23, v36)));
-        ([v20, v23, v36, v50], [v57, v56, v50])
+        let v18 = add(mul(prevMinusDM, $k[0]), keep(less(larger(v2, all(0.0)), v5), v5));
+        let v21 = add(mul(prevPlusDM, $k[0]), keep(less(larger(v5, all(0.0)), v2), v2));
+        let v30 = add(mul(prevTR, $k[0]), sub(larger(inClose_1, inHigh), smaller(inClose_1, inLow)));
+        let v31 = add(v18, v21);
+        let v44 = pick(less_eq(all(2.2250738585072014e-308), v31), sub(prevADX, mul(sub(prevADX, mul(all(100.0), div(abs(sub(v18, v21)), v31))), $k[1])), prevADX);
+        let v45 = less_eq(all(2.2250738585072014e-308), v30);
+        let v50 = keep(v45, mul(all(100.0), div(v18, v30)));
+        let v51 = keep(v45, mul(all(100.0), div(v21, v30)));
+        ([v18, v21, v30, v44], [v51, v50, v44])
     }};
 }
 
@@ -179,7 +175,7 @@ impl Core {
             return None;
         }
         let lookback = self.dmi_lookback(optInTimePeriod, optInADXPeriod).ok()?;
-        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm(((44 + 6) * optInTimePeriod.max(optInADXPeriod)).max(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }), false), 9) {
+        if endIdx <= startIdx.max(lookback) || endIdx - startIdx.max(lookback) <= least(warm(((44 + 6) * optInTimePeriod.max(optInADXPeriod)).max(if optInTimePeriod > 1 { 44 * optInTimePeriod } else { 0 }), false), 8) {
             return None;
         }
         #[cfg(target_arch = "x86_64")]
@@ -249,10 +245,12 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
-        let mut minusSel: f64 = 0.0_f64;
-        let mut plusSel: f64 = 0.0_f64;
+        let mut up: f64 = 0.0_f64;
+        let mut down: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut plusDM1: f64 = 0.0_f64;
+        let mut top: f64 = 0.0_f64;
+        let mut bottom: f64 = 0.0_f64;
         let mut sumDX: f64 = 0.0_f64;
         let mut prevADX: f64 = 0.0_f64;
         let mut plusDI: f64 = 0.0_f64;
@@ -297,24 +295,15 @@ impl Core {
                 price = _w2[_wk];
                 diffM = prevLow - price;
                 prevLow = price;
-                minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-                plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-                minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-                plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+                up = if diffP > 0.0 { diffP } else { 0.0 };
+                down = if diffM > 0.0 { diffM } else { 0.0 };
+                minusDM1 = if diffM > up { diffM } else { 0.0 };
+                plusDM1 = if diffP > down { diffP } else { 0.0 };
                 prevMinusDM += minusDM1;
                 prevPlusDM += plusDM1;
-                let _true_range_0: f64;
-                let mut range_0: f64 = prevHigh - prevLow;
-                let mut tmp_0: f64 = (prevHigh - prevClose).abs();
-                if tmp_0 > range_0 {
-                    range_0 = tmp_0;
-                }
-                tmp_0 = (prevLow - prevClose).abs();
-                if tmp_0 > range_0 {
-                    range_0 = tmp_0;
-                }
-                _true_range_0 = range_0;
-                tempReal = _true_range_0;
+                top = if prevClose > prevHigh { prevClose } else { prevHigh };
+                bottom = if prevClose < prevLow { prevClose } else { prevLow };
+                tempReal = top - bottom;
                 prevTR += tempReal;
                 prevClose = _w0[_wk];
             }
@@ -329,26 +318,17 @@ impl Core {
             price = inLow[today];
             diffM = prevLow - price;
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_1: f64;
-            let mut range_1: f64 = prevHigh - prevLow;
-            let mut tmp_1: f64 = (prevHigh - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            tmp_1 = (prevLow - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            _true_range_1 = range_1;
-            tempReal = _true_range_1;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -367,26 +347,17 @@ impl Core {
             price = inLow[today];
             diffM = prevLow - price;
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_2: f64;
-            let mut range_2: f64 = prevHigh - prevLow;
-            let mut tmp_2: f64 = (prevHigh - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            tmp_2 = (prevLow - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            _true_range_2 = range_2;
-            tempReal = _true_range_2;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -412,7 +383,7 @@ impl Core {
             Lanes {
                 bars,
                 warm,
-                least: least(warm, 9),
+                least: least(warm, 8),
                 inputs: [&inHigh[today + 1..], &inLow[today + 1..], &inClose[today + 1..]],
                 before: [[prevHigh, 0.0, 0.0, 0.0], [prevLow, 0.0, 0.0, 0.0], [prevClose, 0.0, 0.0, 0.0]],
                 carried: [prevMinusDM, prevPlusDM, prevTR, prevADX],
@@ -511,10 +482,12 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
-        let mut minusSel: f64 = 0.0_f64;
-        let mut plusSel: f64 = 0.0_f64;
+        let mut up: f64 = 0.0_f64;
+        let mut down: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut plusDM1: f64 = 0.0_f64;
+        let mut top: f64 = 0.0_f64;
+        let mut bottom: f64 = 0.0_f64;
         let mut sumDX: f64 = 0.0_f64;
         let mut prevADX: f64 = 0.0_f64;
         let mut plusDI: f64 = 0.0_f64;
@@ -565,27 +538,17 @@ impl Core {
                 diffM = prevLow - price;
                 // Minus Delta
                 prevLow = price;
-                // Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
-                // directly, or testing the sign first, lets gcc thread the selects back into
-                // branches. a-b > 0.0 is exactly a > b for any in-domain difference.
-                minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-                plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-                minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-                plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+                // A move counts only above 0 and above the other one.
+                up = if diffP > 0.0 { diffP } else { 0.0 };
+                down = if diffM > 0.0 { diffM } else { 0.0 };
+                minusDM1 = if diffM > up { diffM } else { 0.0 };
+                plusDM1 = if diffP > down { diffP } else { 0.0 };
                 prevMinusDM += minusDM1;
                 prevPlusDM += plusDM1;
-                let _true_range_0: f64;
-                let mut range_0: f64 = prevHigh - prevLow;
-                let mut tmp_0: f64 = (prevHigh - prevClose).abs();
-                if tmp_0 > range_0 {
-                    range_0 = tmp_0;
-                }
-                tmp_0 = (prevLow - prevClose).abs();
-                if tmp_0 > range_0 {
-                    range_0 = tmp_0;
-                }
-                _true_range_0 = range_0;
-                tempReal = _true_range_0;
+                // The true range of a bar, from its span with the previous close.
+                top = if prevClose > prevHigh { prevClose } else { prevHigh };
+                bottom = if prevClose < prevLow { prevClose } else { prevLow };
+                tempReal = top - bottom;
                 prevTR += tempReal;
                 prevClose = _w0[_wk];
             }
@@ -603,26 +566,17 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_1: f64;
-            let mut range_1: f64 = prevHigh - prevLow;
-            let mut tmp_1: f64 = (prevHigh - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            tmp_1 = (prevLow - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            _true_range_1 = range_1;
-            tempReal = _true_range_1;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -648,26 +602,17 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_2: f64;
-            let mut range_2: f64 = prevHigh - prevLow;
-            let mut tmp_2: f64 = (prevHigh - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            tmp_2 = (prevLow - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            _true_range_2 = range_2;
-            tempReal = _true_range_2;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -700,11 +645,11 @@ impl Core {
             let to0 = &mut outPlusDI[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
             let to1 = &mut outMinusDI[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
             let to2 = &mut outADX[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
-            let v7 = f64x2_splat(0.0);
-            let v18 = f64x2_splat(kept);
-            let v39 = f64x2_splat(2.2250738585072014e-308);
-            let v41 = f64x2_splat(100.0);
-            let v48 = f64x2_splat(invADXPeriod);
+            let v6 = f64x2_splat(0.0);
+            let v16 = f64x2_splat(kept);
+            let v33 = f64x2_splat(2.2250738585072014e-308);
+            let v35 = f64x2_splat(100.0);
+            let v42 = f64x2_splat(invADXPeriod);
             let mut c2 = f64x2(prevMinusDM, prevPlusDM);
             let mut c5 = f64x2_splat(prevTR);
             let mut c6 = f64x2_splat(prevADX);
@@ -714,71 +659,63 @@ impl Core {
             for i in 0..passes {
                 let v0 = load2(&from0[i]);
                 let v3 = load2(&from1[i]);
-                let v37 = load2(&from2[i]);
+                let v31 = load2(&from2[i]);
                 let v1 = i64x2_shuffle::<1, 2>(c0, v0);
                 let v2 = f64x2_sub(v0, v1);
                 let v4 = i64x2_shuffle::<1, 2>(c1, v3);
                 let v5 = f64x2_sub(v4, v3);
-                let v6 = f64x2_sub(v5, v2);
-                let v8 = f64x2_lt(v7, v6);
-                let v9 = v128_and(v8, v5);
-                let v10 = f64x2_sub(v2, v5);
-                let v11 = f64x2_lt(v7, v10);
-                let v12 = v128_and(v11, v2);
-                let v13 = f64x2_lt(v7, v5);
-                let v14 = v128_and(v13, v9);
-                let v15 = f64x2_lt(v7, v2);
-                let v16 = v128_and(v15, v12);
-                let v24 = f64x2_sub(v0, v3);
-                let v25 = i64x2_shuffle::<1, 2>(c4, v37);
-                let v26 = f64x2_sub(v0, v25);
-                let v27 = f64x2_abs(v26);
-                let v29 = f64x2_pmax(v24, v27);
-                let v30 = f64x2_sub(v3, v25);
-                let v31 = f64x2_abs(v30);
-                let v33 = f64x2_pmax(v29, v31);
-                let v19_22_0 = f64x2_mul(c2, v18);
-                let v20_23_0 = f64x2_add(v19_22_0, i64x2_shuffle::<0, 2>(v14, v16));
-                let v19_22_1 = f64x2_mul(v20_23_0, v18);
-                let v20_23_1 = f64x2_add(v19_22_1, i64x2_shuffle::<3, 1>(v16, v14));
-                let v20 = i64x2_shuffle::<0, 2>(v20_23_0, v20_23_1);
-                let v23 = i64x2_shuffle::<3, 1>(v20_23_1, v20_23_0);
-                let v38 = f64x2_add(v20, v23);
-                let v40 = f64x2_le(v39, v38);
-                let v42 = f64x2_sub(v20, v23);
-                let v43 = f64x2_abs(v42);
-                let v44 = f64x2_div(v43, v38);
-                let v45 = f64x2_mul(v41, v44);
-                let v35_0 = f64x2_mul(c5, v18);
-                let v36_0 = f64x2_add(v35_0, i64x2_shuffle::<0, 2>(v33, v33));
-                let v35_1 = f64x2_mul(v36_0, v18);
-                let v36_1 = f64x2_add(v35_1, i64x2_shuffle::<3, 1>(v33, v33));
-                let v36 = i64x2_shuffle::<0, 3>(v36_0, v36_1);
-                let v53 = f64x2_le(v39, v36);
-                let v54 = f64x2_div(v23, v36);
-                let v55 = f64x2_mul(v41, v54);
-                let v56 = f64x2_div(v20, v36);
-                let v57 = f64x2_mul(v41, v56);
-                let v58 = v128_and(v53, v57);
-                let v59 = v128_and(v53, v55);
-                let v47_0 = f64x2_sub(c6, i64x2_shuffle::<0, 2>(v45, v45));
-                let v49_0 = f64x2_mul(v47_0, v48);
-                let v50_0 = f64x2_sub(c6, v49_0);
-                let v51_0 = v128_bitselect(v50_0, c6, i64x2_shuffle::<0, 2>(v40, v40));
-                let v47_1 = f64x2_sub(v51_0, i64x2_shuffle::<3, 1>(v45, v45));
-                let v49_1 = f64x2_mul(v47_1, v48);
-                let v50_1 = f64x2_sub(v51_0, v49_1);
-                let v51_1 = v128_bitselect(v50_1, v51_0, i64x2_shuffle::<3, 1>(v40, v40));
-                let v51 = i64x2_shuffle::<0, 3>(v51_0, v51_1);
-                store2(&mut to0[i], v59);
-                store2(&mut to1[i], v58);
-                store2(&mut to2[i], v51);
-                c2 = v20_23_1;
-                c5 = v36_1;
-                c6 = v51_1;
+                let v8 = f64x2_pmax(v6, v2);
+                let v10 = f64x2_pmax(v6, v5);
+                let v11 = f64x2_lt(v8, v5);
+                let v12 = v128_and(v11, v5);
+                let v13 = f64x2_lt(v10, v2);
+                let v14 = v128_and(v13, v2);
+                let v22 = i64x2_shuffle::<1, 2>(c4, v31);
+                let v24 = f64x2_pmax(v0, v22);
+                let v26 = f64x2_pmin(v3, v22);
+                let v27 = f64x2_sub(v24, v26);
+                let v17_20_0 = f64x2_mul(c2, v16);
+                let v18_21_0 = f64x2_add(v17_20_0, i64x2_shuffle::<0, 2>(v12, v14));
+                let v17_20_1 = f64x2_mul(v18_21_0, v16);
+                let v18_21_1 = f64x2_add(v17_20_1, i64x2_shuffle::<3, 1>(v14, v12));
+                let v18 = i64x2_shuffle::<0, 2>(v18_21_0, v18_21_1);
+                let v21 = i64x2_shuffle::<3, 1>(v18_21_1, v18_21_0);
+                let v32 = f64x2_add(v18, v21);
+                let v34 = f64x2_le(v33, v32);
+                let v36 = f64x2_sub(v18, v21);
+                let v37 = f64x2_abs(v36);
+                let v38 = f64x2_div(v37, v32);
+                let v39 = f64x2_mul(v35, v38);
+                let v29_0 = f64x2_mul(c5, v16);
+                let v30_0 = f64x2_add(v29_0, i64x2_shuffle::<0, 2>(v27, v27));
+                let v29_1 = f64x2_mul(v30_0, v16);
+                let v30_1 = f64x2_add(v29_1, i64x2_shuffle::<3, 1>(v27, v27));
+                let v30 = i64x2_shuffle::<0, 3>(v30_0, v30_1);
+                let v47 = f64x2_le(v33, v30);
+                let v48 = f64x2_div(v21, v30);
+                let v49 = f64x2_mul(v35, v48);
+                let v50 = f64x2_div(v18, v30);
+                let v51 = f64x2_mul(v35, v50);
+                let v52 = v128_and(v47, v51);
+                let v53 = v128_and(v47, v49);
+                let v41_0 = f64x2_sub(c6, i64x2_shuffle::<0, 2>(v39, v39));
+                let v43_0 = f64x2_mul(v41_0, v42);
+                let v44_0 = f64x2_sub(c6, v43_0);
+                let v45_0 = v128_bitselect(v44_0, c6, i64x2_shuffle::<0, 2>(v34, v34));
+                let v41_1 = f64x2_sub(v45_0, i64x2_shuffle::<3, 1>(v39, v39));
+                let v43_1 = f64x2_mul(v41_1, v42);
+                let v44_1 = f64x2_sub(v45_0, v43_1);
+                let v45_1 = v128_bitselect(v44_1, v45_0, i64x2_shuffle::<3, 1>(v34, v34));
+                let v45 = i64x2_shuffle::<0, 3>(v45_0, v45_1);
+                store2(&mut to0[i], v53);
+                store2(&mut to1[i], v52);
+                store2(&mut to2[i], v45);
+                c2 = v18_21_1;
+                c5 = v30_1;
+                c6 = v45_1;
                 c0 = v0;
                 c1 = v3;
-                c4 = v37;
+                c4 = v31;
             }
             prevMinusDM = f64x2_extract_lane::<0>(c2);
             prevPlusDM = f64x2_extract_lane::<1>(c2);
@@ -800,26 +737,17 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_3: f64;
-            let mut range_3: f64 = prevHigh - prevLow;
-            let mut tmp_3: f64 = (prevHigh - prevClose).abs();
-            if tmp_3 > range_3 {
-                range_3 = tmp_3;
-            }
-            tmp_3 = (prevLow - prevClose).abs();
-            if tmp_3 > range_3 {
-                range_3 = tmp_3;
-            }
-            _true_range_3 = range_3;
-            tempReal = _true_range_3;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -902,10 +830,12 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
-        let mut minusSel: f64 = 0.0_f64;
-        let mut plusSel: f64 = 0.0_f64;
+        let mut up: f64 = 0.0_f64;
+        let mut down: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut plusDM1: f64 = 0.0_f64;
+        let mut top: f64 = 0.0_f64;
+        let mut bottom: f64 = 0.0_f64;
         let mut sumDX: f64 = 0.0_f64;
         let mut prevADX: f64 = 0.0_f64;
         let mut plusDI: f64 = 0.0_f64;
@@ -956,27 +886,17 @@ impl Core {
                 diffM = prevLow - price;
                 // Minus Delta
                 prevLow = price;
-                // Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
-                // directly, or testing the sign first, lets gcc thread the selects back into
-                // branches. a-b > 0.0 is exactly a > b for any in-domain difference.
-                minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-                plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-                minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-                plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+                // A move counts only above 0 and above the other one.
+                up = if diffP > 0.0 { diffP } else { 0.0 };
+                down = if diffM > 0.0 { diffM } else { 0.0 };
+                minusDM1 = if diffM > up { diffM } else { 0.0 };
+                plusDM1 = if diffP > down { diffP } else { 0.0 };
                 prevMinusDM += minusDM1;
                 prevPlusDM += plusDM1;
-                let _true_range_0: f64;
-                let mut range_0: f64 = prevHigh - prevLow;
-                let mut tmp_0: f64 = (prevHigh - prevClose).abs();
-                if tmp_0 > range_0 {
-                    range_0 = tmp_0;
-                }
-                tmp_0 = (prevLow - prevClose).abs();
-                if tmp_0 > range_0 {
-                    range_0 = tmp_0;
-                }
-                _true_range_0 = range_0;
-                tempReal = _true_range_0;
+                // The true range of a bar, from its span with the previous close.
+                top = if prevClose > prevHigh { prevClose } else { prevHigh };
+                bottom = if prevClose < prevLow { prevClose } else { prevLow };
+                tempReal = top - bottom;
                 prevTR += tempReal;
                 prevClose = _w0[_wk];
             }
@@ -994,26 +914,17 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_1: f64;
-            let mut range_1: f64 = prevHigh - prevLow;
-            let mut tmp_1: f64 = (prevHigh - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            tmp_1 = (prevLow - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            _true_range_1 = range_1;
-            tempReal = _true_range_1;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -1039,26 +950,17 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_2: f64;
-            let mut range_2: f64 = prevHigh - prevLow;
-            let mut tmp_2: f64 = (prevHigh - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            tmp_2 = (prevLow - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            _true_range_2 = range_2;
-            tempReal = _true_range_2;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -1090,26 +992,17 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_3: f64;
-            let mut range_3: f64 = prevHigh - prevLow;
-            let mut tmp_3: f64 = (prevHigh - prevClose).abs();
-            if tmp_3 > range_3 {
-                range_3 = tmp_3;
-            }
-            tmp_3 = (prevLow - prevClose).abs();
-            if tmp_3 > range_3 {
-                range_3 = tmp_3;
-            }
-            _true_range_3 = range_3;
-            tempReal = _true_range_3;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -1357,10 +1250,12 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
-        let mut minusSel: f64 = 0.0_f64;
-        let mut plusSel: f64 = 0.0_f64;
+        let mut up: f64 = 0.0_f64;
+        let mut down: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut plusDM1: f64 = 0.0_f64;
+        let mut top: f64 = 0.0_f64;
+        let mut bottom: f64 = 0.0_f64;
         let mut plusDI: f64 = 0.0_f64;
         let mut minusDI: f64 = 0.0_f64;
         let mut heldMinusDM: f64 = 0.0_f64;
@@ -1374,26 +1269,17 @@ impl Core {
         diffM = sp.prevLow - price;
         // Minus Delta
         sp.prevLow = price;
-        minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-        plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-        minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-        plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+        up = if diffP > 0.0 { diffP } else { 0.0 };
+        down = if diffM > 0.0 { diffM } else { 0.0 };
+        minusDM1 = if diffM > up { diffM } else { 0.0 };
+        plusDM1 = if diffP > down { diffP } else { 0.0 };
         heldMinusDM = sp.prevMinusDM * sp.kept;
         sp.prevMinusDM = heldMinusDM + minusDM1;
         heldPlusDM = sp.prevPlusDM * sp.kept;
         sp.prevPlusDM = heldPlusDM + plusDM1;
-        let _true_range_0: f64;
-        let mut range_0: f64 = sp.prevHigh - sp.prevLow;
-        let mut tmp_0: f64 = (sp.prevHigh - sp.prevClose).abs();
-        if tmp_0 > range_0 {
-            range_0 = tmp_0;
-        }
-        tmp_0 = (sp.prevLow - sp.prevClose).abs();
-        if tmp_0 > range_0 {
-            range_0 = tmp_0;
-        }
-        _true_range_0 = range_0;
-        tempReal = _true_range_0;
+        top = if sp.prevClose > sp.prevHigh { sp.prevClose } else { sp.prevHigh };
+        bottom = if sp.prevClose < sp.prevLow { sp.prevClose } else { sp.prevLow };
+        tempReal = top - bottom;
         heldTR = sp.prevTR * sp.kept;
         sp.prevTR = heldTR + tempReal;
         sp.prevClose = inClose;
@@ -1461,10 +1347,12 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
-        let mut minusSel: f64 = 0.0_f64;
-        let mut plusSel: f64 = 0.0_f64;
+        let mut up: f64 = 0.0_f64;
+        let mut down: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut plusDM1: f64 = 0.0_f64;
+        let mut top: f64 = 0.0_f64;
+        let mut bottom: f64 = 0.0_f64;
         let mut sumDX: f64 = 0.0_f64;
         let mut prevADX: f64 = 0.0_f64;
         let mut plusDI: f64 = 0.0_f64;
@@ -1507,27 +1395,17 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            // Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
-            // directly, or testing the sign first, lets gcc thread the selects back into
-            // branches. a-b > 0.0 is exactly a > b for any in-domain difference.
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            // A move counts only above 0 and above the other one.
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             prevMinusDM += minusDM1;
             prevPlusDM += plusDM1;
-            let _true_range_1: f64;
-            let mut range_1: f64 = prevHigh - prevLow;
-            let mut tmp_1: f64 = (prevHigh - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            tmp_1 = (prevLow - prevClose).abs();
-            if tmp_1 > range_1 {
-                range_1 = tmp_1;
-            }
-            _true_range_1 = range_1;
-            tempReal = _true_range_1;
+            // The true range of a bar, from its span with the previous close.
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             prevTR += tempReal;
             prevClose = inClose[today];
         }
@@ -1544,26 +1422,17 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_2: f64;
-            let mut range_2: f64 = prevHigh - prevLow;
-            let mut tmp_2: f64 = (prevHigh - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            tmp_2 = (prevLow - prevClose).abs();
-            if tmp_2 > range_2 {
-                range_2 = tmp_2;
-            }
-            _true_range_2 = range_2;
-            tempReal = _true_range_2;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -1589,26 +1458,17 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_3: f64;
-            let mut range_3: f64 = prevHigh - prevLow;
-            let mut tmp_3: f64 = (prevHigh - prevClose).abs();
-            if tmp_3 > range_3 {
-                range_3 = tmp_3;
-            }
-            tmp_3 = (prevLow - prevClose).abs();
-            if tmp_3 > range_3 {
-                range_3 = tmp_3;
-            }
-            _true_range_3 = range_3;
-            tempReal = _true_range_3;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -1640,26 +1500,17 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_4: f64;
-            let mut range_4: f64 = prevHigh - prevLow;
-            let mut tmp_4: f64 = (prevHigh - prevClose).abs();
-            if tmp_4 > range_4 {
-                range_4 = tmp_4;
-            }
-            tmp_4 = (prevLow - prevClose).abs();
-            if tmp_4 > range_4 {
-                range_4 = tmp_4;
-            }
-            _true_range_4 = range_4;
-            tempReal = _true_range_4;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * kept;
             prevTR = heldTR + tempReal;
             prevClose = inClose[today];
@@ -1915,10 +1766,12 @@ impl DmiStream {
             let mut tempReal: f64 = 0.0_f64;
             let mut diffP: f64 = 0.0_f64;
             let mut diffM: f64 = 0.0_f64;
-            let mut minusSel: f64 = 0.0_f64;
-            let mut plusSel: f64 = 0.0_f64;
+            let mut up: f64 = 0.0_f64;
+            let mut down: f64 = 0.0_f64;
             let mut minusDM1: f64 = 0.0_f64;
             let mut plusDM1: f64 = 0.0_f64;
+            let mut top: f64 = 0.0_f64;
+            let mut bottom: f64 = 0.0_f64;
             let mut plusDI: f64 = 0.0_f64;
             let mut minusDI: f64 = 0.0_f64;
             let mut heldMinusDM: f64 = 0.0_f64;
@@ -1939,26 +1792,17 @@ impl DmiStream {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            minusSel = if diffM - diffP > 0.0 { diffM } else { 0.0 };
-            plusSel = if diffP - diffM > 0.0 { diffP } else { 0.0 };
-            minusDM1 = if diffM > 0.0 { minusSel } else { 0.0 };
-            plusDM1 = if diffP > 0.0 { plusSel } else { 0.0 };
+            up = if diffP > 0.0 { diffP } else { 0.0 };
+            down = if diffM > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > up { diffM } else { 0.0 };
+            plusDM1 = if diffP > down { diffP } else { 0.0 };
             heldMinusDM = prevMinusDM * sp.kept;
             prevMinusDM = heldMinusDM + minusDM1;
             heldPlusDM = prevPlusDM * sp.kept;
             prevPlusDM = heldPlusDM + plusDM1;
-            let _true_range_5: f64;
-            let mut range_5: f64 = prevHigh - prevLow;
-            let mut tmp_5: f64 = (prevHigh - prevClose).abs();
-            if tmp_5 > range_5 {
-                range_5 = tmp_5;
-            }
-            tmp_5 = (prevLow - prevClose).abs();
-            if tmp_5 > range_5 {
-                range_5 = tmp_5;
-            }
-            _true_range_5 = range_5;
-            tempReal = _true_range_5;
+            top = if prevClose > prevHigh { prevClose } else { prevHigh };
+            bottom = if prevClose < prevLow { prevClose } else { prevLow };
+            tempReal = top - bottom;
             heldTR = prevTR * sp.kept;
             prevTR = heldTR + tempReal;
             tempReal = prevMinusDM + prevPlusDM;

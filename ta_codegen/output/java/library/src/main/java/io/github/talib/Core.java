@@ -110090,10 +110090,12 @@ public final class Core {
       double tempReal;
       double diffP;
       double diffM;
-      double minusSel;
-      double plusSel;
+      double up;
+      double down;
       double minusDM1;
       double plusDM1;
+      double top;
+      double bottom;
       double sumDX;
       double prevADX;
       double plusDI;
@@ -110156,28 +110158,17 @@ public final class Core {
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
-          * directly, or testing the sign first, lets gcc thread the selects back into
-          * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
-          */
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         /* A move counts only above 0 and above the other one. */
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         double _true_range_0;
-         double range_0 = prevHigh - prevLow;
-         double tmp_0 = Math.abs(prevHigh - prevClose);
-         if( tmp_0 > range_0 ) {
-            range_0 = tmp_0;
-         }
-         tmp_0 = Math.abs(prevLow - prevClose);
-         if( tmp_0 > range_0 ) {
-            range_0 = tmp_0;
-         }
-         _true_range_0 = range_0;
-         tempReal = _true_range_0;
+         /* The true range of a bar, from its span with the previous close. */
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          prevTR += tempReal;
          prevClose = inClose[today];
       }
@@ -110194,26 +110185,17 @@ public final class Core {
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          heldMinusDM = prevMinusDM * kept;
          prevMinusDM = heldMinusDM + minusDM1;
          heldPlusDM = prevPlusDM * kept;
          prevPlusDM = heldPlusDM + plusDM1;
-         double _true_range_1;
-         double range_1 = prevHigh - prevLow;
-         double tmp_1 = Math.abs(prevHigh - prevClose);
-         if( tmp_1 > range_1 ) {
-            range_1 = tmp_1;
-         }
-         tmp_1 = Math.abs(prevLow - prevClose);
-         if( tmp_1 > range_1 ) {
-            range_1 = tmp_1;
-         }
-         _true_range_1 = range_1;
-         tempReal = _true_range_1;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          heldTR = prevTR * kept;
          prevTR = heldTR + tempReal;
          prevClose = inClose[today];
@@ -110240,26 +110222,17 @@ public final class Core {
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          heldMinusDM = prevMinusDM * kept;
          prevMinusDM = heldMinusDM + minusDM1;
          heldPlusDM = prevPlusDM * kept;
          prevPlusDM = heldPlusDM + plusDM1;
-         double _true_range_2;
-         double range_2 = prevHigh - prevLow;
-         double tmp_2 = Math.abs(prevHigh - prevClose);
-         if( tmp_2 > range_2 ) {
-            range_2 = tmp_2;
-         }
-         tmp_2 = Math.abs(prevLow - prevClose);
-         if( tmp_2 > range_2 ) {
-            range_2 = tmp_2;
-         }
-         _true_range_2 = range_2;
-         tempReal = _true_range_2;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          heldTR = prevTR * kept;
          prevTR = heldTR + tempReal;
          prevClose = inClose[today];
@@ -110292,26 +110265,17 @@ public final class Core {
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          heldMinusDM = prevMinusDM * kept;
          prevMinusDM = heldMinusDM + minusDM1;
          heldPlusDM = prevPlusDM * kept;
          prevPlusDM = heldPlusDM + plusDM1;
-         double _true_range_3;
-         double range_3 = prevHigh - prevLow;
-         double tmp_3 = Math.abs(prevHigh - prevClose);
-         if( tmp_3 > range_3 ) {
-            range_3 = tmp_3;
-         }
-         tmp_3 = Math.abs(prevLow - prevClose);
-         if( tmp_3 > range_3 ) {
-            range_3 = tmp_3;
-         }
-         _true_range_3 = range_3;
-         tempReal = _true_range_3;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          heldTR = prevTR * kept;
          prevTR = heldTR + tempReal;
          prevClose = inClose[today];
@@ -110362,10 +110326,12 @@ public final class Core {
       double tempReal;
       double diffP;
       double diffM;
-      double minusSel;
-      double plusSel;
+      double up;
+      double down;
       double minusDM1;
       double plusDM1;
+      double top;
+      double bottom;
       double sumDX;
       double prevADX;
       double plusDI;
@@ -110421,24 +110387,15 @@ public final class Core {
          price = (double)inLow[today];
          diffM = prevLow - price;
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         double _true_range_0;
-         double range_0 = prevHigh - prevLow;
-         double tmp_0 = Math.abs(prevHigh - prevClose);
-         if( tmp_0 > range_0 ) {
-            range_0 = tmp_0;
-         }
-         tmp_0 = Math.abs(prevLow - prevClose);
-         if( tmp_0 > range_0 ) {
-            range_0 = tmp_0;
-         }
-         _true_range_0 = range_0;
-         tempReal = _true_range_0;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          prevTR += tempReal;
          prevClose = (double)inClose[today];
       }
@@ -110452,26 +110409,17 @@ public final class Core {
          price = (double)inLow[today];
          diffM = prevLow - price;
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          heldMinusDM = prevMinusDM * kept;
          prevMinusDM = heldMinusDM + minusDM1;
          heldPlusDM = prevPlusDM * kept;
          prevPlusDM = heldPlusDM + plusDM1;
-         double _true_range_1;
-         double range_1 = prevHigh - prevLow;
-         double tmp_1 = Math.abs(prevHigh - prevClose);
-         if( tmp_1 > range_1 ) {
-            range_1 = tmp_1;
-         }
-         tmp_1 = Math.abs(prevLow - prevClose);
-         if( tmp_1 > range_1 ) {
-            range_1 = tmp_1;
-         }
-         _true_range_1 = range_1;
-         tempReal = _true_range_1;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          heldTR = prevTR * kept;
          prevTR = heldTR + tempReal;
          prevClose = (double)inClose[today];
@@ -110490,26 +110438,17 @@ public final class Core {
          price = (double)inLow[today];
          diffM = prevLow - price;
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          heldMinusDM = prevMinusDM * kept;
          prevMinusDM = heldMinusDM + minusDM1;
          heldPlusDM = prevPlusDM * kept;
          prevPlusDM = heldPlusDM + plusDM1;
-         double _true_range_2;
-         double range_2 = prevHigh - prevLow;
-         double tmp_2 = Math.abs(prevHigh - prevClose);
-         if( tmp_2 > range_2 ) {
-            range_2 = tmp_2;
-         }
-         tmp_2 = Math.abs(prevLow - prevClose);
-         if( tmp_2 > range_2 ) {
-            range_2 = tmp_2;
-         }
-         _true_range_2 = range_2;
-         tempReal = _true_range_2;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          heldTR = prevTR * kept;
          prevTR = heldTR + tempReal;
          prevClose = (double)inClose[today];
@@ -110537,26 +110476,17 @@ public final class Core {
          price = (double)inLow[today];
          diffM = prevLow - price;
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          heldMinusDM = prevMinusDM * kept;
          prevMinusDM = heldMinusDM + minusDM1;
          heldPlusDM = prevPlusDM * kept;
          prevPlusDM = heldPlusDM + plusDM1;
-         double _true_range_3;
-         double range_3 = prevHigh - prevLow;
-         double tmp_3 = Math.abs(prevHigh - prevClose);
-         if( tmp_3 > range_3 ) {
-            range_3 = tmp_3;
-         }
-         tmp_3 = Math.abs(prevLow - prevClose);
-         if( tmp_3 > range_3 ) {
-            range_3 = tmp_3;
-         }
-         _true_range_3 = range_3;
-         tempReal = _true_range_3;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          heldTR = prevTR * kept;
          prevTR = heldTR + tempReal;
          prevClose = (double)inClose[today];
@@ -110901,10 +110831,12 @@ public final class Core {
          double tempReal;
          double diffP;
          double diffM;
-         double minusSel;
-         double plusSel;
+         double up;
+         double down;
          double minusDM1;
          double plusDM1;
+         double top;
+         double bottom;
          double plusDI;
          double minusDI;
          double heldMinusDM;
@@ -110928,26 +110860,17 @@ public final class Core {
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          heldMinusDM = prevMinusDM * sp.kept;
          prevMinusDM = heldMinusDM + minusDM1;
          heldPlusDM = prevPlusDM * sp.kept;
          prevPlusDM = heldPlusDM + plusDM1;
-         double _true_range_0;
-         double range_0 = prevHigh - prevLow;
-         double tmp_0 = Math.abs(prevHigh - prevClose);
-         if( tmp_0 > range_0 ) {
-            range_0 = tmp_0;
-         }
-         tmp_0 = Math.abs(prevLow - prevClose);
-         if( tmp_0 > range_0 ) {
-            range_0 = tmp_0;
-         }
-         _true_range_0 = range_0;
-         tempReal = _true_range_0;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          heldTR = prevTR * sp.kept;
          prevTR = heldTR + tempReal;
          tempReal = prevMinusDM + prevPlusDM;
@@ -111026,10 +110949,12 @@ public final class Core {
       double tempReal;
       double diffP;
       double diffM;
-      double minusSel;
-      double plusSel;
+      double up;
+      double down;
       double minusDM1;
       double plusDM1;
+      double top;
+      double bottom;
       double plusDI;
       double minusDI;
       double heldMinusDM;
@@ -111043,26 +110968,17 @@ public final class Core {
       diffM = sp.prevLow - price;
       /* Minus Delta */
       sp.prevLow = price;
-      minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-      plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-      minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-      plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+      up = (diffP > 0.0) ? diffP : 0.0;
+      down = (diffM > 0.0) ? diffM : 0.0;
+      minusDM1 = (diffM > up) ? diffM : 0.0;
+      plusDM1 = (diffP > down) ? diffP : 0.0;
       heldMinusDM = sp.prevMinusDM * sp.kept;
       sp.prevMinusDM = heldMinusDM + minusDM1;
       heldPlusDM = sp.prevPlusDM * sp.kept;
       sp.prevPlusDM = heldPlusDM + plusDM1;
-      double _true_range_1;
-      double range_1 = sp.prevHigh - sp.prevLow;
-      double tmp_1 = Math.abs(sp.prevHigh - sp.prevClose);
-      if( tmp_1 > range_1 ) {
-         range_1 = tmp_1;
-      }
-      tmp_1 = Math.abs(sp.prevLow - sp.prevClose);
-      if( tmp_1 > range_1 ) {
-         range_1 = tmp_1;
-      }
-      _true_range_1 = range_1;
-      tempReal = _true_range_1;
+      top = (sp.prevClose > sp.prevHigh) ? sp.prevClose : sp.prevHigh;
+      bottom = (sp.prevClose < sp.prevLow) ? sp.prevClose : sp.prevLow;
+      tempReal = top - bottom;
       heldTR = sp.prevTR * sp.kept;
       sp.prevTR = heldTR + tempReal;
       sp.prevClose = inClose;
@@ -111098,10 +111014,12 @@ public final class Core {
       double tempReal = 0;
       double diffP = 0;
       double diffM = 0;
-      double minusSel = 0;
-      double plusSel = 0;
+      double up = 0;
+      double down = 0;
       double minusDM1 = 0;
       double plusDM1 = 0;
+      double top = 0;
+      double bottom = 0;
       double sumDX;
       double prevADX;
       double plusDI;
@@ -111168,28 +111086,17 @@ public final class Core {
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
-          * directly, or testing the sign first, lets gcc thread the selects back into
-          * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
-          */
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         /* A move counts only above 0 and above the other one. */
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         double _true_range_2;
-         double range_2 = prevHigh - prevLow;
-         double tmp_2 = Math.abs(prevHigh - prevClose);
-         if( tmp_2 > range_2 ) {
-            range_2 = tmp_2;
-         }
-         tmp_2 = Math.abs(prevLow - prevClose);
-         if( tmp_2 > range_2 ) {
-            range_2 = tmp_2;
-         }
-         _true_range_2 = range_2;
-         tempReal = _true_range_2;
+         /* The true range of a bar, from its span with the previous close. */
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          prevTR += tempReal;
          prevClose = inClose[today];
       }
@@ -111206,26 +111113,17 @@ public final class Core {
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          heldMinusDM = prevMinusDM * kept;
          prevMinusDM = heldMinusDM + minusDM1;
          heldPlusDM = prevPlusDM * kept;
          prevPlusDM = heldPlusDM + plusDM1;
-         double _true_range_3;
-         double range_3 = prevHigh - prevLow;
-         double tmp_3 = Math.abs(prevHigh - prevClose);
-         if( tmp_3 > range_3 ) {
-            range_3 = tmp_3;
-         }
-         tmp_3 = Math.abs(prevLow - prevClose);
-         if( tmp_3 > range_3 ) {
-            range_3 = tmp_3;
-         }
-         _true_range_3 = range_3;
-         tempReal = _true_range_3;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          heldTR = prevTR * kept;
          prevTR = heldTR + tempReal;
          prevClose = inClose[today];
@@ -111252,26 +111150,17 @@ public final class Core {
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          heldMinusDM = prevMinusDM * kept;
          prevMinusDM = heldMinusDM + minusDM1;
          heldPlusDM = prevPlusDM * kept;
          prevPlusDM = heldPlusDM + plusDM1;
-         double _true_range_4;
-         double range_4 = prevHigh - prevLow;
-         double tmp_4 = Math.abs(prevHigh - prevClose);
-         if( tmp_4 > range_4 ) {
-            range_4 = tmp_4;
-         }
-         tmp_4 = Math.abs(prevLow - prevClose);
-         if( tmp_4 > range_4 ) {
-            range_4 = tmp_4;
-         }
-         _true_range_4 = range_4;
-         tempReal = _true_range_4;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          heldTR = prevTR * kept;
          prevTR = heldTR + tempReal;
          prevClose = inClose[today];
@@ -111304,26 +111193,17 @@ public final class Core {
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-         plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-         minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-         plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+         up = (diffP > 0.0) ? diffP : 0.0;
+         down = (diffM > 0.0) ? diffM : 0.0;
+         minusDM1 = (diffM > up) ? diffM : 0.0;
+         plusDM1 = (diffP > down) ? diffP : 0.0;
          heldMinusDM = prevMinusDM * kept;
          prevMinusDM = heldMinusDM + minusDM1;
          heldPlusDM = prevPlusDM * kept;
          prevPlusDM = heldPlusDM + plusDM1;
-         double _true_range_5;
-         double range_5 = prevHigh - prevLow;
-         double tmp_5 = Math.abs(prevHigh - prevClose);
-         if( tmp_5 > range_5 ) {
-            range_5 = tmp_5;
-         }
-         tmp_5 = Math.abs(prevLow - prevClose);
-         if( tmp_5 > range_5 ) {
-            range_5 = tmp_5;
-         }
-         _true_range_5 = range_5;
-         tempReal = _true_range_5;
+         top = (prevClose > prevHigh) ? prevClose : prevHigh;
+         bottom = (prevClose < prevLow) ? prevClose : prevLow;
+         tempReal = top - bottom;
          heldTR = prevTR * kept;
          prevTR = heldTR + tempReal;
          prevClose = inClose[today];
