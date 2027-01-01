@@ -28,8 +28,6 @@ import type { dosc } from '../batch/dosc.ts';
  */
 export class DoscStream {
   /** @internal */
-  optInTimePeriod: number = 0;
-  /** @internal */
   optInSignalPeriod: number = 0;
   /** @internal */
   k1: number = 0;
@@ -40,11 +38,11 @@ export class DoscStream {
   /** @internal */
   beta2: number = 0;
   /** @internal */
-  invPeriod: number = 0;
-  /** @internal */
   prevGain: number = 0;
   /** @internal */
   prevLoss: number = 0;
+  /** @internal */
+  kept: number = 0;
   /** @internal */
   prevValue: number = 0;
   /** @internal */
@@ -146,10 +144,13 @@ export class DoscStream {
     const sp = this;
     const inReal = real;
     let gainDelta = 0;
+    let price = 0;
     let tempValue1 = 0;
     let tempValue2 = 0;
     let rsiValue = 0;
     let signalSum = 0;
+    let heldGain = 0;
+    let heldLoss = 0;
     let cur_outReal = 0;
     let ema1 = sp.ema1;
     let ema2 = sp.ema2;
@@ -157,15 +158,13 @@ export class DoscStream {
     let prevLoss = sp.prevLoss;
     let prevValue = sp.prevValue;
     let sumSignal = sp.sumSignal;
-    tempValue1 = inReal;
-    tempValue2 = tempValue1 - prevValue;
-    prevLoss *= (sp.optInTimePeriod - 1);
-    prevGain *= (sp.optInTimePeriod - 1);
+    price = inReal;
+    tempValue2 = price - prevValue;
+    heldLoss = prevLoss * sp.kept;
+    heldGain = prevGain * sp.kept;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-    prevGain += gainDelta;
-    prevLoss += gainDelta - tempValue2;
-    prevLoss *= sp.invPeriod;
-    prevGain *= sp.invPeriod;
+    prevGain = heldGain + gainDelta;
+    prevLoss = heldLoss + (gainDelta - tempValue2);
     tempValue1 = prevGain + prevLoss;
     if (tempValue1 >= 2.2250738585072014e-308) {
       rsiValue = 100.0 * (prevGain / tempValue1);
@@ -192,15 +191,14 @@ export class DoscStream {
    */
   clone(): DoscStream {
     const c = new DoscStream();
-    c.optInTimePeriod = this.optInTimePeriod;
     c.optInSignalPeriod = this.optInSignalPeriod;
     c.k1 = this.k1;
     c.beta1 = this.beta1;
     c.k2 = this.k2;
     c.beta2 = this.beta2;
-    c.invPeriod = this.invPeriod;
     c.prevGain = this.prevGain;
     c.prevLoss = this.prevLoss;
+    c.kept = this.kept;
     c.prevValue = this.prevValue;
     c.ema1 = this.ema1;
     c.ema2 = this.ema2;
@@ -308,20 +306,21 @@ function doscRefresh(sp: DoscStream): number {
 
 function doscStepImpl(sp: DoscStream, inReal: number): void {
   let gainDelta = 0;
+  let price = 0;
   let tempValue1 = 0;
   let tempValue2 = 0;
   let rsiValue = 0;
   let signalSum = 0;
-  tempValue1 = inReal;
-  tempValue2 = tempValue1 - sp.prevValue;
-  sp.prevValue = tempValue1;
-  sp.prevLoss *= (sp.optInTimePeriod - 1);
-  sp.prevGain *= (sp.optInTimePeriod - 1);
+  let heldGain = 0;
+  let heldLoss = 0;
+  price = inReal;
+  tempValue2 = price - sp.prevValue;
+  sp.prevValue = price;
+  heldLoss = sp.prevLoss * sp.kept;
+  heldGain = sp.prevGain * sp.kept;
   gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-  sp.prevGain += gainDelta;
-  sp.prevLoss += gainDelta - tempValue2;
-  sp.prevLoss *= sp.invPeriod;
-  sp.prevGain *= sp.invPeriod;
+  sp.prevGain = heldGain + gainDelta;
+  sp.prevLoss = heldLoss + (gainDelta - tempValue2);
   tempValue1 = sp.prevGain + sp.prevLoss;
   if (tempValue1 >= 2.2250738585072014e-308) {
     rsiValue = 100.0 * (sp.prevGain / tempValue1);
@@ -359,11 +358,12 @@ function doscOpenImpl(
   let beta1 = 0;
   let k2 = 0;
   let beta2 = 0;
-  let invPeriod = 0;
   let prevGain = 0;
   let prevLoss = 0;
+  let kept = 0;
   let prevValue = 0;
   let gainDelta = 0;
+  let price = 0;
   let tempValue1 = 0;
   let tempValue2 = 0;
   let rsiValue = 0;
@@ -392,6 +392,8 @@ function doscOpenImpl(
   let t1 = 0;
   let t2 = 0;
   let t3 = 0;
+  let heldGain = 0;
+  let heldLoss = 0;
   let dsBuffer!: Float64Array;
   let dsBuffer_Idx = 0;
   let maxIdx_dsBuffer = 0;
@@ -460,7 +462,7 @@ function doscOpenImpl(
   sum2 = 0.0;
   sumSignal = 0.0;
   nRsi = 0;
-  invPeriod = 1.0 / optInTimePeriod;
+  kept = (optInTimePeriod - 1) / optInTimePeriod;
   today = startIdx - lookbackTotal;
   rsiBar = today + optInTimePeriod;
   prevValue = inReal[today];
@@ -468,16 +470,14 @@ function doscOpenImpl(
   prevLoss = 0.0;
   today = today + 1;
   for (i = optInTimePeriod; i > 0; i -= 1) {
-    tempValue1 = inReal[today];
+    price = inReal[today];
     today = today + 1;
-    tempValue2 = tempValue1 - prevValue;
-    prevValue = tempValue1;
+    tempValue2 = price - prevValue;
+    prevValue = price;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
     prevGain += gainDelta;
     prevLoss += gainDelta - tempValue2;
   }
-  prevLoss *= invPeriod;
-  prevGain *= invPeriod;
   tempValue1 = prevGain + prevLoss;
   if (tempValue1 >= 2.2250738585072014e-308) {
     rsiValue = 100.0 * (prevGain / tempValue1);
@@ -539,17 +539,15 @@ function doscOpenImpl(
         }
       }
       nRsi = nRsi + 1;
-      tempValue1 = inReal[today];
+      price = inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
-      prevValue = tempValue1;
-      prevLoss *= (optInTimePeriod - 1);
-      prevGain *= (optInTimePeriod - 1);
+      tempValue2 = price - prevValue;
+      prevValue = price;
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevGain += gainDelta;
-      prevLoss += gainDelta - tempValue2;
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
       tempValue1 = prevGain + prevLoss;
       if (tempValue1 >= 2.2250738585072014e-308) {
         rsiValue = 100.0 * (prevGain / tempValue1);
@@ -619,17 +617,15 @@ function doscOpenImpl(
         }
       }
       nRsi = nRsi + 1;
-      tempValue1 = inReal[today];
+      price = inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
-      prevValue = tempValue1;
-      prevLoss *= (optInTimePeriod - 1);
-      prevGain *= (optInTimePeriod - 1);
+      tempValue2 = price - prevValue;
+      prevValue = price;
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevGain += gainDelta;
-      prevLoss += gainDelta - tempValue2;
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
       tempValue1 = prevGain + prevLoss;
       if (tempValue1 >= 2.2250738585072014e-308) {
         rsiValue = 100.0 * (prevGain / tempValue1);
@@ -713,17 +709,15 @@ function doscOpenImpl(
       }
       sumSignal = t0 + t1 + (t2 + t3);
     }
-    tempValue1 = inReal[today];
+    price = inReal[today];
     today = today + 1;
-    tempValue2 = tempValue1 - prevValue;
-    prevValue = tempValue1;
-    prevLoss *= (optInTimePeriod - 1);
-    prevGain *= (optInTimePeriod - 1);
+    tempValue2 = price - prevValue;
+    prevValue = price;
+    heldLoss = prevLoss * kept;
+    heldGain = prevGain * kept;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-    prevGain += gainDelta;
-    prevLoss += gainDelta - tempValue2;
-    prevLoss *= invPeriod;
-    prevGain *= invPeriod;
+    prevGain = heldGain + gainDelta;
+    prevLoss = heldLoss + (gainDelta - tempValue2);
     tempValue1 = prevGain + prevLoss;
     if (tempValue1 >= 2.2250738585072014e-308) {
       rsiValue = 100.0 * (prevGain / tempValue1);
@@ -777,15 +771,14 @@ function doscOpenImpl(
   if (capCb_dsBuffer > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sp.optInTimePeriod = optInTimePeriod;
   sp.optInSignalPeriod = optInSignalPeriod;
   sp.k1 = k1;
   sp.beta1 = beta1;
   sp.k2 = k2;
   sp.beta2 = beta2;
-  sp.invPeriod = invPeriod;
   sp.prevGain = prevGain;
   sp.prevLoss = prevLoss;
+  sp.kept = kept;
   sp.prevValue = prevValue;
   sp.ema1 = ema1;
   sp.ema2 = ema2;

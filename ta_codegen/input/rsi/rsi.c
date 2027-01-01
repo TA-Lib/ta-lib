@@ -25,6 +25,7 @@
  *               the carried sums.
  *  120226 MF,CC 50 once the smoothed total decays below the smallest normal
  *               double (#633).
+ *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
  */
 
 int rsi_lookback(int optInTimePeriod)
@@ -44,12 +45,13 @@ TA_RetCode rsi(int startIdx, int endIdx,
    size_t lookbackTotal;
    int i;
    double gainDelta;
-   double invPeriod;
    double prevGain;
    double prevLoss;
+   double kept;
    double prevValue;
-   double tempValue1;
+   double price, tempValue1;
    double tempValue2;
+   double heldGain, heldLoss;
 
    /* The following algorithm is base on the original
     * work from Wilder's and shall represent the
@@ -75,10 +77,9 @@ TA_RetCode rsi(int startIdx, int endIdx,
 
    outIdx = 0; /* Index into the output. */
 
-   invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod-1) / (double)optInTimePeriod;
 
-   /* Accumulate Wilder's "Average Gain" and "Average Loss"
-    * among the initial period.
+   /* Accumulate the gains and the losses of the initial period.
     */
    today = startIdx-lookbackTotal;
    prevValue = (double)(inReal[today]);
@@ -87,27 +88,25 @@ TA_RetCode rsi(int startIdx, int endIdx,
    prevLoss = 0.0;
    today = today + 1;
    for( i = optInTimePeriod; i > 0; i-- ) {
-      tempValue1 = (double)(inReal[today]); today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
+      price = (double)(inReal[today]); today = today + 1;
+      tempValue2 = price - prevValue;
       gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
-      prevValue  = tempValue1;
+      prevValue  = price;
       prevGain += gainDelta;
       prevLoss += gainDelta - tempValue2;
    }
 
    /* Subsequent prevLoss and prevGain are smoothed
     * using the previous values (Wilder's approach).
-    *  1) Multiply the previous by 'period-1'.
+    *  1) Multiply the previous by (period-1)/period.
     *  2) Add today's gain to one accumulator and today's loss to the other,
     *     both unconditionally: gainDelta - tempValue2 is the exact loss delta
     *     for every finite tempValue2, so no branch on a 50/50 predicate.
-    *  3) Scale by 1/'period'.
+    * Both sums stay without Wilder's 1/period, which cancels in the ratio.
     * Keep the gain select ahead of every store to the carried state: a stream
     * step that reads a sum back after the select pays a store-to-load round
     * trip per bar.
     */
-   prevLoss *= invPeriod;
-   prevGain *= invPeriod;
 
    /* Often documentation present the RSI calculation as follow:
     *    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
@@ -146,18 +145,15 @@ TA_RetCode rsi(int startIdx, int endIdx,
        */
       while( today < startIdx )
       {
-         tempValue1 = (double)(inReal[today]);
-         tempValue2 = tempValue1 - prevValue;
+         price = (double)(inReal[today]);
+         tempValue2 = price - prevValue;
          gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
-         prevValue  = tempValue1;
+         prevValue  = price;
 
-         prevLoss *= (double)(optInTimePeriod-1);
-         prevGain *= (double)(optInTimePeriod-1);
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
 
          today = today + 1;
       }
@@ -168,18 +164,16 @@ TA_RetCode rsi(int startIdx, int endIdx,
     */
    while( today <= endIdx )
    {
-      tempValue1 = (double)(inReal[today]); today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
+      price = (double)(inReal[today]); today = today + 1;
+      tempValue2 = price - prevValue;
       gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
-      prevValue  = tempValue1;
+      prevValue  = price;
 
-      prevLoss *= (double)(optInTimePeriod-1);
-      prevGain *= (double)(optInTimePeriod-1);
-      prevGain += gainDelta;
-      prevLoss += gainDelta - tempValue2;
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
 
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
       tempValue1 = prevGain+prevLoss;
       if( tempValue1 >= 2.2250738585072014e-308 )
       {

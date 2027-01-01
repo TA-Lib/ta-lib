@@ -19,6 +19,7 @@
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
+ *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
  *
  */
 
@@ -44,14 +45,15 @@ TA_RetCode dosc(int startIdx, int endIdx,
    double outReal[])
 {
    double k1, beta1, k2, beta2;
-   double invPeriod, prevGain, prevLoss, prevValue;
-   double gainDelta, tempValue1, tempValue2;
+   double prevGain, prevLoss, kept, prevValue;
+   double gainDelta, price, tempValue1, tempValue2;
    double rsiValue, ema1, ema2, sum1, sum2, sumSignal, trailingDS;
    int lookbackTotal, lookbackRSI, lookbackEMA1, lookbackEMA2, skipRSI;
    int today, i, outIdx, rsiBar;
    int nRsi, n1, n2;
    int runEndIdx, resumInterval;
    double t0, t1, t2, t3;
+   double heldGain, heldLoss;
 
    /* Constance Brown's "triple smoothed derivative of RSI plotted as a
     * histogram" (MTA Journal, 1994): MACD's histogram construction applied to
@@ -124,7 +126,7 @@ TA_RetCode dosc(int startIdx, int endIdx,
    sumSignal = 0.0;
    nRsi = 0;
 
-   invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod-1) / (double)optInTimePeriod;
    today = startIdx - lookbackTotal;
    rsiBar = today + optInTimePeriod;
    prevValue = inReal[today];
@@ -133,16 +135,14 @@ TA_RetCode dosc(int startIdx, int endIdx,
    today = today + 1;
    for( i = optInTimePeriod; i > 0; i-- )
    {
-      tempValue1 = inReal[today];
+      price = inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
-      prevValue  = tempValue1;
+      tempValue2 = price - prevValue;
+      prevValue  = price;
       gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
       prevGain += gainDelta;
       prevLoss += gainDelta - tempValue2;
    }
-   prevLoss *= invPeriod;
-   prevGain *= invPeriod;
 
    tempValue1 = prevGain+prevLoss;
    if( tempValue1 >= 2.2250738585072014e-308 )
@@ -183,17 +183,15 @@ TA_RetCode dosc(int startIdx, int endIdx,
          }
          nRsi = nRsi + 1;
 
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue  = tempValue1;
-         prevLoss *= (double)(optInTimePeriod-1);
-         prevGain *= (double)(optInTimePeriod-1);
+         tempValue2 = price - prevValue;
+         prevValue  = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain+prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
             rsiValue = 100.0*(prevGain/tempValue1);
@@ -245,17 +243,15 @@ TA_RetCode dosc(int startIdx, int endIdx,
          }
          nRsi = nRsi + 1;
 
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue  = tempValue1;
-         prevLoss *= (double)(optInTimePeriod-1);
-         prevGain *= (double)(optInTimePeriod-1);
+         tempValue2 = price - prevValue;
+         prevValue  = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain+prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
             rsiValue = 100.0*(prevGain/tempValue1);
@@ -291,18 +287,16 @@ TA_RetCode dosc(int startIdx, int endIdx,
          runEndIdx = endIdx;
       while( today <= runEndIdx )
       {
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue  = tempValue1;
+         tempValue2 = price - prevValue;
+         prevValue  = price;
 
-         prevLoss *= (double)(optInTimePeriod-1);
-         prevGain *= (double)(optInTimePeriod-1);
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
 
          tempValue1 = prevGain+prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
@@ -403,14 +397,15 @@ TA_RetCode dosc_ALT1(int startIdx, int endIdx,
    double outReal[])
 {
    double k1, beta1, k2, beta2;
-   double invPeriod, prevGain, prevLoss, prevValue;
-   double gainDelta, tempValue1, tempValue2;
+   double prevGain, prevLoss, kept, prevValue;
+   double gainDelta, price, tempValue1, tempValue2;
    double rsiValue, ema1, ema2, sum1, sum2, sumSignal, signalSum, trailingDS;
    int lookbackTotal, lookbackRSI, lookbackEMA1, lookbackEMA2, skipRSI;
    int today, i, outIdx, rsiBar;
    int nRsi, n1, n2;
    int resumInterval, barsUntilResum;
    double t0, t1, t2, t3;
+   double heldGain, heldLoss;
 
    CIRCBUF_PROLOG(dsBuffer,double,32);
 
@@ -449,7 +444,7 @@ TA_RetCode dosc_ALT1(int startIdx, int endIdx,
    sumSignal = 0.0;
    nRsi = 0;
 
-   invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod-1) / (double)optInTimePeriod;
    today = startIdx - lookbackTotal;
    rsiBar = today + optInTimePeriod;
    prevValue = inReal[today];
@@ -458,16 +453,14 @@ TA_RetCode dosc_ALT1(int startIdx, int endIdx,
    today = today + 1;
    for( i = optInTimePeriod; i > 0; i-- )
    {
-      tempValue1 = inReal[today];
+      price = inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
-      prevValue  = tempValue1;
+      tempValue2 = price - prevValue;
+      prevValue  = price;
       gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
       prevGain += gainDelta;
       prevLoss += gainDelta - tempValue2;
    }
-   prevLoss *= invPeriod;
-   prevGain *= invPeriod;
 
    tempValue1 = prevGain+prevLoss;
    if( tempValue1 >= 2.2250738585072014e-308 )
@@ -505,17 +498,15 @@ TA_RetCode dosc_ALT1(int startIdx, int endIdx,
          }
          nRsi = nRsi + 1;
 
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue  = tempValue1;
-         prevLoss *= (double)(optInTimePeriod-1);
-         prevGain *= (double)(optInTimePeriod-1);
+         tempValue2 = price - prevValue;
+         prevValue  = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain+prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
             rsiValue = 100.0*(prevGain/tempValue1);
@@ -562,17 +553,15 @@ TA_RetCode dosc_ALT1(int startIdx, int endIdx,
          }
          nRsi = nRsi + 1;
 
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue  = tempValue1;
-         prevLoss *= (double)(optInTimePeriod-1);
-         prevGain *= (double)(optInTimePeriod-1);
+         tempValue2 = price - prevValue;
+         prevValue  = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain+prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
             rsiValue = 100.0*(prevGain/tempValue1);
@@ -654,18 +643,16 @@ TA_RetCode dosc_ALT1(int startIdx, int endIdx,
          }
          sumSignal = (t0+t1)+(t2+t3);
       }
-      tempValue1 = inReal[today];
+      price = inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
-      prevValue  = tempValue1;
+      tempValue2 = price - prevValue;
+      prevValue  = price;
 
-      prevLoss *= (double)(optInTimePeriod-1);
-      prevGain *= (double)(optInTimePeriod-1);
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
       gainDelta = tempValue2 > 0.0 ? tempValue2 : 0.0;
-      prevGain += gainDelta;
-      prevLoss += gainDelta - tempValue2;
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
 
       tempValue1 = prevGain+prevLoss;
       if( tempValue1 >= 2.2250738585072014e-308 )

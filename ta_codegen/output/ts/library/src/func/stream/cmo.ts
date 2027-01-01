@@ -26,7 +26,7 @@ export class CmoStream {
   /** @internal */
   prevLoss: number = 0;
   /** @internal */
-  invPeriod: number = 0;
+  kept: number = 0;
   /** @internal */
   prevValue: number = 0;
   /** @internal */
@@ -102,17 +102,22 @@ export class CmoStream {
     const sp = this;
     const inReal = real;
     let gainDelta = 0;
+    let price = 0;
     let tempValue1 = 0;
     let tempValue2 = 0;
+    let heldGain = 0;
+    let heldLoss = 0;
     let cur_outReal = 0;
     let prevGain = sp.prevGain;
     let prevLoss = sp.prevLoss;
     let prevValue = sp.prevValue;
-    tempValue1 = inReal;
-    tempValue2 = tempValue1 - prevValue;
+    price = inReal;
+    tempValue2 = price - prevValue;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-    prevGain += gainDelta * sp.invPeriod - prevGain * sp.invPeriod;
-    prevLoss += (gainDelta - tempValue2) * sp.invPeriod - prevLoss * sp.invPeriod;
+    heldLoss = prevLoss * sp.kept;
+    heldGain = prevGain * sp.kept;
+    prevGain = heldGain + gainDelta;
+    prevLoss = heldLoss + (gainDelta - tempValue2);
     tempValue1 = prevGain + prevLoss;
     if (tempValue1 >= 2.2250738585072014e-308) {
       cur_outReal = 100.0 * ((prevGain - prevLoss) / tempValue1);
@@ -137,7 +142,7 @@ export class CmoStream {
     const c = new CmoStream();
     c.prevGain = this.prevGain;
     c.prevLoss = this.prevLoss;
-    c.invPeriod = this.invPeriod;
+    c.kept = this.kept;
     c.prevValue = this.prevValue;
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -148,14 +153,19 @@ export class CmoStream {
 
 function cmoStepImpl(sp: CmoStream, inReal: number): void {
   let gainDelta = 0;
+  let price = 0;
   let tempValue1 = 0;
   let tempValue2 = 0;
-  tempValue1 = inReal;
-  tempValue2 = tempValue1 - sp.prevValue;
-  sp.prevValue = tempValue1;
+  let heldGain = 0;
+  let heldLoss = 0;
+  price = inReal;
+  tempValue2 = price - sp.prevValue;
+  sp.prevValue = price;
   gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-  sp.prevGain += gainDelta * sp.invPeriod - sp.prevGain * sp.invPeriod;
-  sp.prevLoss += (gainDelta - tempValue2) * sp.invPeriod - sp.prevLoss * sp.invPeriod;
+  heldLoss = sp.prevLoss * sp.kept;
+  heldGain = sp.prevGain * sp.kept;
+  sp.prevGain = heldGain + gainDelta;
+  sp.prevLoss = heldLoss + (gainDelta - tempValue2);
   tempValue1 = sp.prevGain + sp.prevLoss;
   if (tempValue1 >= 2.2250738585072014e-308) {
     sp.cur_outReal = 100.0 * ((sp.prevGain - sp.prevLoss) / tempValue1);
@@ -182,10 +192,13 @@ function cmoOpenImpl(
   let gainDelta = 0;
   let prevGain = 0;
   let prevLoss = 0;
-  let invPeriod = 0;
+  let kept = 0;
   let prevValue = 0;
+  let price = 0;
   let tempValue1 = 0;
   let tempValue2 = 0;
+  let heldGain = 0;
+  let heldLoss = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -214,39 +227,28 @@ function cmoOpenImpl(
   }
   outIdx = 0;
   /* Index into the output. */
-  /* The declaration order above sets invPeriod's place in the stream state,
-   * and that place is load-bearing: a layout that lets Update load it paired
-   * with a field the previous bar stored stalls every call. Re-measure Update
-   * in C and Rust before reordering those declarations.
-   */
-  invPeriod = 1.0 / optInTimePeriod;
-  /* Accumulate Wilder's "Average Gain" and "Average Loss"
-   * among the initial period.
-   */
+  kept = (optInTimePeriod - 1) / optInTimePeriod;
+  /* Accumulate the gains and the losses of the initial period. */
   today = startIdx - lookbackTotal;
   prevValue = inReal[today];
   prevGain = 0.0;
   prevLoss = 0.0;
   today += 1;
   for (i = optInTimePeriod; i > 0; i -= 1) {
-    tempValue1 = inReal[today++];
-    tempValue2 = tempValue1 - prevValue;
-    prevValue = tempValue1;
+    price = inReal[today++];
+    tempValue2 = price - prevValue;
+    prevValue = price;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
     prevGain += gainDelta;
     prevLoss += gainDelta - tempValue2;
   }
   /* Subsequent prevLoss and prevGain are smoothed
    * using the previous values (Wilder's approach):
-   *    prev += (today - prev) / 'period'
+   *    prev = prev * (period-1)/period + today
+   * Both sums stay without his 1/period, which cancels in the ratio.
    * gainDelta - tempValue2 is the exact loss delta for every finite
-   * tempValue2, so both accumulators step without a branch. Keep the step a
-   * difference of two products: prev - (prev - today)*k lets the zero arm fold
-   * to prev, which gcc compiles back into a branch, and prev + (today - prev)*k
-   * becomes a fused multiply-add.
+   * tempValue2, so both accumulators step without a branch.
    */
-  prevLoss /= optInTimePeriod;
-  prevGain /= optInTimePeriod;
   /* Often documentation present the RSI calculation as follow:
    *    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
    *
@@ -273,12 +275,14 @@ function cmoOpenImpl(
      * but do not write it in the output.
      */
     while (today < startIdx) {
-      tempValue1 = inReal[today];
-      tempValue2 = tempValue1 - prevValue;
-      prevValue = tempValue1;
+      price = inReal[today];
+      tempValue2 = price - prevValue;
+      prevValue = price;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-      prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
       today += 1;
     }
   }
@@ -286,12 +290,14 @@ function cmoOpenImpl(
    * processing if needed.
    */
   while (today <= endIdx) {
-    tempValue1 = inReal[today++];
-    tempValue2 = tempValue1 - prevValue;
-    prevValue = tempValue1;
+    price = inReal[today++];
+    tempValue2 = price - prevValue;
+    prevValue = price;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-    prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-    prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+    heldLoss = prevLoss * kept;
+    heldGain = prevGain * kept;
+    prevGain = heldGain + gainDelta;
+    prevLoss = heldLoss + (gainDelta - tempValue2);
     tempValue1 = prevGain + prevLoss;
     if (tempValue1 >= 2.2250738585072014e-308) {
       outReal[((outIdx++ * outStride) | 0)] = 100.0 * ((prevGain - prevLoss) / tempValue1);
@@ -303,7 +309,7 @@ function cmoOpenImpl(
   outNBElement.value = outIdx;
   sp.prevGain = prevGain;
   sp.prevLoss = prevLoss;
-  sp.invPeriod = invPeriod;
+  sp.kept = kept;
   sp.prevValue = prevValue;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

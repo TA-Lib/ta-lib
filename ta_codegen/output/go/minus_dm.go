@@ -41,13 +41,15 @@ func (c *Core) minusDmImpl(startIdx, endIdx int32, inHigh, inLow []float64, optI
 	var outIdx int32
 	var prevHigh float64
 	var prevLow float64
+	var price float64
 	var tempReal float64
-	var invPeriod float64
+	var kept float64
 	var prevMinusDM float64
 	var diffP float64
 	var diffM float64
 	var minusDM1 float64
 	var i int32
+	var heldMinusDM float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -79,12 +81,12 @@ func (c *Core) minusDmImpl(startIdx, endIdx int32, inHigh, inLow []float64, optI
 			_r3 := inLow[today+1:][:_n0]
 			_r4 := outReal[outIdx:][:_n0]
 			for _k1 := range _r2 {
-				tempReal = _r2[_k1]
-				diffP = tempReal - prevHigh
-				prevHigh = tempReal
-				tempReal = _r3[_k1]
-				diffM = prevLow - tempReal
-				prevLow = tempReal
+				price = _r2[_k1]
+				diffP = price - prevHigh
+				prevHigh = price
+				price = _r3[_k1]
+				diffM = prevLow - price
+				prevLow = price
 				minusDM1 = selF(diffM > 0.0, diffM, 0.0)
 				minusDM1 = selF(diffP < diffM, minusDM1, 0.0)
 				_r4[_k1] = minusDM1
@@ -94,7 +96,7 @@ func (c *Core) minusDmImpl(startIdx, endIdx int32, inHigh, inLow []float64, optI
 		*outNBElement = outIdx
 		return Success
 	}
-	invPeriod = 1.0 / float64(optInTimePeriod)
+	kept = float64(optInTimePeriod-1) / float64(optInTimePeriod)
 	*outBegIdx = startIdx
 	prevMinusDM = 0.0
 	today = startIdx - lookbackTotal
@@ -102,76 +104,64 @@ func (c *Core) minusDmImpl(startIdx, endIdx int32, inHigh, inLow []float64, optI
 	prevLow = inLow[today]
 	i = optInTimePeriod - 1
 	for {
-		_C6 := i > 0
+		_C5 := i > 0
+		i--
+		if !_C5 {
+			break
+		}
+		today += 1
+		price = inHigh[today]
+		diffP = price - prevHigh
+		prevHigh = price
+		price = inLow[today]
+		diffM = prevLow - price
+		prevLow = price
+		tempReal = diffM - diffP
+		minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
+		minusDM1 = selF(diffM > 0.0, minusDM1, 0.0)
+		prevMinusDM += minusDM1
+	}
+	i = lookbackTotal - (optInTimePeriod - 1)
+	for {
+		_C6 := i != 0
 		i--
 		if !_C6 {
 			break
 		}
 		today += 1
-		tempReal = inHigh[today]
-		diffP = tempReal - prevHigh
-		prevHigh = tempReal
-		tempReal = inLow[today]
-		diffM = prevLow - tempReal
-		prevLow = tempReal
+		price = inHigh[today]
+		diffP = price - prevHigh
+		prevHigh = price
+		price = inLow[today]
+		diffM = prevLow - price
+		prevLow = price
 		tempReal = diffM - diffP
 		minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
-		tempReal = prevMinusDM + minusDM1
-		var _T5 float64
-		if prevMinusDM > tempReal {
-			_T5 = prevMinusDM
-		} else {
-			_T5 = tempReal
-		}
-		prevMinusDM = _T5
-	}
-	i = lookbackTotal - (optInTimePeriod - 1)
-	for {
-		_C8 := i != 0
-		i--
-		if !_C8 {
-			break
-		}
-		today += 1
-		tempReal = inHigh[today]
-		diffP = tempReal - prevHigh
-		prevHigh = tempReal
-		tempReal = inLow[today]
-		diffM = prevLow - tempReal
-		prevLow = tempReal
-		tempReal = diffM - diffP
-		minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
-		tempReal = prevMinusDM - float64(prevMinusDM*invPeriod)
-		prevMinusDM = tempReal + minusDM1
-		var _T7 float64
-		if tempReal > prevMinusDM {
-			_T7 = tempReal
-		} else {
-			_T7 = prevMinusDM
-		}
-		prevMinusDM = _T7
+		minusDM1 = selF(diffM > 0.0, minusDM1, 0.0)
+		heldMinusDM = float64(prevMinusDM * kept)
+		prevMinusDM = heldMinusDM + minusDM1
 	}
 	outReal[0] = prevMinusDM
 	outIdx = 1
-	if _n9 := int(endIdx) - int(today); _n9 > 0 {
-		_r11 := inHigh[today+1:][:_n9]
-		_r12 := inLow[today+1:][:_n9]
-		_r13 := outReal[outIdx:][:_n9]
-		for _k10 := range _r11 {
-			tempReal = _r11[_k10]
-			diffP = tempReal - prevHigh
-			prevHigh = tempReal
-			tempReal = _r12[_k10]
-			diffM = prevLow - tempReal
-			prevLow = tempReal
+	if _n7 := int(endIdx) - int(today); _n7 > 0 {
+		_r9 := inHigh[today+1:][:_n7]
+		_r10 := inLow[today+1:][:_n7]
+		_r11 := outReal[outIdx:][:_n7]
+		for _k8 := range _r9 {
+			price = _r9[_k8]
+			diffP = price - prevHigh
+			prevHigh = price
+			price = _r10[_k8]
+			diffM = prevLow - price
+			prevLow = price
 			tempReal = diffM - diffP
 			minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
-			tempReal = prevMinusDM - float64(prevMinusDM*invPeriod)
-			prevMinusDM = tempReal + minusDM1
-			prevMinusDM = selF(tempReal > prevMinusDM, tempReal, prevMinusDM)
-			_r13[_k10] = prevMinusDM
+			minusDM1 = selF(diffM > 0.0, minusDM1, 0.0)
+			heldMinusDM = float64(prevMinusDM * kept)
+			prevMinusDM = heldMinusDM + minusDM1
+			_r11[_k8] = prevMinusDM
 		}
-		outIdx += int32(_n9)
+		outIdx += int32(_n7)
 	}
 	*outNBElement = outIdx
 	return Success
@@ -293,14 +283,14 @@ func (c *Core) MINUS_DM(startIdx, endIdx int, inHigh, inLow []float64, optInTime
 //
 // A stream belongs to one goroutine; [MINUS_DMStream.Clone] forks it.
 type MINUS_DMStream struct {
-	optInTimePeriod int32
 	prevHigh        float64
 	prevLow         float64
-	invPeriod       float64
-	prevMinusDM     float64
-	cur_outReal     float64
 	outRangeBegIdx  int32
 	outRangeCount   int32
+	optInTimePeriod int32
+	kept            float64
+	prevMinusDM     float64
+	cur_outReal     float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.MINUS_DM]
@@ -334,35 +324,37 @@ func (sp *MINUS_DMStream) Update(inHigh, inLow float64) (float64, error) {
 	}
 	sp.outRangeCount++
 	if sp.optInTimePeriod <= 1 {
-		var tempReal float64
+		var price float64
 		var diffP float64
 		var diffM float64
 		var minusDM1 float64
-		tempReal = inHigh
-		diffP = tempReal - sp.prevHigh
-		sp.prevHigh = tempReal
-		tempReal = inLow
-		diffM = sp.prevLow - tempReal
-		sp.prevLow = tempReal
+		price = inHigh
+		diffP = price - sp.prevHigh
+		sp.prevHigh = price
+		price = inLow
+		diffM = sp.prevLow - price
+		sp.prevLow = price
 		minusDM1 = selF(diffM > 0.0, diffM, 0.0)
 		minusDM1 = selF(diffP < diffM, minusDM1, 0.0)
 		sp.cur_outReal = minusDM1
 	} else {
+		var price float64
 		var tempReal float64
 		var diffP float64
 		var diffM float64
 		var minusDM1 float64
-		tempReal = inHigh
-		diffP = tempReal - sp.prevHigh
-		sp.prevHigh = tempReal
-		tempReal = inLow
-		diffM = sp.prevLow - tempReal
-		sp.prevLow = tempReal
+		var heldMinusDM float64
+		price = inHigh
+		diffP = price - sp.prevHigh
+		sp.prevHigh = price
+		price = inLow
+		diffM = sp.prevLow - price
+		sp.prevLow = price
 		tempReal = diffM - diffP
 		minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
-		tempReal = sp.prevMinusDM - float64(sp.prevMinusDM*sp.invPeriod)
-		sp.prevMinusDM = tempReal + minusDM1
-		sp.prevMinusDM = selF(tempReal > sp.prevMinusDM, tempReal, sp.prevMinusDM)
+		minusDM1 = selF(diffM > 0.0, minusDM1, 0.0)
+		heldMinusDM = float64(sp.prevMinusDM * sp.kept)
+		sp.prevMinusDM = heldMinusDM + minusDM1
 		sp.cur_outReal = sp.prevMinusDM
 	}
 	return sp.cur_outReal, nil
@@ -376,36 +368,38 @@ func (sp *MINUS_DMStream) Peek(inHigh, inLow float64) (float64, error) {
 	}
 	var cur_outReal float64
 	if sp.optInTimePeriod <= 1 {
-		var tempReal float64
+		var price float64
 		var diffP float64
 		var diffM float64
 		var minusDM1 float64
 		prevHigh := sp.prevHigh
 		prevLow := sp.prevLow
-		tempReal = inHigh
-		diffP = tempReal - prevHigh
-		tempReal = inLow
-		diffM = prevLow - tempReal
+		price = inHigh
+		diffP = price - prevHigh
+		price = inLow
+		diffM = prevLow - price
 		minusDM1 = selF(diffM > 0.0, diffM, 0.0)
 		minusDM1 = selF(diffP < diffM, minusDM1, 0.0)
 		cur_outReal = minusDM1
 	} else {
+		var price float64
 		var tempReal float64
 		var diffP float64
 		var diffM float64
 		var minusDM1 float64
+		var heldMinusDM float64
 		prevHigh := sp.prevHigh
 		prevLow := sp.prevLow
 		prevMinusDM := sp.prevMinusDM
-		tempReal = inHigh
-		diffP = tempReal - prevHigh
-		tempReal = inLow
-		diffM = prevLow - tempReal
+		price = inHigh
+		diffP = price - prevHigh
+		price = inLow
+		diffM = prevLow - price
 		tempReal = diffM - diffP
 		minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
-		tempReal = prevMinusDM - float64(prevMinusDM*sp.invPeriod)
-		prevMinusDM = tempReal + minusDM1
-		prevMinusDM = selF(tempReal > prevMinusDM, tempReal, prevMinusDM)
+		minusDM1 = selF(diffM > 0.0, minusDM1, 0.0)
+		heldMinusDM = float64(prevMinusDM * sp.kept)
+		prevMinusDM = heldMinusDM + minusDM1
 		cur_outReal = prevMinusDM
 	}
 	return cur_outReal, nil
@@ -443,8 +437,8 @@ func (c *Core) minusDmOpenImpl(sp *MINUS_DMStream, inHigh, inLow []float64, star
 		var outIdx int32
 		var prevHigh float64
 		var prevLow float64
-		var tempReal float64
-		var invPeriod float64
+		var price float64
+		var kept float64
 		var prevMinusDM float64
 		var diffP float64
 		var diffM float64
@@ -465,12 +459,12 @@ func (c *Core) minusDmOpenImpl(sp *MINUS_DMStream, inHigh, inLow []float64, star
 		prevLow = inLow[today]
 		for today < endIdx {
 			today += 1
-			tempReal = inHigh[today]
-			diffP = tempReal - prevHigh
-			prevHigh = tempReal
-			tempReal = inLow[today]
-			diffM = prevLow - tempReal
-			prevLow = tempReal
+			price = inHigh[today]
+			diffP = price - prevHigh
+			prevHigh = price
+			price = inLow[today]
+			diffM = prevLow - price
+			prevLow = price
 			minusDM1 = selF(diffM > 0.0, diffM, 0.0)
 			minusDM1 = selF(diffP < diffM, minusDM1, 0.0)
 			outReal[outIdx*outStride] = minusDM1
@@ -480,7 +474,7 @@ func (c *Core) minusDmOpenImpl(sp *MINUS_DMStream, inHigh, inLow []float64, star
 		sp.optInTimePeriod = optInTimePeriod
 		sp.prevHigh = prevHigh
 		sp.prevLow = prevLow
-		sp.invPeriod = invPeriod
+		sp.kept = kept
 		sp.prevMinusDM = prevMinusDM
 		sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 		return Success
@@ -490,13 +484,15 @@ func (c *Core) minusDmOpenImpl(sp *MINUS_DMStream, inHigh, inLow []float64, star
 		var outIdx int32
 		var prevHigh float64
 		var prevLow float64
+		var price float64
 		var tempReal float64
-		var invPeriod float64
+		var kept float64
 		var prevMinusDM float64
 		var diffP float64
 		var diffM float64
 		var minusDM1 float64
 		var i int32
+		var heldMinusDM float64
 		lookbackTotal = c.minusDmLookback(optInTimePeriod)
 		if startIdx < lookbackTotal {
 			startIdx = lookbackTotal
@@ -507,7 +503,7 @@ func (c *Core) minusDmOpenImpl(sp *MINUS_DMStream, inHigh, inLow []float64, star
 			return InsufficientHistory
 		}
 		outIdx = 0
-		invPeriod = 1.0 / float64(optInTimePeriod)
+		kept = float64(optInTimePeriod-1) / float64(optInTimePeriod)
 		*outBegIdx = startIdx
 		prevMinusDM = 0.0
 		today = startIdx - lookbackTotal
@@ -515,70 +511,58 @@ func (c *Core) minusDmOpenImpl(sp *MINUS_DMStream, inHigh, inLow []float64, star
 		prevLow = inLow[today]
 		i = optInTimePeriod - 1
 		for {
-			_C1 := i > 0
+			_C0 := i > 0
+			i--
+			if !_C0 {
+				break
+			}
+			today += 1
+			price = inHigh[today]
+			diffP = price - prevHigh
+			prevHigh = price
+			price = inLow[today]
+			diffM = prevLow - price
+			prevLow = price
+			tempReal = diffM - diffP
+			minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
+			minusDM1 = selF(diffM > 0.0, minusDM1, 0.0)
+			prevMinusDM += minusDM1
+		}
+		i = lookbackTotal - (optInTimePeriod - 1)
+		for {
+			_C1 := i != 0
 			i--
 			if !_C1 {
 				break
 			}
 			today += 1
-			tempReal = inHigh[today]
-			diffP = tempReal - prevHigh
-			prevHigh = tempReal
-			tempReal = inLow[today]
-			diffM = prevLow - tempReal
-			prevLow = tempReal
+			price = inHigh[today]
+			diffP = price - prevHigh
+			prevHigh = price
+			price = inLow[today]
+			diffM = prevLow - price
+			prevLow = price
 			tempReal = diffM - diffP
 			minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
-			tempReal = prevMinusDM + minusDM1
-			var _T0 float64
-			if prevMinusDM > tempReal {
-				_T0 = prevMinusDM
-			} else {
-				_T0 = tempReal
-			}
-			prevMinusDM = _T0
-		}
-		i = lookbackTotal - (optInTimePeriod - 1)
-		for {
-			_C3 := i != 0
-			i--
-			if !_C3 {
-				break
-			}
-			today += 1
-			tempReal = inHigh[today]
-			diffP = tempReal - prevHigh
-			prevHigh = tempReal
-			tempReal = inLow[today]
-			diffM = prevLow - tempReal
-			prevLow = tempReal
-			tempReal = diffM - diffP
-			minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
-			tempReal = prevMinusDM - float64(prevMinusDM*invPeriod)
-			prevMinusDM = tempReal + minusDM1
-			var _T2 float64
-			if tempReal > prevMinusDM {
-				_T2 = tempReal
-			} else {
-				_T2 = prevMinusDM
-			}
-			prevMinusDM = _T2
+			minusDM1 = selF(diffM > 0.0, minusDM1, 0.0)
+			heldMinusDM = float64(prevMinusDM * kept)
+			prevMinusDM = heldMinusDM + minusDM1
 		}
 		outReal[0*outStride] = prevMinusDM
 		outIdx = 1
 		for today < endIdx {
 			today += 1
-			tempReal = inHigh[today]
-			diffP = tempReal - prevHigh
-			prevHigh = tempReal
-			tempReal = inLow[today]
-			diffM = prevLow - tempReal
-			prevLow = tempReal
+			price = inHigh[today]
+			diffP = price - prevHigh
+			prevHigh = price
+			price = inLow[today]
+			diffM = prevLow - price
+			prevLow = price
 			tempReal = diffM - diffP
 			minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
-			tempReal = prevMinusDM - float64(prevMinusDM*invPeriod)
-			prevMinusDM = tempReal + minusDM1
-			prevMinusDM = selF(tempReal > prevMinusDM, tempReal, prevMinusDM)
+			minusDM1 = selF(diffM > 0.0, minusDM1, 0.0)
+			heldMinusDM = float64(prevMinusDM * kept)
+			prevMinusDM = heldMinusDM + minusDM1
 			outReal[outIdx*outStride] = prevMinusDM
 			outIdx++
 		}
@@ -586,7 +570,7 @@ func (c *Core) minusDmOpenImpl(sp *MINUS_DMStream, inHigh, inLow []float64, star
 		sp.optInTimePeriod = optInTimePeriod
 		sp.prevHigh = prevHigh
 		sp.prevLow = prevLow
-		sp.invPeriod = invPeriod
+		sp.kept = kept
 		sp.prevMinusDM = prevMinusDM
 		sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 		return Success

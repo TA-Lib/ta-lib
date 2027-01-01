@@ -41,6 +41,7 @@
  *               the carried sums.
  *  120226 MF,CC 50 once the smoothed total decays below the smallest normal
  *               double (#633).
+ *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
  */
 
 TA_NOINLINE TA_LIB_API int TA_RSI_Lookback( int optInTimePeriod )
@@ -62,19 +63,19 @@ TA_LIB_API int TA_RSI_DisplayShift( int optInTimePeriod, int outputIdx )
 }
 
 #if TA_LANES
-TA_LANES_INLINE TA_V4 TA_RSI_LaneStep( TA_V4 c[2], const TA_V4 k[2], TA_V4 inReal, TA_V4 inReal_1 )
+TA_LANES_INLINE TA_V4 TA_RSI_LaneStep( TA_V4 c[2], const TA_V4 k[1], TA_V4 inReal, TA_V4 inReal_1 )
 {
    const TA_V4 prevLoss = c[0];
    const TA_V4 prevGain = c[1];
    const TA_V4 v2 = ta_v4_sub( inReal, inReal_1 );
    const TA_V4 v5 = ta_v4_max( v2, ta_v4_all( 0.0 ) );
-   const TA_V4 v15 = ta_v4_mul( ta_v4_add( ta_v4_mul( prevLoss, k[0] ), ta_v4_sub( v5, v2 ) ), k[1] );
-   const TA_V4 v16 = ta_v4_mul( ta_v4_add( ta_v4_mul( prevGain, k[0] ), v5 ), k[1] );
-   const TA_V4 v17 = ta_v4_add( v16, v15 );
-   const TA_V4 v24 = ta_v4_select( ta_v4_le( ta_v4_all( 2.2250738585072014e-308 ), v17 ), ta_v4_mul( ta_v4_all( 100.0 ), ta_v4_div( v16, v17 ) ), ta_v4_all( 50.0 ) );
-   c[0] = v15;
-   c[1] = v16;
-   return v24;
+   const TA_V4 v11 = ta_v4_add( ta_v4_mul( prevGain, k[0] ), v5 );
+   const TA_V4 v13 = ta_v4_add( ta_v4_mul( prevLoss, k[0] ), ta_v4_sub( v5, v2 ) );
+   const TA_V4 v14 = ta_v4_add( v11, v13 );
+   const TA_V4 v21 = ta_v4_select( ta_v4_le( ta_v4_all( 2.2250738585072014e-308 ), v14 ), ta_v4_mul( ta_v4_all( 100.0 ), ta_v4_div( v11, v14 ) ), ta_v4_all( 50.0 ) );
+   c[0] = v13;
+   c[1] = v11;
+   return v21;
 }
 
 /* The last loop of TA_RSI, nbBar passes: four stretches side by side while they last.
@@ -87,11 +88,10 @@ TA_LANES_TARGET static void TA_RSI_Lanes( int nbBar,
                                           double c0,
                                           double c1,
                                           double b0,
-                                          double k0,
-                                          double k1 )
+                                          double k0 )
 {
-   const TA_V4 k[2] = { ta_v4_all( k0 ), ta_v4_all( k1 ) };
-   const int least = ta_lanes_least( warm, 3 );
+   const TA_V4 k[1] = { ta_v4_all( k0 ) };
+   const int least = ta_lanes_least( warm, 4 );
    TA_V4 c[2];
    int done = 0;
 
@@ -162,7 +162,7 @@ TA_LANES_TARGET static void TA_RSI_Lanes( int nbBar,
 TA_LANES_NOINLINE static int TA_RSI_IsLong( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, const double outReal[] )
 {
    const int lookback = TA_RSI_Lookback( optInTimePeriod );
-   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), 3 ) &&
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), 4 ) &&
           TA_LANES_AVAILABLE &&
           ta_lanes_unfused() &&
           ta_lanes_apart( inReal, outReal, endIdx+1 );
@@ -181,12 +181,15 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_RSI_Long( int    startIdx
    int lookbackTotal;
    int i;
    double gainDelta;
-   double invPeriod;
    double prevGain;
    double prevLoss;
+   double kept;
    double prevValue;
+   double price;
    double tempValue1;
    double tempValue2;
+   double heldGain;
+   double heldLoss;
    int nbBar;
 
    *outBegIdx= 0;
@@ -201,7 +204,7 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_RSI_Long( int    startIdx
       return TA_SUCCESS;
    }
    outIdx = 0;
-   invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
    today = startIdx - lookbackTotal;
    prevValue = (double)inReal[today];
    prevGain = 0.0;
@@ -209,16 +212,14 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_RSI_Long( int    startIdx
    today = today + 1;
    for( i = optInTimePeriod; i > 0; i -= 1 )
    {
-      tempValue1 = (double)inReal[today];
+      price = (double)inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
+      tempValue2 = price - prevValue;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevValue = tempValue1;
+      prevValue = price;
       prevGain += gainDelta;
       prevLoss += gainDelta - tempValue2;
    }
-   prevLoss *= invPeriod;
-   prevGain *= invPeriod;
    if( today > startIdx )
    {
       tempValue1 = prevGain + prevLoss;
@@ -235,23 +236,21 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_RSI_Long( int    startIdx
    {
       while( today < startIdx )
       {
-         tempValue1 = (double)inReal[today];
-         tempValue2 = tempValue1 - prevValue;
+         price = (double)inReal[today];
+         tempValue2 = price - prevValue;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          today = today + 1;
       }
    }
    if( today <= endIdx )
    {
       nbBar = (int)(endIdx - today + 1);
-      TA_RSI_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), &inReal[today], &outReal[outIdx], prevLoss, prevGain, prevValue, (double)(optInTimePeriod - 1), invPeriod );
+      TA_RSI_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), &inReal[today], &outReal[outIdx], prevLoss, prevGain, prevValue, kept );
       outIdx += nbBar;
       today += nbBar;
    }
@@ -274,12 +273,15 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
    int lookbackTotal;
    int i;
    double gainDelta;
-   double invPeriod;
    double prevGain;
    double prevLoss;
+   double kept;
    double prevValue;
+   double price;
    double tempValue1;
    double tempValue2;
+   double heldGain;
+   double heldLoss;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -321,10 +323,8 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
    }
    outIdx = 0;
    /* Index into the output. */
-   invPeriod = 1.0 / (double)optInTimePeriod;
-   /* Accumulate Wilder's "Average Gain" and "Average Loss"
-    * among the initial period.
-    */
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+   /* Accumulate the gains and the losses of the initial period. */
    today = startIdx - lookbackTotal;
    prevValue = (double)inReal[today];
    prevGain = 0.0;
@@ -332,27 +332,25 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
    today = today + 1;
    for( i = optInTimePeriod; i > 0; i -= 1 )
    {
-      tempValue1 = (double)inReal[today];
+      price = (double)inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
+      tempValue2 = price - prevValue;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevValue = tempValue1;
+      prevValue = price;
       prevGain += gainDelta;
       prevLoss += gainDelta - tempValue2;
    }
    /* Subsequent prevLoss and prevGain are smoothed
     * using the previous values (Wilder's approach).
-    *  1) Multiply the previous by 'period-1'.
+    *  1) Multiply the previous by (period-1)/period.
     *  2) Add today's gain to one accumulator and today's loss to the other,
     *     both unconditionally: gainDelta - tempValue2 is the exact loss delta
     *     for every finite tempValue2, so no branch on a 50/50 predicate.
-    *  3) Scale by 1/'period'.
+    * Both sums stay without Wilder's 1/period, which cancels in the ratio.
     * Keep the gain select ahead of every store to the carried state: a stream
     * step that reads a sum back after the select pays a store-to-load round
     * trip per bar.
     */
-   prevLoss *= invPeriod;
-   prevGain *= invPeriod;
    /* Often documentation present the RSI calculation as follow:
     *    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
     *
@@ -390,16 +388,14 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
        */
       while( today < startIdx )
       {
-         tempValue1 = (double)inReal[today];
-         tempValue2 = tempValue1 - prevValue;
+         price = (double)inReal[today];
+         tempValue2 = price - prevValue;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          today = today + 1;
       }
    }
@@ -408,17 +404,15 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
     */
    while( today <= endIdx )
    {
-      tempValue1 = (double)inReal[today];
+      price = (double)inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
+      tempValue2 = price - prevValue;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevValue = tempValue1;
-      prevLoss *= (double)(optInTimePeriod - 1);
-      prevGain *= (double)(optInTimePeriod - 1);
-      prevGain += gainDelta;
-      prevLoss += gainDelta - tempValue2;
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
+      prevValue = price;
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
       tempValue1 = prevGain + prevLoss;
       if( tempValue1 >= 2.2250738585072014e-308 )
       {
@@ -448,12 +442,15 @@ TA_RetCode TA_S_RSI( int    startIdx,
    int lookbackTotal;
    int i;
    double gainDelta;
-   double invPeriod;
    double prevGain;
    double prevLoss;
+   double kept;
    double prevValue;
+   double price;
    double tempValue1;
    double tempValue2;
+   double heldGain;
+   double heldLoss;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -483,7 +480,7 @@ TA_RetCode TA_S_RSI( int    startIdx,
       return TA_SUCCESS;
    }
    outIdx = 0;
-   invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
    today = startIdx - lookbackTotal;
    prevValue = (double)inReal[today];
    prevGain = 0.0;
@@ -491,16 +488,14 @@ TA_RetCode TA_S_RSI( int    startIdx,
    today = today + 1;
    for( i = optInTimePeriod; i > 0; i -= 1 )
    {
-      tempValue1 = (double)inReal[today];
+      price = (double)inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
+      tempValue2 = price - prevValue;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevValue = tempValue1;
+      prevValue = price;
       prevGain += gainDelta;
       prevLoss += gainDelta - tempValue2;
    }
-   prevLoss *= invPeriod;
-   prevGain *= invPeriod;
    if( today > startIdx )
    {
       tempValue1 = prevGain + prevLoss;
@@ -517,32 +512,28 @@ TA_RetCode TA_S_RSI( int    startIdx,
    {
       while( today < startIdx )
       {
-         tempValue1 = (double)inReal[today];
-         tempValue2 = tempValue1 - prevValue;
+         price = (double)inReal[today];
+         tempValue2 = price - prevValue;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          today = today + 1;
       }
    }
    while( today <= endIdx )
    {
-      tempValue1 = (double)inReal[today];
+      price = (double)inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
+      tempValue2 = price - prevValue;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevValue = tempValue1;
-      prevLoss *= (double)(optInTimePeriod - 1);
-      prevGain *= (double)(optInTimePeriod - 1);
-      prevGain += gainDelta;
-      prevLoss += gainDelta - tempValue2;
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
+      prevValue = price;
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
       tempValue1 = prevGain + prevLoss;
       if( tempValue1 >= 2.2250738585072014e-308 )
       {
@@ -562,36 +553,37 @@ TA_RetCode TA_S_RSI( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_RSI_Stream {
+   double prevValue;
    /* The bars this handle has an output for (see TA_RSI_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_RSI_Value). */
    double cur_outReal;
    int optInTimePeriod;
-   double invPeriod;
-   double pad_0;
    double prevGain;
    double prevLoss;
-   double prevValue;
+   double pad_0;
+   double kept;
 };
 
 /* Private function, not in public API. */
 static void TA_RSI_StepImpl( struct TA_RSI_Stream *sp, double inReal, double *outReal )
 {
    double gainDelta;
+   double price;
    double tempValue1;
    double tempValue2;
+   double heldGain;
+   double heldLoss;
 
-   tempValue1 = (double)inReal;
-   tempValue2 = tempValue1 - sp->prevValue;
+   price = (double)inReal;
+   tempValue2 = price - sp->prevValue;
    gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-   sp->prevValue = tempValue1;
-   sp->prevLoss *= (double)(sp->optInTimePeriod - 1);
-   sp->prevGain *= (double)(sp->optInTimePeriod - 1);
-   sp->prevGain += gainDelta;
-   sp->prevLoss += gainDelta - tempValue2;
-   sp->prevLoss *= sp->invPeriod;
-   sp->prevGain *= sp->invPeriod;
+   sp->prevValue = price;
+   heldLoss = sp->prevLoss * sp->kept;
+   heldGain = sp->prevGain * sp->kept;
+   sp->prevGain = heldGain + gainDelta;
+   sp->prevLoss = heldLoss + (gainDelta - tempValue2);
    tempValue1 = sp->prevGain + sp->prevLoss;
    if( tempValue1 >= 2.2250738585072014e-308 )
    {
@@ -616,12 +608,15 @@ static TA_OPEN_INLINE TA_RetCode TA_RSI_OpenBody( struct TA_RSI_Stream **stream,
       int lookbackTotal;
       int i;
       double gainDelta;
-      double invPeriod = 0.0;
       double prevGain = 0.0;
       double prevLoss = 0.0;
+      double kept = 0.0;
       double prevValue = 0.0;
+      double price;
       double tempValue1;
       double tempValue2;
+      double heldGain;
+      double heldLoss;
       /* The following algorithm is base on the original
        * work from Wilder's and shall represent the
        * original idea behind the classic RSI.
@@ -641,10 +636,8 @@ static TA_OPEN_INLINE TA_RetCode TA_RSI_OpenBody( struct TA_RSI_Stream **stream,
       }
       outIdx = 0;
       /* Index into the output. */
-      invPeriod = 1.0 / (double)optInTimePeriod;
-      /* Accumulate Wilder's "Average Gain" and "Average Loss"
-       * among the initial period.
-       */
+      kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+      /* Accumulate the gains and the losses of the initial period. */
       today = startIdx - lookbackTotal;
       prevValue = (double)inReal[today];
       prevGain = 0.0;
@@ -652,27 +645,25 @@ static TA_OPEN_INLINE TA_RetCode TA_RSI_OpenBody( struct TA_RSI_Stream **stream,
       today = today + 1;
       for( i = optInTimePeriod; i > 0; i -= 1 )
       {
-         tempValue1 = (double)inReal[today];
+         price = (double)inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
+         tempValue2 = price - prevValue;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevValue = tempValue1;
+         prevValue = price;
          prevGain += gainDelta;
          prevLoss += gainDelta - tempValue2;
       }
       /* Subsequent prevLoss and prevGain are smoothed
        * using the previous values (Wilder's approach).
-       *  1) Multiply the previous by 'period-1'.
+       *  1) Multiply the previous by (period-1)/period.
        *  2) Add today's gain to one accumulator and today's loss to the other,
        *     both unconditionally: gainDelta - tempValue2 is the exact loss delta
        *     for every finite tempValue2, so no branch on a 50/50 predicate.
-       *  3) Scale by 1/'period'.
+       * Both sums stay without Wilder's 1/period, which cancels in the ratio.
        * Keep the gain select ahead of every store to the carried state: a stream
        * step that reads a sum back after the select pays a store-to-load round
        * trip per bar.
        */
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
       /* Often documentation present the RSI calculation as follow:
        *    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
        *
@@ -710,16 +701,14 @@ static TA_OPEN_INLINE TA_RetCode TA_RSI_OpenBody( struct TA_RSI_Stream **stream,
           */
          while( today < startIdx )
          {
-            tempValue1 = (double)inReal[today];
-            tempValue2 = tempValue1 - prevValue;
+            price = (double)inReal[today];
+            tempValue2 = price - prevValue;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             today = today + 1;
          }
       }
@@ -728,17 +717,15 @@ static TA_OPEN_INLINE TA_RetCode TA_RSI_OpenBody( struct TA_RSI_Stream **stream,
        */
       while( today <= endIdx )
       {
-         tempValue1 = (double)inReal[today];
+         price = (double)inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
+         tempValue2 = price - prevValue;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain + prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
          {
@@ -758,9 +745,9 @@ static TA_OPEN_INLINE TA_RetCode TA_RSI_OpenBody( struct TA_RSI_Stream **stream,
       if( !sp ) { return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
-      sp->invPeriod = invPeriod;
       sp->prevGain = prevGain;
       sp->prevLoss = prevLoss;
+      sp->kept = kept;
       sp->prevValue = prevValue;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -862,8 +849,11 @@ TA_LIB_API TA_RetCode TA_RSI_Peek( const TA_RSI_Stream *stream, double inReal, d
 {
    const struct TA_RSI_Stream *sp = stream;
    double gainDelta;
+   double price;
    double tempValue1;
    double tempValue2;
+   double heldGain;
+   double heldLoss;
    double prevGain;
    double prevLoss;
    double prevValue;
@@ -873,16 +863,14 @@ TA_LIB_API TA_RetCode TA_RSI_Peek( const TA_RSI_Stream *stream, double inReal, d
    prevGain = sp->prevGain;
    prevLoss = sp->prevLoss;
    prevValue = sp->prevValue;
-   tempValue1 = (double)inReal;
-   tempValue2 = tempValue1 - prevValue;
+   price = (double)inReal;
+   tempValue2 = price - prevValue;
    gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-   prevValue = tempValue1;
-   prevLoss *= (double)(sp->optInTimePeriod - 1);
-   prevGain *= (double)(sp->optInTimePeriod - 1);
-   prevGain += gainDelta;
-   prevLoss += gainDelta - tempValue2;
-   prevLoss *= sp->invPeriod;
-   prevGain *= sp->invPeriod;
+   prevValue = price;
+   heldLoss = prevLoss * sp->kept;
+   heldGain = prevGain * sp->kept;
+   prevGain = heldGain + gainDelta;
+   prevLoss = heldLoss + (gainDelta - tempValue2);
    tempValue1 = prevGain + prevLoss;
    if( tempValue1 >= 2.2250738585072014e-308 )
    {

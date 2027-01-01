@@ -82,6 +82,7 @@ packed! {
     fn less(a: V4, b: V4) -> M4 { M4(_mm256_cmp_pd::<_CMP_LT_OQ>(a.0, b.0)); M4(vcltq_f64(a.0, b.0), vcltq_f64(a.1, b.1)) }
     fn less_eq(a: V4, b: V4) -> M4 { M4(_mm256_cmp_pd::<_CMP_LE_OQ>(a.0, b.0)); M4(vcleq_f64(a.0, b.0), vcleq_f64(a.1, b.1)) }
     fn equal(a: V4, b: V4) -> M4 { M4(_mm256_cmp_pd::<_CMP_EQ_OQ>(a.0, b.0)); M4(vceqq_f64(a.0, b.0), vceqq_f64(a.1, b.1)) }
+    #[allow(dead_code)]
     fn and(a: M4, b: M4) -> M4 { M4(_mm256_and_pd(a.0, b.0)); M4(vandq_u64(a.0, b.0), vandq_u64(a.1, b.1)) }
     #[allow(dead_code)]
     fn or(a: M4, b: M4) -> M4 { M4(_mm256_or_pd(a.0, b.0)); M4(vorrq_u64(a.0, b.0), vorrq_u64(a.1, b.1)) }

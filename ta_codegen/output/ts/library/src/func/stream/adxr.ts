@@ -214,8 +214,7 @@ function adxrOpenImpl(
    * For a computer, rounding is unnecessary (and even problematic when inputs
    * are close to 1).
    *
-   * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-   * you can comment out the following #undef/#define and rebuild the library.
+   * TA-Lib does not do the rounding.
    */
   /* Move up the start index if there is not
    * enough initial data.

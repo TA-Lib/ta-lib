@@ -12,6 +12,8 @@ import type { minusDm } from '../batch/minusDm.ts';
 
 /**** Streaming API *****/
 
+/* Using minus_dm_ALT1 for TA_ALT={ALL_API,TS} */
+
 /**
  * A live MINUS_DM stream: one value per closed bar, bit-identical to
  * {@link minusDm} over the same series. Open it with {@link minusDmOpen} or
@@ -28,7 +30,7 @@ export class MinusDmStream {
   /** @internal */
   prevLow: number = 0;
   /** @internal */
-  invPeriod: number = 0;
+  kept: number = 0;
   /** @internal */
   prevMinusDM: number = 0;
   /** @internal */
@@ -108,22 +110,23 @@ export class MinusDmStream {
     const inLow = low;
     let cur_outReal = 0;
     if (sp.optInTimePeriod <= 1) {
-      let tempReal = 0;
+      let price = 0;
       let diffP = 0;
       let diffM = 0;
       let minusDM1 = 0;
       let prevHigh = sp.prevHigh;
       let prevLow = sp.prevLow;
-      tempReal = inHigh;
-      diffP = tempReal - prevHigh;
+      price = inHigh;
+      diffP = price - prevHigh;
       /* Plus Delta */
-      tempReal = inLow;
-      diffM = prevLow - tempReal;
+      price = inLow;
+      diffM = prevLow - price;
       /* Minus Delta */
       minusDM1 = (diffM > 0.0) ? diffM : 0.0;
       minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
       cur_outReal = minusDM1;
     } else {
+      let price = 0;
       let tempReal = 0;
       let diffP = 0;
       let diffM = 0;
@@ -131,15 +134,15 @@ export class MinusDmStream {
       let prevHigh = sp.prevHigh;
       let prevLow = sp.prevLow;
       let prevMinusDM = sp.prevMinusDM;
-      tempReal = inHigh;
-      diffP = tempReal - prevHigh;
+      price = inHigh;
+      diffP = price - prevHigh;
       /* Plus Delta */
-      tempReal = inLow;
-      diffM = prevLow - tempReal;
+      price = inLow;
+      diffM = prevLow - price;
       /* Minus Delta */
       tempReal = diffM - diffP;
       minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-      tempReal = prevMinusDM - prevMinusDM * sp.invPeriod;
+      tempReal = prevMinusDM * sp.kept;
       prevMinusDM = tempReal + minusDM1;
       prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
       cur_outReal = prevMinusDM;
@@ -163,7 +166,7 @@ export class MinusDmStream {
     c.optInTimePeriod = this.optInTimePeriod;
     c.prevHigh = this.prevHigh;
     c.prevLow = this.prevLow;
-    c.invPeriod = this.invPeriod;
+    c.kept = this.kept;
     c.prevMinusDM = this.prevMinusDM;
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -174,37 +177,38 @@ export class MinusDmStream {
 
 function minusDmStepImpl(sp: MinusDmStream, inHigh: number, inLow: number): void {
   if (sp.optInTimePeriod <= 1) {
-    let tempReal = 0;
+    let price = 0;
     let diffP = 0;
     let diffM = 0;
     let minusDM1 = 0;
-    tempReal = inHigh;
-    diffP = tempReal - sp.prevHigh;
+    price = inHigh;
+    diffP = price - sp.prevHigh;
     /* Plus Delta */
-    sp.prevHigh = tempReal;
-    tempReal = inLow;
-    diffM = sp.prevLow - tempReal;
+    sp.prevHigh = price;
+    price = inLow;
+    diffM = sp.prevLow - price;
     /* Minus Delta */
-    sp.prevLow = tempReal;
+    sp.prevLow = price;
     minusDM1 = (diffM > 0.0) ? diffM : 0.0;
     minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
     sp.cur_outReal = minusDM1;
   } else {
+    let price = 0;
     let tempReal = 0;
     let diffP = 0;
     let diffM = 0;
     let minusDM1 = 0;
-    tempReal = inHigh;
-    diffP = tempReal - sp.prevHigh;
+    price = inHigh;
+    diffP = price - sp.prevHigh;
     /* Plus Delta */
-    sp.prevHigh = tempReal;
-    tempReal = inLow;
-    diffM = sp.prevLow - tempReal;
+    sp.prevHigh = price;
+    price = inLow;
+    diffM = sp.prevLow - price;
     /* Minus Delta */
-    sp.prevLow = tempReal;
+    sp.prevLow = price;
     tempReal = diffM - diffP;
     minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-    tempReal = sp.prevMinusDM - sp.prevMinusDM * sp.invPeriod;
+    tempReal = sp.prevMinusDM * sp.kept;
     sp.prevMinusDM = tempReal + minusDM1;
     sp.prevMinusDM = (tempReal > sp.prevMinusDM) ? tempReal : sp.prevMinusDM;
     sp.cur_outReal = sp.prevMinusDM;
@@ -242,8 +246,8 @@ function minusDmOpenImpl(
     let outIdx = 0;
     let prevHigh = 0;
     let prevLow = 0;
-    let tempReal = 0;
-    let invPeriod = 0;
+    let price = 0;
+    let kept = 0;
     let prevMinusDM = 0;
     let diffP = 0;
     let diffM = 0;
@@ -338,14 +342,14 @@ function minusDmOpenImpl(
     prevLow = inLow[today];
     while (today < endIdx) {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       minusDM1 = (diffM > 0.0) ? diffM : 0.0;
       minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
       outReal[((outIdx++ * outStride) | 0)] = minusDM1;
@@ -354,7 +358,7 @@ function minusDmOpenImpl(
     sp.optInTimePeriod = optInTimePeriod;
     sp.prevHigh = prevHigh;
     sp.prevLow = prevLow;
-    sp.invPeriod = invPeriod;
+    sp.kept = kept;
     sp.prevMinusDM = prevMinusDM;
     sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
     return RetCode.SUCCESS;
@@ -364,8 +368,9 @@ function minusDmOpenImpl(
     let outIdx = 0;
     let prevHigh = 0;
     let prevLow = 0;
+    let price = 0;
     let tempReal = 0;
-    let invPeriod = 0;
+    let kept = 0;
     let prevMinusDM = 0;
     let diffP = 0;
     let diffM = 0;
@@ -452,7 +457,7 @@ function minusDmOpenImpl(
      */
     outIdx = 0;
     /* Trap the case where no smoothing is needed. */
-    invPeriod = 1.0 / optInTimePeriod;
+    kept = (optInTimePeriod - 1) / optInTimePeriod;
     /* Process the initial DM */
     outBegIdx.value = startIdx;
     prevMinusDM = 0.0;
@@ -462,18 +467,14 @@ function minusDmOpenImpl(
     i = optInTimePeriod - 1;
     while (i-- > 0) {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
-      /* -DM1 = diffM when diffP < diffM and diffM > 0: the select takes the
-       * first test and the max the second, as a non-positive delta cannot raise
-       * the sum. gcc keeps a branch if a select, not the max, ends the step.
-       */
+      prevLow = price;
       tempReal = diffM - diffP;
       minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
       tempReal = prevMinusDM + minusDM1;
@@ -484,17 +485,17 @@ function minusDmOpenImpl(
     i = lookbackTotal - (optInTimePeriod - 1);
     while (i-- !== 0) {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       tempReal = diffM - diffP;
       minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-      tempReal = prevMinusDM - prevMinusDM * invPeriod;
+      tempReal = prevMinusDM * kept;
       prevMinusDM = tempReal + minusDM1;
       prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
     }
@@ -505,17 +506,17 @@ function minusDmOpenImpl(
     outIdx = 1;
     while (today < endIdx) {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       tempReal = diffM - diffP;
       minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-      tempReal = prevMinusDM - prevMinusDM * invPeriod;
+      tempReal = prevMinusDM * kept;
       prevMinusDM = tempReal + minusDM1;
       prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
       outReal[((outIdx++ * outStride) | 0)] = prevMinusDM;
@@ -524,7 +525,7 @@ function minusDmOpenImpl(
     sp.optInTimePeriod = optInTimePeriod;
     sp.prevHigh = prevHigh;
     sp.prevLow = prevLow;
-    sp.invPeriod = invPeriod;
+    sp.kept = kept;
     sp.prevMinusDM = prevMinusDM;
     sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
     return RetCode.SUCCESS;

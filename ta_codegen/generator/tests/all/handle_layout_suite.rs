@@ -59,6 +59,10 @@ fn rust_pad(name: &str, ty: &str) -> bool {
     ty == "u64" && name.starts_with("_pad")
 }
 
+fn rust_gap(name: &str, ty: &str) -> bool {
+    ty == "u64" && name.starts_with("_gap")
+}
+
 /// The members of the aarch64 `#[repr(C)]` stream struct and of its one
 /// declaration for other targets, in order, after checking that the two hold
 /// the same members but the pads.
@@ -71,7 +75,7 @@ fn rust_repr_c_members(name: &str, src: &str) -> Option<(Members, Members)> {
     assert_eq!(src.matches("#[repr(C)]").count(), 1, "{name}: more than one #[repr(C)]");
     let (state, members) = rust_struct(&src[at + head.len()..]);
     let other = format!("{NOT_AARCH64}#[derive(Debug, Clone)]\nstruct ");
-    assert_eq!(src.matches(NOT_AARCH64).count(), 1, "{name}: not one non-aarch64 struct");
+    assert_eq!(src.matches(&other).count(), 1, "{name}: not one non-aarch64 struct");
     let at = src.find(&other).unwrap_or_else(|| panic!("{name}: no non-aarch64 {state}"));
     let (other_state, others) = rust_struct(&src[at + other.len()..]);
     assert_eq!(other_state, state, "{name}");
@@ -85,7 +89,7 @@ fn rust_repr_c_members(name: &str, src: &str) -> Option<(Members, Members)> {
         assert_eq!(order, want, "{name}: member order off aarch64");
     }
     let mut same: Members = members.iter().filter(|(m, t)| !rust_pad(m, t)).cloned().collect();
-    let mut sorted = others.clone();
+    let mut sorted: Members = others.iter().filter(|(m, t)| !rust_gap(m, t)).cloned().collect();
     same.sort();
     sorted.sort();
     assert_eq!(same, sorted, "{name}: the two declarations of {state} differ in members");
@@ -236,7 +240,9 @@ fn pinned(name: &str, lead: &BTreeSet<String>, all: &[&str]) {
         "trange" => is("lag1_inClose") && !is("cur_outReal"),
         "obv" => is("prevReal") && !is("prevOBV"),
         "si" => is("prevClose") && is("prevBody") && !is("cur_outReal"),
-        "sma" | "cdlengulfing" | "plus_dm" => lead.is_empty(),
+        "plus_dm" => is("prevHigh") && is("prevLow") && !is("prevPlusDM"),
+        "rsi" | "dosc" => is("prevValue") && !is("prevGain"),
+        "sma" | "cdlengulfing" => lead.is_empty(),
         _ => true,
     };
     assert!(ok, "{name}: lead {lead:?} of {all:?}");
@@ -577,6 +583,7 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
             singles += usize::from(reals > 0);
         }
         let Some((arm, other)) = rust_repr_c_members(&name, &src) else { continue };
+        let other: Members = other.into_iter().filter(|(m, t)| !rust_gap(m, t)).collect();
         twins += 1;
         let head = format!("{AARCH64}#[repr(C)]\n#[derive(Debug, Clone)]\nstruct ");
         let state = rust_struct(&src[src.find(&head).expect("the aarch64 declaration") + head.len()..]).0;
@@ -678,6 +685,28 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
          closing with an integer, {doubled} gaps with two, {ordered} ordered, {regrouped} with constants regrouped, {pinned_orders} orders pinned, {padded_literals} padded literals, \
          {padded_scalars} of them `scalars:`"
     );
+}
+
+/// x86 LLVM loads a factor both lanes of a pair take as 16 bytes, and two price
+/// copies as one pair. Over a field the bar before stored alone, either load
+/// waits for the store: behind a call, Rust CMO took 11.4 ns a bar for 2.8.
+/// Nothing but time shows it.
+#[test]
+fn a_rust_state_that_decays_its_totals_keeps_each_price_copy_apart_on_x86() {
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    for (name, factor) in [("rsi", "kept"), ("cmo", "kept"), ("dosc", "kept"), ("dx", "kept"), ("adx", "kept"), ("plus_di", "kept"), ("tsi", "betaFirst")] {
+        let (func, enums) = common::load_indicator(name);
+        let src = backends::rust_lang::generate(&func, &enums, registry, helpers);
+        let (stored, _) = rust_step_access(&src);
+        let lead = c_members(&backends::c::generate(&func, &enums, registry, helpers)).map(|m| c_lead(name, &m)).unwrap_or_default();
+        assert!(!lead.is_empty(), "{name}: no price copy");
+        let (_, other) = rust_repr_c_members(name, &src).expect("a state per target");
+        // rustc orders members by alignment first.
+        let wide: Vec<&str> = other.iter().filter(|(_, t)| rust_real(t) || rust_gap("_gap", t)).map(|(m, _)| m.as_str()).collect();
+        for (k, m) in wide.iter().enumerate().filter(|(_, m)| **m == factor || lead.contains(**m)) {
+            assert!(wide.get(k + 1).is_some_and(|n| !stored.contains(*n)), "{name}: a bar stores what follows {m}: {wide:?}");
+        }
+    }
 }
 
 /// ARM64 loads a ring's position and its size as one pair. Filling a hole with

@@ -27,6 +27,8 @@
  *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
  *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
  *               double (#633).
+ *  123026 MF,CC Wilder decay in two steps; the true range, which cancels, is no
+ *               longer computed.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -45,7 +47,7 @@ export function adxImpl(
   endIdx: number,
   inHigh: Float64Array,
   inLow: Float64Array,
-  inClose: Float64Array,
+  _inClose: Float64Array,
   optInTimePeriod: number,
   outBegIdx: MInteger,
   outNBElement: MInteger,
@@ -55,12 +57,12 @@ export function adxImpl(
   let lookbackTotal = 0;
   let outIdx = 0;
   let prevHigh = 0;
+  let kept = 0;
   let prevLow = 0;
   let invPeriod = 0;
-  let prevClose = 0;
   let prevMinusDM = 0;
   let prevPlusDM = 0;
-  let prevTR = 0;
+  let price = 0;
   let tempReal = 0;
   let diffP = 0;
   let diffM = 0;
@@ -68,10 +70,10 @@ export function adxImpl(
   let plusSel = 0;
   let minusDM1 = 0;
   let plusDM1 = 0;
-  let minusDI = 0;
-  let plusDI = 0;
   let sumDX = 0;
   let prevADX = 0;
+  let heldMinusDM = 0;
+  let heldPlusDM = 0;
   let i = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
@@ -194,8 +196,7 @@ export function adxImpl(
    * For a computer, rounding is unnecessary (and even problematic when inputs
    * are close to 1).
    *
-   * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-   * you can comment out the following #undef/#define and rebuild the library.
+   * TA-Lib does not do the rounding.
    */
   lookbackTotal = adxLookbackPositional(optInTimePeriod, core);
   /* Adjust startIdx to account for the lookback period. */
@@ -208,34 +209,28 @@ export function adxImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* Process the initial DM and TR */
+  /* Process the initial DM */
   today = startIdx;
   outBegIdx.value = today;
   prevMinusDM = 0.0;
   prevPlusDM = 0.0;
-  prevTR = 0.0;
-  /* The declaration order above sets invPeriod's place in the stream state,
-   * and that place is load-bearing: a layout that lets Update load it paired
-   * with a field the previous bar stored stalls every call. Re-measure Update
-   * in C and Rust before reordering those declarations.
-   */
   invPeriod = 1.0 / optInTimePeriod;
+  kept = (optInTimePeriod - 1) / optInTimePeriod;
   today = startIdx - lookbackTotal;
   prevHigh = inHigh[today];
   prevLow = inLow[today];
-  prevClose = inClose[today];
   i = optInTimePeriod - 1;
   while (i-- > 0) {
     /* Calculate the prevMinusDM and prevPlusDM */
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
+    prevLow = price;
     /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
      * directly, or testing the sign first, lets gcc thread the selects back into
      * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
@@ -246,20 +241,6 @@ export function adxImpl(
     plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
     prevMinusDM += minusDM1;
     prevPlusDM += plusDM1;
-    let _true_range_0 = 0;
-    let range_0 = prevHigh - prevLow;
-    let tmp_0 = Math.abs(prevHigh - prevClose);
-    if (tmp_0 > range_0) {
-      range_0 = tmp_0;
-    }
-    tmp_0 = Math.abs(prevLow - prevClose);
-    if (tmp_0 > range_0) {
-      range_0 = tmp_0;
-    }
-    _true_range_0 = range_0;
-    tempReal = _true_range_0;
-    prevTR += tempReal;
-    prevClose = inClose[today];
   }
   /* Add up all the initial DX. */
   sumDX = 0.0;
@@ -267,54 +248,35 @@ export function adxImpl(
   while (i-- > 0) {
     /* Calculate the prevMinusDM and prevPlusDM */
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
-    prevMinusDM -= prevMinusDM * invPeriod;
-    prevPlusDM -= prevPlusDM * invPeriod;
+    prevLow = price;
     minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
     plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
     minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
     plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-    prevMinusDM += minusDM1;
-    prevPlusDM += plusDM1;
-    /* Calculate the prevTR */
-    let _true_range_1 = 0;
-    let range_1 = prevHigh - prevLow;
-    let tmp_1 = Math.abs(prevHigh - prevClose);
-    if (tmp_1 > range_1) {
-      range_1 = tmp_1;
-    }
-    tmp_1 = Math.abs(prevLow - prevClose);
-    if (tmp_1 > range_1) {
-      range_1 = tmp_1;
-    }
-    _true_range_1 = range_1;
-    tempReal = _true_range_1;
-    prevTR = prevTR - prevTR * invPeriod + tempReal;
-    prevClose = inClose[today];
-    /* Calculate the DX. The value is rounded (see Wilder book).
+    heldMinusDM = prevMinusDM * kept;
+    prevMinusDM = heldMinusDM + minusDM1;
+    heldPlusDM = prevPlusDM * kept;
+    prevPlusDM = heldPlusDM + plusDM1;
+    /* Each DI is 100 times a DM total over the same true-range total, which
+     * cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+     * DM totals.
      *
-     * prevTR is tested against the smallest normal double, not a band: a
-     * true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
-     * the index for any instrument quoted below it (issue #253). Not against
-     * 0 either: in a flat run prevTR and the DM sums only decay, and on their
-     * subnormal floor the DI legs are rounding noise. The legs are ratios,
-     * so the fixed band on THEIR sum is scale-invariant and stays.
+     * Their sum is tested against the smallest normal double, not a band: it
+     * carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+     * instrument quoted below it (issue #253). Not against 0 either: in a flat
+     * run both totals only decay, and on their subnormal floor the ratio is
+     * rounding noise.
      */
-    if (prevTR >= 2.2250738585072014e-308) {
-      minusDI = (100.0 * (prevMinusDM / prevTR));
-      plusDI = (100.0 * (prevPlusDM / prevTR));
-      /* This loop is just to accumulate the initial DX */
-      tempReal = minusDI + plusDI;
-      if (!((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001))) {
-        sumDX += (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-      }
+    tempReal = prevMinusDM + prevPlusDM;
+    if (tempReal >= 2.2250738585072014e-308) {
+      sumDX += (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
     }
   }
   /* Calculate the first ADX */
@@ -324,47 +286,27 @@ export function adxImpl(
   while (i-- > 0) {
     /* Calculate the prevMinusDM and prevPlusDM */
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
-    prevMinusDM -= prevMinusDM * invPeriod;
-    prevPlusDM -= prevPlusDM * invPeriod;
+    prevLow = price;
     minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
     plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
     minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
     plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-    prevMinusDM += minusDM1;
-    prevPlusDM += plusDM1;
-    /* Calculate the prevTR */
-    let _true_range_2 = 0;
-    let range_2 = prevHigh - prevLow;
-    let tmp_2 = Math.abs(prevHigh - prevClose);
-    if (tmp_2 > range_2) {
-      range_2 = tmp_2;
-    }
-    tmp_2 = Math.abs(prevLow - prevClose);
-    if (tmp_2 > range_2) {
-      range_2 = tmp_2;
-    }
-    _true_range_2 = range_2;
-    tempReal = _true_range_2;
-    prevTR = prevTR - prevTR * invPeriod + tempReal;
-    prevClose = inClose[today];
-    if (prevTR >= 2.2250738585072014e-308) {
-      /* Calculate the DX. The value is rounded (see Wilder book). */
-      minusDI = (100.0 * (prevMinusDM / prevTR));
-      plusDI = (100.0 * (prevPlusDM / prevTR));
-      tempReal = minusDI + plusDI;
-      if (!((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001))) {
-        tempReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-        /* Calculate the ADX */
-        prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-      }
+    heldMinusDM = prevMinusDM * kept;
+    prevMinusDM = heldMinusDM + minusDM1;
+    heldPlusDM = prevPlusDM * kept;
+    prevPlusDM = heldPlusDM + plusDM1;
+    tempReal = prevMinusDM + prevPlusDM;
+    if (tempReal >= 2.2250738585072014e-308) {
+      tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+      /* Calculate the ADX */
+      prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
     }
   }
   /* Output the first ADX */
@@ -374,47 +316,27 @@ export function adxImpl(
   while (today < endIdx) {
     /* Calculate the prevMinusDM and prevPlusDM */
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
-    prevMinusDM -= prevMinusDM * invPeriod;
-    prevPlusDM -= prevPlusDM * invPeriod;
+    prevLow = price;
     minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
     plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
     minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
     plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-    prevMinusDM += minusDM1;
-    prevPlusDM += plusDM1;
-    /* Calculate the prevTR */
-    let _true_range_3 = 0;
-    let range_3 = prevHigh - prevLow;
-    let tmp_3 = Math.abs(prevHigh - prevClose);
-    if (tmp_3 > range_3) {
-      range_3 = tmp_3;
-    }
-    tmp_3 = Math.abs(prevLow - prevClose);
-    if (tmp_3 > range_3) {
-      range_3 = tmp_3;
-    }
-    _true_range_3 = range_3;
-    tempReal = _true_range_3;
-    prevTR = prevTR - prevTR * invPeriod + tempReal;
-    prevClose = inClose[today];
-    if (prevTR >= 2.2250738585072014e-308) {
-      /* Calculate the DX. The value is rounded (see Wilder book). */
-      minusDI = (100.0 * (prevMinusDM / prevTR));
-      plusDI = (100.0 * (prevPlusDM / prevTR));
-      tempReal = minusDI + plusDI;
-      if (!((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001))) {
-        tempReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-        /* Calculate the ADX */
-        prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-      }
+    heldMinusDM = prevMinusDM * kept;
+    prevMinusDM = heldMinusDM + minusDM1;
+    heldPlusDM = prevPlusDM * kept;
+    prevPlusDM = heldPlusDM + plusDM1;
+    tempReal = prevMinusDM + prevPlusDM;
+    if (tempReal >= 2.2250738585072014e-308) {
+      tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+      /* Calculate the ADX */
+      prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
     }
     /* Output the ADX */
     outReal[outIdx++] = prevADX;
@@ -519,6 +441,8 @@ export function adxPositional(
  *
  * **Notes**
  * - Wilder's original integer rounding is not applied.
+ * - +DI and -DI divide by the same true range, which cancels in DX: `close` does
+ *   not affect the output.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

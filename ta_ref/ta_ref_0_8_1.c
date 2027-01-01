@@ -6,10 +6,10 @@
  * on a tie (#503), inputs near the domain bound for six of the rows, the
  * VORTEX/ULTOSC windows whose running sums are now rebuilt (#588), COPPOCK
  * on a rate of change past 1e6 percent (#692), NATR at a period of 1 (#738),
- * and FOSC on a close far below an earlier one (#780). The adapters take the
- * current neutral value for 0.8.1's 0 on an MFI window with no money flow
- * (#760), and on a window with no price range for STOCH, STOCHF, KDJ,
- * STOCHRSI, WILLR and ULTOSC (#763). */
+ * FOSC on a close far below an earlier one (#780), and STOCHRSI smoothed by
+ * KAMA. The adapters take the current neutral value for 0.8.1's 0 on an MFI
+ * window with no money flow (#760), and on a window with no price range for
+ * STOCH, STOCHF, KDJ, STOCHRSI, WILLR and ULTOSC (#763). */
 
 #include <math.h>
 #include <stddef.h>
@@ -18,16 +18,18 @@
 #include "ta_ref.h"
 
 static const TaRefTol TOL[] = {
-   /* #411 the hoisted 1/period in the Wilder step: absolute for the
-    * oscillators, output-relative for a DM (a running sum of price moves). */
-   { "CMO",      TA_REF_TOL_ABS,     3e-13, 0.0 }, /* measured 8.44e-14 */
-   { "PLUS_DI",  TA_REF_TOL_ABS,     2e-13, 0.0 }, /* measured 4.26e-14 */
-   { "MINUS_DI", TA_REF_TOL_ABS,     2e-13, 0.0 }, /* measured 3.55e-14 */
-   { "DX",       TA_REF_TOL_ABS,     2e-13, 0.0 }, /* measured 5.68e-14 */
-   { "ADX",      TA_REF_TOL_ABS,     3e-13, 0.0 }, /* measured 8.53e-14 */
+   /* The Wilder step as one multiply by (period-1)/period and one add:
+    * absolute for the oscillators, output-relative for a DM (a running sum of
+    * price moves). */
+   { "CMO",      TA_REF_TOL_ABS,     3e-13, 0.0 }, /* measured 8.7e-14 */
+   { "RSI",      TA_REF_TOL_ABS,     1.7e-13, 0.0 }, /* measured 5.68e-14 */
+   { "PLUS_DI",  TA_REF_TOL_ABS,     4.7e-13, 0.0 }, /* measured 1.56e-13 */
+   { "MINUS_DI", TA_REF_TOL_ABS,     2.4e-13, 0.0 }, /* measured 7.82e-14 */
+   { "DX",       TA_REF_TOL_ABS,     2.9e-13, 0.0 }, /* measured 9.41e-14 */
+   { "ADX",      TA_REF_TOL_ABS,     3e-13, 0.0 }, /* measured 9.95e-14 */
    { "ADXR",     TA_REF_TOL_ABS,     3e-13, 0.0 }, /* measured 7.11e-14 */
-   { "PLUS_DM",  TA_REF_TOL_REL_OUT, 3e-15, 0.0 }, /* measured 9.53e-16 */
-   { "MINUS_DM", TA_REF_TOL_REL_OUT, 3e-15, 0.0 }, /* measured 7.98e-16 */
+   { "PLUS_DM",  TA_REF_TOL_REL_OUT, 1.3e-14, 0.0 }, /* measured 4.13e-15 */
+   { "MINUS_DM", TA_REF_TOL_REL_OUT, 1.3e-14, 0.0 }, /* measured 4.09e-15 */
    /* #434 the sums of squares rebuilt against their peak. Output-relative for
     * the variance family; BBANDS floored at the input scale, since its bands
     * carry the window average of #690; absolute for CORREL, a coefficient in
@@ -64,7 +66,7 @@ static const TaRefTol TOL[] = {
    { "STOCH",    TA_REF_TOL_ABS,             2.4e-11, 0.0 }, /* measured 7.83e-12 */
    { "STOCHF",   TA_REF_TOL_ABS,             2.4e-11, 0.0 }, /* measured 7.83e-12 */
    { "KDJ",      TA_REF_TOL_ABS,             3.4e-11, 0.0 }, /* measured 1.11e-11 */
-   { "STOCHRSI", TA_REF_TOL_ABS,             2e-11,   0.0 }, /* measured 6.52e-12 */
+   { "STOCHRSI", TA_REF_TOL_ABS,             1.9e-10,   0.0 }, /* measured 6.17e-11 */
    { "MASSI",    TA_REF_TOL_ABS,             3e-13, 0.0 }, /* measured 7.11e-14 */
    /* #507 ADOSC takes the EMA coefficients of #505. Volume x a ratio: it does
     * not scale with price, so no input floor applies, and the row is sized by
@@ -103,7 +105,7 @@ static const TaRefTol TOL[] = {
 /* Each ceiling sits halfway between the largest share measured on one function
  * and 1, except the #588 two: their predicate replays the exact sums, so they
  * sit at about 3x the largest share measured (0.31%). */
-enum { W_RSI, W_TRIX1, W_INDEX_TIE, W_DOMAIN_EDGE, W_REBUILT_EDGE, W_REBUILT, W_COPPOCK, W_DI1, W_NATR1, W_FOSC };
+enum { W_RSI, W_TRIX1, W_INDEX_TIE, W_DOMAIN_EDGE, W_REBUILT_EDGE, W_REBUILT, W_COPPOCK, W_DI1, W_NATR1, W_FOSC, W_KAMA };
 static const TaRefWaiver WAIVERS[] = {
    [W_RSI] = { "rsi_flat_480",
                "RSI with no change from the first bar read to the first output, where 0.8.1 answers 0 for 0/0, and STOCHRSI once a move follows (#480)", 0.56 },
@@ -125,6 +127,8 @@ static const TaRefWaiver WAIVERS[] = {
                  "NATR at a period of 1, where 0.8.1 answers TR and the current library 100*TR/close, the scale of every other period (#738)", 0.55 },
    [W_FOSC] = { "fosc_unresolved_780",
                 "FOSC on a close under 1e-9 of an earlier one: the running sums' rounding, divided by that close, is the output of both libraries (#780)", 0.57 },
+   [W_KAMA] = { "stochrsi_kama",
+                "STOCHRSI smoothed by KAMA, all of it: wherever Fast-K rests at 0 or 100, KAMA's efficiency ratio is that of the rounding noise in both libraries. Fast-K does not depend on the smoothing and is compared under the other types", 0.52 },
 };
 
 /* Keeps those rows at their ordinary-data size: a case whose inputs pass
@@ -347,6 +351,7 @@ static int waive( const TaRefCase *c )
        strcmp( c->func, "MINMAXINDEX" ) == 0 )
       return ta_ref_index_tie( c ) ? W_INDEX_TIE : -1;
    if( !isRsi && strcmp( c->func, "STOCHRSI" ) != 0 ) return -1;
+   if( !isRsi && (int)ta_ref_opt( c, "optInFastD_MAType", 0 ) == 6 ) return W_KAMA;
    if( c->lookback < 1 ) return -1;
    first = (c->startIdx > c->lookback) ? c->startIdx : c->lookback;
    if( first > c->endIdx || c->endIdx >= c->n ) return -1;

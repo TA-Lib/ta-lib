@@ -658,8 +658,8 @@ rule reads. Compared at every bar both runs report:
   the converging criterion on every series and start.
 
 Not compared: KAMA, FRAMA, VIDYA and the KAMA and VIDYA MA types on the range
-series, which their counts are not sized for; STOCHRSI with the MAMA or VIDYA
-type, whose FastK rests at 0 or 100; CRSI when a level lengthens its lookback,
+series, which their counts are not sized for; STOCHRSI with the KAMA, MAMA or
+VIDYA type, whose FastK rests at 0 or 100; CRSI when a level lengthens its lookback,
 its streak being a state machine. MAXINDEX, MININDEX and MINMAXINDEX are
 compared after rebasing the later start's index, which counts from the first
 bar handed in. One counter per class and a floor on the bars compared, per

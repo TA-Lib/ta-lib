@@ -37,12 +37,15 @@ func (c *Core) rsiImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	var lookbackTotal int32
 	var i int32
 	var gainDelta float64
-	var invPeriod float64
 	var prevGain float64
 	var prevLoss float64
+	var kept float64
 	var prevValue float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
+	var heldGain float64
+	var heldLoss float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -64,7 +67,7 @@ func (c *Core) rsiImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		return Success
 	}
 	outIdx = 0
-	invPeriod = 1.0 / float64(optInTimePeriod)
+	kept = float64(optInTimePeriod-1) / float64(optInTimePeriod)
 	today = startIdx - lookbackTotal
 	prevValue = inReal[today]
 	prevGain = 0.0
@@ -74,17 +77,15 @@ func (c *Core) rsiImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	if _n0 := int(i); _n0 > 0 {
 		_r2 := inReal[today:][:_n0]
 		for _k1 := range _r2 {
-			tempValue1 = _r2[_k1]
-			tempValue2 = tempValue1 - prevValue
+			price = _r2[_k1]
+			tempValue2 = price - prevValue
 			gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-			prevValue = tempValue1
+			prevValue = price
 			prevGain += gainDelta
 			prevLoss += gainDelta - tempValue2
 		}
 		today += int32(_n0)
 	}
-	prevLoss = float64(prevLoss * invPeriod)
-	prevGain = float64(prevGain * invPeriod)
 	if today > startIdx {
 		tempValue1 = prevGain + prevLoss
 		if tempValue1 >= 2.2250738585072014e-308 {
@@ -98,16 +99,14 @@ func (c *Core) rsiImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		if _n3 := int(startIdx) - int(today); _n3 > 0 {
 			_r5 := inReal[today:][:_n3]
 			for _k4 := range _r5 {
-				tempValue1 = _r5[_k4]
-				tempValue2 = tempValue1 - prevValue
+				price = _r5[_k4]
+				tempValue2 = price - prevValue
 				gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-				prevValue = tempValue1
-				prevLoss = float64(prevLoss * float64(optInTimePeriod-1))
-				prevGain = float64(prevGain * float64(optInTimePeriod-1))
-				prevGain += gainDelta
-				prevLoss += gainDelta - tempValue2
-				prevLoss = float64(prevLoss * invPeriod)
-				prevGain = float64(prevGain * invPeriod)
+				prevValue = price
+				heldLoss = float64(prevLoss * kept)
+				heldGain = float64(prevGain * kept)
+				prevGain = heldGain + gainDelta
+				prevLoss = heldLoss + (gainDelta - tempValue2)
 			}
 			today += int32(_n3)
 		}
@@ -116,16 +115,14 @@ func (c *Core) rsiImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		_r8 := inReal[today:][:_n6]
 		_r9 := outReal[outIdx:][:_n6]
 		for _k7 := range _r8 {
-			tempValue1 = _r8[_k7]
-			tempValue2 = tempValue1 - prevValue
+			price = _r8[_k7]
+			tempValue2 = price - prevValue
 			gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-			prevValue = tempValue1
-			prevLoss = float64(prevLoss * float64(optInTimePeriod-1))
-			prevGain = float64(prevGain * float64(optInTimePeriod-1))
-			prevGain += gainDelta
-			prevLoss += gainDelta - tempValue2
-			prevLoss = float64(prevLoss * invPeriod)
-			prevGain = float64(prevGain * invPeriod)
+			prevValue = price
+			heldLoss = float64(prevLoss * kept)
+			heldGain = float64(prevGain * kept)
+			prevGain = heldGain + gainDelta
+			prevLoss = heldLoss + (gainDelta - tempValue2)
 			tempValue1 = prevGain + prevLoss
 			if tempValue1 >= 2.2250738585072014e-308 {
 				_r9[_k7] = float64(100.0 * (prevGain / tempValue1))
@@ -249,14 +246,13 @@ func (c *Core) RSI(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [RSIStream.Clone] forks it.
 type RSIStream struct {
-	optInTimePeriod int32
-	invPeriod       float64
-	prevGain        float64
-	prevLoss        float64
-	prevValue       float64
-	cur_outReal     float64
-	outRangeBegIdx  int32
-	outRangeCount   int32
+	prevValue      float64
+	outRangeBegIdx int32
+	outRangeCount  int32
+	prevGain       float64
+	prevLoss       float64
+	kept           float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.RSI] reports
@@ -288,18 +284,19 @@ func (sp *RSIStream) Update(inReal float64) (float64, error) {
 	}
 	sp.outRangeCount++
 	var gainDelta float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
-	tempValue1 = inReal
-	tempValue2 = tempValue1 - sp.prevValue
+	var heldGain float64
+	var heldLoss float64
+	price = inReal
+	tempValue2 = price - sp.prevValue
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-	sp.prevValue = tempValue1
-	sp.prevLoss = float64(sp.prevLoss * float64(sp.optInTimePeriod-1))
-	sp.prevGain = float64(sp.prevGain * float64(sp.optInTimePeriod-1))
-	sp.prevGain += gainDelta
-	sp.prevLoss += gainDelta - tempValue2
-	sp.prevLoss = float64(sp.prevLoss * sp.invPeriod)
-	sp.prevGain = float64(sp.prevGain * sp.invPeriod)
+	sp.prevValue = price
+	heldLoss = float64(sp.prevLoss * sp.kept)
+	heldGain = float64(sp.prevGain * sp.kept)
+	sp.prevGain = heldGain + gainDelta
+	sp.prevLoss = heldLoss + (gainDelta - tempValue2)
 	tempValue1 = sp.prevGain + sp.prevLoss
 	if tempValue1 >= 2.2250738585072014e-308 {
 		sp.cur_outReal = float64(100.0 * (sp.prevGain / tempValue1))
@@ -316,21 +313,22 @@ func (sp *RSIStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var gainDelta float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
+	var heldGain float64
+	var heldLoss float64
 	var cur_outReal float64
 	prevGain := sp.prevGain
 	prevLoss := sp.prevLoss
 	prevValue := sp.prevValue
-	tempValue1 = inReal
-	tempValue2 = tempValue1 - prevValue
+	price = inReal
+	tempValue2 = price - prevValue
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-	prevLoss = float64(prevLoss * float64(sp.optInTimePeriod-1))
-	prevGain = float64(prevGain * float64(sp.optInTimePeriod-1))
-	prevGain += gainDelta
-	prevLoss += gainDelta - tempValue2
-	prevLoss = float64(prevLoss * sp.invPeriod)
-	prevGain = float64(prevGain * sp.invPeriod)
+	heldLoss = float64(prevLoss * sp.kept)
+	heldGain = float64(prevGain * sp.kept)
+	prevGain = heldGain + gainDelta
+	prevLoss = heldLoss + (gainDelta - tempValue2)
 	tempValue1 = prevGain + prevLoss
 	if tempValue1 >= 2.2250738585072014e-308 {
 		cur_outReal = float64(100.0 * (prevGain / tempValue1))
@@ -358,12 +356,15 @@ func (c *Core) rsiOpenImpl(sp *RSIStream, inReal []float64, startIdx, optInTimeP
 	var lookbackTotal int32
 	var i int32
 	var gainDelta float64
-	var invPeriod float64
 	var prevGain float64
 	var prevLoss float64
+	var kept float64
 	var prevValue float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
+	var heldGain float64
+	var heldLoss float64
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -389,23 +390,21 @@ func (c *Core) rsiOpenImpl(sp *RSIStream, inReal []float64, startIdx, optInTimeP
 		return InsufficientHistory
 	}
 	outIdx = 0
-	invPeriod = 1.0 / float64(optInTimePeriod)
+	kept = float64(optInTimePeriod-1) / float64(optInTimePeriod)
 	today = startIdx - lookbackTotal
 	prevValue = inReal[today]
 	prevGain = 0.0
 	prevLoss = 0.0
 	today = today + 1
 	for i = optInTimePeriod; i > 0; i -= 1 {
-		tempValue1 = inReal[today]
+		price = inReal[today]
 		today = today + 1
-		tempValue2 = tempValue1 - prevValue
+		tempValue2 = price - prevValue
 		gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-		prevValue = tempValue1
+		prevValue = price
 		prevGain += gainDelta
 		prevLoss += gainDelta - tempValue2
 	}
-	prevLoss = float64(prevLoss * invPeriod)
-	prevGain = float64(prevGain * invPeriod)
 	if today > startIdx {
 		tempValue1 = prevGain + prevLoss
 		if tempValue1 >= 2.2250738585072014e-308 {
@@ -417,31 +416,27 @@ func (c *Core) rsiOpenImpl(sp *RSIStream, inReal []float64, startIdx, optInTimeP
 		}
 	} else {
 		for today < startIdx {
-			tempValue1 = inReal[today]
-			tempValue2 = tempValue1 - prevValue
+			price = inReal[today]
+			tempValue2 = price - prevValue
 			gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-			prevValue = tempValue1
-			prevLoss = float64(prevLoss * float64(optInTimePeriod-1))
-			prevGain = float64(prevGain * float64(optInTimePeriod-1))
-			prevGain += gainDelta
-			prevLoss += gainDelta - tempValue2
-			prevLoss = float64(prevLoss * invPeriod)
-			prevGain = float64(prevGain * invPeriod)
+			prevValue = price
+			heldLoss = float64(prevLoss * kept)
+			heldGain = float64(prevGain * kept)
+			prevGain = heldGain + gainDelta
+			prevLoss = heldLoss + (gainDelta - tempValue2)
 			today = today + 1
 		}
 	}
 	for today <= endIdx {
-		tempValue1 = inReal[today]
+		price = inReal[today]
 		today = today + 1
-		tempValue2 = tempValue1 - prevValue
+		tempValue2 = price - prevValue
 		gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-		prevValue = tempValue1
-		prevLoss = float64(prevLoss * float64(optInTimePeriod-1))
-		prevGain = float64(prevGain * float64(optInTimePeriod-1))
-		prevGain += gainDelta
-		prevLoss += gainDelta - tempValue2
-		prevLoss = float64(prevLoss * invPeriod)
-		prevGain = float64(prevGain * invPeriod)
+		prevValue = price
+		heldLoss = float64(prevLoss * kept)
+		heldGain = float64(prevGain * kept)
+		prevGain = heldGain + gainDelta
+		prevLoss = heldLoss + (gainDelta - tempValue2)
 		tempValue1 = prevGain + prevLoss
 		if tempValue1 >= 2.2250738585072014e-308 {
 			outReal[outIdx*outStride] = float64(100.0 * (prevGain / tempValue1))
@@ -453,10 +448,9 @@ func (c *Core) rsiOpenImpl(sp *RSIStream, inReal []float64, startIdx, optInTimeP
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	sp.optInTimePeriod = optInTimePeriod
-	sp.invPeriod = invPeriod
 	sp.prevGain = prevGain
 	sp.prevLoss = prevLoss
+	sp.kept = kept
 	sp.prevValue = prevValue
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

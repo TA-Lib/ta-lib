@@ -25,6 +25,7 @@ public partial class Core
     *  010802 MF    Template creation.
     *  052603 MF    Adapt code to compile with .NET Managed C++
     *  091326 MF,CC #411 Wilder step without a divide or a branch.
+    *  123026 MF,CC Wilder decay in two steps, on a shorter dependency chain.
     */
    /// <summary>
    /// Number of leading input bars <c>MinusDm</c> consumes before it can produce
@@ -94,13 +95,15 @@ public partial class Core
       int outIdx;
       double prevHigh;
       double prevLow;
+      double price;
       double tempReal;
-      double invPeriod;
+      double kept;
       double prevMinusDM;
       double diffP;
       double diffM;
       double minusDM1;
       int i;
+      double heldMinusDM;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -206,14 +209,14 @@ public partial class Core
          prevLow = inLow[today];
          while( today < endIdx ) {
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             /* Plus Delta */
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             /* Minus Delta */
-            prevLow = tempReal;
+            prevLow = price;
             minusDM1 = MaxGt(diffM, 0.0);
             minusDM1 = KeepIfLt(diffP, diffM, minusDM1);
             outReal[outIdx++] = minusDM1;
@@ -221,7 +224,7 @@ public partial class Core
          outNBElement = outIdx;
          return RetCode.Success ;
       }
-      invPeriod = 1.0 / (double)optInTimePeriod;
+      kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
       /* Process the initial DM */
       outBegIdx = startIdx;
       prevMinusDM = 0.0;
@@ -231,41 +234,37 @@ public partial class Core
       i = optInTimePeriod - 1;
       while( i-- > 0 ) {
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
-         /* -DM1 = diffM when diffP < diffM and diffM > 0: the select takes the
-          * first test and the max the second, as a non-positive delta cannot raise
-          * the sum. gcc keeps a branch if a select, not the max, ends the step.
-          */
+         prevLow = price;
          tempReal = diffM - diffP;
          minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-         tempReal = prevMinusDM + minusDM1;
-         prevMinusDM = (prevMinusDM > tempReal) ? prevMinusDM : tempReal;
+         minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+         prevMinusDM += minusDM1;
       }
       /* Process subsequent DM */
       /* Skip the unstable period. */
       i = lookbackTotal - (optInTimePeriod - 1);
       while( i-- != 0 ) {
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
+         prevLow = price;
          tempReal = diffM - diffP;
          minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-         tempReal = prevMinusDM - prevMinusDM * invPeriod;
-         prevMinusDM = tempReal + minusDM1;
-         prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+         minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+         heldMinusDM = prevMinusDM * kept;
+         prevMinusDM = heldMinusDM + minusDM1;
       }
       /* Now start to write the output in
        * the caller provided outReal.
@@ -274,19 +273,19 @@ public partial class Core
       outIdx = 1;
       while( today < endIdx ) {
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
+         prevLow = price;
          tempReal = diffM - diffP;
          minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-         tempReal = prevMinusDM - prevMinusDM * invPeriod;
-         prevMinusDM = tempReal + minusDM1;
-         prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+         minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+         heldMinusDM = prevMinusDM * kept;
+         prevMinusDM = heldMinusDM + minusDM1;
          outReal[outIdx++] = prevMinusDM;
       }
       outNBElement = outIdx;
@@ -308,13 +307,15 @@ public partial class Core
       int outIdx;
       double prevHigh;
       double prevLow;
+      double price;
       double tempReal;
-      double invPeriod;
+      double kept;
       double prevMinusDM;
       double diffP;
       double diffM;
       double minusDM1;
       int i;
+      double heldMinusDM;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -346,12 +347,12 @@ public partial class Core
          prevLow = (double)inLow[today];
          while( today < endIdx ) {
             today += 1;
-            tempReal = (double)inHigh[today];
-            diffP = tempReal - prevHigh;
-            prevHigh = tempReal;
-            tempReal = (double)inLow[today];
-            diffM = prevLow - tempReal;
-            prevLow = tempReal;
+            price = (double)inHigh[today];
+            diffP = price - prevHigh;
+            prevHigh = price;
+            price = (double)inLow[today];
+            diffM = prevLow - price;
+            prevLow = price;
             minusDM1 = MaxGt(diffM, 0.0);
             minusDM1 = KeepIfLt(diffP, diffM, minusDM1);
             outReal[outIdx++] = minusDM1;
@@ -359,7 +360,7 @@ public partial class Core
          outNBElement = outIdx;
          return RetCode.Success ;
       }
-      invPeriod = 1.0 / (double)optInTimePeriod;
+      kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
       outBegIdx = startIdx;
       prevMinusDM = 0.0;
       today = startIdx - lookbackTotal;
@@ -368,47 +369,47 @@ public partial class Core
       i = optInTimePeriod - 1;
       while( i-- > 0 ) {
          today += 1;
-         tempReal = (double)inHigh[today];
-         diffP = tempReal - prevHigh;
-         prevHigh = tempReal;
-         tempReal = (double)inLow[today];
-         diffM = prevLow - tempReal;
-         prevLow = tempReal;
+         price = (double)inHigh[today];
+         diffP = price - prevHigh;
+         prevHigh = price;
+         price = (double)inLow[today];
+         diffM = prevLow - price;
+         prevLow = price;
          tempReal = diffM - diffP;
          minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-         tempReal = prevMinusDM + minusDM1;
-         prevMinusDM = (prevMinusDM > tempReal) ? prevMinusDM : tempReal;
+         minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+         prevMinusDM += minusDM1;
       }
       i = lookbackTotal - (optInTimePeriod - 1);
       while( i-- != 0 ) {
          today += 1;
-         tempReal = (double)inHigh[today];
-         diffP = tempReal - prevHigh;
-         prevHigh = tempReal;
-         tempReal = (double)inLow[today];
-         diffM = prevLow - tempReal;
-         prevLow = tempReal;
+         price = (double)inHigh[today];
+         diffP = price - prevHigh;
+         prevHigh = price;
+         price = (double)inLow[today];
+         diffM = prevLow - price;
+         prevLow = price;
          tempReal = diffM - diffP;
          minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-         tempReal = prevMinusDM - prevMinusDM * invPeriod;
-         prevMinusDM = tempReal + minusDM1;
-         prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+         minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+         heldMinusDM = prevMinusDM * kept;
+         prevMinusDM = heldMinusDM + minusDM1;
       }
       outReal[0] = prevMinusDM;
       outIdx = 1;
       while( today < endIdx ) {
          today += 1;
-         tempReal = (double)inHigh[today];
-         diffP = tempReal - prevHigh;
-         prevHigh = tempReal;
-         tempReal = (double)inLow[today];
-         diffM = prevLow - tempReal;
-         prevLow = tempReal;
+         price = (double)inHigh[today];
+         diffP = price - prevHigh;
+         prevHigh = price;
+         price = (double)inLow[today];
+         diffM = prevLow - price;
+         prevLow = price;
          tempReal = diffM - diffP;
          minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-         tempReal = prevMinusDM - prevMinusDM * invPeriod;
-         prevMinusDM = tempReal + minusDM1;
-         prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+         minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+         heldMinusDM = prevMinusDM * kept;
+         prevMinusDM = heldMinusDM + minusDM1;
          outReal[outIdx++] = prevMinusDM;
       }
       outNBElement = outIdx;
@@ -605,7 +606,7 @@ public partial class Core
       internal int optInTimePeriod;
       internal double prevHigh;
       internal double prevLow;
-      internal double invPeriod;
+      internal double kept;
       internal double prevMinusDM;
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -651,7 +652,7 @@ public partial class Core
          this.optInTimePeriod = other.optInTimePeriod;
          this.prevHigh = other.prevHigh;
          this.prevLow = other.prevLow;
-         this.invPeriod = other.invPeriod;
+         this.kept = other.kept;
          this.prevMinusDM = other.prevMinusDM;
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -706,40 +707,42 @@ public partial class Core
          MinusDmStream sp = this;
          double cur_outReal = 0.0;
          if( sp.optInTimePeriod <= 1 ) {
-            double tempReal;
+            double price;
             double diffP;
             double diffM;
             double minusDM1;
             double prevHigh = sp.prevHigh;
             double prevLow = sp.prevLow;
-            tempReal = inHigh;
-            diffP = tempReal - prevHigh;
+            price = inHigh;
+            diffP = price - prevHigh;
             /* Plus Delta */
-            tempReal = inLow;
-            diffM = prevLow - tempReal;
+            price = inLow;
+            diffM = prevLow - price;
             /* Minus Delta */
             minusDM1 = MaxGt(diffM, 0.0);
             minusDM1 = KeepIfLt(diffP, diffM, minusDM1);
             cur_outReal = minusDM1;
          } else {
+            double price;
             double tempReal;
             double diffP;
             double diffM;
             double minusDM1;
+            double heldMinusDM;
             double prevHigh = sp.prevHigh;
             double prevLow = sp.prevLow;
             double prevMinusDM = sp.prevMinusDM;
-            tempReal = inHigh;
-            diffP = tempReal - prevHigh;
+            price = inHigh;
+            diffP = price - prevHigh;
             /* Plus Delta */
-            tempReal = inLow;
-            diffM = prevLow - tempReal;
+            price = inLow;
+            diffM = prevLow - price;
             /* Minus Delta */
             tempReal = diffM - diffP;
             minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-            tempReal = prevMinusDM - prevMinusDM * sp.invPeriod;
-            prevMinusDM = tempReal + minusDM1;
-            prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+            minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+            heldMinusDM = prevMinusDM * sp.kept;
+            prevMinusDM = heldMinusDM + minusDM1;
             cur_outReal = prevMinusDM;
          }
          return cur_outReal;
@@ -765,39 +768,41 @@ public partial class Core
    private static void MinusDmStepImpl( MinusDmStream sp, double inHigh, double inLow )
    {
       if( sp.optInTimePeriod <= 1 ) {
-         double tempReal;
+         double price;
          double diffP;
          double diffM;
          double minusDM1;
-         tempReal = inHigh;
-         diffP = tempReal - sp.prevHigh;
+         price = inHigh;
+         diffP = price - sp.prevHigh;
          /* Plus Delta */
-         sp.prevHigh = tempReal;
-         tempReal = inLow;
-         diffM = sp.prevLow - tempReal;
+         sp.prevHigh = price;
+         price = inLow;
+         diffM = sp.prevLow - price;
          /* Minus Delta */
-         sp.prevLow = tempReal;
+         sp.prevLow = price;
          minusDM1 = MaxGt(diffM, 0.0);
          minusDM1 = KeepIfLt(diffP, diffM, minusDM1);
          sp.cur_outReal = minusDM1;
       } else {
+         double price;
          double tempReal;
          double diffP;
          double diffM;
          double minusDM1;
-         tempReal = inHigh;
-         diffP = tempReal - sp.prevHigh;
+         double heldMinusDM;
+         price = inHigh;
+         diffP = price - sp.prevHigh;
          /* Plus Delta */
-         sp.prevHigh = tempReal;
-         tempReal = inLow;
-         diffM = sp.prevLow - tempReal;
+         sp.prevHigh = price;
+         price = inLow;
+         diffM = sp.prevLow - price;
          /* Minus Delta */
-         sp.prevLow = tempReal;
+         sp.prevLow = price;
          tempReal = diffM - diffP;
          minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-         tempReal = sp.prevMinusDM - sp.prevMinusDM * sp.invPeriod;
-         sp.prevMinusDM = tempReal + minusDM1;
-         sp.prevMinusDM = (tempReal > sp.prevMinusDM) ? tempReal : sp.prevMinusDM;
+         minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+         heldMinusDM = sp.prevMinusDM * sp.kept;
+         sp.prevMinusDM = heldMinusDM + minusDM1;
          sp.cur_outReal = sp.prevMinusDM;
       }
    }
@@ -825,8 +830,8 @@ public partial class Core
          int outIdx;
          double prevHigh;
          double prevLow;
-         double tempReal = 0;
-         double invPeriod = 0;
+         double price = 0;
+         double kept = 0;
          double prevMinusDM = 0;
          double diffP = 0;
          double diffM = 0;
@@ -921,14 +926,14 @@ public partial class Core
          prevLow = inLow[today];
          while( today < endIdx ) {
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             /* Plus Delta */
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             /* Minus Delta */
-            prevLow = tempReal;
+            prevLow = price;
             minusDM1 = MaxGt(diffM, 0.0);
             minusDM1 = KeepIfLt(diffP, diffM, minusDM1);
             outReal[outIdx++ * outStride] = minusDM1;
@@ -938,7 +943,7 @@ public partial class Core
          sp.optInTimePeriod = optInTimePeriod;
          sp.prevHigh = prevHigh;
          sp.prevLow = prevLow;
-         sp.invPeriod = invPeriod;
+         sp.kept = kept;
          sp.prevMinusDM = prevMinusDM;
          sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
          return RetCode.Success;
@@ -948,13 +953,15 @@ public partial class Core
          int outIdx;
          double prevHigh;
          double prevLow;
+         double price = 0;
          double tempReal = 0;
-         double invPeriod;
+         double kept;
          double prevMinusDM;
          double diffP = 0;
          double diffM = 0;
          double minusDM1 = 0;
          int i;
+         double heldMinusDM = 0;
          /*
           * The DM1 (one period) is base on the largest part of
           * today's range that is outside of yesterdays range.
@@ -1036,7 +1043,7 @@ public partial class Core
           */
          outIdx = 0;
          /* Trap the case where no smoothing is needed. */
-         invPeriod = 1.0 / (double)optInTimePeriod;
+         kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
          /* Process the initial DM */
          outBegIdx = startIdx;
          prevMinusDM = 0.0;
@@ -1046,41 +1053,37 @@ public partial class Core
          i = optInTimePeriod - 1;
          while( i-- > 0 ) {
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             /* Plus Delta */
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             /* Minus Delta */
-            prevLow = tempReal;
-            /* -DM1 = diffM when diffP < diffM and diffM > 0: the select takes the
-             * first test and the max the second, as a non-positive delta cannot raise
-             * the sum. gcc keeps a branch if a select, not the max, ends the step.
-             */
+            prevLow = price;
             tempReal = diffM - diffP;
             minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-            tempReal = prevMinusDM + minusDM1;
-            prevMinusDM = (prevMinusDM > tempReal) ? prevMinusDM : tempReal;
+            minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+            prevMinusDM += minusDM1;
          }
          /* Process subsequent DM */
          /* Skip the unstable period. */
          i = lookbackTotal - (optInTimePeriod - 1);
          while( i-- != 0 ) {
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             /* Plus Delta */
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             /* Minus Delta */
-            prevLow = tempReal;
+            prevLow = price;
             tempReal = diffM - diffP;
             minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-            tempReal = prevMinusDM - prevMinusDM * invPeriod;
-            prevMinusDM = tempReal + minusDM1;
-            prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+            minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
          }
          /* Now start to write the output in
           * the caller provided outReal.
@@ -1089,19 +1092,19 @@ public partial class Core
          outIdx = 1;
          while( today < endIdx ) {
             today += 1;
-            tempReal = inHigh[today];
-            diffP = tempReal - prevHigh;
+            price = inHigh[today];
+            diffP = price - prevHigh;
             /* Plus Delta */
-            prevHigh = tempReal;
-            tempReal = inLow[today];
-            diffM = prevLow - tempReal;
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
             /* Minus Delta */
-            prevLow = tempReal;
+            prevLow = price;
             tempReal = diffM - diffP;
             minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
-            tempReal = prevMinusDM - prevMinusDM * invPeriod;
-            prevMinusDM = tempReal + minusDM1;
-            prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+            minusDM1 = KeepIfGt(diffM, 0.0, minusDM1);
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
             outReal[outIdx++ * outStride] = prevMinusDM;
          }
          outNBElement = outIdx;
@@ -1109,7 +1112,7 @@ public partial class Core
          sp.optInTimePeriod = optInTimePeriod;
          sp.prevHigh = prevHigh;
          sp.prevLow = prevLow;
-         sp.invPeriod = invPeriod;
+         sp.kept = kept;
          sp.prevMinusDM = prevMinusDM;
          sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
          return RetCode.Success;

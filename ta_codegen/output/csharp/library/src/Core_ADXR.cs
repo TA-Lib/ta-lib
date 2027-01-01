@@ -119,8 +119,7 @@ public partial class Core
        * For a computer, rounding is unnecessary (and even problematic when inputs
        * are close to 1).
        *
-       * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-       * you can comment out the following #undef/#define and rebuild the library.
+       * TA-Lib does not do the rounding.
        */
       /* Move up the start index if there is not
        * enough initial data.
@@ -224,6 +223,7 @@ public partial class Core
    /// </para>
    /// <list type="bullet">
    /// <item><description>Wilder's original integer rounding is not applied (unreliable when values are near 1).</description></item>
+   /// <item><description><c>inClose</c> does not affect the output: see <see href="https://ta-lib.org/functions/adx"><c>ADX</c></see>.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -309,6 +309,7 @@ public partial class Core
    /// </para>
    /// <list type="bullet">
    /// <item><description>Wilder's original integer rounding is not applied (unreliable when values are near 1).</description></item>
+   /// <item><description><c>inClose</c> does not affect the output: see <see href="https://ta-lib.org/functions/adx"><c>ADX</c></see>.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
@@ -609,8 +610,7 @@ public partial class Core
        * For a computer, rounding is unnecessary (and even problematic when inputs
        * are close to 1).
        *
-       * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-       * you can comment out the following #undef/#define and rebuild the library.
+       * TA-Lib does not do the rounding.
        */
       /* Move up the start index if there is not
        * enough initial data.

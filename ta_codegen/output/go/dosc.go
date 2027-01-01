@@ -41,11 +41,12 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	var beta1 float64
 	var k2 float64
 	var beta2 float64
-	var invPeriod float64
 	var prevGain float64
 	var prevLoss float64
+	var kept float64
 	var prevValue float64
 	var gainDelta float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
 	var rsiValue float64
@@ -73,6 +74,8 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	var t1 float64
 	var t2 float64
 	var t3 float64
+	var heldGain float64
+	var heldLoss float64
 	var dsBuffer []float64
 	var local_dsBuffer [32]float64
 	var dsBuffer_Idx int32
@@ -142,7 +145,7 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	sum2 = 0.0
 	sumSignal = 0.0
 	nRsi = 0
-	invPeriod = 1.0 / float64(optInTimePeriod)
+	kept = float64(optInTimePeriod-1) / float64(optInTimePeriod)
 	today = startIdx - lookbackTotal
 	rsiBar = today + optInTimePeriod
 	prevValue = inReal[today]
@@ -153,17 +156,15 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	if _n0 := int(i); _n0 > 0 {
 		_r2 := inReal[today:][:_n0]
 		for _k1 := range _r2 {
-			tempValue1 = _r2[_k1]
-			tempValue2 = tempValue1 - prevValue
-			prevValue = tempValue1
+			price = _r2[_k1]
+			tempValue2 = price - prevValue
+			prevValue = price
 			gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
 			prevGain += gainDelta
 			prevLoss += gainDelta - tempValue2
 		}
 		today += int32(_n0)
 	}
-	prevLoss = float64(prevLoss * invPeriod)
-	prevGain = float64(prevGain * invPeriod)
 	tempValue1 = prevGain + prevLoss
 	if tempValue1 >= 2.2250738585072014e-308 {
 		rsiValue = float64(100.0 * (prevGain / tempValue1))
@@ -198,16 +199,14 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 						}
 					}
 				}
-				tempValue1 = _r5[_k4]
-				tempValue2 = tempValue1 - prevValue
-				prevValue = tempValue1
-				prevLoss = float64(prevLoss * float64(optInTimePeriod-1))
-				prevGain = float64(prevGain * float64(optInTimePeriod-1))
+				price = _r5[_k4]
+				tempValue2 = price - prevValue
+				prevValue = price
+				heldLoss = float64(prevLoss * kept)
+				heldGain = float64(prevGain * kept)
 				gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-				prevGain += gainDelta
-				prevLoss += gainDelta - tempValue2
-				prevLoss = float64(prevLoss * invPeriod)
-				prevGain = float64(prevGain * invPeriod)
+				prevGain = heldGain + gainDelta
+				prevLoss = heldLoss + (gainDelta - tempValue2)
 				tempValue1 = prevGain + prevLoss
 				if tempValue1 >= 2.2250738585072014e-308 {
 					rsiValue = float64(100.0 * (prevGain / tempValue1))
@@ -251,16 +250,14 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 						}
 					}
 				}
-				tempValue1 = _r8[_k7]
-				tempValue2 = tempValue1 - prevValue
-				prevValue = tempValue1
-				prevLoss = float64(prevLoss * float64(optInTimePeriod-1))
-				prevGain = float64(prevGain * float64(optInTimePeriod-1))
+				price = _r8[_k7]
+				tempValue2 = price - prevValue
+				prevValue = price
+				heldLoss = float64(prevLoss * kept)
+				heldGain = float64(prevGain * kept)
 				gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-				prevGain += gainDelta
-				prevLoss += gainDelta - tempValue2
-				prevLoss = float64(prevLoss * invPeriod)
-				prevGain = float64(prevGain * invPeriod)
+				prevGain = heldGain + gainDelta
+				prevLoss = heldLoss + (gainDelta - tempValue2)
 				tempValue1 = prevGain + prevLoss
 				if tempValue1 >= 2.2250738585072014e-308 {
 					rsiValue = float64(100.0 * (prevGain / tempValue1))
@@ -294,7 +291,7 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 		if _n9 := int(runEndIdx) - int(today) + 1; _n9 > 0 {
 			_r11 := inReal[today:][:_n9]
 			_r12 := outReal[outIdx:][:_n9]
-			prevValue, prevLoss, prevGain, ema1, ema2, dsBuffer_Idx, sumSignal, trailingDS = doscImplRun1(_r11, optInTimePeriod, invPeriod, rsiValue, beta1, k1, beta2, k2, dsBuffer, _r12, optInSignalPeriod, maxIdx_dsBuffer, prevValue, prevLoss, prevGain, ema1, ema2, dsBuffer_Idx, sumSignal, trailingDS)
+			prevValue, prevLoss, prevGain, ema1, ema2, dsBuffer_Idx, sumSignal, trailingDS = doscImplRun1(_r11, kept, rsiValue, beta1, k1, beta2, k2, dsBuffer, _r12, optInSignalPeriod, maxIdx_dsBuffer, prevValue, prevLoss, prevGain, ema1, ema2, dsBuffer_Idx, sumSignal, trailingDS)
 			outIdx += int32(_n9)
 			today += int32(_n9)
 		}
@@ -361,24 +358,24 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 }
 
 //go:noinline
-func doscImplRun1(_r11 []float64, optInTimePeriod int32, invPeriod, rsiValue, beta1, k1, beta2, k2 float64, dsBuffer, _r12 []float64, optInSignalPeriod, maxIdx_dsBuffer int32, prevValue, prevLoss, prevGain, ema1, ema2 float64, dsBuffer_Idx int32, sumSignal, trailingDS float64) (float64, float64, float64, float64, float64, int32, float64, float64) {
-	var tempValue1 float64
+func doscImplRun1(_r11 []float64, kept, rsiValue, beta1, k1, beta2, k2 float64, dsBuffer, _r12 []float64, optInSignalPeriod, maxIdx_dsBuffer int32, prevValue, prevLoss, prevGain, ema1, ema2 float64, dsBuffer_Idx int32, sumSignal, trailingDS float64) (float64, float64, float64, float64, float64, int32, float64, float64) {
+	var price float64
 	var tempValue2 float64
+	var heldLoss float64
+	var heldGain float64
 	var gainDelta float64
-	_cvt1 := float64(optInTimePeriod - 1)
-	_cvt2 := float64(optInSignalPeriod)
+	var tempValue1 float64
+	_cvt1 := float64(optInSignalPeriod)
 	_r12 = _r12[:len(_r11)]
 	for _k10 := range _r11 {
-		tempValue1 = _r11[_k10]
-		tempValue2 = tempValue1 - prevValue
-		prevValue = tempValue1
-		prevLoss = float64(prevLoss * _cvt1)
-		prevGain = float64(prevGain * _cvt1)
+		price = _r11[_k10]
+		tempValue2 = price - prevValue
+		prevValue = price
+		heldLoss = float64(prevLoss * kept)
+		heldGain = float64(prevGain * kept)
 		gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-		prevGain += gainDelta
-		prevLoss += gainDelta - tempValue2
-		prevLoss = float64(prevLoss * invPeriod)
-		prevGain = float64(prevGain * invPeriod)
+		prevGain = heldGain + gainDelta
+		prevLoss = heldLoss + (gainDelta - tempValue2)
 		tempValue1 = prevGain + prevLoss
 		if tempValue1 >= 2.2250738585072014e-308 {
 			rsiValue = float64(100.0 * (prevGain / tempValue1))
@@ -389,7 +386,7 @@ func doscImplRun1(_r11 []float64, optInTimePeriod int32, invPeriod, rsiValue, be
 		ema2 = math.FMA(beta2, ema2, float64(k2*ema1))
 		dsBuffer[dsBuffer_Idx] = ema2
 		sumSignal = sumSignal + (ema2 - trailingDS)
-		_r12[_k10] = ema2 - sumSignal/_cvt2
+		_r12[_k10] = ema2 - sumSignal/_cvt1
 		dsBuffer_Idx++
 		if dsBuffer_Idx > maxIdx_dsBuffer {
 			dsBuffer_Idx = 0
@@ -535,29 +532,28 @@ func (c *Core) DOSC(startIdx, endIdx int, inReal []float64, optInTimePeriod, opt
 //
 // A stream belongs to one goroutine; [DOSCStream.Clone] forks it.
 type DOSCStream struct {
-	optInTimePeriod   int32
+	prevValue         float64
+	outRangeBegIdx    int32
+	outRangeCount     int32
+	nextEvent         int32
 	optInSignalPeriod int32
 	k1                float64
 	beta1             float64
 	k2                float64
 	beta2             float64
-	invPeriod         float64
 	prevGain          float64
 	prevLoss          float64
-	prevValue         float64
+	kept              float64
 	ema1              float64
 	ema2              float64
 	sumSignal         float64
 	trailingDS        float64
 	dsBuffer_Idx      int32
 	maxIdx_dsBuffer   int32
-	cb_dsBuffer       []float64
 	resumIntervalMask int32
 	advancedCount     int32
+	cb_dsBuffer       []float64
 	cur_outReal       float64
-	outRangeBegIdx    int32
-	outRangeCount     int32
-	nextEvent         int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.DOSC] reports
@@ -593,20 +589,21 @@ func (sp *DOSCStream) Update(inReal float64) (float64, error) {
 	}
 	sp.outRangeCount++
 	var gainDelta float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
 	var rsiValue float64
 	var signalSum float64
-	tempValue1 = inReal
-	tempValue2 = tempValue1 - sp.prevValue
-	sp.prevValue = tempValue1
-	sp.prevLoss = float64(sp.prevLoss * float64(sp.optInTimePeriod-1))
-	sp.prevGain = float64(sp.prevGain * float64(sp.optInTimePeriod-1))
+	var heldGain float64
+	var heldLoss float64
+	price = inReal
+	tempValue2 = price - sp.prevValue
+	sp.prevValue = price
+	heldLoss = float64(sp.prevLoss * sp.kept)
+	heldGain = float64(sp.prevGain * sp.kept)
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-	sp.prevGain += gainDelta
-	sp.prevLoss += gainDelta - tempValue2
-	sp.prevLoss = float64(sp.prevLoss * sp.invPeriod)
-	sp.prevGain = float64(sp.prevGain * sp.invPeriod)
+	sp.prevGain = heldGain + gainDelta
+	sp.prevLoss = heldLoss + (gainDelta - tempValue2)
 	tempValue1 = sp.prevGain + sp.prevLoss
 	if tempValue1 >= 2.2250738585072014e-308 {
 		rsiValue = float64(100.0 * (sp.prevGain / tempValue1))
@@ -634,10 +631,13 @@ func (sp *DOSCStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var gainDelta float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
 	var rsiValue float64
 	var signalSum float64
+	var heldGain float64
+	var heldLoss float64
 	var cur_outReal float64
 	ema1 := sp.ema1
 	ema2 := sp.ema2
@@ -645,15 +645,13 @@ func (sp *DOSCStream) Peek(inReal float64) (float64, error) {
 	prevLoss := sp.prevLoss
 	prevValue := sp.prevValue
 	sumSignal := sp.sumSignal
-	tempValue1 = inReal
-	tempValue2 = tempValue1 - prevValue
-	prevLoss = float64(prevLoss * float64(sp.optInTimePeriod-1))
-	prevGain = float64(prevGain * float64(sp.optInTimePeriod-1))
+	price = inReal
+	tempValue2 = price - prevValue
+	heldLoss = float64(prevLoss * sp.kept)
+	heldGain = float64(prevGain * sp.kept)
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-	prevGain += gainDelta
-	prevLoss += gainDelta - tempValue2
-	prevLoss = float64(prevLoss * sp.invPeriod)
-	prevGain = float64(prevGain * sp.invPeriod)
+	prevGain = heldGain + gainDelta
+	prevLoss = heldLoss + (gainDelta - tempValue2)
 	tempValue1 = prevGain + prevLoss
 	if tempValue1 >= 2.2250738585072014e-308 {
 		rsiValue = float64(100.0 * (prevGain / tempValue1))
@@ -702,20 +700,21 @@ func (sp *DOSCStream) updateEvent(inReal float64) (float64, error) {
 	}
 	sp.outRangeCount++
 	var gainDelta float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
 	var rsiValue float64
 	var signalSum float64
-	tempValue1 = inReal
-	tempValue2 = tempValue1 - sp.prevValue
-	sp.prevValue = tempValue1
-	sp.prevLoss = float64(sp.prevLoss * float64(sp.optInTimePeriod-1))
-	sp.prevGain = float64(sp.prevGain * float64(sp.optInTimePeriod-1))
+	var heldGain float64
+	var heldLoss float64
+	price = inReal
+	tempValue2 = price - sp.prevValue
+	sp.prevValue = price
+	heldLoss = float64(sp.prevLoss * sp.kept)
+	heldGain = float64(sp.prevGain * sp.kept)
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-	sp.prevGain += gainDelta
-	sp.prevLoss += gainDelta - tempValue2
-	sp.prevLoss = float64(sp.prevLoss * sp.invPeriod)
-	sp.prevGain = float64(sp.prevGain * sp.invPeriod)
+	sp.prevGain = heldGain + gainDelta
+	sp.prevLoss = heldLoss + (gainDelta - tempValue2)
 	tempValue1 = sp.prevGain + sp.prevLoss
 	if tempValue1 >= 2.2250738585072014e-308 {
 		rsiValue = float64(100.0 * (sp.prevGain / tempValue1))
@@ -815,11 +814,12 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	var beta1 float64
 	var k2 float64
 	var beta2 float64
-	var invPeriod float64
 	var prevGain float64
 	var prevLoss float64
+	var kept float64
 	var prevValue float64
 	var gainDelta float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
 	var rsiValue float64
@@ -848,6 +848,8 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	var t1 float64
 	var t2 float64
 	var t3 float64
+	var heldGain float64
+	var heldLoss float64
 	var dsBuffer []float64
 	var dsBuffer_Idx int32
 	var maxIdx_dsBuffer int32
@@ -916,7 +918,7 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	sum2 = 0.0
 	sumSignal = 0.0
 	nRsi = 0
-	invPeriod = 1.0 / float64(optInTimePeriod)
+	kept = float64(optInTimePeriod-1) / float64(optInTimePeriod)
 	today = startIdx - lookbackTotal
 	rsiBar = today + optInTimePeriod
 	prevValue = inReal[today]
@@ -924,16 +926,14 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	prevLoss = 0.0
 	today = today + 1
 	for i = optInTimePeriod; i > 0; i -= 1 {
-		tempValue1 = inReal[today]
+		price = inReal[today]
 		today = today + 1
-		tempValue2 = tempValue1 - prevValue
-		prevValue = tempValue1
+		tempValue2 = price - prevValue
+		prevValue = price
 		gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
 		prevGain += gainDelta
 		prevLoss += gainDelta - tempValue2
 	}
-	prevLoss = float64(prevLoss * invPeriod)
-	prevGain = float64(prevGain * invPeriod)
 	tempValue1 = prevGain + prevLoss
 	if tempValue1 >= 2.2250738585072014e-308 {
 		rsiValue = float64(100.0 * (prevGain / tempValue1))
@@ -967,17 +967,15 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 				}
 			}
 			nRsi = nRsi + 1
-			tempValue1 = inReal[today]
+			price = inReal[today]
 			today = today + 1
-			tempValue2 = tempValue1 - prevValue
-			prevValue = tempValue1
-			prevLoss = float64(prevLoss * float64(optInTimePeriod-1))
-			prevGain = float64(prevGain * float64(optInTimePeriod-1))
+			tempValue2 = price - prevValue
+			prevValue = price
+			heldLoss = float64(prevLoss * kept)
+			heldGain = float64(prevGain * kept)
 			gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-			prevGain += gainDelta
-			prevLoss += gainDelta - tempValue2
-			prevLoss = float64(prevLoss * invPeriod)
-			prevGain = float64(prevGain * invPeriod)
+			prevGain = heldGain + gainDelta
+			prevLoss = heldLoss + (gainDelta - tempValue2)
 			tempValue1 = prevGain + prevLoss
 			if tempValue1 >= 2.2250738585072014e-308 {
 				rsiValue = float64(100.0 * (prevGain / tempValue1))
@@ -1019,17 +1017,15 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 				}
 			}
 			nRsi = nRsi + 1
-			tempValue1 = inReal[today]
+			price = inReal[today]
 			today = today + 1
-			tempValue2 = tempValue1 - prevValue
-			prevValue = tempValue1
-			prevLoss = float64(prevLoss * float64(optInTimePeriod-1))
-			prevGain = float64(prevGain * float64(optInTimePeriod-1))
+			tempValue2 = price - prevValue
+			prevValue = price
+			heldLoss = float64(prevLoss * kept)
+			heldGain = float64(prevGain * kept)
 			gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-			prevGain += gainDelta
-			prevLoss += gainDelta - tempValue2
-			prevLoss = float64(prevLoss * invPeriod)
-			prevGain = float64(prevGain * invPeriod)
+			prevGain = heldGain + gainDelta
+			prevLoss = heldLoss + (gainDelta - tempValue2)
 			tempValue1 = prevGain + prevLoss
 			if tempValue1 >= 2.2250738585072014e-308 {
 				rsiValue = float64(100.0 * (prevGain / tempValue1))
@@ -1113,17 +1109,15 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 			}
 			sumSignal = t0 + t1 + (t2 + t3)
 		}
-		tempValue1 = inReal[today]
+		price = inReal[today]
 		today = today + 1
-		tempValue2 = tempValue1 - prevValue
-		prevValue = tempValue1
-		prevLoss = float64(prevLoss * float64(optInTimePeriod-1))
-		prevGain = float64(prevGain * float64(optInTimePeriod-1))
+		tempValue2 = price - prevValue
+		prevValue = price
+		heldLoss = float64(prevLoss * kept)
+		heldGain = float64(prevGain * kept)
 		gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-		prevGain += gainDelta
-		prevLoss += gainDelta - tempValue2
-		prevLoss = float64(prevLoss * invPeriod)
-		prevGain = float64(prevGain * invPeriod)
+		prevGain = heldGain + gainDelta
+		prevLoss = heldLoss + (gainDelta - tempValue2)
 		tempValue1 = prevGain + prevLoss
 		if tempValue1 >= 2.2250738585072014e-308 {
 			rsiValue = float64(100.0 * (prevGain / tempValue1))
@@ -1149,15 +1143,14 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	if capCb_dsBuffer > historyLen+1 {
 		return InternalError
 	}
-	sp.optInTimePeriod = optInTimePeriod
 	sp.optInSignalPeriod = optInSignalPeriod
 	sp.k1 = k1
 	sp.beta1 = beta1
 	sp.k2 = k2
 	sp.beta2 = beta2
-	sp.invPeriod = invPeriod
 	sp.prevGain = prevGain
 	sp.prevLoss = prevLoss
+	sp.kept = kept
 	sp.prevValue = prevValue
 	sp.ema1 = ema1
 	sp.ema2 = ema2

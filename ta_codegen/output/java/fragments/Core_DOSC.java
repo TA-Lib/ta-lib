@@ -19,6 +19,7 @@
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
+ *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
  */
 
    /**
@@ -116,11 +117,12 @@
       double beta1;
       double k2;
       double beta2;
-      double invPeriod;
       double prevGain;
       double prevLoss;
+      double kept;
       double prevValue;
       double gainDelta;
+      double price;
       double tempValue1;
       double tempValue2;
       double rsiValue;
@@ -148,6 +150,8 @@
       double t1;
       double t2;
       double t3;
+      double heldGain;
+      double heldLoss;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
       int maxIdx_dsBuffer;
@@ -243,7 +247,7 @@
       sum2 = 0.0;
       sumSignal = 0.0;
       nRsi = 0;
-      invPeriod = 1.0 / (double)optInTimePeriod;
+      kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
       today = startIdx - lookbackTotal;
       rsiBar = today + optInTimePeriod;
       prevValue = inReal[today];
@@ -251,16 +255,14 @@
       prevLoss = 0.0;
       today = today + 1;
       for( i = optInTimePeriod; i > 0; i -= 1 ) {
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
+         tempValue2 = price - prevValue;
+         prevValue = price;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
          prevGain += gainDelta;
          prevLoss += gainDelta - tempValue2;
       }
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
       if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
@@ -295,17 +297,15 @@
                }
             }
             nRsi = nRsi + 1;
-            tempValue1 = inReal[today];
+            price = inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
@@ -350,17 +350,15 @@
                }
             }
             nRsi = nRsi + 1;
-            tempValue1 = inReal[today];
+            price = inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
@@ -395,17 +393,15 @@
             runEndIdx = endIdx;
          }
          while( today <= runEndIdx ) {
-            tempValue1 = inReal[today];
+            price = inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
@@ -501,11 +497,12 @@
       double beta1;
       double k2;
       double beta2;
-      double invPeriod;
       double prevGain;
       double prevLoss;
+      double kept;
       double prevValue;
       double gainDelta;
+      double price;
       double tempValue1;
       double tempValue2;
       double rsiValue;
@@ -533,6 +530,8 @@
       double t1;
       double t2;
       double t3;
+      double heldGain;
+      double heldLoss;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
       int maxIdx_dsBuffer;
@@ -595,7 +594,7 @@
       sum2 = 0.0;
       sumSignal = 0.0;
       nRsi = 0;
-      invPeriod = 1.0 / (double)optInTimePeriod;
+      kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
       today = startIdx - lookbackTotal;
       rsiBar = today + optInTimePeriod;
       prevValue = (double)inReal[today];
@@ -603,16 +602,14 @@
       prevLoss = 0.0;
       today = today + 1;
       for( i = optInTimePeriod; i > 0; i -= 1 ) {
-         tempValue1 = (double)inReal[today];
+         price = (double)inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
+         tempValue2 = price - prevValue;
+         prevValue = price;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
          prevGain += gainDelta;
          prevLoss += gainDelta - tempValue2;
       }
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
       if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
@@ -644,17 +641,15 @@
                }
             }
             nRsi = nRsi + 1;
-            tempValue1 = (double)inReal[today];
+            price = (double)inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
@@ -694,17 +689,15 @@
                }
             }
             nRsi = nRsi + 1;
-            tempValue1 = (double)inReal[today];
+            price = (double)inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
@@ -733,17 +726,15 @@
             runEndIdx = endIdx;
          }
          while( today <= runEndIdx ) {
-            tempValue1 = (double)inReal[today];
+            price = (double)inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
@@ -1007,16 +998,15 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class DoscStream {
-      private double optInTimePeriodLess1Real;
       private int optInSignalPeriod;
       private double optInSignalPeriodReal;
       private double k1;
       private double beta1;
       private double k2;
       private double beta2;
-      private double invPeriod;
       private double prevGain;
       private double prevLoss;
+      private double kept;
       private double prevValue;
       private double ema1;
       private double ema2;
@@ -1074,16 +1064,15 @@
       }
 
       private DoscStream( DoscStream other ) {
-         this.optInTimePeriodLess1Real = other.optInTimePeriodLess1Real;
          this.optInSignalPeriod = other.optInSignalPeriod;
          this.optInSignalPeriodReal = other.optInSignalPeriodReal;
          this.k1 = other.k1;
          this.beta1 = other.beta1;
          this.k2 = other.k2;
          this.beta2 = other.beta2;
-         this.invPeriod = other.invPeriod;
          this.prevGain = other.prevGain;
          this.prevLoss = other.prevLoss;
+         this.kept = other.kept;
          this.prevValue = other.prevValue;
          this.ema1 = other.ema1;
          this.ema2 = other.ema2;
@@ -1161,10 +1150,13 @@
             throw nonFiniteBar("DOSC peek", "inReal");
          DoscStream sp = this;
          double gainDelta;
+         double price;
          double tempValue1;
          double tempValue2;
          double rsiValue;
          double signalSum;
+         double heldGain;
+         double heldLoss;
          double cur_outReal;
          double ema1 = sp.ema1;
          double ema2 = sp.ema2;
@@ -1172,15 +1164,13 @@
          double prevLoss = sp.prevLoss;
          double prevValue = sp.prevValue;
          double sumSignal = sp.sumSignal;
-         tempValue1 = inReal;
-         tempValue2 = tempValue1 - prevValue;
-         prevLoss *= sp.optInTimePeriodLess1Real;
-         prevGain *= sp.optInTimePeriodLess1Real;
+         price = inReal;
+         tempValue2 = price - prevValue;
+         heldLoss = prevLoss * sp.kept;
+         heldGain = prevGain * sp.kept;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= sp.invPeriod;
-         prevGain *= sp.invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain + prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
@@ -1284,20 +1274,21 @@
    private static void doscStepImpl( DoscStream sp, double inReal )
    {
       double gainDelta;
+      double price;
       double tempValue1;
       double tempValue2;
       double rsiValue;
       double signalSum;
-      tempValue1 = inReal;
-      tempValue2 = tempValue1 - sp.prevValue;
-      sp.prevValue = tempValue1;
-      sp.prevLoss *= sp.optInTimePeriodLess1Real;
-      sp.prevGain *= sp.optInTimePeriodLess1Real;
+      double heldGain;
+      double heldLoss;
+      price = inReal;
+      tempValue2 = price - sp.prevValue;
+      sp.prevValue = price;
+      heldLoss = sp.prevLoss * sp.kept;
+      heldGain = sp.prevGain * sp.kept;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      sp.prevGain += gainDelta;
-      sp.prevLoss += gainDelta - tempValue2;
-      sp.prevLoss *= sp.invPeriod;
-      sp.prevGain *= sp.invPeriod;
+      sp.prevGain = heldGain + gainDelta;
+      sp.prevLoss = heldLoss + (gainDelta - tempValue2);
       tempValue1 = sp.prevGain + sp.prevLoss;
       if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (sp.prevGain / tempValue1);
@@ -1322,11 +1313,12 @@
       double beta1;
       double k2;
       double beta2;
-      double invPeriod;
       double prevGain;
       double prevLoss;
+      double kept;
       double prevValue;
       double gainDelta = 0;
+      double price = 0;
       double tempValue1;
       double tempValue2 = 0;
       double rsiValue;
@@ -1355,6 +1347,8 @@
       double t1 = 0;
       double t2 = 0;
       double t3 = 0;
+      double heldGain = 0;
+      double heldLoss = 0;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
       int maxIdx_dsBuffer = 0;
@@ -1421,7 +1415,7 @@
       sum2 = 0.0;
       sumSignal = 0.0;
       nRsi = 0;
-      invPeriod = 1.0 / (double)optInTimePeriod;
+      kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
       today = startIdx - lookbackTotal;
       rsiBar = today + optInTimePeriod;
       prevValue = inReal[today];
@@ -1429,16 +1423,14 @@
       prevLoss = 0.0;
       today = today + 1;
       for( i = optInTimePeriod; i > 0; i -= 1 ) {
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
+         tempValue2 = price - prevValue;
+         prevValue = price;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
          prevGain += gainDelta;
          prevLoss += gainDelta - tempValue2;
       }
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
       if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
@@ -1470,17 +1462,15 @@
                }
             }
             nRsi = nRsi + 1;
-            tempValue1 = inReal[today];
+            price = inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
@@ -1520,17 +1510,15 @@
                }
             }
             nRsi = nRsi + 1;
-            tempValue1 = inReal[today];
+            price = inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
@@ -1612,17 +1600,15 @@
             }
             sumSignal = t0 + t1 + (t2 + t3);
          }
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
+         tempValue2 = price - prevValue;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain + prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
@@ -1647,16 +1633,15 @@
       if( capCb_dsBuffer > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      sp.optInTimePeriodLess1Real = optInTimePeriod - 1;
       sp.optInSignalPeriod = optInSignalPeriod;
       sp.optInSignalPeriodReal = optInSignalPeriod;
       sp.k1 = k1;
       sp.beta1 = beta1;
       sp.k2 = k2;
       sp.beta2 = beta2;
-      sp.invPeriod = invPeriod;
       sp.prevGain = prevGain;
       sp.prevLoss = prevLoss;
+      sp.kept = kept;
       sp.prevValue = prevValue;
       sp.ema1 = ema1;
       sp.ema2 = ema2;

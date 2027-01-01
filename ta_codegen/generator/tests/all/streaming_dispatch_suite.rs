@@ -607,8 +607,7 @@ fn test_c_minus_dm_dual_mode_stream_section() {
     );
     // Wilder smoothing lives in mode B only; the degenerate arm writes raw DM1.
     assert!(
-        c.contains("tempReal = sp->prevMinusDM - sp->prevMinusDM * sp->invPeriod")
-            && c.contains("sp->prevMinusDM = tempReal + minusDM1"),
+        c.contains("heldMinusDM = sp->prevMinusDM * sp->kept") && c.contains("sp->prevMinusDM = heldMinusDM + minusDM1"),
         "Wilder recurrence in mode B"
     );
     // OpenInternal selects the arm on the bare predicate (param is a local there).
@@ -888,8 +887,9 @@ fn c_stream_constant_double_is_separated_from_stepped_state() {
         (lines[at - 1].to_string(), lines[at + 1].to_string())
     };
     for (name, field, before, after) in [
-        ("cmo", "double invPeriod;", true, true),
-        ("rsi", "double invPeriod;", false, true),
+        ("cmo", "double kept;", true, false),
+        ("rsi", "double kept;", true, false),
+        ("dosc", "double kept;", true, true),
         ("dema", "double prevEMA2;", false, true),
     ] {
         let (prev, next) = neighbours(name, field);

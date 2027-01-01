@@ -103,8 +103,7 @@
        * For a computer, rounding is unnecessary (and even problematic when inputs
        * are close to 1).
        *
-       * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-       * you can comment out the following #undef/#define and rebuild the library.
+       * TA-Lib does not do the rounding.
        */
       /* Move up the start index if there is not
        * enough initial data.
@@ -198,6 +197,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li>Wilder's original integer rounding is not applied (unreliable when values are near 1).</li>
+    * <li>{@code inClose} does not affect the output: see <a href="https://ta-lib.org/functions/adx">{@code ADX}</a>.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -268,6 +268,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li>Wilder's original integer rounding is not applied (unreliable when values are near 1).</li>
+    * <li>{@code inClose} does not affect the output: see <a href="https://ta-lib.org/functions/adx">{@code ADX}</a>.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -542,8 +543,7 @@
        * For a computer, rounding is unnecessary (and even problematic when inputs
        * are close to 1).
        *
-       * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-       * you can comment out the following #undef/#define and rebuild the library.
+       * TA-Lib does not do the rounding.
        */
       /* Move up the start index if there is not
        * enough initial data.

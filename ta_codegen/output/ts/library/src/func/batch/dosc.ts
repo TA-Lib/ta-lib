@@ -22,6 +22,7 @@
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
+ *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
  */
 
 import { EMAVariation } from '../../enums.ts';
@@ -57,11 +58,12 @@ export function doscImpl(
   let beta1 = 0;
   let k2 = 0;
   let beta2 = 0;
-  let invPeriod = 0;
   let prevGain = 0;
   let prevLoss = 0;
+  let kept = 0;
   let prevValue = 0;
   let gainDelta = 0;
+  let price = 0;
   let tempValue1 = 0;
   let tempValue2 = 0;
   let rsiValue = 0;
@@ -89,6 +91,8 @@ export function doscImpl(
   let t1 = 0;
   let t2 = 0;
   let t3 = 0;
+  let heldGain = 0;
+  let heldLoss = 0;
   let dsBuffer!: Float64Array;
   let dsBuffer_Idx = 0;
   let maxIdx_dsBuffer = 0;
@@ -194,7 +198,7 @@ export function doscImpl(
   sum2 = 0.0;
   sumSignal = 0.0;
   nRsi = 0;
-  invPeriod = 1.0 / optInTimePeriod;
+  kept = (optInTimePeriod - 1) / optInTimePeriod;
   today = startIdx - lookbackTotal;
   rsiBar = today + optInTimePeriod;
   prevValue = inReal[today];
@@ -202,16 +206,14 @@ export function doscImpl(
   prevLoss = 0.0;
   today = today + 1;
   for (i = optInTimePeriod; i > 0; i -= 1) {
-    tempValue1 = inReal[today];
+    price = inReal[today];
     today = today + 1;
-    tempValue2 = tempValue1 - prevValue;
-    prevValue = tempValue1;
+    tempValue2 = price - prevValue;
+    prevValue = price;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
     prevGain += gainDelta;
     prevLoss += gainDelta - tempValue2;
   }
-  prevLoss *= invPeriod;
-  prevGain *= invPeriod;
   tempValue1 = prevGain + prevLoss;
   if (tempValue1 >= 2.2250738585072014e-308) {
     rsiValue = 100.0 * (prevGain / tempValue1);
@@ -276,17 +278,15 @@ export function doscImpl(
         }
       }
       nRsi = nRsi + 1;
-      tempValue1 = inReal[today];
+      price = inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
-      prevValue = tempValue1;
-      prevLoss *= (optInTimePeriod - 1);
-      prevGain *= (optInTimePeriod - 1);
+      tempValue2 = price - prevValue;
+      prevValue = price;
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevGain += gainDelta;
-      prevLoss += gainDelta - tempValue2;
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
       tempValue1 = prevGain + prevLoss;
       if (tempValue1 >= 2.2250738585072014e-308) {
         rsiValue = 100.0 * (prevGain / tempValue1);
@@ -361,17 +361,15 @@ export function doscImpl(
         }
       }
       nRsi = nRsi + 1;
-      tempValue1 = inReal[today];
+      price = inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
-      prevValue = tempValue1;
-      prevLoss *= (optInTimePeriod - 1);
-      prevGain *= (optInTimePeriod - 1);
+      tempValue2 = price - prevValue;
+      prevValue = price;
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevGain += gainDelta;
-      prevLoss += gainDelta - tempValue2;
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
       tempValue1 = prevGain + prevLoss;
       if (tempValue1 >= 2.2250738585072014e-308) {
         rsiValue = 100.0 * (prevGain / tempValue1);
@@ -408,17 +406,15 @@ export function doscImpl(
       runEndIdx = endIdx;
     }
     while (today <= runEndIdx) {
-      tempValue1 = inReal[today];
+      price = inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
-      prevValue = tempValue1;
-      prevLoss *= (optInTimePeriod - 1);
-      prevGain *= (optInTimePeriod - 1);
+      tempValue2 = price - prevValue;
+      prevValue = price;
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevGain += gainDelta;
-      prevLoss += gainDelta - tempValue2;
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
       tempValue1 = prevGain + prevLoss;
       if (tempValue1 >= 2.2250738585072014e-308) {
         rsiValue = 100.0 * (prevGain / tempValue1);

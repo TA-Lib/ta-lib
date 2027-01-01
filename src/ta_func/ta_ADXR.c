@@ -103,8 +103,7 @@ TA_LIB_API TA_RetCode TA_ADXR( int    startIdx,
     * For a computer, rounding is unnecessary (and even problematic when inputs
     * are close to 1).
     *
-    * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-    * you can comment out the following #undef/#define and rebuild the library.
+    * TA-Lib does not do the rounding.
     */
    /* Move up the start index if there is not
     * enough initial data.
@@ -319,8 +318,7 @@ static TA_OPEN_INLINE TA_RetCode TA_ADXR_OpenBody( struct TA_ADXR_Stream **strea
        * For a computer, rounding is unnecessary (and even problematic when inputs
        * are close to 1).
        *
-       * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-       * you can comment out the following #undef/#define and rebuild the library.
+       * TA-Lib does not do the rounding.
        */
       /* Move up the start index if there is not
        * enough initial data.

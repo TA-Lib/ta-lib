@@ -8,17 +8,17 @@ use ta_codegen_lib::ir::Lang;
 /// Name, values carried from pass to pass, whether it carries the bar before
 /// last, and the shortest range in halves of the warm-up.
 const KERNELS: &[(&str, usize, bool, i64)] = &[
-    ("ADX", 4, false, 8),
+    ("ADX", 3, false, 4),
     ("ATR", 1, false, 8),
-    ("CMO", 2, false, 3),
-    ("DX", 4, false, 9),
-    ("MINUS_DI", 2, false, 4),
+    ("CMO", 2, false, 4),
+    ("DX", 3, false, 8),
+    ("MINUS_DI", 2, false, 9),
     ("MINUS_DM", 1, false, 3),
     ("NATR", 1, false, 9),
-    ("PLUS_DI", 2, false, 4),
+    ("PLUS_DI", 2, false, 9),
     ("PLUS_DM", 1, false, 3),
     ("RMA", 1, false, 3),
-    ("RSI", 2, false, 3),
+    ("RSI", 2, false, 4),
     ("SSF", 2, true, 3),
     ("SWAK_2PHP", 2, true, 3),
     ("SWAK_BUTTER", 2, true, 3),

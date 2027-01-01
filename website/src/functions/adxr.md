@@ -38,6 +38,7 @@ ADXR[i] = (ADX[i] + ADX[i-(period-1)]) / 2
 ## Notes
 
 - Wilder's original integer rounding is not applied (unreliable when values are near 1).
+- `inClose` does not affect the output: see [`ADX`](/functions/adx.md).
 
 ## Inputs
 

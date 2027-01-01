@@ -6747,6 +6747,8 @@ class Core {
      *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
      *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
      *               double (#633).
+     *  123026 MF,CC Wilder decay in two steps; the true range, which cancels, is no
+     *               longer computed.
      */
 
        /**
@@ -6811,12 +6813,12 @@ class Core {
           int lookbackTotal;
           int outIdx;
           double prevHigh;
+          double kept;
           double prevLow;
           double invPeriod;
-          double prevClose;
           double prevMinusDM;
           double prevPlusDM;
-          double prevTR;
+          double price;
           double tempReal;
           double diffP;
           double diffM;
@@ -6824,10 +6826,10 @@ class Core {
           double plusSel;
           double minusDM1;
           double plusDM1;
-          double minusDI;
-          double plusDI;
           double sumDX;
           double prevADX;
+          double heldMinusDM;
+          double heldPlusDM;
           int i;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -6950,8 +6952,7 @@ class Core {
            * For a computer, rounding is unnecessary (and even problematic when inputs
            * are close to 1).
            *
-           * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-           * you can comment out the following #undef/#define and rebuild the library.
+           * TA-Lib does not do the rounding.
            */
           lookbackTotal = adxLookback(optInTimePeriod);
           /* Adjust startIdx to account for the lookback period. */
@@ -6964,34 +6965,28 @@ class Core {
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
           }
-          /* Process the initial DM and TR */
+          /* Process the initial DM */
           today = startIdx;
           outBegIdx.value = today;
           prevMinusDM = 0.0;
           prevPlusDM = 0.0;
-          prevTR = 0.0;
-          /* The declaration order above sets invPeriod's place in the stream state,
-           * and that place is load-bearing: a layout that lets Update load it paired
-           * with a field the previous bar stored stalls every call. Re-measure Update
-           * in C and Rust before reordering those declarations.
-           */
           invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           prevHigh = inHigh[today];
           prevLow = inLow[today];
-          prevClose = inClose[today];
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
               * directly, or testing the sign first, lets gcc thread the selects back into
               * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
@@ -7002,20 +6997,6 @@ class Core {
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
              prevMinusDM += minusDM1;
              prevPlusDM += plusDM1;
-             double _true_range_0;
-             double range_0 = prevHigh - prevLow;
-             double tmp_0 = Math.abs(prevHigh - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             tmp_0 = Math.abs(prevLow - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             _true_range_0 = range_0;
-             tempReal = _true_range_0;
-             prevTR += tempReal;
-             prevClose = inClose[today];
           }
           /* Add up all the initial DX. */
           sumDX = 0.0;
@@ -7023,54 +7004,35 @@ class Core {
           while( i-- > 0 ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_1;
-             double range_1 = prevHigh - prevLow;
-             double tmp_1 = Math.abs(prevHigh - prevClose);
-             if( tmp_1 > range_1 ) {
-                range_1 = tmp_1;
-             }
-             tmp_1 = Math.abs(prevLow - prevClose);
-             if( tmp_1 > range_1 ) {
-                range_1 = tmp_1;
-             }
-             _true_range_1 = range_1;
-             tempReal = _true_range_1;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = inClose[today];
-             /* Calculate the DX. The value is rounded (see Wilder book).
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             /* Each DI is 100 times a DM total over the same true-range total, which
+              * cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+              * DM totals.
               *
-              * prevTR is tested against the smallest normal double, not a band: a
-              * true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
-              * the index for any instrument quoted below it (issue #253). Not against
-              * 0 either: in a flat run prevTR and the DM sums only decay, and on their
-              * subnormal floor the DI legs are rounding noise. The legs are ratios,
-              * so the fixed band on THEIR sum is scale-invariant and stays.
+              * Their sum is tested against the smallest normal double, not a band: it
+              * carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+              * instrument quoted below it (issue #253). Not against 0 either: in a flat
+              * run both totals only decay, and on their subnormal floor the ratio is
+              * rounding noise.
               */
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                /* This loop is just to accumulate the initial DX */
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   sumDX += (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                }
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                sumDX += (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
              }
           }
           /* Calculate the first ADX */
@@ -7080,47 +7042,27 @@ class Core {
           while( i-- > 0 ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_2;
-             double range_2 = prevHigh - prevLow;
-             double tmp_2 = Math.abs(prevHigh - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             tmp_2 = Math.abs(prevLow - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             _true_range_2 = range_2;
-             tempReal = _true_range_2;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = inClose[today];
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                /* Calculate the DX. The value is rounded (see Wilder book). */
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   tempReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                   /* Calculate the ADX */
-                   prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-                }
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                /* Calculate the ADX */
+                prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
              }
           }
           /* Output the first ADX */
@@ -7130,47 +7072,27 @@ class Core {
           while( today < endIdx ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_3;
-             double range_3 = prevHigh - prevLow;
-             double tmp_3 = Math.abs(prevHigh - prevClose);
-             if( tmp_3 > range_3 ) {
-                range_3 = tmp_3;
-             }
-             tmp_3 = Math.abs(prevLow - prevClose);
-             if( tmp_3 > range_3 ) {
-                range_3 = tmp_3;
-             }
-             _true_range_3 = range_3;
-             tempReal = _true_range_3;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = inClose[today];
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                /* Calculate the DX. The value is rounded (see Wilder book). */
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   tempReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                   /* Calculate the ADX */
-                   prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-                }
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                /* Calculate the ADX */
+                prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
              }
              /* Output the ADX */
              outReal[outIdx++] = prevADX;
@@ -7192,12 +7114,12 @@ class Core {
           int lookbackTotal;
           int outIdx;
           double prevHigh;
+          double kept;
           double prevLow;
           double invPeriod;
-          double prevClose;
           double prevMinusDM;
           double prevPlusDM;
-          double prevTR;
+          double price;
           double tempReal;
           double diffP;
           double diffM;
@@ -7205,10 +7127,10 @@ class Core {
           double plusSel;
           double minusDM1;
           double plusDM1;
-          double minusDI;
-          double plusDI;
           double sumDX;
           double prevADX;
+          double heldMinusDM;
+          double heldPlusDM;
           int i;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -7234,165 +7156,96 @@ class Core {
           outBegIdx.value = today;
           prevMinusDM = 0.0;
           prevPlusDM = 0.0;
-          prevTR = 0.0;
           invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           prevHigh = (double)inHigh[today];
           prevLow = (double)inLow[today];
-          prevClose = (double)inClose[today];
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
              prevMinusDM += minusDM1;
              prevPlusDM += plusDM1;
-             double _true_range_0;
-             double range_0 = prevHigh - prevLow;
-             double tmp_0 = Math.abs(prevHigh - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             tmp_0 = Math.abs(prevLow - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             _true_range_0 = range_0;
-             tempReal = _true_range_0;
-             prevTR += tempReal;
-             prevClose = (double)inClose[today];
           }
           sumDX = 0.0;
           i = optInTimePeriod;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             double _true_range_1;
-             double range_1 = prevHigh - prevLow;
-             double tmp_1 = Math.abs(prevHigh - prevClose);
-             if( tmp_1 > range_1 ) {
-                range_1 = tmp_1;
-             }
-             tmp_1 = Math.abs(prevLow - prevClose);
-             if( tmp_1 > range_1 ) {
-                range_1 = tmp_1;
-             }
-             _true_range_1 = range_1;
-             tempReal = _true_range_1;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = (double)inClose[today];
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   sumDX += (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                }
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                sumDX += (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
              }
           }
           prevADX = (sumDX / optInTimePeriod);
           i = lookbackTotal - (2 * optInTimePeriod - 1);
           while( i-- > 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             double _true_range_2;
-             double range_2 = prevHigh - prevLow;
-             double tmp_2 = Math.abs(prevHigh - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             tmp_2 = Math.abs(prevLow - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             _true_range_2 = range_2;
-             tempReal = _true_range_2;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = (double)inClose[today];
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   tempReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                   prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-                }
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
              }
           }
           outReal[0] = prevADX;
           outIdx = 1;
           while( today < endIdx ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             double _true_range_3;
-             double range_3 = prevHigh - prevLow;
-             double tmp_3 = Math.abs(prevHigh - prevClose);
-             if( tmp_3 > range_3 ) {
-                range_3 = tmp_3;
-             }
-             tmp_3 = Math.abs(prevLow - prevClose);
-             if( tmp_3 > range_3 ) {
-                range_3 = tmp_3;
-             }
-             _true_range_3 = range_3;
-             tempReal = _true_range_3;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = (double)inClose[today];
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   tempReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                   prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-                }
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
              }
              outReal[outIdx++] = prevADX;
           }
@@ -7410,6 +7263,7 @@ class Core {
         * <p><b>Notes</b>
         * <ul>
         * <li>Wilder's original integer rounding is not applied.</li>
+        * <li>+DI and -DI divide by the same true range, which cancels in DX: {@code inClose} does not affect the output.</li>
         * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
@@ -7484,6 +7338,7 @@ class Core {
         * <p><b>Notes</b>
         * <ul>
         * <li>Wilder's original integer rounding is not applied.</li>
+        * <li>+DI and -DI divide by the same true range, which cancels in DX: {@code inClose} does not affect the output.</li>
         * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
@@ -7568,12 +7423,11 @@ class Core {
         */
        public static final class AdxStream {
           private double prevHigh;
+          private double kept;
           private double prevLow;
           private double invPeriod;
-          private double prevClose;
           private double prevMinusDM;
           private double prevPlusDM;
-          private double prevTR;
           private double prevADX;
           private double cur_outReal;
           private int outRangeBegIdx;
@@ -7617,12 +7471,11 @@ class Core {
 
           private AdxStream( AdxStream other ) {
              this.prevHigh = other.prevHigh;
+             this.kept = other.kept;
              this.prevLow = other.prevLow;
              this.invPeriod = other.invPeriod;
-             this.prevClose = other.prevClose;
              this.prevMinusDM = other.prevMinusDM;
              this.prevPlusDM = other.prevPlusDM;
-             this.prevTR = other.prevTR;
              this.prevADX = other.prevADX;
              this.cur_outReal = other.cur_outReal;
              this.outRangeBegIdx = other.outRangeBegIdx;
@@ -7669,6 +7522,7 @@ class Core {
              if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
                 throw nonFiniteBar("ADX peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
              AdxStream sp = this;
+             double price;
              double tempReal;
              double diffP;
              double diffM;
@@ -7676,57 +7530,34 @@ class Core {
              double plusSel;
              double minusDM1;
              double plusDM1;
-             double minusDI;
-             double plusDI;
+             double heldMinusDM;
+             double heldPlusDM;
              double cur_outReal;
              double prevADX = sp.prevADX;
-             double prevClose = sp.prevClose;
              double prevHigh = sp.prevHigh;
              double prevLow = sp.prevLow;
              double prevMinusDM = sp.prevMinusDM;
              double prevPlusDM = sp.prevPlusDM;
-             double prevTR = sp.prevTR;
              /* Calculate the prevMinusDM and prevPlusDM */
-             tempReal = inHigh;
-             diffP = tempReal - prevHigh;
+             price = inHigh;
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow;
-             diffM = prevLow - tempReal;
+             price = inLow;
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * sp.invPeriod;
-             prevPlusDM -= prevPlusDM * sp.invPeriod;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_0;
-             double range_0 = prevHigh - prevLow;
-             double tmp_0 = Math.abs(prevHigh - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             tmp_0 = Math.abs(prevLow - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             _true_range_0 = range_0;
-             tempReal = _true_range_0;
-             prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                /* Calculate the DX. The value is rounded (see Wilder book). */
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   tempReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                   /* Calculate the ADX */
-                   prevADX = (prevADX - (prevADX - tempReal) * sp.invPeriod);
-                }
+             heldMinusDM = prevMinusDM * sp.kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * sp.kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                /* Calculate the ADX */
+                prevADX = (prevADX - (prevADX - tempReal) * sp.invPeriod);
              }
              /* Output the ADX */
              cur_outReal = prevADX;
@@ -7759,6 +7590,7 @@ class Core {
        }
        private static void adxStepImpl( AdxStream sp, double inHigh, double inLow, double inClose )
        {
+          double price;
           double tempReal;
           double diffP;
           double diffM;
@@ -7766,50 +7598,30 @@ class Core {
           double plusSel;
           double minusDM1;
           double plusDM1;
-          double minusDI;
-          double plusDI;
+          double heldMinusDM;
+          double heldPlusDM;
           /* Calculate the prevMinusDM and prevPlusDM */
-          tempReal = inHigh;
-          diffP = tempReal - sp.prevHigh;
+          price = inHigh;
+          diffP = price - sp.prevHigh;
           /* Plus Delta */
-          sp.prevHigh = tempReal;
-          tempReal = inLow;
-          diffM = sp.prevLow - tempReal;
+          sp.prevHigh = price;
+          price = inLow;
+          diffM = sp.prevLow - price;
           /* Minus Delta */
-          sp.prevLow = tempReal;
-          sp.prevMinusDM -= sp.prevMinusDM * sp.invPeriod;
-          sp.prevPlusDM -= sp.prevPlusDM * sp.invPeriod;
+          sp.prevLow = price;
           minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
           plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
           minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
           plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-          sp.prevMinusDM += minusDM1;
-          sp.prevPlusDM += plusDM1;
-          /* Calculate the prevTR */
-          double _true_range_1;
-          double range_1 = sp.prevHigh - sp.prevLow;
-          double tmp_1 = Math.abs(sp.prevHigh - sp.prevClose);
-          if( tmp_1 > range_1 ) {
-             range_1 = tmp_1;
-          }
-          tmp_1 = Math.abs(sp.prevLow - sp.prevClose);
-          if( tmp_1 > range_1 ) {
-             range_1 = tmp_1;
-          }
-          _true_range_1 = range_1;
-          tempReal = _true_range_1;
-          sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
-          sp.prevClose = inClose;
-          if( sp.prevTR >= 2.2250738585072014e-308 ) {
-             /* Calculate the DX. The value is rounded (see Wilder book). */
-             minusDI = (100.0 * (sp.prevMinusDM / sp.prevTR));
-             plusDI = (100.0 * (sp.prevPlusDM / sp.prevTR));
-             tempReal = minusDI + plusDI;
-             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                tempReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                /* Calculate the ADX */
-                sp.prevADX = (sp.prevADX - (sp.prevADX - tempReal) * sp.invPeriod);
-             }
+          heldMinusDM = sp.prevMinusDM * sp.kept;
+          sp.prevMinusDM = heldMinusDM + minusDM1;
+          heldPlusDM = sp.prevPlusDM * sp.kept;
+          sp.prevPlusDM = heldPlusDM + plusDM1;
+          tempReal = sp.prevMinusDM + sp.prevPlusDM;
+          if( tempReal >= 2.2250738585072014e-308 ) {
+             tempReal = (100.0 * (Math.abs(sp.prevMinusDM - sp.prevPlusDM) / tempReal));
+             /* Calculate the ADX */
+             sp.prevADX = (sp.prevADX - (sp.prevADX - tempReal) * sp.invPeriod);
           }
           /* Output the ADX */
           sp.cur_outReal = sp.prevADX;
@@ -7820,12 +7632,12 @@ class Core {
           int lookbackTotal;
           int outIdx;
           double prevHigh;
+          double kept;
           double prevLow;
           double invPeriod;
-          double prevClose;
           double prevMinusDM;
           double prevPlusDM;
-          double prevTR;
+          double price = 0;
           double tempReal = 0;
           double diffP = 0;
           double diffM = 0;
@@ -7833,10 +7645,10 @@ class Core {
           double plusSel = 0;
           double minusDM1 = 0;
           double plusDM1 = 0;
-          double minusDI = 0;
-          double plusDI = 0;
           double sumDX;
           double prevADX;
+          double heldMinusDM = 0;
+          double heldPlusDM = 0;
           int i;
           int historyLen = inHigh.length;
           int endIdx = historyLen - 1;
@@ -7966,8 +7778,7 @@ class Core {
            * For a computer, rounding is unnecessary (and even problematic when inputs
            * are close to 1).
            *
-           * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-           * you can comment out the following #undef/#define and rebuild the library.
+           * TA-Lib does not do the rounding.
            */
           lookbackTotal = adxLookback(optInTimePeriod);
           /* Adjust startIdx to account for the lookback period. */
@@ -7980,34 +7791,28 @@ class Core {
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
           }
-          /* Process the initial DM and TR */
+          /* Process the initial DM */
           today = startIdx;
           outBegIdx.value = today;
           prevMinusDM = 0.0;
           prevPlusDM = 0.0;
-          prevTR = 0.0;
-          /* The declaration order above sets invPeriod's place in the stream state,
-           * and that place is load-bearing: a layout that lets Update load it paired
-           * with a field the previous bar stored stalls every call. Re-measure Update
-           * in C and Rust before reordering those declarations.
-           */
           invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           prevHigh = inHigh[today];
           prevLow = inLow[today];
-          prevClose = inClose[today];
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
               * directly, or testing the sign first, lets gcc thread the selects back into
               * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
@@ -8018,20 +7823,6 @@ class Core {
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
              prevMinusDM += minusDM1;
              prevPlusDM += plusDM1;
-             double _true_range_2;
-             double range_2 = prevHigh - prevLow;
-             double tmp_2 = Math.abs(prevHigh - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             tmp_2 = Math.abs(prevLow - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             _true_range_2 = range_2;
-             tempReal = _true_range_2;
-             prevTR += tempReal;
-             prevClose = inClose[today];
           }
           /* Add up all the initial DX. */
           sumDX = 0.0;
@@ -8039,54 +7830,35 @@ class Core {
           while( i-- > 0 ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_3;
-             double range_3 = prevHigh - prevLow;
-             double tmp_3 = Math.abs(prevHigh - prevClose);
-             if( tmp_3 > range_3 ) {
-                range_3 = tmp_3;
-             }
-             tmp_3 = Math.abs(prevLow - prevClose);
-             if( tmp_3 > range_3 ) {
-                range_3 = tmp_3;
-             }
-             _true_range_3 = range_3;
-             tempReal = _true_range_3;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = inClose[today];
-             /* Calculate the DX. The value is rounded (see Wilder book).
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             /* Each DI is 100 times a DM total over the same true-range total, which
+              * cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+              * DM totals.
               *
-              * prevTR is tested against the smallest normal double, not a band: a
-              * true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
-              * the index for any instrument quoted below it (issue #253). Not against
-              * 0 either: in a flat run prevTR and the DM sums only decay, and on their
-              * subnormal floor the DI legs are rounding noise. The legs are ratios,
-              * so the fixed band on THEIR sum is scale-invariant and stays.
+              * Their sum is tested against the smallest normal double, not a band: it
+              * carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+              * instrument quoted below it (issue #253). Not against 0 either: in a flat
+              * run both totals only decay, and on their subnormal floor the ratio is
+              * rounding noise.
               */
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                /* This loop is just to accumulate the initial DX */
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   sumDX += (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                }
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                sumDX += (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
              }
           }
           /* Calculate the first ADX */
@@ -8096,47 +7868,27 @@ class Core {
           while( i-- > 0 ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_4;
-             double range_4 = prevHigh - prevLow;
-             double tmp_4 = Math.abs(prevHigh - prevClose);
-             if( tmp_4 > range_4 ) {
-                range_4 = tmp_4;
-             }
-             tmp_4 = Math.abs(prevLow - prevClose);
-             if( tmp_4 > range_4 ) {
-                range_4 = tmp_4;
-             }
-             _true_range_4 = range_4;
-             tempReal = _true_range_4;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = inClose[today];
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                /* Calculate the DX. The value is rounded (see Wilder book). */
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   tempReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                   /* Calculate the ADX */
-                   prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-                }
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                /* Calculate the ADX */
+                prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
              }
           }
           /* Output the first ADX */
@@ -8146,47 +7898,27 @@ class Core {
           while( today < endIdx ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_5;
-             double range_5 = prevHigh - prevLow;
-             double tmp_5 = Math.abs(prevHigh - prevClose);
-             if( tmp_5 > range_5 ) {
-                range_5 = tmp_5;
-             }
-             tmp_5 = Math.abs(prevLow - prevClose);
-             if( tmp_5 > range_5 ) {
-                range_5 = tmp_5;
-             }
-             _true_range_5 = range_5;
-             tempReal = _true_range_5;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = inClose[today];
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                /* Calculate the DX. The value is rounded (see Wilder book). */
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   tempReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                   /* Calculate the ADX */
-                   prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-                }
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                /* Calculate the ADX */
+                prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
              }
              /* Output the ADX */
              outReal[outIdx++ * outStride] = prevADX;
@@ -8194,12 +7926,11 @@ class Core {
           outNBElement.value = outIdx;
           /* Capture the live batch state into the handle. */
           sp.prevHigh = prevHigh;
+          sp.kept = kept;
           sp.prevLow = prevLow;
           sp.invPeriod = invPeriod;
-          sp.prevClose = prevClose;
           sp.prevMinusDM = prevMinusDM;
           sp.prevPlusDM = prevPlusDM;
-          sp.prevTR = prevTR;
           sp.prevADX = prevADX;
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
@@ -8391,8 +8122,7 @@ class Core {
            * For a computer, rounding is unnecessary (and even problematic when inputs
            * are close to 1).
            *
-           * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-           * you can comment out the following #undef/#define and rebuild the library.
+           * TA-Lib does not do the rounding.
            */
           /* Move up the start index if there is not
            * enough initial data.
@@ -8486,6 +8216,7 @@ class Core {
         * <p><b>Notes</b>
         * <ul>
         * <li>Wilder's original integer rounding is not applied (unreliable when values are near 1).</li>
+        * <li>{@code inClose} does not affect the output: see <a href="https://ta-lib.org/functions/adx">{@code ADX}</a>.</li>
         * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
@@ -8556,6 +8287,7 @@ class Core {
         * <p><b>Notes</b>
         * <ul>
         * <li>Wilder's original integer rounding is not applied (unreliable when values are near 1).</li>
+        * <li>{@code inClose} does not affect the output: see <a href="https://ta-lib.org/functions/adx">{@code ADX}</a>.</li>
         * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
@@ -8830,8 +8562,7 @@ class Core {
            * For a computer, rounding is unnecessary (and even problematic when inputs
            * are close to 1).
            *
-           * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-           * you can comment out the following #undef/#define and rebuild the library.
+           * TA-Lib does not do the rounding.
            */
           /* Move up the start index if there is not
            * enough initial data.
@@ -98546,6 +98277,7 @@ class Core {
      *  092826 MF,CC   #466 Drop the period-1 copy-through; the range starts at 2.
      *  120226 MF,CC   0 once the smoothed total decays below the smallest normal
      *                 double (#633).
+     *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
      */
 
        /**
@@ -98609,10 +98341,13 @@ class Core {
           double gainDelta;
           double prevGain;
           double prevLoss;
-          double invPeriod;
+          double kept;
           double prevValue;
+          double price;
           double tempValue1;
           double tempValue2;
+          double heldGain;
+          double heldLoss;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -98637,39 +98372,28 @@ class Core {
           }
           outIdx = 0;
           /* Index into the output. */
-          /* The declaration order above sets invPeriod's place in the stream state,
-           * and that place is load-bearing: a layout that lets Update load it paired
-           * with a field the previous bar stored stalls every call. Re-measure Update
-           * in C and Rust before reordering those declarations.
-           */
-          invPeriod = 1.0 / (double)optInTimePeriod;
-          /* Accumulate Wilder's "Average Gain" and "Average Loss"
-           * among the initial period.
-           */
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+          /* Accumulate the gains and the losses of the initial period. */
           today = startIdx - lookbackTotal;
           prevValue = inReal[today];
           prevGain = 0.0;
           prevLoss = 0.0;
           today += 1;
           for( i = optInTimePeriod; i > 0; i -= 1 ) {
-             tempValue1 = inReal[today++];
-             tempValue2 = tempValue1 - prevValue;
-             prevValue = tempValue1;
+             price = inReal[today++];
+             tempValue2 = price - prevValue;
+             prevValue = price;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
              prevGain += gainDelta;
              prevLoss += gainDelta - tempValue2;
           }
           /* Subsequent prevLoss and prevGain are smoothed
            * using the previous values (Wilder's approach):
-           *    prev += (today - prev) / 'period'
+           *    prev = prev * (period-1)/period + today
+           * Both sums stay without his 1/period, which cancels in the ratio.
            * gainDelta - tempValue2 is the exact loss delta for every finite
-           * tempValue2, so both accumulators step without a branch. Keep the step a
-           * difference of two products: prev - (prev - today)*k lets the zero arm fold
-           * to prev, which gcc compiles back into a branch, and prev + (today - prev)*k
-           * becomes a fused multiply-add.
+           * tempValue2, so both accumulators step without a branch.
            */
-          prevLoss /= optInTimePeriod;
-          prevGain /= optInTimePeriod;
           /* Often documentation present the RSI calculation as follow:
            *    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
            *
@@ -98696,12 +98420,14 @@ class Core {
               * but do not write it in the output.
               */
              while( today < startIdx ) {
-                tempValue1 = inReal[today];
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
+                price = inReal[today];
+                tempValue2 = price - prevValue;
+                prevValue = price;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-                prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 today += 1;
              }
           }
@@ -98709,12 +98435,14 @@ class Core {
            * processing if needed.
            */
           while( today <= endIdx ) {
-             tempValue1 = inReal[today++];
-             tempValue2 = tempValue1 - prevValue;
-             prevValue = tempValue1;
+             price = inReal[today++];
+             tempValue2 = price - prevValue;
+             prevValue = price;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-             prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+             heldLoss = prevLoss * kept;
+             heldGain = prevGain * kept;
+             prevGain = heldGain + gainDelta;
+             prevLoss = heldLoss + (gainDelta - tempValue2);
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
                 outReal[outIdx++] = 100.0 * ((prevGain - prevLoss) / tempValue1);
@@ -98741,10 +98469,13 @@ class Core {
           double gainDelta;
           double prevGain;
           double prevLoss;
-          double invPeriod;
+          double kept;
           double prevValue;
+          double price;
           double tempValue1;
           double tempValue2;
+          double heldGain;
+          double heldLoss;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -98766,22 +98497,20 @@ class Core {
              return RetCode.SUCCESS ;
           }
           outIdx = 0;
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           prevValue = (double)inReal[today];
           prevGain = 0.0;
           prevLoss = 0.0;
           today += 1;
           for( i = optInTimePeriod; i > 0; i -= 1 ) {
-             tempValue1 = (double)inReal[today++];
-             tempValue2 = tempValue1 - prevValue;
-             prevValue = tempValue1;
+             price = (double)inReal[today++];
+             tempValue2 = price - prevValue;
+             prevValue = price;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
              prevGain += gainDelta;
              prevLoss += gainDelta - tempValue2;
           }
-          prevLoss /= optInTimePeriod;
-          prevGain /= optInTimePeriod;
           if( today > startIdx ) {
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
@@ -98791,22 +98520,26 @@ class Core {
              }
           } else {
              while( today < startIdx ) {
-                tempValue1 = (double)inReal[today];
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
+                price = (double)inReal[today];
+                tempValue2 = price - prevValue;
+                prevValue = price;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-                prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 today += 1;
              }
           }
           while( today <= endIdx ) {
-             tempValue1 = (double)inReal[today++];
-             tempValue2 = tempValue1 - prevValue;
-             prevValue = tempValue1;
+             price = (double)inReal[today++];
+             tempValue2 = price - prevValue;
+             prevValue = price;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-             prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+             heldLoss = prevLoss * kept;
+             heldGain = prevGain * kept;
+             prevGain = heldGain + gainDelta;
+             prevLoss = heldLoss + (gainDelta - tempValue2);
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
                 outReal[outIdx++] = 100.0 * ((prevGain - prevLoss) / tempValue1);
@@ -98962,7 +98695,7 @@ class Core {
        public static final class CmoStream {
           private double prevGain;
           private double prevLoss;
-          private double invPeriod;
+          private double kept;
           private double prevValue;
           private double cur_outReal;
           private int outRangeBegIdx;
@@ -99007,7 +98740,7 @@ class Core {
           private CmoStream( CmoStream other ) {
              this.prevGain = other.prevGain;
              this.prevLoss = other.prevLoss;
-             this.invPeriod = other.invPeriod;
+             this.kept = other.kept;
              this.prevValue = other.prevValue;
              this.cur_outReal = other.cur_outReal;
              this.outRangeBegIdx = other.outRangeBegIdx;
@@ -99055,17 +98788,22 @@ class Core {
                 throw nonFiniteBar("CMO peek", "inReal");
              CmoStream sp = this;
              double gainDelta;
+             double price;
              double tempValue1;
              double tempValue2;
+             double heldGain;
+             double heldLoss;
              double cur_outReal;
              double prevGain = sp.prevGain;
              double prevLoss = sp.prevLoss;
              double prevValue = sp.prevValue;
-             tempValue1 = inReal;
-             tempValue2 = tempValue1 - prevValue;
+             price = inReal;
+             tempValue2 = price - prevValue;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevGain += gainDelta * sp.invPeriod - prevGain * sp.invPeriod;
-             prevLoss += (gainDelta - tempValue2) * sp.invPeriod - prevLoss * sp.invPeriod;
+             heldLoss = prevLoss * sp.kept;
+             heldGain = prevGain * sp.kept;
+             prevGain = heldGain + gainDelta;
+             prevLoss = heldLoss + (gainDelta - tempValue2);
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
                 cur_outReal = 100.0 * ((prevGain - prevLoss) / tempValue1);
@@ -99102,14 +98840,19 @@ class Core {
        private static void cmoStepImpl( CmoStream sp, double inReal )
        {
           double gainDelta;
+          double price;
           double tempValue1;
           double tempValue2;
-          tempValue1 = inReal;
-          tempValue2 = tempValue1 - sp.prevValue;
-          sp.prevValue = tempValue1;
+          double heldGain;
+          double heldLoss;
+          price = inReal;
+          tempValue2 = price - sp.prevValue;
+          sp.prevValue = price;
           gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-          sp.prevGain += gainDelta * sp.invPeriod - sp.prevGain * sp.invPeriod;
-          sp.prevLoss += (gainDelta - tempValue2) * sp.invPeriod - sp.prevLoss * sp.invPeriod;
+          heldLoss = sp.prevLoss * sp.kept;
+          heldGain = sp.prevGain * sp.kept;
+          sp.prevGain = heldGain + gainDelta;
+          sp.prevLoss = heldLoss + (gainDelta - tempValue2);
           tempValue1 = sp.prevGain + sp.prevLoss;
           if( tempValue1 >= 2.2250738585072014e-308 ) {
              sp.cur_outReal = 100.0 * ((sp.prevGain - sp.prevLoss) / tempValue1);
@@ -99126,10 +98869,13 @@ class Core {
           double gainDelta = 0;
           double prevGain;
           double prevLoss;
-          double invPeriod;
+          double kept;
           double prevValue;
+          double price = 0;
           double tempValue1 = 0;
           double tempValue2 = 0;
+          double heldGain = 0;
+          double heldLoss = 0;
           int historyLen = inReal.length;
           int endIdx = historyLen - 1;
           if( historyLen > INDEX_MAX + 1 ) {
@@ -99158,39 +98904,28 @@ class Core {
           }
           outIdx = 0;
           /* Index into the output. */
-          /* The declaration order above sets invPeriod's place in the stream state,
-           * and that place is load-bearing: a layout that lets Update load it paired
-           * with a field the previous bar stored stalls every call. Re-measure Update
-           * in C and Rust before reordering those declarations.
-           */
-          invPeriod = 1.0 / (double)optInTimePeriod;
-          /* Accumulate Wilder's "Average Gain" and "Average Loss"
-           * among the initial period.
-           */
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+          /* Accumulate the gains and the losses of the initial period. */
           today = startIdx - lookbackTotal;
           prevValue = inReal[today];
           prevGain = 0.0;
           prevLoss = 0.0;
           today += 1;
           for( i = optInTimePeriod; i > 0; i -= 1 ) {
-             tempValue1 = inReal[today++];
-             tempValue2 = tempValue1 - prevValue;
-             prevValue = tempValue1;
+             price = inReal[today++];
+             tempValue2 = price - prevValue;
+             prevValue = price;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
              prevGain += gainDelta;
              prevLoss += gainDelta - tempValue2;
           }
           /* Subsequent prevLoss and prevGain are smoothed
            * using the previous values (Wilder's approach):
-           *    prev += (today - prev) / 'period'
+           *    prev = prev * (period-1)/period + today
+           * Both sums stay without his 1/period, which cancels in the ratio.
            * gainDelta - tempValue2 is the exact loss delta for every finite
-           * tempValue2, so both accumulators step without a branch. Keep the step a
-           * difference of two products: prev - (prev - today)*k lets the zero arm fold
-           * to prev, which gcc compiles back into a branch, and prev + (today - prev)*k
-           * becomes a fused multiply-add.
+           * tempValue2, so both accumulators step without a branch.
            */
-          prevLoss /= optInTimePeriod;
-          prevGain /= optInTimePeriod;
           /* Often documentation present the RSI calculation as follow:
            *    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
            *
@@ -99217,12 +98952,14 @@ class Core {
               * but do not write it in the output.
               */
              while( today < startIdx ) {
-                tempValue1 = inReal[today];
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
+                price = inReal[today];
+                tempValue2 = price - prevValue;
+                prevValue = price;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-                prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 today += 1;
              }
           }
@@ -99230,12 +98967,14 @@ class Core {
            * processing if needed.
            */
           while( today <= endIdx ) {
-             tempValue1 = inReal[today++];
-             tempValue2 = tempValue1 - prevValue;
-             prevValue = tempValue1;
+             price = inReal[today++];
+             tempValue2 = price - prevValue;
+             prevValue = price;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevGain += gainDelta * invPeriod - prevGain * invPeriod;
-             prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
+             heldLoss = prevLoss * kept;
+             heldGain = prevGain * kept;
+             prevGain = heldGain + gainDelta;
+             prevLoss = heldLoss + (gainDelta - tempValue2);
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
                 outReal[outIdx++ * outStride] = 100.0 * ((prevGain - prevLoss) / tempValue1);
@@ -99248,7 +98987,7 @@ class Core {
           /* Capture the live batch state into the handle. */
           sp.prevGain = prevGain;
           sp.prevLoss = prevLoss;
-          sp.invPeriod = invPeriod;
+          sp.kept = kept;
           sp.prevValue = prevValue;
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
@@ -111569,6 +111308,7 @@ class Core {
      *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
      *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
      *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
+     *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
      */
 
        /**
@@ -111666,11 +111406,12 @@ class Core {
           double beta1;
           double k2;
           double beta2;
-          double invPeriod;
           double prevGain;
           double prevLoss;
+          double kept;
           double prevValue;
           double gainDelta;
+          double price;
           double tempValue1;
           double tempValue2;
           double rsiValue;
@@ -111698,6 +111439,8 @@ class Core {
           double t1;
           double t2;
           double t3;
+          double heldGain;
+          double heldLoss;
           double[] dsBuffer;
           int dsBuffer_Idx = 0;
           int maxIdx_dsBuffer;
@@ -111793,7 +111536,7 @@ class Core {
           sum2 = 0.0;
           sumSignal = 0.0;
           nRsi = 0;
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           rsiBar = today + optInTimePeriod;
           prevValue = inReal[today];
@@ -111801,16 +111544,14 @@ class Core {
           prevLoss = 0.0;
           today = today + 1;
           for( i = optInTimePeriod; i > 0; i -= 1 ) {
-             tempValue1 = inReal[today];
+             price = inReal[today];
              today = today + 1;
-             tempValue2 = tempValue1 - prevValue;
-             prevValue = tempValue1;
+             tempValue2 = price - prevValue;
+             prevValue = price;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
              prevGain += gainDelta;
              prevLoss += gainDelta - tempValue2;
           }
-          prevLoss *= invPeriod;
-          prevGain *= invPeriod;
           tempValue1 = prevGain + prevLoss;
           if( tempValue1 >= 2.2250738585072014e-308 ) {
              rsiValue = 100.0 * (prevGain / tempValue1);
@@ -111845,17 +111586,15 @@ class Core {
                    }
                 }
                 nRsi = nRsi + 1;
-                tempValue1 = inReal[today];
+                price = inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if( tempValue1 >= 2.2250738585072014e-308 ) {
                    rsiValue = 100.0 * (prevGain / tempValue1);
@@ -111900,17 +111639,15 @@ class Core {
                    }
                 }
                 nRsi = nRsi + 1;
-                tempValue1 = inReal[today];
+                price = inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if( tempValue1 >= 2.2250738585072014e-308 ) {
                    rsiValue = 100.0 * (prevGain / tempValue1);
@@ -111945,17 +111682,15 @@ class Core {
                 runEndIdx = endIdx;
              }
              while( today <= runEndIdx ) {
-                tempValue1 = inReal[today];
+                price = inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if( tempValue1 >= 2.2250738585072014e-308 ) {
                    rsiValue = 100.0 * (prevGain / tempValue1);
@@ -112051,11 +111786,12 @@ class Core {
           double beta1;
           double k2;
           double beta2;
-          double invPeriod;
           double prevGain;
           double prevLoss;
+          double kept;
           double prevValue;
           double gainDelta;
+          double price;
           double tempValue1;
           double tempValue2;
           double rsiValue;
@@ -112083,6 +111819,8 @@ class Core {
           double t1;
           double t2;
           double t3;
+          double heldGain;
+          double heldLoss;
           double[] dsBuffer;
           int dsBuffer_Idx = 0;
           int maxIdx_dsBuffer;
@@ -112145,7 +111883,7 @@ class Core {
           sum2 = 0.0;
           sumSignal = 0.0;
           nRsi = 0;
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           rsiBar = today + optInTimePeriod;
           prevValue = (double)inReal[today];
@@ -112153,16 +111891,14 @@ class Core {
           prevLoss = 0.0;
           today = today + 1;
           for( i = optInTimePeriod; i > 0; i -= 1 ) {
-             tempValue1 = (double)inReal[today];
+             price = (double)inReal[today];
              today = today + 1;
-             tempValue2 = tempValue1 - prevValue;
-             prevValue = tempValue1;
+             tempValue2 = price - prevValue;
+             prevValue = price;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
              prevGain += gainDelta;
              prevLoss += gainDelta - tempValue2;
           }
-          prevLoss *= invPeriod;
-          prevGain *= invPeriod;
           tempValue1 = prevGain + prevLoss;
           if( tempValue1 >= 2.2250738585072014e-308 ) {
              rsiValue = 100.0 * (prevGain / tempValue1);
@@ -112194,17 +111930,15 @@ class Core {
                    }
                 }
                 nRsi = nRsi + 1;
-                tempValue1 = (double)inReal[today];
+                price = (double)inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if( tempValue1 >= 2.2250738585072014e-308 ) {
                    rsiValue = 100.0 * (prevGain / tempValue1);
@@ -112244,17 +111978,15 @@ class Core {
                    }
                 }
                 nRsi = nRsi + 1;
-                tempValue1 = (double)inReal[today];
+                price = (double)inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if( tempValue1 >= 2.2250738585072014e-308 ) {
                    rsiValue = 100.0 * (prevGain / tempValue1);
@@ -112283,17 +112015,15 @@ class Core {
                 runEndIdx = endIdx;
              }
              while( today <= runEndIdx ) {
-                tempValue1 = (double)inReal[today];
+                price = (double)inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if( tempValue1 >= 2.2250738585072014e-308 ) {
                    rsiValue = 100.0 * (prevGain / tempValue1);
@@ -112557,16 +112287,15 @@ class Core {
         * re-open — the result is bit-identical by contract.
         */
        public static final class DoscStream {
-          private double optInTimePeriodLess1Real;
           private int optInSignalPeriod;
           private double optInSignalPeriodReal;
           private double k1;
           private double beta1;
           private double k2;
           private double beta2;
-          private double invPeriod;
           private double prevGain;
           private double prevLoss;
+          private double kept;
           private double prevValue;
           private double ema1;
           private double ema2;
@@ -112624,16 +112353,15 @@ class Core {
           }
 
           private DoscStream( DoscStream other ) {
-             this.optInTimePeriodLess1Real = other.optInTimePeriodLess1Real;
              this.optInSignalPeriod = other.optInSignalPeriod;
              this.optInSignalPeriodReal = other.optInSignalPeriodReal;
              this.k1 = other.k1;
              this.beta1 = other.beta1;
              this.k2 = other.k2;
              this.beta2 = other.beta2;
-             this.invPeriod = other.invPeriod;
              this.prevGain = other.prevGain;
              this.prevLoss = other.prevLoss;
+             this.kept = other.kept;
              this.prevValue = other.prevValue;
              this.ema1 = other.ema1;
              this.ema2 = other.ema2;
@@ -112711,10 +112439,13 @@ class Core {
                 throw nonFiniteBar("DOSC peek", "inReal");
              DoscStream sp = this;
              double gainDelta;
+             double price;
              double tempValue1;
              double tempValue2;
              double rsiValue;
              double signalSum;
+             double heldGain;
+             double heldLoss;
              double cur_outReal;
              double ema1 = sp.ema1;
              double ema2 = sp.ema2;
@@ -112722,15 +112453,13 @@ class Core {
              double prevLoss = sp.prevLoss;
              double prevValue = sp.prevValue;
              double sumSignal = sp.sumSignal;
-             tempValue1 = inReal;
-             tempValue2 = tempValue1 - prevValue;
-             prevLoss *= sp.optInTimePeriodLess1Real;
-             prevGain *= sp.optInTimePeriodLess1Real;
+             price = inReal;
+             tempValue2 = price - prevValue;
+             heldLoss = prevLoss * sp.kept;
+             heldGain = prevGain * sp.kept;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevGain += gainDelta;
-             prevLoss += gainDelta - tempValue2;
-             prevLoss *= sp.invPeriod;
-             prevGain *= sp.invPeriod;
+             prevGain = heldGain + gainDelta;
+             prevLoss = heldLoss + (gainDelta - tempValue2);
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
                 rsiValue = 100.0 * (prevGain / tempValue1);
@@ -112834,20 +112563,21 @@ class Core {
        private static void doscStepImpl( DoscStream sp, double inReal )
        {
           double gainDelta;
+          double price;
           double tempValue1;
           double tempValue2;
           double rsiValue;
           double signalSum;
-          tempValue1 = inReal;
-          tempValue2 = tempValue1 - sp.prevValue;
-          sp.prevValue = tempValue1;
-          sp.prevLoss *= sp.optInTimePeriodLess1Real;
-          sp.prevGain *= sp.optInTimePeriodLess1Real;
+          double heldGain;
+          double heldLoss;
+          price = inReal;
+          tempValue2 = price - sp.prevValue;
+          sp.prevValue = price;
+          heldLoss = sp.prevLoss * sp.kept;
+          heldGain = sp.prevGain * sp.kept;
           gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-          sp.prevGain += gainDelta;
-          sp.prevLoss += gainDelta - tempValue2;
-          sp.prevLoss *= sp.invPeriod;
-          sp.prevGain *= sp.invPeriod;
+          sp.prevGain = heldGain + gainDelta;
+          sp.prevLoss = heldLoss + (gainDelta - tempValue2);
           tempValue1 = sp.prevGain + sp.prevLoss;
           if( tempValue1 >= 2.2250738585072014e-308 ) {
              rsiValue = 100.0 * (sp.prevGain / tempValue1);
@@ -112872,11 +112602,12 @@ class Core {
           double beta1;
           double k2;
           double beta2;
-          double invPeriod;
           double prevGain;
           double prevLoss;
+          double kept;
           double prevValue;
           double gainDelta = 0;
+          double price = 0;
           double tempValue1;
           double tempValue2 = 0;
           double rsiValue;
@@ -112905,6 +112636,8 @@ class Core {
           double t1 = 0;
           double t2 = 0;
           double t3 = 0;
+          double heldGain = 0;
+          double heldLoss = 0;
           double[] dsBuffer;
           int dsBuffer_Idx = 0;
           int maxIdx_dsBuffer = 0;
@@ -112971,7 +112704,7 @@ class Core {
           sum2 = 0.0;
           sumSignal = 0.0;
           nRsi = 0;
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           rsiBar = today + optInTimePeriod;
           prevValue = inReal[today];
@@ -112979,16 +112712,14 @@ class Core {
           prevLoss = 0.0;
           today = today + 1;
           for( i = optInTimePeriod; i > 0; i -= 1 ) {
-             tempValue1 = inReal[today];
+             price = inReal[today];
              today = today + 1;
-             tempValue2 = tempValue1 - prevValue;
-             prevValue = tempValue1;
+             tempValue2 = price - prevValue;
+             prevValue = price;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
              prevGain += gainDelta;
              prevLoss += gainDelta - tempValue2;
           }
-          prevLoss *= invPeriod;
-          prevGain *= invPeriod;
           tempValue1 = prevGain + prevLoss;
           if( tempValue1 >= 2.2250738585072014e-308 ) {
              rsiValue = 100.0 * (prevGain / tempValue1);
@@ -113020,17 +112751,15 @@ class Core {
                    }
                 }
                 nRsi = nRsi + 1;
-                tempValue1 = inReal[today];
+                price = inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if( tempValue1 >= 2.2250738585072014e-308 ) {
                    rsiValue = 100.0 * (prevGain / tempValue1);
@@ -113070,17 +112799,15 @@ class Core {
                    }
                 }
                 nRsi = nRsi + 1;
-                tempValue1 = inReal[today];
+                price = inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if( tempValue1 >= 2.2250738585072014e-308 ) {
                    rsiValue = 100.0 * (prevGain / tempValue1);
@@ -113162,17 +112889,15 @@ class Core {
                 }
                 sumSignal = t0 + t1 + (t2 + t3);
              }
-             tempValue1 = inReal[today];
+             price = inReal[today];
              today = today + 1;
-             tempValue2 = tempValue1 - prevValue;
-             prevValue = tempValue1;
-             prevLoss *= (double)(optInTimePeriod - 1);
-             prevGain *= (double)(optInTimePeriod - 1);
+             tempValue2 = price - prevValue;
+             prevValue = price;
+             heldLoss = prevLoss * kept;
+             heldGain = prevGain * kept;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevGain += gainDelta;
-             prevLoss += gainDelta - tempValue2;
-             prevLoss *= invPeriod;
-             prevGain *= invPeriod;
+             prevGain = heldGain + gainDelta;
+             prevLoss = heldLoss + (gainDelta - tempValue2);
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
                 rsiValue = 100.0 * (prevGain / tempValue1);
@@ -113197,16 +112922,15 @@ class Core {
           if( capCb_dsBuffer > historyLen + 1 ) {
              return RetCode.INTERNAL_ERROR;
           }
-          sp.optInTimePeriodLess1Real = optInTimePeriod - 1;
           sp.optInSignalPeriod = optInSignalPeriod;
           sp.optInSignalPeriodReal = optInSignalPeriod;
           sp.k1 = k1;
           sp.beta1 = beta1;
           sp.k2 = k2;
           sp.beta2 = beta2;
-          sp.invPeriod = invPeriod;
           sp.prevGain = prevGain;
           sp.prevLoss = prevLoss;
+          sp.kept = kept;
           sp.prevValue = prevValue;
           sp.ema1 = ema1;
           sp.ema2 = ema2;
@@ -114203,6 +113927,8 @@ class Core {
      *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
      *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
      *               double (#633).
+     *  123026 MF,CC Wilder decay in two steps; the true range, which cancels, is no
+     *               longer computed.
      */
 
        /**
@@ -114270,11 +113996,10 @@ class Core {
           int outIdx;
           double prevHigh;
           double prevLow;
-          double invPeriod;
-          double prevClose;
           double prevMinusDM;
+          double kept;
           double prevPlusDM;
-          double prevTR;
+          double price;
           double tempReal;
           double diffP;
           double diffM;
@@ -114282,8 +114007,8 @@ class Core {
           double plusSel;
           double minusDM1;
           double plusDM1;
-          double minusDI;
-          double plusDI;
+          double heldMinusDM;
+          double heldPlusDM;
           int i;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -114392,8 +114117,7 @@ class Core {
            * For a computer, rounding is unnecessary (and even problematic when inputs
            * are close to 1).
            *
-           * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-           * you can comment out the following #undef/#define and rebuild the library.
+           * TA-Lib does not do the rounding.
            */
           lookbackTotal = dxLookback(optInTimePeriod);
           /* Adjust startIdx to account for the lookback period. */
@@ -114406,33 +114130,26 @@ class Core {
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
           }
-          /* Process the initial DM and TR */
+          /* Process the initial DM */
           today = startIdx;
           outBegIdx.value = today;
           prevMinusDM = 0.0;
           prevPlusDM = 0.0;
-          prevTR = 0.0;
-          /* The declaration order above sets invPeriod's place in the stream state,
-           * and that place is load-bearing: a layout that lets Update load it paired
-           * with a field the previous bar stored stalls every call. Re-measure Update
-           * in C and Rust before reordering those declarations.
-           */
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           prevHigh = inHigh[today];
           prevLow = inLow[today];
-          prevClose = inClose[today];
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
               * directly, or testing the sign first, lets gcc thread the selects back into
               * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
@@ -114443,77 +114160,43 @@ class Core {
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
              prevMinusDM += minusDM1;
              prevPlusDM += plusDM1;
-             double _true_range_0;
-             double range_0 = prevHigh - prevLow;
-             double tmp_0 = Math.abs(prevHigh - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             tmp_0 = Math.abs(prevLow - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             _true_range_0 = range_0;
-             tempReal = _true_range_0;
-             prevTR += tempReal;
-             prevClose = inClose[today];
           }
           /* Skip the unstable period. Note that this loop must be executed
-           * at least ONCE to calculate the first DI.
+           * at least ONCE to calculate the first DX.
            */
           while( today < startIdx ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_1;
-             double range_1 = prevHigh - prevLow;
-             double tmp_1 = Math.abs(prevHigh - prevClose);
-             if( tmp_1 > range_1 ) {
-                range_1 = tmp_1;
-             }
-             tmp_1 = Math.abs(prevLow - prevClose);
-             if( tmp_1 > range_1 ) {
-                range_1 = tmp_1;
-             }
-             _true_range_1 = range_1;
-             tempReal = _true_range_1;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = inClose[today];
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
           }
-          /* Write the first DX output.
+          /* Each DI is 100 times a DM total over the same true-range total, which
+           * cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+           * DM totals.
            *
-           * prevTR is tested against the smallest normal double, not a band: a true
-           * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
-           * for any instrument quoted below it (issue #253). Not against 0 either: in
-           * a flat run prevTR and the DM sums only decay, and on their subnormal floor
-           * the DI legs are rounding noise. The legs are ratios, so the fixed band on
-           * THEIR sum is scale-invariant and stays.
+           * Their sum is tested against the smallest normal double, not a band: it
+           * carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+           * instrument quoted below it (issue #253). Not against 0 either: in a flat
+           * run both totals only decay, and on their subnormal floor the ratio is
+           * rounding noise.
            */
-          if( prevTR >= 2.2250738585072014e-308 ) {
-             minusDI = (100.0 * (prevMinusDM / prevTR));
-             plusDI = (100.0 * (prevPlusDM / prevTR));
-             tempReal = minusDI + plusDI;
-             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                outReal[0] = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-             } else {
-                outReal[0] = 0.0;
-             }
+          tempReal = prevMinusDM + prevPlusDM;
+          if( tempReal >= 2.2250738585072014e-308 ) {
+             outReal[0] = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
           } else {
              outReal[0] = 0.0;
           }
@@ -114521,48 +114204,25 @@ class Core {
           while( today < endIdx ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_2;
-             double range_2 = prevHigh - prevLow;
-             double tmp_2 = Math.abs(prevHigh - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             tmp_2 = Math.abs(prevLow - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             _true_range_2 = range_2;
-             tempReal = _true_range_2;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = inClose[today];
-             /* Calculate the DX. The value is rounded (see Wilder book). */
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                /* This loop is just to accumulate the initial DX */
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   outReal[outIdx] = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                } else {
-                   outReal[outIdx] = outReal[outIdx - 1];
-                }
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                outReal[outIdx] = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
              } else {
                 outReal[outIdx] = outReal[outIdx - 1];
              }
@@ -114586,11 +114246,10 @@ class Core {
           int outIdx;
           double prevHigh;
           double prevLow;
-          double invPeriod;
-          double prevClose;
           double prevMinusDM;
+          double kept;
           double prevPlusDM;
-          double prevTR;
+          double price;
           double tempReal;
           double diffP;
           double diffM;
@@ -114598,8 +114257,8 @@ class Core {
           double plusSel;
           double minusDM1;
           double plusDM1;
-          double minusDI;
-          double plusDI;
+          double heldMinusDM;
+          double heldPlusDM;
           int i;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -114625,125 +114284,69 @@ class Core {
           outBegIdx.value = today;
           prevMinusDM = 0.0;
           prevPlusDM = 0.0;
-          prevTR = 0.0;
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           prevHigh = (double)inHigh[today];
           prevLow = (double)inLow[today];
-          prevClose = (double)inClose[today];
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
              prevMinusDM += minusDM1;
              prevPlusDM += plusDM1;
-             double _true_range_0;
-             double range_0 = prevHigh - prevLow;
-             double tmp_0 = Math.abs(prevHigh - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             tmp_0 = Math.abs(prevLow - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             _true_range_0 = range_0;
-             tempReal = _true_range_0;
-             prevTR += tempReal;
-             prevClose = (double)inClose[today];
           }
           while( today < startIdx ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             double _true_range_1;
-             double range_1 = prevHigh - prevLow;
-             double tmp_1 = Math.abs(prevHigh - prevClose);
-             if( tmp_1 > range_1 ) {
-                range_1 = tmp_1;
-             }
-             tmp_1 = Math.abs(prevLow - prevClose);
-             if( tmp_1 > range_1 ) {
-                range_1 = tmp_1;
-             }
-             _true_range_1 = range_1;
-             tempReal = _true_range_1;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = (double)inClose[today];
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
           }
-          if( prevTR >= 2.2250738585072014e-308 ) {
-             minusDI = (100.0 * (prevMinusDM / prevTR));
-             plusDI = (100.0 * (prevPlusDM / prevTR));
-             tempReal = minusDI + plusDI;
-             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                outReal[0] = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-             } else {
-                outReal[0] = 0.0;
-             }
+          tempReal = prevMinusDM + prevPlusDM;
+          if( tempReal >= 2.2250738585072014e-308 ) {
+             outReal[0] = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
           } else {
              outReal[0] = 0.0;
           }
           outIdx = 1;
           while( today < endIdx ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             double _true_range_2;
-             double range_2 = prevHigh - prevLow;
-             double tmp_2 = Math.abs(prevHigh - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             tmp_2 = Math.abs(prevLow - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             _true_range_2 = range_2;
-             tempReal = _true_range_2;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = (double)inClose[today];
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   outReal[outIdx] = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                } else {
-                   outReal[outIdx] = outReal[outIdx - 1];
-                }
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                outReal[outIdx] = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
              } else {
                 outReal[outIdx] = outReal[outIdx - 1];
              }
@@ -114762,6 +114365,7 @@ class Core {
         * <p><b>Notes</b>
         * <ul>
         * <li>Wilder's original integer rounding is not applied (it can be unreliable when values are near 1).</li>
+        * <li>+DI and -DI divide by the same true range, which cancels in DX: {@code inClose} does not affect the output.</li>
         * <li>When +DI and -DI sum to zero the value is undefined; the previous bar's DX is carried forward instead (the first such bar outputs zero).</li>
         * </ul>
         * <p>Values are written only where the indicator is defined. The returned
@@ -114835,6 +114439,7 @@ class Core {
         * <p><b>Notes</b>
         * <ul>
         * <li>Wilder's original integer rounding is not applied (it can be unreliable when values are near 1).</li>
+        * <li>+DI and -DI divide by the same true range, which cancels in DX: {@code inClose} does not affect the output.</li>
         * <li>When +DI and -DI sum to zero the value is undefined; the previous bar's DX is carried forward instead (the first such bar outputs zero).</li>
         * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -114920,11 +114525,9 @@ class Core {
        public static final class DxStream {
           private double prevHigh;
           private double prevLow;
-          private double invPeriod;
-          private double prevClose;
           private double prevMinusDM;
+          private double kept;
           private double prevPlusDM;
-          private double prevTR;
           private double lastOut_outReal;
           private double cur_outReal;
           private int outRangeBegIdx;
@@ -114969,11 +114572,9 @@ class Core {
           private DxStream( DxStream other ) {
              this.prevHigh = other.prevHigh;
              this.prevLow = other.prevLow;
-             this.invPeriod = other.invPeriod;
-             this.prevClose = other.prevClose;
              this.prevMinusDM = other.prevMinusDM;
+             this.kept = other.kept;
              this.prevPlusDM = other.prevPlusDM;
-             this.prevTR = other.prevTR;
              this.lastOut_outReal = other.lastOut_outReal;
              this.cur_outReal = other.cur_outReal;
              this.outRangeBegIdx = other.outRangeBegIdx;
@@ -115020,6 +114621,7 @@ class Core {
              if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
                 throw nonFiniteBar("DX peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
              DxStream sp = this;
+             double price;
              double tempReal;
              double diffP;
              double diffM;
@@ -115027,57 +114629,31 @@ class Core {
              double plusSel;
              double minusDM1;
              double plusDM1;
-             double minusDI;
-             double plusDI;
+             double heldMinusDM;
+             double heldPlusDM;
              double cur_outReal;
-             double prevClose = sp.prevClose;
              double prevHigh = sp.prevHigh;
              double prevLow = sp.prevLow;
              double prevMinusDM = sp.prevMinusDM;
              double prevPlusDM = sp.prevPlusDM;
-             double prevTR = sp.prevTR;
              /* Calculate the prevMinusDM and prevPlusDM */
-             tempReal = inHigh;
-             diffP = tempReal - prevHigh;
+             price = inHigh;
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow;
-             diffM = prevLow - tempReal;
+             price = inLow;
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * sp.invPeriod;
-             prevPlusDM -= prevPlusDM * sp.invPeriod;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_0;
-             double range_0 = prevHigh - prevLow;
-             double tmp_0 = Math.abs(prevHigh - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             tmp_0 = Math.abs(prevLow - prevClose);
-             if( tmp_0 > range_0 ) {
-                range_0 = tmp_0;
-             }
-             _true_range_0 = range_0;
-             tempReal = _true_range_0;
-             prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-             /* Calculate the DX. The value is rounded (see Wilder book). */
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                /* This loop is just to accumulate the initial DX */
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   cur_outReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                } else {
-                   cur_outReal = sp.lastOut_outReal;
-                }
+             heldMinusDM = prevMinusDM * sp.kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * sp.kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                cur_outReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
              } else {
                 cur_outReal = sp.lastOut_outReal;
              }
@@ -115110,6 +114686,7 @@ class Core {
        }
        private static void dxStepImpl( DxStream sp, double inHigh, double inLow, double inClose )
        {
+          double price;
           double tempReal;
           double diffP;
           double diffM;
@@ -115117,51 +114694,28 @@ class Core {
           double plusSel;
           double minusDM1;
           double plusDM1;
-          double minusDI;
-          double plusDI;
+          double heldMinusDM;
+          double heldPlusDM;
           /* Calculate the prevMinusDM and prevPlusDM */
-          tempReal = inHigh;
-          diffP = tempReal - sp.prevHigh;
+          price = inHigh;
+          diffP = price - sp.prevHigh;
           /* Plus Delta */
-          sp.prevHigh = tempReal;
-          tempReal = inLow;
-          diffM = sp.prevLow - tempReal;
+          sp.prevHigh = price;
+          price = inLow;
+          diffM = sp.prevLow - price;
           /* Minus Delta */
-          sp.prevLow = tempReal;
-          sp.prevMinusDM -= sp.prevMinusDM * sp.invPeriod;
-          sp.prevPlusDM -= sp.prevPlusDM * sp.invPeriod;
+          sp.prevLow = price;
           minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
           plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
           minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
           plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-          sp.prevMinusDM += minusDM1;
-          sp.prevPlusDM += plusDM1;
-          /* Calculate the prevTR */
-          double _true_range_1;
-          double range_1 = sp.prevHigh - sp.prevLow;
-          double tmp_1 = Math.abs(sp.prevHigh - sp.prevClose);
-          if( tmp_1 > range_1 ) {
-             range_1 = tmp_1;
-          }
-          tmp_1 = Math.abs(sp.prevLow - sp.prevClose);
-          if( tmp_1 > range_1 ) {
-             range_1 = tmp_1;
-          }
-          _true_range_1 = range_1;
-          tempReal = _true_range_1;
-          sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
-          sp.prevClose = inClose;
-          /* Calculate the DX. The value is rounded (see Wilder book). */
-          if( sp.prevTR >= 2.2250738585072014e-308 ) {
-             minusDI = (100.0 * (sp.prevMinusDM / sp.prevTR));
-             plusDI = (100.0 * (sp.prevPlusDM / sp.prevTR));
-             /* This loop is just to accumulate the initial DX */
-             tempReal = minusDI + plusDI;
-             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                sp.cur_outReal = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-             } else {
-                sp.cur_outReal = sp.lastOut_outReal;
-             }
+          heldMinusDM = sp.prevMinusDM * sp.kept;
+          sp.prevMinusDM = heldMinusDM + minusDM1;
+          heldPlusDM = sp.prevPlusDM * sp.kept;
+          sp.prevPlusDM = heldPlusDM + plusDM1;
+          tempReal = sp.prevMinusDM + sp.prevPlusDM;
+          if( tempReal >= 2.2250738585072014e-308 ) {
+             sp.cur_outReal = (100.0 * (Math.abs(sp.prevMinusDM - sp.prevPlusDM) / tempReal));
           } else {
              sp.cur_outReal = sp.lastOut_outReal;
           }
@@ -115174,20 +114728,19 @@ class Core {
           int outIdx;
           double prevHigh;
           double prevLow;
-          double invPeriod;
-          double prevClose;
           double prevMinusDM;
+          double kept;
           double prevPlusDM;
-          double prevTR;
-          double tempReal = 0;
+          double price = 0;
+          double tempReal;
           double diffP = 0;
           double diffM = 0;
           double minusSel = 0;
           double plusSel = 0;
           double minusDM1 = 0;
           double plusDM1 = 0;
-          double minusDI = 0;
-          double plusDI = 0;
+          double heldMinusDM = 0;
+          double heldPlusDM = 0;
           int i;
           int historyLen = inHigh.length;
           int endIdx = historyLen - 1;
@@ -115303,8 +114856,7 @@ class Core {
            * For a computer, rounding is unnecessary (and even problematic when inputs
            * are close to 1).
            *
-           * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-           * you can comment out the following #undef/#define and rebuild the library.
+           * TA-Lib does not do the rounding.
            */
           lookbackTotal = dxLookback(optInTimePeriod);
           /* Adjust startIdx to account for the lookback period. */
@@ -115317,33 +114869,26 @@ class Core {
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
           }
-          /* Process the initial DM and TR */
+          /* Process the initial DM */
           today = startIdx;
           outBegIdx.value = today;
           prevMinusDM = 0.0;
           prevPlusDM = 0.0;
-          prevTR = 0.0;
-          /* The declaration order above sets invPeriod's place in the stream state,
-           * and that place is load-bearing: a layout that lets Update load it paired
-           * with a field the previous bar stored stalls every call. Re-measure Update
-           * in C and Rust before reordering those declarations.
-           */
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           prevHigh = inHigh[today];
           prevLow = inLow[today];
-          prevClose = inClose[today];
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
               * directly, or testing the sign first, lets gcc thread the selects back into
               * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
@@ -115354,77 +114899,43 @@ class Core {
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
              prevMinusDM += minusDM1;
              prevPlusDM += plusDM1;
-             double _true_range_2;
-             double range_2 = prevHigh - prevLow;
-             double tmp_2 = Math.abs(prevHigh - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             tmp_2 = Math.abs(prevLow - prevClose);
-             if( tmp_2 > range_2 ) {
-                range_2 = tmp_2;
-             }
-             _true_range_2 = range_2;
-             tempReal = _true_range_2;
-             prevTR += tempReal;
-             prevClose = inClose[today];
           }
           /* Skip the unstable period. Note that this loop must be executed
-           * at least ONCE to calculate the first DI.
+           * at least ONCE to calculate the first DX.
            */
           while( today < startIdx ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_3;
-             double range_3 = prevHigh - prevLow;
-             double tmp_3 = Math.abs(prevHigh - prevClose);
-             if( tmp_3 > range_3 ) {
-                range_3 = tmp_3;
-             }
-             tmp_3 = Math.abs(prevLow - prevClose);
-             if( tmp_3 > range_3 ) {
-                range_3 = tmp_3;
-             }
-             _true_range_3 = range_3;
-             tempReal = _true_range_3;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = inClose[today];
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
           }
-          /* Write the first DX output.
+          /* Each DI is 100 times a DM total over the same true-range total, which
+           * cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+           * DM totals.
            *
-           * prevTR is tested against the smallest normal double, not a band: a true
-           * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
-           * for any instrument quoted below it (issue #253). Not against 0 either: in
-           * a flat run prevTR and the DM sums only decay, and on their subnormal floor
-           * the DI legs are rounding noise. The legs are ratios, so the fixed band on
-           * THEIR sum is scale-invariant and stays.
+           * Their sum is tested against the smallest normal double, not a band: it
+           * carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+           * instrument quoted below it (issue #253). Not against 0 either: in a flat
+           * run both totals only decay, and on their subnormal floor the ratio is
+           * rounding noise.
            */
-          if( prevTR >= 2.2250738585072014e-308 ) {
-             minusDI = (100.0 * (prevMinusDM / prevTR));
-             plusDI = (100.0 * (prevPlusDM / prevTR));
-             tempReal = minusDI + plusDI;
-             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                outReal[0 * outStride] = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-             } else {
-                outReal[0 * outStride] = 0.0;
-             }
+          tempReal = prevMinusDM + prevPlusDM;
+          if( tempReal >= 2.2250738585072014e-308 ) {
+             outReal[0 * outStride] = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
           } else {
              outReal[0 * outStride] = 0.0;
           }
@@ -115432,48 +114943,25 @@ class Core {
           while( today < endIdx ) {
              /* Calculate the prevMinusDM and prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             prevMinusDM -= prevMinusDM * invPeriod;
-             prevPlusDM -= prevPlusDM * invPeriod;
+             prevLow = price;
              minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
              plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
              minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
              plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
-             prevMinusDM += minusDM1;
-             prevPlusDM += plusDM1;
-             /* Calculate the prevTR */
-             double _true_range_4;
-             double range_4 = prevHigh - prevLow;
-             double tmp_4 = Math.abs(prevHigh - prevClose);
-             if( tmp_4 > range_4 ) {
-                range_4 = tmp_4;
-             }
-             tmp_4 = Math.abs(prevLow - prevClose);
-             if( tmp_4 > range_4 ) {
-                range_4 = tmp_4;
-             }
-             _true_range_4 = range_4;
-             tempReal = _true_range_4;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
-             prevClose = inClose[today];
-             /* Calculate the DX. The value is rounded (see Wilder book). */
-             if( prevTR >= 2.2250738585072014e-308 ) {
-                minusDI = (100.0 * (prevMinusDM / prevTR));
-                plusDI = (100.0 * (prevPlusDM / prevTR));
-                /* This loop is just to accumulate the initial DX */
-                tempReal = minusDI + plusDI;
-                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
-                   outReal[outIdx * outStride] = (100.0 * (Math.abs(minusDI - plusDI) / tempReal));
-                } else {
-                   outReal[outIdx * outStride] = outReal[(outIdx - 1) * outStride];
-                }
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                outReal[outIdx * outStride] = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
              } else {
                 outReal[outIdx * outStride] = outReal[(outIdx - 1) * outStride];
              }
@@ -115483,11 +114971,9 @@ class Core {
           /* Capture the live batch state into the handle. */
           sp.prevHigh = prevHigh;
           sp.prevLow = prevLow;
-          sp.invPeriod = invPeriod;
-          sp.prevClose = prevClose;
           sp.prevMinusDM = prevMinusDM;
+          sp.kept = kept;
           sp.prevPlusDM = prevPlusDM;
-          sp.prevTR = prevTR;
           sp.lastOut_outReal = outReal[(outNBElement.value - 1) * outStride];
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
@@ -190478,7 +189964,10 @@ class Core {
      *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
      *               double (#633).
      *  121826 AD    A period of 1 returns a percentage too (#735).
+     *  123026 MF,CC Wilder decay in two steps, on a shorter dependency chain.
      */
+
+    /* Using minus_di_ALT1 for TA_ALT={ALL_API,JAVA} */
 
        /**
         * Number of leading input bars {@link Core#minusDi} consumes before it can
@@ -190544,15 +190033,17 @@ class Core {
           int lookbackTotal;
           int outIdx;
           double prevHigh;
+          double kept;
           double prevLow;
           double prevClose;
-          double invPeriod;
           double prevMinusDM;
           double prevTR;
+          double price;
           double tempReal;
           double diffP;
           double diffM;
           double minusDM1;
+          double heldTR;
           int i;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -190654,8 +190145,7 @@ class Core {
            * For a computer, rounding is unnecessary (and even problematic when inputs
            * are close to 1).
            *
-           * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-           * you can comment out the following #undef/#define and rebuild the library.
+           * TA-Lib does not do the rounding.
            */
           lookbackTotal = minusDiLookback(optInTimePeriod);
           /* Adjust startIdx to account for the lookback period. */
@@ -190687,14 +190177,14 @@ class Core {
              prevClose = inClose[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 if( diffM > 0 && diffP < diffM ) {
                    /* Case 2 and 4: +DM=0,-DM=diffM */
                    double _true_range_0;
@@ -190722,12 +190212,7 @@ class Core {
              outNBElement.value = outIdx;
              return RetCode.SUCCESS ;
           }
-          /* The declaration order above sets invPeriod's place in the stream state,
-           * and that place is load-bearing: a layout that lets Update load it paired
-           * with a field the previous bar stored stalls every call. Re-measure Update
-           * in C and Rust before reordering those declarations.
-           */
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           /* Process the initial DM and TR */
           today = startIdx;
           outBegIdx.value = today;
@@ -190740,18 +190225,14 @@ class Core {
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             /* -DM1 = diffM when diffP < diffM and diffM > 0: the select takes the
-              * first test and the max the second, as a non-positive delta cannot raise
-              * the sum. gcc keeps a branch if a select, not the max, ends the step.
-              */
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
              tempReal = prevMinusDM + minusDM1;
@@ -190779,17 +190260,17 @@ class Core {
           while( i-- != 0 ) {
              /* Calculate the prevMinusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-             tempReal = prevMinusDM - prevMinusDM * invPeriod;
+             tempReal = prevMinusDM * kept;
              prevMinusDM = tempReal + minusDM1;
              prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
              /* Calculate the prevTR */
@@ -190805,7 +190286,8 @@ class Core {
              }
              _true_range_2 = range_2;
              tempReal = _true_range_2;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
              prevClose = inClose[today];
           }
           /* Now start to write the output in
@@ -190826,17 +190308,17 @@ class Core {
           while( today < endIdx ) {
              /* Calculate the prevMinusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-             tempReal = prevMinusDM - prevMinusDM * invPeriod;
+             tempReal = prevMinusDM * kept;
              prevMinusDM = tempReal + minusDM1;
              prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
              /* Calculate the prevTR */
@@ -190852,7 +190334,8 @@ class Core {
              }
              _true_range_3 = range_3;
              tempReal = _true_range_3;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
              prevClose = inClose[today];
              /* Calculate the DI. The value is rounded (see Wilder book). */
              if( prevTR >= 2.2250738585072014e-308 ) {
@@ -190878,15 +190361,17 @@ class Core {
           int lookbackTotal;
           int outIdx;
           double prevHigh;
+          double kept;
           double prevLow;
           double prevClose;
-          double invPeriod;
           double prevMinusDM;
           double prevTR;
+          double price;
           double tempReal;
           double diffP;
           double diffM;
           double minusDM1;
+          double heldTR;
           int i;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -190917,12 +190402,12 @@ class Core {
              prevClose = (double)inClose[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = (double)inHigh[today];
-                diffP = tempReal - prevHigh;
-                prevHigh = tempReal;
-                tempReal = (double)inLow[today];
-                diffM = prevLow - tempReal;
-                prevLow = tempReal;
+                price = (double)inHigh[today];
+                diffP = price - prevHigh;
+                prevHigh = price;
+                price = (double)inLow[today];
+                diffM = prevLow - price;
+                prevLow = price;
                 if( diffM > 0 && diffP < diffM ) {
                    double _true_range_0;
                    double range_0 = prevHigh - prevLow;
@@ -190949,7 +190434,7 @@ class Core {
              outNBElement.value = outIdx;
              return RetCode.SUCCESS ;
           }
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx;
           outBegIdx.value = today;
           prevMinusDM = 0.0;
@@ -190961,12 +190446,12 @@ class Core {
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
              tempReal = prevMinusDM + minusDM1;
@@ -190989,15 +190474,15 @@ class Core {
           i = lookbackTotal - (optInTimePeriod - 1);
           while( i-- != 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-             tempReal = prevMinusDM - prevMinusDM * invPeriod;
+             tempReal = prevMinusDM * kept;
              prevMinusDM = tempReal + minusDM1;
              prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
              double _true_range_2;
@@ -191012,7 +190497,8 @@ class Core {
              }
              _true_range_2 = range_2;
              tempReal = _true_range_2;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
              prevClose = (double)inClose[today];
           }
           if( prevTR >= 2.2250738585072014e-308 ) {
@@ -191023,15 +190509,15 @@ class Core {
           outIdx = 1;
           while( today < endIdx ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-             tempReal = prevMinusDM - prevMinusDM * invPeriod;
+             tempReal = prevMinusDM * kept;
              prevMinusDM = tempReal + minusDM1;
              prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
              double _true_range_3;
@@ -191046,7 +190532,8 @@ class Core {
              }
              _true_range_3 = range_3;
              tempReal = _true_range_3;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
              prevClose = (double)inClose[today];
              if( prevTR >= 2.2250738585072014e-308 ) {
                 outReal[outIdx++] = (100.0 * (prevMinusDM / prevTR));
@@ -191204,6 +190691,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using minus_di_ALT1 for TA_ALT={ALL_API,JAVA} */
+
        /**
         * A live MINUS_DI stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#minusDi} over the same series.
@@ -191223,7 +190712,7 @@ class Core {
           private double prevHigh;
           private double prevLow;
           private double prevClose;
-          private double invPeriod;
+          private double kept;
           private double prevMinusDM;
           private double prevTR;
           private double cur_outReal;
@@ -191271,7 +190760,7 @@ class Core {
              this.prevHigh = other.prevHigh;
              this.prevLow = other.prevLow;
              this.prevClose = other.prevClose;
-             this.invPeriod = other.invPeriod;
+             this.kept = other.kept;
              this.prevMinusDM = other.prevMinusDM;
              this.prevTR = other.prevTR;
              this.cur_outReal = other.cur_outReal;
@@ -191321,19 +190810,20 @@ class Core {
              MinusDiStream sp = this;
              double cur_outReal = 0.0;
              if( sp.optInTimePeriod <= 1 ) {
+                double price;
                 double tempReal;
                 double diffP;
                 double diffM;
                 double prevHigh = sp.prevHigh;
                 double prevLow = sp.prevLow;
-                tempReal = inHigh;
-                diffP = tempReal - prevHigh;
+                price = inHigh;
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow;
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow;
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 if( diffM > 0 && diffP < diffM ) {
                    /* Case 2 and 4: +DM=0,-DM=diffM */
                    double _true_range_0;
@@ -191357,27 +190847,29 @@ class Core {
                    cur_outReal = (double)0.0;
                 }
              } else {
+                double price;
                 double tempReal;
                 double diffP;
                 double diffM;
                 double minusDM1;
+                double heldTR;
                 double prevClose = sp.prevClose;
                 double prevHigh = sp.prevHigh;
                 double prevLow = sp.prevLow;
                 double prevMinusDM = sp.prevMinusDM;
                 double prevTR = sp.prevTR;
                 /* Calculate the prevMinusDM */
-                tempReal = inHigh;
-                diffP = tempReal - prevHigh;
+                price = inHigh;
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow;
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow;
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-                tempReal = prevMinusDM - prevMinusDM * sp.invPeriod;
+                tempReal = prevMinusDM * sp.kept;
                 prevMinusDM = tempReal + minusDM1;
                 prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
                 /* Calculate the prevTR */
@@ -191393,7 +190885,8 @@ class Core {
                 }
                 _true_range_1 = range_1;
                 tempReal = _true_range_1;
-                prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
+                heldTR = prevTR * sp.kept;
+                prevTR = heldTR + tempReal;
                 /* Calculate the DI. The value is rounded (see Wilder book). */
                 if( prevTR >= 2.2250738585072014e-308 ) {
                    cur_outReal = (100.0 * (prevMinusDM / prevTR));
@@ -191431,17 +190924,18 @@ class Core {
        private static void minusDiStepImpl( MinusDiStream sp, double inHigh, double inLow, double inClose )
        {
           if( sp.optInTimePeriod <= 1 ) {
+             double price;
              double tempReal;
              double diffP;
              double diffM;
-             tempReal = inHigh;
-             diffP = tempReal - sp.prevHigh;
+             price = inHigh;
+             diffP = price - sp.prevHigh;
              /* Plus Delta */
-             sp.prevHigh = tempReal;
-             tempReal = inLow;
-             diffM = sp.prevLow - tempReal;
+             sp.prevHigh = price;
+             price = inLow;
+             diffM = sp.prevLow - price;
              /* Minus Delta */
-             sp.prevLow = tempReal;
+             sp.prevLow = price;
              if( diffM > 0 && diffP < diffM ) {
                 /* Case 2 and 4: +DM=0,-DM=diffM */
                 double _true_range_2;
@@ -191466,22 +190960,24 @@ class Core {
              }
              sp.prevClose = inClose;
           } else {
+             double price;
              double tempReal;
              double diffP;
              double diffM;
              double minusDM1;
+             double heldTR;
              /* Calculate the prevMinusDM */
-             tempReal = inHigh;
-             diffP = tempReal - sp.prevHigh;
+             price = inHigh;
+             diffP = price - sp.prevHigh;
              /* Plus Delta */
-             sp.prevHigh = tempReal;
-             tempReal = inLow;
-             diffM = sp.prevLow - tempReal;
+             sp.prevHigh = price;
+             price = inLow;
+             diffM = sp.prevLow - price;
              /* Minus Delta */
-             sp.prevLow = tempReal;
+             sp.prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-             tempReal = sp.prevMinusDM - sp.prevMinusDM * sp.invPeriod;
+             tempReal = sp.prevMinusDM * sp.kept;
              sp.prevMinusDM = tempReal + minusDM1;
              sp.prevMinusDM = (tempReal > sp.prevMinusDM) ? tempReal : sp.prevMinusDM;
              /* Calculate the prevTR */
@@ -191497,7 +190993,8 @@ class Core {
              }
              _true_range_3 = range_3;
              tempReal = _true_range_3;
-             sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
+             heldTR = sp.prevTR * sp.kept;
+             sp.prevTR = heldTR + tempReal;
              sp.prevClose = inClose;
              /* Calculate the DI. The value is rounded (see Wilder book). */
              if( sp.prevTR >= 2.2250738585072014e-308 ) {
@@ -191527,15 +191024,17 @@ class Core {
              int lookbackTotal;
              int outIdx;
              double prevHigh;
+             double kept = 0;
              double prevLow;
              double prevClose;
-             double invPeriod = 0;
              double prevMinusDM = 0;
              double prevTR = 0;
+             double price = 0;
              double tempReal = 0;
              double diffP = 0;
              double diffM = 0;
              double minusDM1 = 0;
+             double heldTR = 0;
              int i = 0;
              /*
               * The DM1 (one period) is base on the largest part of
@@ -191626,8 +191125,7 @@ class Core {
               * For a computer, rounding is unnecessary (and even problematic when inputs
               * are close to 1).
               *
-              * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-              * you can comment out the following #undef/#define and rebuild the library.
+              * TA-Lib does not do the rounding.
               */
              lookbackTotal = minusDiLookback(optInTimePeriod);
              /* Adjust startIdx to account for the lookback period. */
@@ -191658,14 +191156,14 @@ class Core {
              prevClose = inClose[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 if( diffM > 0 && diffP < diffM ) {
                    /* Case 2 and 4: +DM=0,-DM=diffM */
                    double _true_range_4;
@@ -191696,7 +191194,7 @@ class Core {
              sp.prevHigh = prevHigh;
              sp.prevLow = prevLow;
              sp.prevClose = prevClose;
-             sp.invPeriod = invPeriod;
+             sp.kept = kept;
              sp.prevMinusDM = prevMinusDM;
              sp.prevTR = prevTR;
              sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -191706,15 +191204,17 @@ class Core {
              int lookbackTotal;
              int outIdx;
              double prevHigh;
+             double kept;
              double prevLow;
              double prevClose;
-             double invPeriod;
              double prevMinusDM;
              double prevTR;
+             double price = 0;
              double tempReal = 0;
              double diffP = 0;
              double diffM = 0;
              double minusDM1 = 0;
+             double heldTR = 0;
              int i;
              /*
               * The DM1 (one period) is base on the largest part of
@@ -191805,8 +191305,7 @@ class Core {
               * For a computer, rounding is unnecessary (and even problematic when inputs
               * are close to 1).
               *
-              * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-              * you can comment out the following #undef/#define and rebuild the library.
+              * TA-Lib does not do the rounding.
               */
              lookbackTotal = minusDiLookback(optInTimePeriod);
              /* Adjust startIdx to account for the lookback period. */
@@ -191824,12 +191323,7 @@ class Core {
               */
              outIdx = 0;
              /* Trap the case where no smoothing is needed. */
-             /* The declaration order above sets invPeriod's place in the stream state,
-              * and that place is load-bearing: a layout that lets Update load it paired
-              * with a field the previous bar stored stalls every call. Re-measure Update
-              * in C and Rust before reordering those declarations.
-              */
-             invPeriod = 1.0 / (double)optInTimePeriod;
+             kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
              /* Process the initial DM and TR */
              today = startIdx;
              outBegIdx.value = today;
@@ -191842,18 +191336,14 @@ class Core {
              i = optInTimePeriod - 1;
              while( i-- > 0 ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
-                /* -DM1 = diffM when diffP < diffM and diffM > 0: the select takes the
-                 * first test and the max the second, as a non-positive delta cannot raise
-                 * the sum. gcc keeps a branch if a select, not the max, ends the step.
-                 */
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
                 tempReal = prevMinusDM + minusDM1;
@@ -191881,17 +191371,17 @@ class Core {
              while( i-- != 0 ) {
                 /* Calculate the prevMinusDM */
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-                tempReal = prevMinusDM - prevMinusDM * invPeriod;
+                tempReal = prevMinusDM * kept;
                 prevMinusDM = tempReal + minusDM1;
                 prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
                 /* Calculate the prevTR */
@@ -191907,7 +191397,8 @@ class Core {
                 }
                 _true_range_6 = range_6;
                 tempReal = _true_range_6;
-                prevTR = prevTR - prevTR * invPeriod + tempReal;
+                heldTR = prevTR * kept;
+                prevTR = heldTR + tempReal;
                 prevClose = inClose[today];
              }
              /* Now start to write the output in
@@ -191928,17 +191419,17 @@ class Core {
              while( today < endIdx ) {
                 /* Calculate the prevMinusDM */
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-                tempReal = prevMinusDM - prevMinusDM * invPeriod;
+                tempReal = prevMinusDM * kept;
                 prevMinusDM = tempReal + minusDM1;
                 prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
                 /* Calculate the prevTR */
@@ -191954,7 +191445,8 @@ class Core {
                 }
                 _true_range_7 = range_7;
                 tempReal = _true_range_7;
-                prevTR = prevTR - prevTR * invPeriod + tempReal;
+                heldTR = prevTR * kept;
+                prevTR = heldTR + tempReal;
                 prevClose = inClose[today];
                 /* Calculate the DI. The value is rounded (see Wilder book). */
                 if( prevTR >= 2.2250738585072014e-308 ) {
@@ -191969,7 +191461,7 @@ class Core {
              sp.prevHigh = prevHigh;
              sp.prevLow = prevLow;
              sp.prevClose = prevClose;
-             sp.invPeriod = invPeriod;
+             sp.kept = kept;
              sp.prevMinusDM = prevMinusDM;
              sp.prevTR = prevTR;
              sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -192072,7 +191564,10 @@ class Core {
      *  010802 MF    Template creation.
      *  052603 MF    Adapt code to compile with .NET Managed C++
      *  091326 MF,CC #411 Wilder step without a divide or a branch.
+     *  123026 MF,CC Wilder decay in two steps, on a shorter dependency chain.
      */
+
+    /* Using minus_dm_ALT1 for TA_ALT={ALL_API,JAVA} */
 
        /**
         * Number of leading input bars {@link Core#minusDm} consumes before it can
@@ -192138,8 +191633,9 @@ class Core {
           int outIdx;
           double prevHigh;
           double prevLow;
+          double price;
           double tempReal;
-          double invPeriod;
+          double kept;
           double prevMinusDM;
           double diffP;
           double diffM;
@@ -192247,14 +191743,14 @@ class Core {
              prevLow = inLow[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 minusDM1 = (diffM > 0.0) ? diffM : 0.0;
                 minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
                 outReal[outIdx++] = minusDM1;
@@ -192262,7 +191758,7 @@ class Core {
              outNBElement.value = outIdx;
              return RetCode.SUCCESS ;
           }
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           /* Process the initial DM */
           outBegIdx.value = startIdx;
           prevMinusDM = 0.0;
@@ -192272,18 +191768,14 @@ class Core {
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             /* -DM1 = diffM when diffP < diffM and diffM > 0: the select takes the
-              * first test and the max the second, as a non-positive delta cannot raise
-              * the sum. gcc keeps a branch if a select, not the max, ends the step.
-              */
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
              tempReal = prevMinusDM + minusDM1;
@@ -192294,17 +191786,17 @@ class Core {
           i = lookbackTotal - (optInTimePeriod - 1);
           while( i-- != 0 ) {
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-             tempReal = prevMinusDM - prevMinusDM * invPeriod;
+             tempReal = prevMinusDM * kept;
              prevMinusDM = tempReal + minusDM1;
              prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
           }
@@ -192315,17 +191807,17 @@ class Core {
           outIdx = 1;
           while( today < endIdx ) {
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-             tempReal = prevMinusDM - prevMinusDM * invPeriod;
+             tempReal = prevMinusDM * kept;
              prevMinusDM = tempReal + minusDM1;
              prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
              outReal[outIdx++] = prevMinusDM;
@@ -192347,8 +191839,9 @@ class Core {
           int outIdx;
           double prevHigh;
           double prevLow;
+          double price;
           double tempReal;
-          double invPeriod;
+          double kept;
           double prevMinusDM;
           double diffP;
           double diffM;
@@ -192382,12 +191875,12 @@ class Core {
              prevLow = (double)inLow[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = (double)inHigh[today];
-                diffP = tempReal - prevHigh;
-                prevHigh = tempReal;
-                tempReal = (double)inLow[today];
-                diffM = prevLow - tempReal;
-                prevLow = tempReal;
+                price = (double)inHigh[today];
+                diffP = price - prevHigh;
+                prevHigh = price;
+                price = (double)inLow[today];
+                diffM = prevLow - price;
+                prevLow = price;
                 minusDM1 = (diffM > 0.0) ? diffM : 0.0;
                 minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
                 outReal[outIdx++] = minusDM1;
@@ -192395,7 +191888,7 @@ class Core {
              outNBElement.value = outIdx;
              return RetCode.SUCCESS ;
           }
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           outBegIdx.value = startIdx;
           prevMinusDM = 0.0;
           today = startIdx - lookbackTotal;
@@ -192404,12 +191897,12 @@ class Core {
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
              tempReal = prevMinusDM + minusDM1;
@@ -192418,15 +191911,15 @@ class Core {
           i = lookbackTotal - (optInTimePeriod - 1);
           while( i-- != 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-             tempReal = prevMinusDM - prevMinusDM * invPeriod;
+             tempReal = prevMinusDM * kept;
              prevMinusDM = tempReal + minusDM1;
              prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
           }
@@ -192434,15 +191927,15 @@ class Core {
           outIdx = 1;
           while( today < endIdx ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-             tempReal = prevMinusDM - prevMinusDM * invPeriod;
+             tempReal = prevMinusDM * kept;
              prevMinusDM = tempReal + minusDM1;
              prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
              outReal[outIdx++] = prevMinusDM;
@@ -192581,6 +192074,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using minus_dm_ALT1 for TA_ALT={ALL_API,JAVA} */
+
        /**
         * A live MINUS_DM stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#minusDm} over the same series.
@@ -192599,7 +192094,7 @@ class Core {
           private int optInTimePeriod;
           private double prevHigh;
           private double prevLow;
-          private double invPeriod;
+          private double kept;
           private double prevMinusDM;
           private double cur_outReal;
           private int outRangeBegIdx;
@@ -192645,7 +192140,7 @@ class Core {
              this.optInTimePeriod = other.optInTimePeriod;
              this.prevHigh = other.prevHigh;
              this.prevLow = other.prevLow;
-             this.invPeriod = other.invPeriod;
+             this.kept = other.kept;
              this.prevMinusDM = other.prevMinusDM;
              this.cur_outReal = other.cur_outReal;
              this.outRangeBegIdx = other.outRangeBegIdx;
@@ -192694,22 +192189,23 @@ class Core {
              MinusDmStream sp = this;
              double cur_outReal = 0.0;
              if( sp.optInTimePeriod <= 1 ) {
-                double tempReal;
+                double price;
                 double diffP;
                 double diffM;
                 double minusDM1;
                 double prevHigh = sp.prevHigh;
                 double prevLow = sp.prevLow;
-                tempReal = inHigh;
-                diffP = tempReal - prevHigh;
+                price = inHigh;
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                tempReal = inLow;
-                diffM = prevLow - tempReal;
+                price = inLow;
+                diffM = prevLow - price;
                 /* Minus Delta */
                 minusDM1 = (diffM > 0.0) ? diffM : 0.0;
                 minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
                 cur_outReal = minusDM1;
              } else {
+                double price;
                 double tempReal;
                 double diffP;
                 double diffM;
@@ -192717,15 +192213,15 @@ class Core {
                 double prevHigh = sp.prevHigh;
                 double prevLow = sp.prevLow;
                 double prevMinusDM = sp.prevMinusDM;
-                tempReal = inHigh;
-                diffP = tempReal - prevHigh;
+                price = inHigh;
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                tempReal = inLow;
-                diffM = prevLow - tempReal;
+                price = inLow;
+                diffM = prevLow - price;
                 /* Minus Delta */
                 tempReal = diffM - diffP;
                 minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-                tempReal = prevMinusDM - prevMinusDM * sp.invPeriod;
+                tempReal = prevMinusDM * sp.kept;
                 prevMinusDM = tempReal + minusDM1;
                 prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
                 cur_outReal = prevMinusDM;
@@ -192760,37 +192256,38 @@ class Core {
        private static void minusDmStepImpl( MinusDmStream sp, double inHigh, double inLow )
        {
           if( sp.optInTimePeriod <= 1 ) {
-             double tempReal;
+             double price;
              double diffP;
              double diffM;
              double minusDM1;
-             tempReal = inHigh;
-             diffP = tempReal - sp.prevHigh;
+             price = inHigh;
+             diffP = price - sp.prevHigh;
              /* Plus Delta */
-             sp.prevHigh = tempReal;
-             tempReal = inLow;
-             diffM = sp.prevLow - tempReal;
+             sp.prevHigh = price;
+             price = inLow;
+             diffM = sp.prevLow - price;
              /* Minus Delta */
-             sp.prevLow = tempReal;
+             sp.prevLow = price;
              minusDM1 = (diffM > 0.0) ? diffM : 0.0;
              minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
              sp.cur_outReal = minusDM1;
           } else {
+             double price;
              double tempReal;
              double diffP;
              double diffM;
              double minusDM1;
-             tempReal = inHigh;
-             diffP = tempReal - sp.prevHigh;
+             price = inHigh;
+             diffP = price - sp.prevHigh;
              /* Plus Delta */
-             sp.prevHigh = tempReal;
-             tempReal = inLow;
-             diffM = sp.prevLow - tempReal;
+             sp.prevHigh = price;
+             price = inLow;
+             diffM = sp.prevLow - price;
              /* Minus Delta */
-             sp.prevLow = tempReal;
+             sp.prevLow = price;
              tempReal = diffM - diffP;
              minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-             tempReal = sp.prevMinusDM - sp.prevMinusDM * sp.invPeriod;
+             tempReal = sp.prevMinusDM * sp.kept;
              sp.prevMinusDM = tempReal + minusDM1;
              sp.prevMinusDM = (tempReal > sp.prevMinusDM) ? tempReal : sp.prevMinusDM;
              sp.cur_outReal = sp.prevMinusDM;
@@ -192817,8 +192314,9 @@ class Core {
              int outIdx;
              double prevHigh;
              double prevLow;
+             double price = 0;
              double tempReal = 0;
-             double invPeriod = 0;
+             double kept = 0;
              double prevMinusDM = 0;
              double diffP = 0;
              double diffM = 0;
@@ -192914,14 +192412,14 @@ class Core {
              prevLow = inLow[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 minusDM1 = (diffM > 0.0) ? diffM : 0.0;
                 minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
                 outReal[outIdx++ * outStride] = minusDM1;
@@ -192931,7 +192429,7 @@ class Core {
              sp.optInTimePeriod = optInTimePeriod;
              sp.prevHigh = prevHigh;
              sp.prevLow = prevLow;
-             sp.invPeriod = invPeriod;
+             sp.kept = kept;
              sp.prevMinusDM = prevMinusDM;
              sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
              return RetCode.SUCCESS;
@@ -192941,8 +192439,9 @@ class Core {
              int outIdx;
              double prevHigh;
              double prevLow;
+             double price = 0;
              double tempReal = 0;
-             double invPeriod;
+             double kept;
              double prevMinusDM;
              double diffP = 0;
              double diffM = 0;
@@ -193029,7 +192528,7 @@ class Core {
               */
              outIdx = 0;
              /* Trap the case where no smoothing is needed. */
-             invPeriod = 1.0 / (double)optInTimePeriod;
+             kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
              /* Process the initial DM */
              outBegIdx.value = startIdx;
              prevMinusDM = 0.0;
@@ -193039,18 +192538,14 @@ class Core {
              i = optInTimePeriod - 1;
              while( i-- > 0 ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
-                /* -DM1 = diffM when diffP < diffM and diffM > 0: the select takes the
-                 * first test and the max the second, as a non-positive delta cannot raise
-                 * the sum. gcc keeps a branch if a select, not the max, ends the step.
-                 */
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
                 tempReal = prevMinusDM + minusDM1;
@@ -193061,17 +192556,17 @@ class Core {
              i = lookbackTotal - (optInTimePeriod - 1);
              while( i-- != 0 ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-                tempReal = prevMinusDM - prevMinusDM * invPeriod;
+                tempReal = prevMinusDM * kept;
                 prevMinusDM = tempReal + minusDM1;
                 prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
              }
@@ -193082,17 +192577,17 @@ class Core {
              outIdx = 1;
              while( today < endIdx ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-                tempReal = prevMinusDM - prevMinusDM * invPeriod;
+                tempReal = prevMinusDM * kept;
                 prevMinusDM = tempReal + minusDM1;
                 prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
                 outReal[outIdx++ * outStride] = prevMinusDM;
@@ -193102,7 +192597,7 @@ class Core {
              sp.optInTimePeriod = optInTimePeriod;
              sp.prevHigh = prevHigh;
              sp.prevLow = prevLow;
-             sp.invPeriod = invPeriod;
+             sp.kept = kept;
              sp.prevMinusDM = prevMinusDM;
              sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
              return RetCode.SUCCESS;
@@ -199789,7 +199284,10 @@ class Core {
      *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
      *               double (#633).
      *  121826 AD    A period of 1 returns a percentage too (#735).
+     *  123026 MF,CC Wilder decay in two steps, on a shorter dependency chain.
      */
+
+    /* Using plus_di_ALT1 for TA_ALT={ALL_API,JAVA} */
 
        /**
         * Number of leading input bars {@link Core#plusDi} consumes before it can
@@ -199855,15 +199353,17 @@ class Core {
           int lookbackTotal;
           int outIdx;
           double prevHigh;
+          double kept;
           double prevLow;
           double prevClose;
-          double invPeriod;
           double prevPlusDM;
           double prevTR;
+          double price;
           double tempReal;
           double diffP;
           double diffM;
           double plusDM1;
+          double heldTR;
           int i;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -199965,8 +199465,7 @@ class Core {
            * For a computer, rounding is unnecessary (and even problematic when inputs
            * are close to 1).
            *
-           * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-           * you can comment out the following #undef/#define and rebuild the library.
+           * TA-Lib does not do the rounding.
            */
           lookbackTotal = plusDiLookback(optInTimePeriod);
           /* Adjust startIdx to account for the lookback period. */
@@ -199998,14 +199497,14 @@ class Core {
              prevClose = inClose[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 if( diffP > 0 && diffP > diffM ) {
                    /* Case 1 and 3: +DM=diffP,-DM=0 */
                    double _true_range_0;
@@ -200033,12 +199532,7 @@ class Core {
              outNBElement.value = outIdx;
              return RetCode.SUCCESS ;
           }
-          /* The declaration order above sets invPeriod's place in the stream state,
-           * and that place is load-bearing: a layout that lets Update load it paired
-           * with a field the previous bar stored stalls every call. Re-measure Update
-           * in C and Rust before reordering those declarations.
-           */
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           /* Process the initial DM and TR */
           today = startIdx;
           outBegIdx.value = today;
@@ -200051,18 +199545,14 @@ class Core {
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             /* +DM1 = diffP when diffP > diffM and diffP > 0: the select takes the
-              * first test and the max the second, as a non-positive delta cannot raise
-              * the sum. gcc keeps a branch if a select, not the max, ends the step.
-              */
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
              tempReal = prevPlusDM + plusDM1;
@@ -200090,17 +199580,17 @@ class Core {
           while( i-- != 0 ) {
              /* Calculate the prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-             tempReal = prevPlusDM - prevPlusDM * invPeriod;
+             tempReal = prevPlusDM * kept;
              prevPlusDM = tempReal + plusDM1;
              prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
              /* Calculate the prevTR */
@@ -200116,7 +199606,8 @@ class Core {
              }
              _true_range_2 = range_2;
              tempReal = _true_range_2;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
              prevClose = inClose[today];
           }
           /* Now start to write the output in
@@ -200137,17 +199628,17 @@ class Core {
           while( today < endIdx ) {
              /* Calculate the prevPlusDM */
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-             tempReal = prevPlusDM - prevPlusDM * invPeriod;
+             tempReal = prevPlusDM * kept;
              prevPlusDM = tempReal + plusDM1;
              prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
              /* Calculate the prevTR */
@@ -200163,7 +199654,8 @@ class Core {
              }
              _true_range_3 = range_3;
              tempReal = _true_range_3;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
              prevClose = inClose[today];
              /* Calculate the DI. The value is rounded (see Wilder book). */
              if( prevTR >= 2.2250738585072014e-308 ) {
@@ -200189,15 +199681,17 @@ class Core {
           int lookbackTotal;
           int outIdx;
           double prevHigh;
+          double kept;
           double prevLow;
           double prevClose;
-          double invPeriod;
           double prevPlusDM;
           double prevTR;
+          double price;
           double tempReal;
           double diffP;
           double diffM;
           double plusDM1;
+          double heldTR;
           int i;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -200228,12 +199722,12 @@ class Core {
              prevClose = (double)inClose[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = (double)inHigh[today];
-                diffP = tempReal - prevHigh;
-                prevHigh = tempReal;
-                tempReal = (double)inLow[today];
-                diffM = prevLow - tempReal;
-                prevLow = tempReal;
+                price = (double)inHigh[today];
+                diffP = price - prevHigh;
+                prevHigh = price;
+                price = (double)inLow[today];
+                diffM = prevLow - price;
+                prevLow = price;
                 if( diffP > 0 && diffP > diffM ) {
                    double _true_range_0;
                    double range_0 = prevHigh - prevLow;
@@ -200260,7 +199754,7 @@ class Core {
              outNBElement.value = outIdx;
              return RetCode.SUCCESS ;
           }
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx;
           outBegIdx.value = today;
           prevPlusDM = 0.0;
@@ -200272,12 +199766,12 @@ class Core {
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
              tempReal = prevPlusDM + plusDM1;
@@ -200300,15 +199794,15 @@ class Core {
           i = lookbackTotal - (optInTimePeriod - 1);
           while( i-- != 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-             tempReal = prevPlusDM - prevPlusDM * invPeriod;
+             tempReal = prevPlusDM * kept;
              prevPlusDM = tempReal + plusDM1;
              prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
              double _true_range_2;
@@ -200323,7 +199817,8 @@ class Core {
              }
              _true_range_2 = range_2;
              tempReal = _true_range_2;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
              prevClose = (double)inClose[today];
           }
           if( prevTR >= 2.2250738585072014e-308 ) {
@@ -200334,15 +199829,15 @@ class Core {
           outIdx = 1;
           while( today < endIdx ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-             tempReal = prevPlusDM - prevPlusDM * invPeriod;
+             tempReal = prevPlusDM * kept;
              prevPlusDM = tempReal + plusDM1;
              prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
              double _true_range_3;
@@ -200357,7 +199852,8 @@ class Core {
              }
              _true_range_3 = range_3;
              tempReal = _true_range_3;
-             prevTR = prevTR - prevTR * invPeriod + tempReal;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
              prevClose = (double)inClose[today];
              if( prevTR >= 2.2250738585072014e-308 ) {
                 outReal[outIdx++] = (100.0 * (prevPlusDM / prevTR));
@@ -200515,6 +200011,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using plus_di_ALT1 for TA_ALT={ALL_API,JAVA} */
+
        /**
         * A live PLUS_DI stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#plusDi} over the same series.
@@ -200534,7 +200032,7 @@ class Core {
           private double prevHigh;
           private double prevLow;
           private double prevClose;
-          private double invPeriod;
+          private double kept;
           private double prevPlusDM;
           private double prevTR;
           private double cur_outReal;
@@ -200582,7 +200080,7 @@ class Core {
              this.prevHigh = other.prevHigh;
              this.prevLow = other.prevLow;
              this.prevClose = other.prevClose;
-             this.invPeriod = other.invPeriod;
+             this.kept = other.kept;
              this.prevPlusDM = other.prevPlusDM;
              this.prevTR = other.prevTR;
              this.cur_outReal = other.cur_outReal;
@@ -200632,19 +200130,20 @@ class Core {
              PlusDiStream sp = this;
              double cur_outReal = 0.0;
              if( sp.optInTimePeriod <= 1 ) {
+                double price;
                 double tempReal;
                 double diffP;
                 double diffM;
                 double prevHigh = sp.prevHigh;
                 double prevLow = sp.prevLow;
-                tempReal = inHigh;
-                diffP = tempReal - prevHigh;
+                price = inHigh;
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow;
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow;
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 if( diffP > 0 && diffP > diffM ) {
                    /* Case 1 and 3: +DM=diffP,-DM=0 */
                    double _true_range_0;
@@ -200668,27 +200167,29 @@ class Core {
                    cur_outReal = (double)0.0;
                 }
              } else {
+                double price;
                 double tempReal;
                 double diffP;
                 double diffM;
                 double plusDM1;
+                double heldTR;
                 double prevClose = sp.prevClose;
                 double prevHigh = sp.prevHigh;
                 double prevLow = sp.prevLow;
                 double prevPlusDM = sp.prevPlusDM;
                 double prevTR = sp.prevTR;
                 /* Calculate the prevPlusDM */
-                tempReal = inHigh;
-                diffP = tempReal - prevHigh;
+                price = inHigh;
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow;
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow;
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffP - diffM;
                 plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-                tempReal = prevPlusDM - prevPlusDM * sp.invPeriod;
+                tempReal = prevPlusDM * sp.kept;
                 prevPlusDM = tempReal + plusDM1;
                 prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
                 /* Calculate the prevTR */
@@ -200704,7 +200205,8 @@ class Core {
                 }
                 _true_range_1 = range_1;
                 tempReal = _true_range_1;
-                prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
+                heldTR = prevTR * sp.kept;
+                prevTR = heldTR + tempReal;
                 /* Calculate the DI. The value is rounded (see Wilder book). */
                 if( prevTR >= 2.2250738585072014e-308 ) {
                    cur_outReal = (100.0 * (prevPlusDM / prevTR));
@@ -200742,17 +200244,18 @@ class Core {
        private static void plusDiStepImpl( PlusDiStream sp, double inHigh, double inLow, double inClose )
        {
           if( sp.optInTimePeriod <= 1 ) {
+             double price;
              double tempReal;
              double diffP;
              double diffM;
-             tempReal = inHigh;
-             diffP = tempReal - sp.prevHigh;
+             price = inHigh;
+             diffP = price - sp.prevHigh;
              /* Plus Delta */
-             sp.prevHigh = tempReal;
-             tempReal = inLow;
-             diffM = sp.prevLow - tempReal;
+             sp.prevHigh = price;
+             price = inLow;
+             diffM = sp.prevLow - price;
              /* Minus Delta */
-             sp.prevLow = tempReal;
+             sp.prevLow = price;
              if( diffP > 0 && diffP > diffM ) {
                 /* Case 1 and 3: +DM=diffP,-DM=0 */
                 double _true_range_2;
@@ -200777,22 +200280,24 @@ class Core {
              }
              sp.prevClose = inClose;
           } else {
+             double price;
              double tempReal;
              double diffP;
              double diffM;
              double plusDM1;
+             double heldTR;
              /* Calculate the prevPlusDM */
-             tempReal = inHigh;
-             diffP = tempReal - sp.prevHigh;
+             price = inHigh;
+             diffP = price - sp.prevHigh;
              /* Plus Delta */
-             sp.prevHigh = tempReal;
-             tempReal = inLow;
-             diffM = sp.prevLow - tempReal;
+             sp.prevHigh = price;
+             price = inLow;
+             diffM = sp.prevLow - price;
              /* Minus Delta */
-             sp.prevLow = tempReal;
+             sp.prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-             tempReal = sp.prevPlusDM - sp.prevPlusDM * sp.invPeriod;
+             tempReal = sp.prevPlusDM * sp.kept;
              sp.prevPlusDM = tempReal + plusDM1;
              sp.prevPlusDM = (tempReal > sp.prevPlusDM) ? tempReal : sp.prevPlusDM;
              /* Calculate the prevTR */
@@ -200808,7 +200313,8 @@ class Core {
              }
              _true_range_3 = range_3;
              tempReal = _true_range_3;
-             sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
+             heldTR = sp.prevTR * sp.kept;
+             sp.prevTR = heldTR + tempReal;
              sp.prevClose = inClose;
              /* Calculate the DI. The value is rounded (see Wilder book). */
              if( sp.prevTR >= 2.2250738585072014e-308 ) {
@@ -200838,15 +200344,17 @@ class Core {
              int lookbackTotal;
              int outIdx;
              double prevHigh;
+             double kept = 0;
              double prevLow;
              double prevClose;
-             double invPeriod = 0;
              double prevPlusDM = 0;
              double prevTR = 0;
+             double price = 0;
              double tempReal = 0;
              double diffP = 0;
              double diffM = 0;
              double plusDM1 = 0;
+             double heldTR = 0;
              int i = 0;
              /*
               * The DM1 (one period) is base on the largest part of
@@ -200937,8 +200445,7 @@ class Core {
               * For a computer, rounding is unnecessary (and even problematic when inputs
               * are close to 1).
               *
-              * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-              * you can comment out the following #undef/#define and rebuild the library.
+              * TA-Lib does not do the rounding.
               */
              lookbackTotal = plusDiLookback(optInTimePeriod);
              /* Adjust startIdx to account for the lookback period. */
@@ -200969,14 +200476,14 @@ class Core {
              prevClose = inClose[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 if( diffP > 0 && diffP > diffM ) {
                    /* Case 1 and 3: +DM=diffP,-DM=0 */
                    double _true_range_4;
@@ -201007,7 +200514,7 @@ class Core {
              sp.prevHigh = prevHigh;
              sp.prevLow = prevLow;
              sp.prevClose = prevClose;
-             sp.invPeriod = invPeriod;
+             sp.kept = kept;
              sp.prevPlusDM = prevPlusDM;
              sp.prevTR = prevTR;
              sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -201017,15 +200524,17 @@ class Core {
              int lookbackTotal;
              int outIdx;
              double prevHigh;
+             double kept;
              double prevLow;
              double prevClose;
-             double invPeriod;
              double prevPlusDM;
              double prevTR;
+             double price = 0;
              double tempReal = 0;
              double diffP = 0;
              double diffM = 0;
              double plusDM1 = 0;
+             double heldTR = 0;
              int i;
              /*
               * The DM1 (one period) is base on the largest part of
@@ -201116,8 +200625,7 @@ class Core {
               * For a computer, rounding is unnecessary (and even problematic when inputs
               * are close to 1).
               *
-              * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-              * you can comment out the following #undef/#define and rebuild the library.
+              * TA-Lib does not do the rounding.
               */
              lookbackTotal = plusDiLookback(optInTimePeriod);
              /* Adjust startIdx to account for the lookback period. */
@@ -201135,12 +200643,7 @@ class Core {
               */
              outIdx = 0;
              /* Trap the case where no smoothing is needed. */
-             /* The declaration order above sets invPeriod's place in the stream state,
-              * and that place is load-bearing: a layout that lets Update load it paired
-              * with a field the previous bar stored stalls every call. Re-measure Update
-              * in C and Rust before reordering those declarations.
-              */
-             invPeriod = 1.0 / (double)optInTimePeriod;
+             kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
              /* Process the initial DM and TR */
              today = startIdx;
              outBegIdx.value = today;
@@ -201153,18 +200656,14 @@ class Core {
              i = optInTimePeriod - 1;
              while( i-- > 0 ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
-                /* +DM1 = diffP when diffP > diffM and diffP > 0: the select takes the
-                 * first test and the max the second, as a non-positive delta cannot raise
-                 * the sum. gcc keeps a branch if a select, not the max, ends the step.
-                 */
+                prevLow = price;
                 tempReal = diffP - diffM;
                 plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
                 tempReal = prevPlusDM + plusDM1;
@@ -201192,17 +200691,17 @@ class Core {
              while( i-- != 0 ) {
                 /* Calculate the prevPlusDM */
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffP - diffM;
                 plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-                tempReal = prevPlusDM - prevPlusDM * invPeriod;
+                tempReal = prevPlusDM * kept;
                 prevPlusDM = tempReal + plusDM1;
                 prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
                 /* Calculate the prevTR */
@@ -201218,7 +200717,8 @@ class Core {
                 }
                 _true_range_6 = range_6;
                 tempReal = _true_range_6;
-                prevTR = prevTR - prevTR * invPeriod + tempReal;
+                heldTR = prevTR * kept;
+                prevTR = heldTR + tempReal;
                 prevClose = inClose[today];
              }
              /* Now start to write the output in
@@ -201239,17 +200739,17 @@ class Core {
              while( today < endIdx ) {
                 /* Calculate the prevPlusDM */
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffP - diffM;
                 plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-                tempReal = prevPlusDM - prevPlusDM * invPeriod;
+                tempReal = prevPlusDM * kept;
                 prevPlusDM = tempReal + plusDM1;
                 prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
                 /* Calculate the prevTR */
@@ -201265,7 +200765,8 @@ class Core {
                 }
                 _true_range_7 = range_7;
                 tempReal = _true_range_7;
-                prevTR = prevTR - prevTR * invPeriod + tempReal;
+                heldTR = prevTR * kept;
+                prevTR = heldTR + tempReal;
                 prevClose = inClose[today];
                 /* Calculate the DI. The value is rounded (see Wilder book). */
                 if( prevTR >= 2.2250738585072014e-308 ) {
@@ -201280,7 +200781,7 @@ class Core {
              sp.prevHigh = prevHigh;
              sp.prevLow = prevLow;
              sp.prevClose = prevClose;
-             sp.invPeriod = invPeriod;
+             sp.kept = kept;
              sp.prevPlusDM = prevPlusDM;
              sp.prevTR = prevTR;
              sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -201385,7 +200886,10 @@ class Core {
      *  052603 MF     Adapt code to compile with .NET Managed C++
      *  122104 MF,CF  Fix#1089506 for when optInTimePeriod is 1.
      *  091326 MF,CC  #411 Wilder step without a divide or a branch.
+     *  123026 MF,CC Wilder decay in two steps, on a shorter dependency chain.
      */
+
+    /* Using plus_dm_ALT1 for TA_ALT={ALL_API,JAVA} */
 
        /**
         * Number of leading input bars {@link Core#plusDm} consumes before it can
@@ -201451,8 +200955,9 @@ class Core {
           int outIdx;
           double prevHigh;
           double prevLow;
+          double price;
           double tempReal;
-          double invPeriod;
+          double kept;
           double prevPlusDM;
           double diffP;
           double diffM;
@@ -201560,14 +201065,14 @@ class Core {
              prevLow = inLow[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 plusDM1 = (diffP > 0.0) ? diffP : 0.0;
                 plusDM1 = (diffP > diffM) ? plusDM1 : 0.0;
                 outReal[outIdx++] = plusDM1;
@@ -201575,7 +201080,7 @@ class Core {
              outNBElement.value = outIdx;
              return RetCode.SUCCESS ;
           }
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           /* Process the initial DM */
           outBegIdx.value = startIdx;
           prevPlusDM = 0.0;
@@ -201585,18 +201090,14 @@ class Core {
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
-             /* +DM1 = diffP when diffP > diffM and diffP > 0: the select takes the
-              * first test and the max the second, as a non-positive delta cannot raise
-              * the sum. gcc keeps a branch if a select, not the max, ends the step.
-              */
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
              tempReal = prevPlusDM + plusDM1;
@@ -201607,17 +201108,17 @@ class Core {
           i = lookbackTotal - (optInTimePeriod - 1);
           while( i-- != 0 ) {
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-             tempReal = prevPlusDM - prevPlusDM * invPeriod;
+             tempReal = prevPlusDM * kept;
              prevPlusDM = tempReal + plusDM1;
              prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
           }
@@ -201628,17 +201129,17 @@ class Core {
           outIdx = 1;
           while( today < endIdx ) {
              today += 1;
-             tempReal = inHigh[today];
-             diffP = tempReal - prevHigh;
+             price = inHigh[today];
+             diffP = price - prevHigh;
              /* Plus Delta */
-             prevHigh = tempReal;
-             tempReal = inLow[today];
-             diffM = prevLow - tempReal;
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
              /* Minus Delta */
-             prevLow = tempReal;
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-             tempReal = prevPlusDM - prevPlusDM * invPeriod;
+             tempReal = prevPlusDM * kept;
              prevPlusDM = tempReal + plusDM1;
              prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
              outReal[outIdx++] = prevPlusDM;
@@ -201660,8 +201161,9 @@ class Core {
           int outIdx;
           double prevHigh;
           double prevLow;
+          double price;
           double tempReal;
-          double invPeriod;
+          double kept;
           double prevPlusDM;
           double diffP;
           double diffM;
@@ -201695,12 +201197,12 @@ class Core {
              prevLow = (double)inLow[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = (double)inHigh[today];
-                diffP = tempReal - prevHigh;
-                prevHigh = tempReal;
-                tempReal = (double)inLow[today];
-                diffM = prevLow - tempReal;
-                prevLow = tempReal;
+                price = (double)inHigh[today];
+                diffP = price - prevHigh;
+                prevHigh = price;
+                price = (double)inLow[today];
+                diffM = prevLow - price;
+                prevLow = price;
                 plusDM1 = (diffP > 0.0) ? diffP : 0.0;
                 plusDM1 = (diffP > diffM) ? plusDM1 : 0.0;
                 outReal[outIdx++] = plusDM1;
@@ -201708,7 +201210,7 @@ class Core {
              outNBElement.value = outIdx;
              return RetCode.SUCCESS ;
           }
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           outBegIdx.value = startIdx;
           prevPlusDM = 0.0;
           today = startIdx - lookbackTotal;
@@ -201717,12 +201219,12 @@ class Core {
           i = optInTimePeriod - 1;
           while( i-- > 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
              tempReal = prevPlusDM + plusDM1;
@@ -201731,15 +201233,15 @@ class Core {
           i = lookbackTotal - (optInTimePeriod - 1);
           while( i-- != 0 ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-             tempReal = prevPlusDM - prevPlusDM * invPeriod;
+             tempReal = prevPlusDM * kept;
              prevPlusDM = tempReal + plusDM1;
              prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
           }
@@ -201747,15 +201249,15 @@ class Core {
           outIdx = 1;
           while( today < endIdx ) {
              today += 1;
-             tempReal = (double)inHigh[today];
-             diffP = tempReal - prevHigh;
-             prevHigh = tempReal;
-             tempReal = (double)inLow[today];
-             diffM = prevLow - tempReal;
-             prevLow = tempReal;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-             tempReal = prevPlusDM - prevPlusDM * invPeriod;
+             tempReal = prevPlusDM * kept;
              prevPlusDM = tempReal + plusDM1;
              prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
              outReal[outIdx++] = prevPlusDM;
@@ -201894,6 +201396,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using plus_dm_ALT1 for TA_ALT={ALL_API,JAVA} */
+
        /**
         * A live PLUS_DM stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#plusDm} over the same series.
@@ -201912,7 +201416,7 @@ class Core {
           private int optInTimePeriod;
           private double prevHigh;
           private double prevLow;
-          private double invPeriod;
+          private double kept;
           private double prevPlusDM;
           private double cur_outReal;
           private int outRangeBegIdx;
@@ -201958,7 +201462,7 @@ class Core {
              this.optInTimePeriod = other.optInTimePeriod;
              this.prevHigh = other.prevHigh;
              this.prevLow = other.prevLow;
-             this.invPeriod = other.invPeriod;
+             this.kept = other.kept;
              this.prevPlusDM = other.prevPlusDM;
              this.cur_outReal = other.cur_outReal;
              this.outRangeBegIdx = other.outRangeBegIdx;
@@ -202007,22 +201511,23 @@ class Core {
              PlusDmStream sp = this;
              double cur_outReal = 0.0;
              if( sp.optInTimePeriod <= 1 ) {
-                double tempReal;
+                double price;
                 double diffP;
                 double diffM;
                 double plusDM1;
                 double prevHigh = sp.prevHigh;
                 double prevLow = sp.prevLow;
-                tempReal = inHigh;
-                diffP = tempReal - prevHigh;
+                price = inHigh;
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                tempReal = inLow;
-                diffM = prevLow - tempReal;
+                price = inLow;
+                diffM = prevLow - price;
                 /* Minus Delta */
                 plusDM1 = (diffP > 0.0) ? diffP : 0.0;
                 plusDM1 = (diffP > diffM) ? plusDM1 : 0.0;
                 cur_outReal = plusDM1;
              } else {
+                double price;
                 double tempReal;
                 double diffP;
                 double diffM;
@@ -202030,15 +201535,15 @@ class Core {
                 double prevHigh = sp.prevHigh;
                 double prevLow = sp.prevLow;
                 double prevPlusDM = sp.prevPlusDM;
-                tempReal = inHigh;
-                diffP = tempReal - prevHigh;
+                price = inHigh;
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                tempReal = inLow;
-                diffM = prevLow - tempReal;
+                price = inLow;
+                diffM = prevLow - price;
                 /* Minus Delta */
                 tempReal = diffP - diffM;
                 plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-                tempReal = prevPlusDM - prevPlusDM * sp.invPeriod;
+                tempReal = prevPlusDM * sp.kept;
                 prevPlusDM = tempReal + plusDM1;
                 prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
                 cur_outReal = prevPlusDM;
@@ -202073,37 +201578,38 @@ class Core {
        private static void plusDmStepImpl( PlusDmStream sp, double inHigh, double inLow )
        {
           if( sp.optInTimePeriod <= 1 ) {
-             double tempReal;
+             double price;
              double diffP;
              double diffM;
              double plusDM1;
-             tempReal = inHigh;
-             diffP = tempReal - sp.prevHigh;
+             price = inHigh;
+             diffP = price - sp.prevHigh;
              /* Plus Delta */
-             sp.prevHigh = tempReal;
-             tempReal = inLow;
-             diffM = sp.prevLow - tempReal;
+             sp.prevHigh = price;
+             price = inLow;
+             diffM = sp.prevLow - price;
              /* Minus Delta */
-             sp.prevLow = tempReal;
+             sp.prevLow = price;
              plusDM1 = (diffP > 0.0) ? diffP : 0.0;
              plusDM1 = (diffP > diffM) ? plusDM1 : 0.0;
              sp.cur_outReal = plusDM1;
           } else {
+             double price;
              double tempReal;
              double diffP;
              double diffM;
              double plusDM1;
-             tempReal = inHigh;
-             diffP = tempReal - sp.prevHigh;
+             price = inHigh;
+             diffP = price - sp.prevHigh;
              /* Plus Delta */
-             sp.prevHigh = tempReal;
-             tempReal = inLow;
-             diffM = sp.prevLow - tempReal;
+             sp.prevHigh = price;
+             price = inLow;
+             diffM = sp.prevLow - price;
              /* Minus Delta */
-             sp.prevLow = tempReal;
+             sp.prevLow = price;
              tempReal = diffP - diffM;
              plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-             tempReal = sp.prevPlusDM - sp.prevPlusDM * sp.invPeriod;
+             tempReal = sp.prevPlusDM * sp.kept;
              sp.prevPlusDM = tempReal + plusDM1;
              sp.prevPlusDM = (tempReal > sp.prevPlusDM) ? tempReal : sp.prevPlusDM;
              sp.cur_outReal = sp.prevPlusDM;
@@ -202130,8 +201636,9 @@ class Core {
              int outIdx;
              double prevHigh;
              double prevLow;
+             double price = 0;
              double tempReal = 0;
-             double invPeriod = 0;
+             double kept = 0;
              double prevPlusDM = 0;
              double diffP = 0;
              double diffM = 0;
@@ -202227,14 +201734,14 @@ class Core {
              prevLow = inLow[today];
              while( today < endIdx ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 plusDM1 = (diffP > 0.0) ? diffP : 0.0;
                 plusDM1 = (diffP > diffM) ? plusDM1 : 0.0;
                 outReal[outIdx++ * outStride] = plusDM1;
@@ -202244,7 +201751,7 @@ class Core {
              sp.optInTimePeriod = optInTimePeriod;
              sp.prevHigh = prevHigh;
              sp.prevLow = prevLow;
-             sp.invPeriod = invPeriod;
+             sp.kept = kept;
              sp.prevPlusDM = prevPlusDM;
              sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
              return RetCode.SUCCESS;
@@ -202254,8 +201761,9 @@ class Core {
              int outIdx;
              double prevHigh;
              double prevLow;
+             double price = 0;
              double tempReal = 0;
-             double invPeriod;
+             double kept;
              double prevPlusDM;
              double diffP = 0;
              double diffM = 0;
@@ -202342,7 +201850,7 @@ class Core {
               */
              outIdx = 0;
              /* Trap the case where no smoothing is needed. */
-             invPeriod = 1.0 / (double)optInTimePeriod;
+             kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
              /* Process the initial DM */
              outBegIdx.value = startIdx;
              prevPlusDM = 0.0;
@@ -202352,18 +201860,14 @@ class Core {
              i = optInTimePeriod - 1;
              while( i-- > 0 ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
-                /* +DM1 = diffP when diffP > diffM and diffP > 0: the select takes the
-                 * first test and the max the second, as a non-positive delta cannot raise
-                 * the sum. gcc keeps a branch if a select, not the max, ends the step.
-                 */
+                prevLow = price;
                 tempReal = diffP - diffM;
                 plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
                 tempReal = prevPlusDM + plusDM1;
@@ -202374,17 +201878,17 @@ class Core {
              i = lookbackTotal - (optInTimePeriod - 1);
              while( i-- != 0 ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffP - diffM;
                 plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-                tempReal = prevPlusDM - prevPlusDM * invPeriod;
+                tempReal = prevPlusDM * kept;
                 prevPlusDM = tempReal + plusDM1;
                 prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
              }
@@ -202395,17 +201899,17 @@ class Core {
              outIdx = 1;
              while( today < endIdx ) {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 /* Plus Delta */
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 /* Minus Delta */
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffP - diffM;
                 plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-                tempReal = prevPlusDM - prevPlusDM * invPeriod;
+                tempReal = prevPlusDM * kept;
                 prevPlusDM = tempReal + plusDM1;
                 prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
                 outReal[outIdx++ * outStride] = prevPlusDM;
@@ -202415,7 +201919,7 @@ class Core {
              sp.optInTimePeriod = optInTimePeriod;
              sp.prevHigh = prevHigh;
              sp.prevLow = prevLow;
-             sp.invPeriod = invPeriod;
+             sp.kept = kept;
              sp.prevPlusDM = prevPlusDM;
              sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
              return RetCode.SUCCESS;
@@ -216255,6 +215759,7 @@ class Core {
      *               the carried sums.
      *  120226 MF,CC 50 once the smoothed total decays below the smallest normal
      *               double (#633).
+     *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
      */
 
        /**
@@ -216316,12 +215821,15 @@ class Core {
           int lookbackTotal;
           int i;
           double gainDelta;
-          double invPeriod;
           double prevGain;
           double prevLoss;
+          double kept;
           double prevValue;
+          double price;
           double tempValue1;
           double tempValue2;
+          double heldGain;
+          double heldLoss;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -216350,37 +215858,33 @@ class Core {
           }
           outIdx = 0;
           /* Index into the output. */
-          invPeriod = 1.0 / (double)optInTimePeriod;
-          /* Accumulate Wilder's "Average Gain" and "Average Loss"
-           * among the initial period.
-           */
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+          /* Accumulate the gains and the losses of the initial period. */
           today = startIdx - lookbackTotal;
           prevValue = (double)inReal[today];
           prevGain = 0.0;
           prevLoss = 0.0;
           today = today + 1;
           for( i = optInTimePeriod; i > 0; i -= 1 ) {
-             tempValue1 = (double)inReal[today];
+             price = (double)inReal[today];
              today = today + 1;
-             tempValue2 = tempValue1 - prevValue;
+             tempValue2 = price - prevValue;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevValue = tempValue1;
+             prevValue = price;
              prevGain += gainDelta;
              prevLoss += gainDelta - tempValue2;
           }
           /* Subsequent prevLoss and prevGain are smoothed
            * using the previous values (Wilder's approach).
-           *  1) Multiply the previous by 'period-1'.
+           *  1) Multiply the previous by (period-1)/period.
            *  2) Add today's gain to one accumulator and today's loss to the other,
            *     both unconditionally: gainDelta - tempValue2 is the exact loss delta
            *     for every finite tempValue2, so no branch on a 50/50 predicate.
-           *  3) Scale by 1/'period'.
+           * Both sums stay without Wilder's 1/period, which cancels in the ratio.
            * Keep the gain select ahead of every store to the carried state: a stream
            * step that reads a sum back after the select pays a store-to-load round
            * trip per bar.
            */
-          prevLoss *= invPeriod;
-          prevGain *= invPeriod;
           /* Often documentation present the RSI calculation as follow:
            *    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
            *
@@ -216413,16 +215917,14 @@ class Core {
               * but do not write it in the output.
               */
              while( today < startIdx ) {
-                tempValue1 = (double)inReal[today];
-                tempValue2 = tempValue1 - prevValue;
+                price = (double)inReal[today];
+                tempValue2 = price - prevValue;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 today = today + 1;
              }
           }
@@ -216430,17 +215932,15 @@ class Core {
            * processing if needed.
            */
           while( today <= endIdx ) {
-             tempValue1 = (double)inReal[today];
+             price = (double)inReal[today];
              today = today + 1;
-             tempValue2 = tempValue1 - prevValue;
+             tempValue2 = price - prevValue;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevValue = tempValue1;
-             prevLoss *= (double)(optInTimePeriod - 1);
-             prevGain *= (double)(optInTimePeriod - 1);
-             prevGain += gainDelta;
-             prevLoss += gainDelta - tempValue2;
-             prevLoss *= invPeriod;
-             prevGain *= invPeriod;
+             prevValue = price;
+             heldLoss = prevLoss * kept;
+             heldGain = prevGain * kept;
+             prevGain = heldGain + gainDelta;
+             prevLoss = heldLoss + (gainDelta - tempValue2);
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
                 outReal[outIdx] = 100.0 * (prevGain / tempValue1);
@@ -216467,12 +215967,15 @@ class Core {
           int lookbackTotal;
           int i;
           double gainDelta;
-          double invPeriod;
           double prevGain;
           double prevLoss;
+          double kept;
           double prevValue;
+          double price;
           double tempValue1;
           double tempValue2;
+          double heldGain;
+          double heldLoss;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -216494,23 +215997,21 @@ class Core {
              return RetCode.SUCCESS ;
           }
           outIdx = 0;
-          invPeriod = 1.0 / (double)optInTimePeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
           today = startIdx - lookbackTotal;
           prevValue = (double)inReal[today];
           prevGain = 0.0;
           prevLoss = 0.0;
           today = today + 1;
           for( i = optInTimePeriod; i > 0; i -= 1 ) {
-             tempValue1 = (double)inReal[today];
+             price = (double)inReal[today];
              today = today + 1;
-             tempValue2 = tempValue1 - prevValue;
+             tempValue2 = price - prevValue;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevValue = tempValue1;
+             prevValue = price;
              prevGain += gainDelta;
              prevLoss += gainDelta - tempValue2;
           }
-          prevLoss *= invPeriod;
-          prevGain *= invPeriod;
           if( today > startIdx ) {
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
@@ -216522,31 +216023,27 @@ class Core {
              }
           } else {
              while( today < startIdx ) {
-                tempValue1 = (double)inReal[today];
-                tempValue2 = tempValue1 - prevValue;
+                price = (double)inReal[today];
+                tempValue2 = price - prevValue;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 today = today + 1;
              }
           }
           while( today <= endIdx ) {
-             tempValue1 = (double)inReal[today];
+             price = (double)inReal[today];
              today = today + 1;
-             tempValue2 = tempValue1 - prevValue;
+             tempValue2 = price - prevValue;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevValue = tempValue1;
-             prevLoss *= (double)(optInTimePeriod - 1);
-             prevGain *= (double)(optInTimePeriod - 1);
-             prevGain += gainDelta;
-             prevLoss += gainDelta - tempValue2;
-             prevLoss *= invPeriod;
-             prevGain *= invPeriod;
+             prevValue = price;
+             heldLoss = prevLoss * kept;
+             heldGain = prevGain * kept;
+             prevGain = heldGain + gainDelta;
+             prevLoss = heldLoss + (gainDelta - tempValue2);
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
                 outReal[outIdx] = 100.0 * (prevGain / tempValue1);
@@ -216702,10 +216199,9 @@ class Core {
         * re-open — the result is bit-identical by contract.
         */
        public static final class RsiStream {
-          private int optInTimePeriodLess1High;
-          private double invPeriod;
           private double prevGain;
           private double prevLoss;
+          private double kept;
           private double prevValue;
           private double cur_outReal;
           private int outRangeBegIdx;
@@ -216748,10 +216244,9 @@ class Core {
           }
 
           private RsiStream( RsiStream other ) {
-             this.optInTimePeriodLess1High = other.optInTimePeriodLess1High;
-             this.invPeriod = other.invPeriod;
              this.prevGain = other.prevGain;
              this.prevLoss = other.prevLoss;
+             this.kept = other.kept;
              this.prevValue = other.prevValue;
              this.cur_outReal = other.cur_outReal;
              this.outRangeBegIdx = other.outRangeBegIdx;
@@ -216799,21 +216294,22 @@ class Core {
                 throw nonFiniteBar("RSI peek", "inReal");
              RsiStream sp = this;
              double gainDelta;
+             double price;
              double tempValue1;
              double tempValue2;
+             double heldGain;
+             double heldLoss;
              double cur_outReal;
              double prevGain = sp.prevGain;
              double prevLoss = sp.prevLoss;
              double prevValue = sp.prevValue;
-             tempValue1 = (double)inReal;
-             tempValue2 = tempValue1 - prevValue;
+             price = (double)inReal;
+             tempValue2 = price - prevValue;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevLoss *= Double.longBitsToDouble((long)sp.optInTimePeriodLess1High << 32);
-             prevGain *= Double.longBitsToDouble((long)sp.optInTimePeriodLess1High << 32);
-             prevGain += gainDelta;
-             prevLoss += gainDelta - tempValue2;
-             prevLoss *= sp.invPeriod;
-             prevGain *= sp.invPeriod;
+             heldLoss = prevLoss * sp.kept;
+             heldGain = prevGain * sp.kept;
+             prevGain = heldGain + gainDelta;
+             prevLoss = heldLoss + (gainDelta - tempValue2);
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
                 cur_outReal = 100.0 * (prevGain / tempValue1);
@@ -216850,18 +216346,19 @@ class Core {
        private static void rsiStepImpl( RsiStream sp, double inReal )
        {
           double gainDelta;
+          double price;
           double tempValue1;
           double tempValue2;
-          tempValue1 = (double)inReal;
-          tempValue2 = tempValue1 - sp.prevValue;
+          double heldGain;
+          double heldLoss;
+          price = (double)inReal;
+          tempValue2 = price - sp.prevValue;
           gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-          sp.prevValue = tempValue1;
-          sp.prevLoss *= Double.longBitsToDouble((long)sp.optInTimePeriodLess1High << 32);
-          sp.prevGain *= Double.longBitsToDouble((long)sp.optInTimePeriodLess1High << 32);
-          sp.prevGain += gainDelta;
-          sp.prevLoss += gainDelta - tempValue2;
-          sp.prevLoss *= sp.invPeriod;
-          sp.prevGain *= sp.invPeriod;
+          sp.prevValue = price;
+          heldLoss = sp.prevLoss * sp.kept;
+          heldGain = sp.prevGain * sp.kept;
+          sp.prevGain = heldGain + gainDelta;
+          sp.prevLoss = heldLoss + (gainDelta - tempValue2);
           tempValue1 = sp.prevGain + sp.prevLoss;
           if( tempValue1 >= 2.2250738585072014e-308 ) {
              sp.cur_outReal = 100.0 * (sp.prevGain / tempValue1);
@@ -216876,12 +216373,15 @@ class Core {
           int lookbackTotal;
           int i;
           double gainDelta = 0;
-          double invPeriod;
           double prevGain;
           double prevLoss;
+          double kept;
           double prevValue;
+          double price = 0;
           double tempValue1 = 0;
           double tempValue2 = 0;
+          double heldGain = 0;
+          double heldLoss = 0;
           int historyLen = inReal.length;
           int endIdx = historyLen - 1;
           if( historyLen > INDEX_MAX + 1 ) {
@@ -216914,37 +216414,33 @@ class Core {
           }
           outIdx = 0;
           /* Index into the output. */
-          invPeriod = 1.0 / (double)optInTimePeriod;
-          /* Accumulate Wilder's "Average Gain" and "Average Loss"
-           * among the initial period.
-           */
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+          /* Accumulate the gains and the losses of the initial period. */
           today = startIdx - lookbackTotal;
           prevValue = (double)inReal[today];
           prevGain = 0.0;
           prevLoss = 0.0;
           today = today + 1;
           for( i = optInTimePeriod; i > 0; i -= 1 ) {
-             tempValue1 = (double)inReal[today];
+             price = (double)inReal[today];
              today = today + 1;
-             tempValue2 = tempValue1 - prevValue;
+             tempValue2 = price - prevValue;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevValue = tempValue1;
+             prevValue = price;
              prevGain += gainDelta;
              prevLoss += gainDelta - tempValue2;
           }
           /* Subsequent prevLoss and prevGain are smoothed
            * using the previous values (Wilder's approach).
-           *  1) Multiply the previous by 'period-1'.
+           *  1) Multiply the previous by (period-1)/period.
            *  2) Add today's gain to one accumulator and today's loss to the other,
            *     both unconditionally: gainDelta - tempValue2 is the exact loss delta
            *     for every finite tempValue2, so no branch on a 50/50 predicate.
-           *  3) Scale by 1/'period'.
+           * Both sums stay without Wilder's 1/period, which cancels in the ratio.
            * Keep the gain select ahead of every store to the carried state: a stream
            * step that reads a sum back after the select pays a store-to-load round
            * trip per bar.
            */
-          prevLoss *= invPeriod;
-          prevGain *= invPeriod;
           /* Often documentation present the RSI calculation as follow:
            *    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
            *
@@ -216977,16 +216473,14 @@ class Core {
               * but do not write it in the output.
               */
              while( today < startIdx ) {
-                tempValue1 = (double)inReal[today];
-                tempValue2 = tempValue1 - prevValue;
+                price = (double)inReal[today];
+                tempValue2 = price - prevValue;
                 gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-                prevValue = tempValue1;
-                prevLoss *= (double)(optInTimePeriod - 1);
-                prevGain *= (double)(optInTimePeriod - 1);
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 today = today + 1;
              }
           }
@@ -216994,17 +216488,15 @@ class Core {
            * processing if needed.
            */
           while( today <= endIdx ) {
-             tempValue1 = (double)inReal[today];
+             price = (double)inReal[today];
              today = today + 1;
-             tempValue2 = tempValue1 - prevValue;
+             tempValue2 = price - prevValue;
              gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-             prevValue = tempValue1;
-             prevLoss *= (double)(optInTimePeriod - 1);
-             prevGain *= (double)(optInTimePeriod - 1);
-             prevGain += gainDelta;
-             prevLoss += gainDelta - tempValue2;
-             prevLoss *= invPeriod;
-             prevGain *= invPeriod;
+             prevValue = price;
+             heldLoss = prevLoss * kept;
+             heldGain = prevGain * kept;
+             prevGain = heldGain + gainDelta;
+             prevLoss = heldLoss + (gainDelta - tempValue2);
              tempValue1 = prevGain + prevLoss;
              if( tempValue1 >= 2.2250738585072014e-308 ) {
                 outReal[outIdx * outStride] = 100.0 * (prevGain / tempValue1);
@@ -217017,10 +216509,9 @@ class Core {
           outBegIdx.value = startIdx;
           outNBElement.value = outIdx;
           /* Capture the live batch state into the handle. */
-          sp.optInTimePeriodLess1High = (int)(Double.doubleToRawLongBits(optInTimePeriod - 1) >>> 32);
-          sp.invPeriod = invPeriod;
           sp.prevGain = prevGain;
           sp.prevLoss = prevLoss;
+          sp.kept = kept;
           sp.prevValue = prevValue;
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
@@ -279198,7 +278689,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "7b4ab159047e83bc";
+    static final String SPLICED_GENCODE_DIGEST = "5853b009b5f491d2";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

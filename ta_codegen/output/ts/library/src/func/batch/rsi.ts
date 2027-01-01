@@ -28,6 +28,7 @@
  *               the carried sums.
  *  120226 MF,CC 50 once the smoothed total decays below the smallest normal
  *               double (#633).
+ *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -55,12 +56,15 @@ export function rsiImpl(
   let lookbackTotal = 0;
   let i = 0;
   let gainDelta = 0;
-  let invPeriod = 0;
   let prevGain = 0;
   let prevLoss = 0;
+  let kept = 0;
   let prevValue = 0;
+  let price = 0;
   let tempValue1 = 0;
   let tempValue2 = 0;
+  let heldGain = 0;
+  let heldLoss = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -89,37 +93,33 @@ export function rsiImpl(
   }
   outIdx = 0;
   /* Index into the output. */
-  invPeriod = 1.0 / optInTimePeriod;
-  /* Accumulate Wilder's "Average Gain" and "Average Loss"
-   * among the initial period.
-   */
+  kept = (optInTimePeriod - 1) / optInTimePeriod;
+  /* Accumulate the gains and the losses of the initial period. */
   today = startIdx - lookbackTotal;
   prevValue = inReal[today];
   prevGain = 0.0;
   prevLoss = 0.0;
   today = today + 1;
   for (i = optInTimePeriod; i > 0; i -= 1) {
-    tempValue1 = inReal[today];
+    price = inReal[today];
     today = today + 1;
-    tempValue2 = tempValue1 - prevValue;
+    tempValue2 = price - prevValue;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-    prevValue = tempValue1;
+    prevValue = price;
     prevGain += gainDelta;
     prevLoss += gainDelta - tempValue2;
   }
   /* Subsequent prevLoss and prevGain are smoothed
    * using the previous values (Wilder's approach).
-   *  1) Multiply the previous by 'period-1'.
+   *  1) Multiply the previous by (period-1)/period.
    *  2) Add today's gain to one accumulator and today's loss to the other,
    *     both unconditionally: gainDelta - tempValue2 is the exact loss delta
    *     for every finite tempValue2, so no branch on a 50/50 predicate.
-   *  3) Scale by 1/'period'.
+   * Both sums stay without Wilder's 1/period, which cancels in the ratio.
    * Keep the gain select ahead of every store to the carried state: a stream
    * step that reads a sum back after the select pays a store-to-load round
    * trip per bar.
    */
-  prevLoss *= invPeriod;
-  prevGain *= invPeriod;
   /* Often documentation present the RSI calculation as follow:
    *    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
    *
@@ -152,16 +152,14 @@ export function rsiImpl(
      * but do not write it in the output.
      */
     while (today < startIdx) {
-      tempValue1 = inReal[today];
-      tempValue2 = tempValue1 - prevValue;
+      price = inReal[today];
+      tempValue2 = price - prevValue;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-      prevValue = tempValue1;
-      prevLoss *= (optInTimePeriod - 1);
-      prevGain *= (optInTimePeriod - 1);
-      prevGain += gainDelta;
-      prevLoss += gainDelta - tempValue2;
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
+      prevValue = price;
+      heldLoss = prevLoss * kept;
+      heldGain = prevGain * kept;
+      prevGain = heldGain + gainDelta;
+      prevLoss = heldLoss + (gainDelta - tempValue2);
       today = today + 1;
     }
   }
@@ -169,17 +167,15 @@ export function rsiImpl(
    * processing if needed.
    */
   while (today <= endIdx) {
-    tempValue1 = inReal[today];
+    price = inReal[today];
     today = today + 1;
-    tempValue2 = tempValue1 - prevValue;
+    tempValue2 = price - prevValue;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-    prevValue = tempValue1;
-    prevLoss *= (optInTimePeriod - 1);
-    prevGain *= (optInTimePeriod - 1);
-    prevGain += gainDelta;
-    prevLoss += gainDelta - tempValue2;
-    prevLoss *= invPeriod;
-    prevGain *= invPeriod;
+    prevValue = price;
+    heldLoss = prevLoss * kept;
+    heldGain = prevGain * kept;
+    prevGain = heldGain + gainDelta;
+    prevLoss = heldLoss + (gainDelta - tempValue2);
     tempValue1 = prevGain + prevLoss;
     if (tempValue1 >= 2.2250738585072014e-308) {
       outReal[outIdx] = 100.0 * (prevGain / tempValue1);

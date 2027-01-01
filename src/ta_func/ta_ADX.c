@@ -40,6 +40,8 @@
  *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
  *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
  *               double (#633).
+ *  123026 MF,CC Wilder decay in two steps; the true range, which cancels, is no
+ *               longer computed.
  */
 
 TA_NOINLINE TA_LIB_API int TA_ADX_Lookback( int optInTimePeriod )
@@ -61,34 +63,24 @@ TA_LIB_API int TA_ADX_DisplayShift( int optInTimePeriod, int outputIdx )
 }
 
 #if TA_LANES
-TA_LANES_INLINE TA_V4 TA_ADX_LaneStep( TA_V4 c[4], const TA_V4 k[1], TA_V4 inHigh, TA_V4 inHigh_1, TA_V4 inLow, TA_V4 inLow_1, TA_V4 inClose, TA_V4 inClose_1 )
+TA_LANES_INLINE TA_V4 TA_ADX_LaneStep( TA_V4 c[3], const TA_V4 k[2], TA_V4 inHigh, TA_V4 inHigh_1, TA_V4 inLow, TA_V4 inLow_1 )
 {
    const TA_V4 prevMinusDM = c[0];
    const TA_V4 prevPlusDM = c[1];
-   const TA_V4 prevTR = c[2];
-   const TA_V4 prevADX = c[3];
+   const TA_V4 prevADX = c[2];
    const TA_V4 v2 = ta_v4_sub( inHigh, inHigh_1 );
    const TA_V4 v5 = ta_v4_sub( inLow_1, inLow );
-   const TA_V4 v21 = ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), v5 ), ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), ta_v4_sub( v5, v2 ) ), v5 ) );
-   const TA_V4 v23 = ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), v2 ), ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), ta_v4_sub( v2, v5 ) ), v2 ) );
-   const TA_V4 v24 = ta_v4_add( ta_v4_sub( prevMinusDM, ta_v4_mul( prevMinusDM, k[0] ) ), v21 );
-   const TA_V4 v25 = ta_v4_add( ta_v4_sub( prevPlusDM, ta_v4_mul( prevPlusDM, k[0] ) ), v23 );
-   const TA_V4 v26 = ta_v4_sub( inHigh, inLow );
-   const TA_V4 v29 = ta_v4_abs( ta_v4_sub( inHigh, inClose_1 ) );
-   const TA_V4 v31 = ta_v4_max( v29, v26 );
-   const TA_V4 v33 = ta_v4_abs( ta_v4_sub( inLow, inClose_1 ) );
-   const TA_V4 v39 = ta_v4_add( ta_v4_sub( prevTR, ta_v4_mul( prevTR, k[0] ) ), ta_v4_max( v33, v31 ) );
-   const TA_V4 v44 = ta_v4_mul( ta_v4_all( 100.0 ), ta_v4_div( v24, v39 ) );
-   const TA_V4 v46 = ta_v4_mul( ta_v4_all( 100.0 ), ta_v4_div( v25, v39 ) );
-   const TA_V4 v47 = ta_v4_add( v44, v46 );
-   const TA_V4 v58 = ta_v4_sub( prevADX, ta_v4_mul( ta_v4_all( 100.0 ), ta_v4_div( ta_v4_abs( ta_v4_sub( v44, v46 ) ), v47 ) ) );
-   const TA_V4 v61 = ta_v4_select( ta_v4_and( ta_v4_lt( ta_v4_all( -1e-14 ), v47 ), ta_v4_lt( v47, ta_v4_all( 1e-14 ) ) ), prevADX, ta_v4_sub( prevADX, ta_v4_mul( v58, k[0] ) ) );
-   const TA_V4 v62 = ta_v4_select( ta_v4_le( ta_v4_all( 2.2250738585072014e-308 ), v39 ), v61, prevADX );
-   c[0] = v24;
-   c[1] = v25;
-   c[2] = v39;
-   c[3] = v62;
-   return v62;
+   const TA_V4 v14 = ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), v5 ), ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), ta_v4_sub( v5, v2 ) ), v5 ) );
+   const TA_V4 v16 = ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), v2 ), ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), ta_v4_sub( v2, v5 ) ), v2 ) );
+   const TA_V4 v20 = ta_v4_add( ta_v4_mul( prevMinusDM, k[0] ), v14 );
+   const TA_V4 v23 = ta_v4_add( ta_v4_mul( prevPlusDM, k[0] ), v16 );
+   const TA_V4 v24 = ta_v4_add( v20, v23 );
+   const TA_V4 v33 = ta_v4_sub( prevADX, ta_v4_mul( ta_v4_all( 100.0 ), ta_v4_div( ta_v4_abs( ta_v4_sub( v20, v23 ) ), v24 ) ) );
+   const TA_V4 v37 = ta_v4_select( ta_v4_le( ta_v4_all( 2.2250738585072014e-308 ), v24 ), ta_v4_sub( prevADX, ta_v4_mul( v33, k[1] ) ), prevADX );
+   c[0] = v20;
+   c[1] = v23;
+   c[2] = v37;
+   return v37;
 }
 
 /* The last loop of TA_ADX, nbBar passes: four stretches side by side while they last.
@@ -98,40 +90,35 @@ TA_LANES_TARGET static void TA_ADX_Lanes( int nbBar,
                                           int warm,
                                           const double *inHigh,
                                           const double *inLow,
-                                          const double *inClose,
                                           double *outReal,
                                           double c0,
                                           double c1,
                                           double c2,
-                                          double c3,
                                           double b0,
                                           double b1,
-                                          double b2,
-                                          double k0 )
+                                          double k0,
+                                          double k1 )
 {
-   const TA_V4 k[1] = { ta_v4_all( k0 ) };
-   const int least = ta_lanes_least( warm, 8 );
-   TA_V4 c[4];
+   const TA_V4 k[2] = { ta_v4_all( k0 ), ta_v4_all( k1 ) };
+   const int least = ta_lanes_least( warm, 4 );
+   TA_V4 c[3];
    int done = 0;
 
    while( nbBar - done >= least )
    {
       /* Lane 0 goes on from the bar before; a later one starts warm bars early, from zero. */
       const int len = ((nbBar - done - warm) / 4) & ~3;
-      double start[4][4], end[4][4];
+      double start[3][4], end[3][4];
       TA_V4 inHigh4[4];
       TA_V4 inHigh_1 = ta_v4_of( b0, inHigh[len-1], inHigh[2*len-1], inHigh[3*len-1] );
       TA_V4 inLow4[4];
       TA_V4 inLow_1 = ta_v4_of( b1, inLow[len-1], inLow[2*len-1], inLow[3*len-1] );
-      TA_V4 inClose4[4];
-      TA_V4 inClose_1 = ta_v4_of( b2, inClose[len-1], inClose[2*len-1], inClose[3*len-1] );
       TA_V4 out4[4];
       int i, lane;
 
       c[0] = ta_v4_of( c0, 0.0, 0.0, 0.0 );
       c[1] = ta_v4_of( c1, 0.0, 0.0, 0.0 );
       c[2] = ta_v4_of( c2, 0.0, 0.0, 0.0 );
-      c[3] = ta_v4_of( c3, 0.0, 0.0, 0.0 );
       for( i = 0; ; i += 4 )
       {
          if( i == warm )
@@ -139,7 +126,6 @@ TA_LANES_TARGET static void TA_ADX_Lanes( int nbBar,
             ta_v4_store( start[0], c[0] );
             ta_v4_store( start[1], c[1] );
             ta_v4_store( start[2], c[2] );
-            ta_v4_store( start[3], c[3] );
          }
          if( i == warm + len )
             break;
@@ -153,18 +139,12 @@ TA_LANES_TARGET static void TA_ADX_Lanes( int nbBar,
          inLow4[2] = ta_v4_load( inLow + 2*len + i );
          inLow4[3] = ta_v4_load( inLow + 3*len + i );
          ta_v4_turn( inLow4 );
-         inClose4[0] = ta_v4_load( inClose + i );
-         inClose4[1] = ta_v4_load( inClose + len + i );
-         inClose4[2] = ta_v4_load( inClose + 2*len + i );
-         inClose4[3] = ta_v4_load( inClose + 3*len + i );
-         ta_v4_turn( inClose4 );
-         out4[0] = TA_ADX_LaneStep( c, k, inHigh4[0], inHigh_1, inLow4[0], inLow_1, inClose4[0], inClose_1 );
-         out4[1] = TA_ADX_LaneStep( c, k, inHigh4[1], inHigh4[0], inLow4[1], inLow4[0], inClose4[1], inClose4[0] );
-         out4[2] = TA_ADX_LaneStep( c, k, inHigh4[2], inHigh4[1], inLow4[2], inLow4[1], inClose4[2], inClose4[1] );
-         out4[3] = TA_ADX_LaneStep( c, k, inHigh4[3], inHigh4[2], inLow4[3], inLow4[2], inClose4[3], inClose4[2] );
+         out4[0] = TA_ADX_LaneStep( c, k, inHigh4[0], inHigh_1, inLow4[0], inLow_1 );
+         out4[1] = TA_ADX_LaneStep( c, k, inHigh4[1], inHigh4[0], inLow4[1], inLow4[0] );
+         out4[2] = TA_ADX_LaneStep( c, k, inHigh4[2], inHigh4[1], inLow4[2], inLow4[1] );
+         out4[3] = TA_ADX_LaneStep( c, k, inHigh4[3], inHigh4[2], inLow4[3], inLow4[2] );
          inHigh_1 = inHigh4[3];
          inLow_1 = inLow4[3];
-         inClose_1 = inClose4[3];
          ta_v4_turn( out4 );
          /* What a lane writes while it warms up, the lane before it writes again later. */
          ta_v4_store( outReal + i, out4[0] );
@@ -175,21 +155,17 @@ TA_LANES_TARGET static void TA_ADX_Lanes( int nbBar,
       ta_v4_store( end[0], c[0] );
       ta_v4_store( end[1], c[1] );
       ta_v4_store( end[2], c[2] );
-      ta_v4_store( end[3], c[3] );
 
-      lane = ta_lanes_joined( start, end, 4 );
+      lane = ta_lanes_joined( start, end, 3 );
       c0 = end[0][lane-1];
       c1 = end[1][lane-1];
       c2 = end[2][lane-1];
-      c3 = end[3][lane-1];
       i = warm + lane*len;
       inHigh += i;
       inLow += i;
-      inClose += i;
       outReal += i;
       b0 = inHigh[-1];
       b1 = inLow[-1];
-      b2 = inClose[-1];
       done += i;
    }
 
@@ -197,28 +173,25 @@ TA_LANES_TARGET static void TA_ADX_Lanes( int nbBar,
    c[0] = ta_v4_all( c0 );
    c[1] = ta_v4_all( c1 );
    c[2] = ta_v4_all( c2 );
-   c[3] = ta_v4_all( c3 );
    for( ; done < nbBar; done++ )
    {
       double out4[4];
-      ta_v4_store( out4, TA_ADX_LaneStep( c, k, ta_v4_all( *inHigh ), ta_v4_all( inHigh[-1] ), ta_v4_all( *inLow ), ta_v4_all( inLow[-1] ), ta_v4_all( *inClose ), ta_v4_all( inClose[-1] ) ) );
+      ta_v4_store( out4, TA_ADX_LaneStep( c, k, ta_v4_all( *inHigh ), ta_v4_all( inHigh[-1] ), ta_v4_all( *inLow ), ta_v4_all( inLow[-1] ) ) );
       *outReal++ = out4[0];
       inHigh++;
       inLow++;
-      inClose++;
    }
 }
 
 /* Whether TA_ADX_Long gives what TA_ADX does, and sooner. */
-TA_LANES_NOINLINE static int TA_ADX_IsLong( int startIdx, int endIdx, const double inHigh[], const double inLow[], const double inClose[], int optInTimePeriod, const double outReal[] )
+TA_LANES_NOINLINE static int TA_ADX_IsLong( int startIdx, int endIdx, const double inHigh[], const double inLow[], int optInTimePeriod, const double outReal[] )
 {
    const int lookback = TA_ADX_Lookback( optInTimePeriod );
-   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (44 + 6) * optInTimePeriod, 0 ), 8 ) &&
+   return endIdx - max( startIdx, lookback ) > ta_lanes_least( ta_lanes_warm( (44 + 6) * optInTimePeriod, 0 ), 4 ) &&
           TA_LANES_AVAILABLE &&
           ta_lanes_unfused() &&
           ta_lanes_apart( inHigh, outReal, endIdx+1 ) &&
-          ta_lanes_apart( inLow, outReal, endIdx+1 ) &&
-          ta_lanes_apart( inClose, outReal, endIdx+1 );
+          ta_lanes_apart( inLow, outReal, endIdx+1 );
 }
 
 TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_ADX_Long( int    startIdx,
@@ -235,12 +208,12 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_ADX_Long( int    startIdx
    int lookbackTotal;
    int outIdx;
    double prevHigh;
+   double kept;
    double prevLow;
    double invPeriod;
-   double prevClose;
    double prevMinusDM;
    double prevPlusDM;
-   double prevTR;
+   double price;
    double tempReal;
    double diffP;
    double diffM;
@@ -248,10 +221,10 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_ADX_Long( int    startIdx
    double plusSel;
    double minusDM1;
    double plusDM1;
-   double minusDI;
-   double plusDI;
    double sumDX;
    double prevADX;
+   double heldMinusDM;
+   double heldPlusDM;
    int i;
    int nbBar;
 
@@ -270,89 +243,51 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_ADX_Long( int    startIdx
    *outBegIdx= today;
    prevMinusDM = 0.0;
    prevPlusDM = 0.0;
-   prevTR = 0.0;
    invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
    today = startIdx - lookbackTotal;
    prevHigh = inHigh[today];
    prevLow = inLow[today];
-   prevClose = inClose[today];
    i = optInTimePeriod - 1;
    while( i-- > 0 )
    {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
+      price = inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
       plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
       minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
       prevMinusDM += minusDM1;
       prevPlusDM += plusDM1;
-      double _true_range_0;
-      double range_0 = prevHigh - prevLow;
-      double tmp_0 = fabs(prevHigh - prevClose);
-      if( tmp_0 > range_0 )
-      {
-         range_0 = tmp_0;
-      }
-      tmp_0 = fabs(prevLow - prevClose);
-      if( tmp_0 > range_0 )
-      {
-         range_0 = tmp_0;
-      }
-      _true_range_0 = range_0;
-      tempReal = _true_range_0;
-      prevTR += tempReal;
-      prevClose = inClose[today];
    }
    sumDX = 0.0;
    i = optInTimePeriod;
    while( i-- > 0 )
    {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
-      prevMinusDM -= prevMinusDM * invPeriod;
-      prevPlusDM -= prevPlusDM * invPeriod;
+      price = inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
       plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
       minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-      prevMinusDM += minusDM1;
-      prevPlusDM += plusDM1;
-      double _true_range_1;
-      double range_1 = prevHigh - prevLow;
-      double tmp_1 = fabs(prevHigh - prevClose);
-      if( tmp_1 > range_1 )
+      heldMinusDM = prevMinusDM * kept;
+      prevMinusDM = heldMinusDM + minusDM1;
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
+      tempReal = prevMinusDM + prevPlusDM;
+      if( tempReal >= 2.2250738585072014e-308 )
       {
-         range_1 = tmp_1;
-      }
-      tmp_1 = fabs(prevLow - prevClose);
-      if( tmp_1 > range_1 )
-      {
-         range_1 = tmp_1;
-      }
-      _true_range_1 = range_1;
-      tempReal = _true_range_1;
-      prevTR = prevTR - prevTR * invPeriod + tempReal;
-      prevClose = inClose[today];
-      if( prevTR >= 2.2250738585072014e-308 )
-      {
-         minusDI = (100.0 * (prevMinusDM / prevTR));
-         plusDI = (100.0 * (prevPlusDM / prevTR));
-         tempReal = minusDI + plusDI;
-         if( !TA_IS_ZERO(tempReal) )
-         {
-            sumDX += (100.0 * (fabs(minusDI - plusDI) / tempReal));
-         }
+         sumDX += (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
       }
    }
    prevADX = (sumDX / optInTimePeriod);
@@ -360,46 +295,25 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_ADX_Long( int    startIdx
    while( i-- > 0 )
    {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
-      prevMinusDM -= prevMinusDM * invPeriod;
-      prevPlusDM -= prevPlusDM * invPeriod;
+      price = inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
       plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
       minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-      prevMinusDM += minusDM1;
-      prevPlusDM += plusDM1;
-      double _true_range_2;
-      double range_2 = prevHigh - prevLow;
-      double tmp_2 = fabs(prevHigh - prevClose);
-      if( tmp_2 > range_2 )
+      heldMinusDM = prevMinusDM * kept;
+      prevMinusDM = heldMinusDM + minusDM1;
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
+      tempReal = prevMinusDM + prevPlusDM;
+      if( tempReal >= 2.2250738585072014e-308 )
       {
-         range_2 = tmp_2;
-      }
-      tmp_2 = fabs(prevLow - prevClose);
-      if( tmp_2 > range_2 )
-      {
-         range_2 = tmp_2;
-      }
-      _true_range_2 = range_2;
-      tempReal = _true_range_2;
-      prevTR = prevTR - prevTR * invPeriod + tempReal;
-      prevClose = inClose[today];
-      if( prevTR >= 2.2250738585072014e-308 )
-      {
-         minusDI = (100.0 * (prevMinusDM / prevTR));
-         plusDI = (100.0 * (prevPlusDM / prevTR));
-         tempReal = minusDI + plusDI;
-         if( !TA_IS_ZERO(tempReal) )
-         {
-            tempReal = (100.0 * (fabs(minusDI - plusDI) / tempReal));
-            prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-         }
+         tempReal = (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
+         prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
       }
    }
    outReal[0] = prevADX;
@@ -407,7 +321,7 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_ADX_Long( int    startIdx
    if( today < endIdx )
    {
       nbBar = (int)(endIdx - today);
-      TA_ADX_Lanes( nbBar, ta_lanes_warm( (44 + 6) * optInTimePeriod, 0 ), &inHigh[today+1], &inLow[today+1], &inClose[today+1], &outReal[outIdx], prevMinusDM, prevPlusDM, prevTR, prevADX, prevHigh, prevLow, prevClose, invPeriod );
+      TA_ADX_Lanes( nbBar, ta_lanes_warm( (44 + 6) * optInTimePeriod, 0 ), &inHigh[today+1], &inLow[today+1], &outReal[outIdx], prevMinusDM, prevPlusDM, prevADX, prevHigh, prevLow, kept, invPeriod );
       outIdx += nbBar;
       today += nbBar;
    }
@@ -430,12 +344,12 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
    int lookbackTotal;
    int outIdx;
    double prevHigh;
+   double kept;
    double prevLow;
    double invPeriod;
-   double prevClose;
    double prevMinusDM;
    double prevPlusDM;
-   double prevTR;
+   double price;
    double tempReal;
    double diffP;
    double diffM;
@@ -443,10 +357,10 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
    double plusSel;
    double minusDM1;
    double plusDM1;
-   double minusDI;
-   double plusDI;
    double sumDX;
    double prevADX;
+   double heldMinusDM;
+   double heldPlusDM;
    int i;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
@@ -470,7 +384,7 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
       return TA_BAD_PARAM;
 
 #if TA_LANES
-   if( endIdx - startIdx >= TA_LANES_LEAST && TA_ADX_IsLong( startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outReal ) )
+   if( endIdx - startIdx >= TA_LANES_LEAST && TA_ADX_IsLong( startIdx, endIdx, inHigh, inLow, optInTimePeriod, outReal ) )
       return TA_ADX_Long( startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal );
 #endif
 
@@ -584,8 +498,7 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
     * For a computer, rounding is unnecessary (and even problematic when inputs
     * are close to 1).
     *
-    * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-    * you can comment out the following #undef/#define and rebuild the library.
+    * TA-Lib does not do the rounding.
     */
    lookbackTotal = TA_ADX_Lookback(optInTimePeriod);
    /* Adjust startIdx to account for the lookback period. */
@@ -600,35 +513,29 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* Process the initial DM and TR */
+   /* Process the initial DM */
    today = startIdx;
    *outBegIdx= today;
    prevMinusDM = 0.0;
    prevPlusDM = 0.0;
-   prevTR = 0.0;
-   /* The declaration order above sets invPeriod's place in the stream state,
-    * and that place is load-bearing: a layout that lets Update load it paired
-    * with a field the previous bar stored stalls every call. Re-measure Update
-    * in C and Rust before reordering those declarations.
-    */
    invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
    today = startIdx - lookbackTotal;
    prevHigh = inHigh[today];
    prevLow = inLow[today];
-   prevClose = inClose[today];
    i = optInTimePeriod - 1;
    while( i-- > 0 )
    {
       /* Calculate the prevMinusDM and prevPlusDM */
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
        * directly, or testing the sign first, lets gcc thread the selects back into
        * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
@@ -639,22 +546,6 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
       prevMinusDM += minusDM1;
       prevPlusDM += plusDM1;
-      double _true_range_0;
-      double range_0 = prevHigh - prevLow;
-      double tmp_0 = fabs(prevHigh - prevClose);
-      if( tmp_0 > range_0 )
-      {
-         range_0 = tmp_0;
-      }
-      tmp_0 = fabs(prevLow - prevClose);
-      if( tmp_0 > range_0 )
-      {
-         range_0 = tmp_0;
-      }
-      _true_range_0 = range_0;
-      tempReal = _true_range_0;
-      prevTR += tempReal;
-      prevClose = inClose[today];
    }
    /* Add up all the initial DX. */
    sumDX = 0.0;
@@ -663,58 +554,36 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
    {
       /* Calculate the prevMinusDM and prevPlusDM */
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
-      prevMinusDM -= prevMinusDM * invPeriod;
-      prevPlusDM -= prevPlusDM * invPeriod;
+      prevLow = price;
       minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
       plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
       minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-      prevMinusDM += minusDM1;
-      prevPlusDM += plusDM1;
-      /* Calculate the prevTR */
-      double _true_range_1;
-      double range_1 = prevHigh - prevLow;
-      double tmp_1 = fabs(prevHigh - prevClose);
-      if( tmp_1 > range_1 )
-      {
-         range_1 = tmp_1;
-      }
-      tmp_1 = fabs(prevLow - prevClose);
-      if( tmp_1 > range_1 )
-      {
-         range_1 = tmp_1;
-      }
-      _true_range_1 = range_1;
-      tempReal = _true_range_1;
-      prevTR = prevTR - prevTR * invPeriod + tempReal;
-      prevClose = inClose[today];
-      /* Calculate the DX. The value is rounded (see Wilder book).
+      heldMinusDM = prevMinusDM * kept;
+      prevMinusDM = heldMinusDM + minusDM1;
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
+      /* Each DI is 100 times a DM total over the same true-range total, which
+       * cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+       * DM totals.
        *
-       * prevTR is tested against the smallest normal double, not a band: a
-       * true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
-       * the index for any instrument quoted below it (issue #253). Not against
-       * 0 either: in a flat run prevTR and the DM sums only decay, and on their
-       * subnormal floor the DI legs are rounding noise. The legs are ratios,
-       * so the fixed band on THEIR sum is scale-invariant and stays.
+       * Their sum is tested against the smallest normal double, not a band: it
+       * carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+       * instrument quoted below it (issue #253). Not against 0 either: in a flat
+       * run both totals only decay, and on their subnormal floor the ratio is
+       * rounding noise.
        */
-      if( prevTR >= 2.2250738585072014e-308 )
+      tempReal = prevMinusDM + prevPlusDM;
+      if( tempReal >= 2.2250738585072014e-308 )
       {
-         minusDI = (100.0 * (prevMinusDM / prevTR));
-         plusDI = (100.0 * (prevPlusDM / prevTR));
-         /* This loop is just to accumulate the initial DX */
-         tempReal = minusDI + plusDI;
-         if( !TA_IS_ZERO(tempReal) )
-         {
-            sumDX += (100.0 * (fabs(minusDI - plusDI) / tempReal));
-         }
+         sumDX += (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
       }
    }
    /* Calculate the first ADX */
@@ -725,51 +594,28 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
    {
       /* Calculate the prevMinusDM and prevPlusDM */
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
-      prevMinusDM -= prevMinusDM * invPeriod;
-      prevPlusDM -= prevPlusDM * invPeriod;
+      prevLow = price;
       minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
       plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
       minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-      prevMinusDM += minusDM1;
-      prevPlusDM += plusDM1;
-      /* Calculate the prevTR */
-      double _true_range_2;
-      double range_2 = prevHigh - prevLow;
-      double tmp_2 = fabs(prevHigh - prevClose);
-      if( tmp_2 > range_2 )
+      heldMinusDM = prevMinusDM * kept;
+      prevMinusDM = heldMinusDM + minusDM1;
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
+      tempReal = prevMinusDM + prevPlusDM;
+      if( tempReal >= 2.2250738585072014e-308 )
       {
-         range_2 = tmp_2;
-      }
-      tmp_2 = fabs(prevLow - prevClose);
-      if( tmp_2 > range_2 )
-      {
-         range_2 = tmp_2;
-      }
-      _true_range_2 = range_2;
-      tempReal = _true_range_2;
-      prevTR = prevTR - prevTR * invPeriod + tempReal;
-      prevClose = inClose[today];
-      if( prevTR >= 2.2250738585072014e-308 )
-      {
-         /* Calculate the DX. The value is rounded (see Wilder book). */
-         minusDI = (100.0 * (prevMinusDM / prevTR));
-         plusDI = (100.0 * (prevPlusDM / prevTR));
-         tempReal = minusDI + plusDI;
-         if( !TA_IS_ZERO(tempReal) )
-         {
-            tempReal = (100.0 * (fabs(minusDI - plusDI) / tempReal));
-            /* Calculate the ADX */
-            prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-         }
+         tempReal = (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
+         /* Calculate the ADX */
+         prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
       }
    }
    /* Output the first ADX */
@@ -780,51 +626,28 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
    {
       /* Calculate the prevMinusDM and prevPlusDM */
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
-      prevMinusDM -= prevMinusDM * invPeriod;
-      prevPlusDM -= prevPlusDM * invPeriod;
+      prevLow = price;
       minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
       plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
       minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-      prevMinusDM += minusDM1;
-      prevPlusDM += plusDM1;
-      /* Calculate the prevTR */
-      double _true_range_3;
-      double range_3 = prevHigh - prevLow;
-      double tmp_3 = fabs(prevHigh - prevClose);
-      if( tmp_3 > range_3 )
+      heldMinusDM = prevMinusDM * kept;
+      prevMinusDM = heldMinusDM + minusDM1;
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
+      tempReal = prevMinusDM + prevPlusDM;
+      if( tempReal >= 2.2250738585072014e-308 )
       {
-         range_3 = tmp_3;
-      }
-      tmp_3 = fabs(prevLow - prevClose);
-      if( tmp_3 > range_3 )
-      {
-         range_3 = tmp_3;
-      }
-      _true_range_3 = range_3;
-      tempReal = _true_range_3;
-      prevTR = prevTR - prevTR * invPeriod + tempReal;
-      prevClose = inClose[today];
-      if( prevTR >= 2.2250738585072014e-308 )
-      {
-         /* Calculate the DX. The value is rounded (see Wilder book). */
-         minusDI = (100.0 * (prevMinusDM / prevTR));
-         plusDI = (100.0 * (prevPlusDM / prevTR));
-         tempReal = minusDI + plusDI;
-         if( !TA_IS_ZERO(tempReal) )
-         {
-            tempReal = (100.0 * (fabs(minusDI - plusDI) / tempReal));
-            /* Calculate the ADX */
-            prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-         }
+         tempReal = (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
+         /* Calculate the ADX */
+         prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
       }
       /* Output the ADX */
       outReal[outIdx++] = prevADX;
@@ -847,12 +670,12 @@ TA_RetCode TA_S_ADX( int    startIdx,
    int lookbackTotal;
    int outIdx;
    double prevHigh;
+   double kept;
    double prevLow;
    double invPeriod;
-   double prevClose;
    double prevMinusDM;
    double prevPlusDM;
-   double prevTR;
+   double price;
    double tempReal;
    double diffP;
    double diffM;
@@ -860,10 +683,10 @@ TA_RetCode TA_S_ADX( int    startIdx,
    double plusSel;
    double minusDM1;
    double plusDM1;
-   double minusDI;
-   double plusDI;
    double sumDX;
    double prevADX;
+   double heldMinusDM;
+   double heldPlusDM;
    int i;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
@@ -901,89 +724,51 @@ TA_RetCode TA_S_ADX( int    startIdx,
    *outBegIdx= today;
    prevMinusDM = 0.0;
    prevPlusDM = 0.0;
-   prevTR = 0.0;
    invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
    today = startIdx - lookbackTotal;
    prevHigh = (double)inHigh[today];
    prevLow = (double)inLow[today];
-   prevClose = (double)inClose[today];
    i = optInTimePeriod - 1;
    while( i-- > 0 )
    {
       today += 1;
-      tempReal = (double)inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = (double)inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
+      price = (double)inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = (double)inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
       plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
       minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
       prevMinusDM += minusDM1;
       prevPlusDM += plusDM1;
-      double _true_range_0;
-      double range_0 = prevHigh - prevLow;
-      double tmp_0 = fabs(prevHigh - prevClose);
-      if( tmp_0 > range_0 )
-      {
-         range_0 = tmp_0;
-      }
-      tmp_0 = fabs(prevLow - prevClose);
-      if( tmp_0 > range_0 )
-      {
-         range_0 = tmp_0;
-      }
-      _true_range_0 = range_0;
-      tempReal = _true_range_0;
-      prevTR += tempReal;
-      prevClose = (double)inClose[today];
    }
    sumDX = 0.0;
    i = optInTimePeriod;
    while( i-- > 0 )
    {
       today += 1;
-      tempReal = (double)inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = (double)inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
-      prevMinusDM -= prevMinusDM * invPeriod;
-      prevPlusDM -= prevPlusDM * invPeriod;
+      price = (double)inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = (double)inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
       plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
       minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-      prevMinusDM += minusDM1;
-      prevPlusDM += plusDM1;
-      double _true_range_1;
-      double range_1 = prevHigh - prevLow;
-      double tmp_1 = fabs(prevHigh - prevClose);
-      if( tmp_1 > range_1 )
+      heldMinusDM = prevMinusDM * kept;
+      prevMinusDM = heldMinusDM + minusDM1;
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
+      tempReal = prevMinusDM + prevPlusDM;
+      if( tempReal >= 2.2250738585072014e-308 )
       {
-         range_1 = tmp_1;
-      }
-      tmp_1 = fabs(prevLow - prevClose);
-      if( tmp_1 > range_1 )
-      {
-         range_1 = tmp_1;
-      }
-      _true_range_1 = range_1;
-      tempReal = _true_range_1;
-      prevTR = prevTR - prevTR * invPeriod + tempReal;
-      prevClose = (double)inClose[today];
-      if( prevTR >= 2.2250738585072014e-308 )
-      {
-         minusDI = (100.0 * (prevMinusDM / prevTR));
-         plusDI = (100.0 * (prevPlusDM / prevTR));
-         tempReal = minusDI + plusDI;
-         if( !TA_IS_ZERO(tempReal) )
-         {
-            sumDX += (100.0 * (fabs(minusDI - plusDI) / tempReal));
-         }
+         sumDX += (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
       }
    }
    prevADX = (sumDX / optInTimePeriod);
@@ -991,46 +776,25 @@ TA_RetCode TA_S_ADX( int    startIdx,
    while( i-- > 0 )
    {
       today += 1;
-      tempReal = (double)inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = (double)inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
-      prevMinusDM -= prevMinusDM * invPeriod;
-      prevPlusDM -= prevPlusDM * invPeriod;
+      price = (double)inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = (double)inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
       plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
       minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-      prevMinusDM += minusDM1;
-      prevPlusDM += plusDM1;
-      double _true_range_2;
-      double range_2 = prevHigh - prevLow;
-      double tmp_2 = fabs(prevHigh - prevClose);
-      if( tmp_2 > range_2 )
+      heldMinusDM = prevMinusDM * kept;
+      prevMinusDM = heldMinusDM + minusDM1;
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
+      tempReal = prevMinusDM + prevPlusDM;
+      if( tempReal >= 2.2250738585072014e-308 )
       {
-         range_2 = tmp_2;
-      }
-      tmp_2 = fabs(prevLow - prevClose);
-      if( tmp_2 > range_2 )
-      {
-         range_2 = tmp_2;
-      }
-      _true_range_2 = range_2;
-      tempReal = _true_range_2;
-      prevTR = prevTR - prevTR * invPeriod + tempReal;
-      prevClose = (double)inClose[today];
-      if( prevTR >= 2.2250738585072014e-308 )
-      {
-         minusDI = (100.0 * (prevMinusDM / prevTR));
-         plusDI = (100.0 * (prevPlusDM / prevTR));
-         tempReal = minusDI + plusDI;
-         if( !TA_IS_ZERO(tempReal) )
-         {
-            tempReal = (100.0 * (fabs(minusDI - plusDI) / tempReal));
-            prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-         }
+         tempReal = (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
+         prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
       }
    }
    outReal[0] = prevADX;
@@ -1038,46 +802,25 @@ TA_RetCode TA_S_ADX( int    startIdx,
    while( today < endIdx )
    {
       today += 1;
-      tempReal = (double)inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = (double)inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
-      prevMinusDM -= prevMinusDM * invPeriod;
-      prevPlusDM -= prevPlusDM * invPeriod;
+      price = (double)inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = (double)inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
       plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
       minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
       plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-      prevMinusDM += minusDM1;
-      prevPlusDM += plusDM1;
-      double _true_range_3;
-      double range_3 = prevHigh - prevLow;
-      double tmp_3 = fabs(prevHigh - prevClose);
-      if( tmp_3 > range_3 )
+      heldMinusDM = prevMinusDM * kept;
+      prevMinusDM = heldMinusDM + minusDM1;
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
+      tempReal = prevMinusDM + prevPlusDM;
+      if( tempReal >= 2.2250738585072014e-308 )
       {
-         range_3 = tmp_3;
-      }
-      tmp_3 = fabs(prevLow - prevClose);
-      if( tmp_3 > range_3 )
-      {
-         range_3 = tmp_3;
-      }
-      _true_range_3 = range_3;
-      tempReal = _true_range_3;
-      prevTR = prevTR - prevTR * invPeriod + tempReal;
-      prevClose = (double)inClose[today];
-      if( prevTR >= 2.2250738585072014e-308 )
-      {
-         minusDI = (100.0 * (prevMinusDM / prevTR));
-         plusDI = (100.0 * (prevPlusDM / prevTR));
-         tempReal = minusDI + plusDI;
-         if( !TA_IS_ZERO(tempReal) )
-         {
-            tempReal = (100.0 * (fabs(minusDI - plusDI) / tempReal));
-            prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-         }
+         tempReal = (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
+         prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
       }
       outReal[outIdx++] = prevADX;
    }
@@ -1088,27 +831,26 @@ TA_RetCode TA_S_ADX( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_ADX_Stream {
-   double prevClose;
+   double prevHigh;
+   double prevLow;
    /* The bars this handle has an output for (see TA_ADX_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_ADX_Value). */
    double cur_outReal;
    int optInTimePeriod;
-   double prevHigh;
-   double prevLow;
-   double pad_0;
+   double kept;
    double invPeriod;
-   double pad_1;
+   double pad_0;
    double prevMinusDM;
    double prevPlusDM;
-   double prevTR;
    double prevADX;
 };
 
 /* Private function, not in public API. */
 static void TA_ADX_StepImpl( struct TA_ADX_Stream *sp, double inHigh, double inLow, double inClose, double *outReal )
 {
+   double price;
    double tempReal;
    double diffP;
    double diffM;
@@ -1116,55 +858,32 @@ static void TA_ADX_StepImpl( struct TA_ADX_Stream *sp, double inHigh, double inL
    double plusSel;
    double minusDM1;
    double plusDM1;
-   double minusDI;
-   double plusDI;
+   double heldMinusDM;
+   double heldPlusDM;
 
    /* Calculate the prevMinusDM and prevPlusDM */
-   tempReal = inHigh;
-   diffP = tempReal - sp->prevHigh;
+   price = inHigh;
+   diffP = price - sp->prevHigh;
    /* Plus Delta */
-   sp->prevHigh = tempReal;
-   tempReal = inLow;
-   diffM = sp->prevLow - tempReal;
+   sp->prevHigh = price;
+   price = inLow;
+   diffM = sp->prevLow - price;
    /* Minus Delta */
-   sp->prevLow = tempReal;
-   sp->prevMinusDM -= sp->prevMinusDM * sp->invPeriod;
-   sp->prevPlusDM -= sp->prevPlusDM * sp->invPeriod;
+   sp->prevLow = price;
    minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
    plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
    minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
    plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-   sp->prevMinusDM += minusDM1;
-   sp->prevPlusDM += plusDM1;
-   /* Calculate the prevTR */
-   double _true_range_0;
-   double range_0 = sp->prevHigh - sp->prevLow;
-   double tmp_0 = fabs(sp->prevHigh - sp->prevClose);
-   if( tmp_0 > range_0 )
+   heldMinusDM = sp->prevMinusDM * sp->kept;
+   sp->prevMinusDM = heldMinusDM + minusDM1;
+   heldPlusDM = sp->prevPlusDM * sp->kept;
+   sp->prevPlusDM = heldPlusDM + plusDM1;
+   tempReal = sp->prevMinusDM + sp->prevPlusDM;
+   if( tempReal >= 2.2250738585072014e-308 )
    {
-      range_0 = tmp_0;
-   }
-   tmp_0 = fabs(sp->prevLow - sp->prevClose);
-   if( tmp_0 > range_0 )
-   {
-      range_0 = tmp_0;
-   }
-   _true_range_0 = range_0;
-   tempReal = _true_range_0;
-   sp->prevTR = sp->prevTR - sp->prevTR * sp->invPeriod + tempReal;
-   sp->prevClose = inClose;
-   if( sp->prevTR >= 2.2250738585072014e-308 )
-   {
-      /* Calculate the DX. The value is rounded (see Wilder book). */
-      minusDI = (100.0 * (sp->prevMinusDM / sp->prevTR));
-      plusDI = (100.0 * (sp->prevPlusDM / sp->prevTR));
-      tempReal = minusDI + plusDI;
-      if( !TA_IS_ZERO(tempReal) )
-      {
-         tempReal = (100.0 * (fabs(minusDI - plusDI) / tempReal));
-         /* Calculate the ADX */
-         sp->prevADX = (sp->prevADX - (sp->prevADX - tempReal) * sp->invPeriod);
-      }
+      tempReal = (100.0 * (fabs(sp->prevMinusDM - sp->prevPlusDM) / tempReal));
+      /* Calculate the ADX */
+      sp->prevADX = (sp->prevADX - (sp->prevADX - tempReal) * sp->invPeriod);
    }
    /* Output the ADX */
    *outReal= sp->prevADX;
@@ -1183,12 +902,12 @@ static TA_OPEN_INLINE TA_RetCode TA_ADX_OpenBody( struct TA_ADX_Stream **stream,
       int lookbackTotal;
       int outIdx;
       double prevHigh = 0.0;
+      double kept = 0.0;
       double prevLow = 0.0;
       double invPeriod = 0.0;
-      double prevClose = 0.0;
       double prevMinusDM = 0.0;
       double prevPlusDM = 0.0;
-      double prevTR = 0.0;
+      double price;
       double tempReal;
       double diffP;
       double diffM;
@@ -1196,10 +915,10 @@ static TA_OPEN_INLINE TA_RetCode TA_ADX_OpenBody( struct TA_ADX_Stream **stream,
       double plusSel;
       double minusDM1;
       double plusDM1;
-      double minusDI;
-      double plusDI;
       double sumDX;
       double prevADX = 0.0;
+      double heldMinusDM;
+      double heldPlusDM;
       int i;
       /*
        * The DM1 (one period) is base on the largest part of
@@ -1311,8 +1030,7 @@ static TA_OPEN_INLINE TA_RetCode TA_ADX_OpenBody( struct TA_ADX_Stream **stream,
        * For a computer, rounding is unnecessary (and even problematic when inputs
        * are close to 1).
        *
-       * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-       * you can comment out the following #undef/#define and rebuild the library.
+       * TA-Lib does not do the rounding.
        */
       lookbackTotal = TA_ADX_Lookback(optInTimePeriod);
       /* Adjust startIdx to account for the lookback period. */
@@ -1327,35 +1045,29 @@ static TA_OPEN_INLINE TA_RetCode TA_ADX_OpenBody( struct TA_ADX_Stream **stream,
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      /* Process the initial DM and TR */
+      /* Process the initial DM */
       today = startIdx;
       *outBegIdx= today;
       prevMinusDM = 0.0;
       prevPlusDM = 0.0;
-      prevTR = 0.0;
-      /* The declaration order above sets invPeriod's place in the stream state,
-       * and that place is load-bearing: a layout that lets Update load it paired
-       * with a field the previous bar stored stalls every call. Re-measure Update
-       * in C and Rust before reordering those declarations.
-       */
       invPeriod = 1.0 / (double)optInTimePeriod;
+      kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
       today = startIdx - lookbackTotal;
       prevHigh = inHigh[today];
       prevLow = inLow[today];
-      prevClose = inClose[today];
       i = optInTimePeriod - 1;
       while( i-- > 0 )
       {
          /* Calculate the prevMinusDM and prevPlusDM */
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
+         prevLow = price;
          /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
           * directly, or testing the sign first, lets gcc thread the selects back into
           * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
@@ -1366,22 +1078,6 @@ static TA_OPEN_INLINE TA_RetCode TA_ADX_OpenBody( struct TA_ADX_Stream **stream,
          plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         double _true_range_1;
-         double range_1 = prevHigh - prevLow;
-         double tmp_1 = fabs(prevHigh - prevClose);
-         if( tmp_1 > range_1 )
-         {
-            range_1 = tmp_1;
-         }
-         tmp_1 = fabs(prevLow - prevClose);
-         if( tmp_1 > range_1 )
-         {
-            range_1 = tmp_1;
-         }
-         _true_range_1 = range_1;
-         tempReal = _true_range_1;
-         prevTR += tempReal;
-         prevClose = inClose[today];
       }
       /* Add up all the initial DX. */
       sumDX = 0.0;
@@ -1390,58 +1086,36 @@ static TA_OPEN_INLINE TA_RetCode TA_ADX_OpenBody( struct TA_ADX_Stream **stream,
       {
          /* Calculate the prevMinusDM and prevPlusDM */
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
-         prevMinusDM -= prevMinusDM * invPeriod;
-         prevPlusDM -= prevPlusDM * invPeriod;
+         prevLow = price;
          minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
          plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
          minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
          plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-         prevMinusDM += minusDM1;
-         prevPlusDM += plusDM1;
-         /* Calculate the prevTR */
-         double _true_range_2;
-         double range_2 = prevHigh - prevLow;
-         double tmp_2 = fabs(prevHigh - prevClose);
-         if( tmp_2 > range_2 )
-         {
-            range_2 = tmp_2;
-         }
-         tmp_2 = fabs(prevLow - prevClose);
-         if( tmp_2 > range_2 )
-         {
-            range_2 = tmp_2;
-         }
-         _true_range_2 = range_2;
-         tempReal = _true_range_2;
-         prevTR = prevTR - prevTR * invPeriod + tempReal;
-         prevClose = inClose[today];
-         /* Calculate the DX. The value is rounded (see Wilder book).
+         heldMinusDM = prevMinusDM * kept;
+         prevMinusDM = heldMinusDM + minusDM1;
+         heldPlusDM = prevPlusDM * kept;
+         prevPlusDM = heldPlusDM + plusDM1;
+         /* Each DI is 100 times a DM total over the same true-range total, which
+          * cancels in the DX: |-DI - +DI| / (-DI + +DI) is the same ratio of the two
+          * DM totals.
           *
-          * prevTR is tested against the smallest normal double, not a band: a
-          * true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
-          * the index for any instrument quoted below it (issue #253). Not against
-          * 0 either: in a flat run prevTR and the DM sums only decay, and on their
-          * subnormal floor the DI legs are rounding noise. The legs are ratios,
-          * so the fixed band on THEIR sum is scale-invariant and stays.
+          * Their sum is tested against the smallest normal double, not a band: it
+          * carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index for any
+          * instrument quoted below it (issue #253). Not against 0 either: in a flat
+          * run both totals only decay, and on their subnormal floor the ratio is
+          * rounding noise.
           */
-         if( prevTR >= 2.2250738585072014e-308 )
+         tempReal = prevMinusDM + prevPlusDM;
+         if( tempReal >= 2.2250738585072014e-308 )
          {
-            minusDI = (100.0 * (prevMinusDM / prevTR));
-            plusDI = (100.0 * (prevPlusDM / prevTR));
-            /* This loop is just to accumulate the initial DX */
-            tempReal = minusDI + plusDI;
-            if( !TA_IS_ZERO(tempReal) )
-            {
-               sumDX += (100.0 * (fabs(minusDI - plusDI) / tempReal));
-            }
+            sumDX += (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
          }
       }
       /* Calculate the first ADX */
@@ -1452,51 +1126,28 @@ static TA_OPEN_INLINE TA_RetCode TA_ADX_OpenBody( struct TA_ADX_Stream **stream,
       {
          /* Calculate the prevMinusDM and prevPlusDM */
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
-         prevMinusDM -= prevMinusDM * invPeriod;
-         prevPlusDM -= prevPlusDM * invPeriod;
+         prevLow = price;
          minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
          plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
          minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
          plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-         prevMinusDM += minusDM1;
-         prevPlusDM += plusDM1;
-         /* Calculate the prevTR */
-         double _true_range_3;
-         double range_3 = prevHigh - prevLow;
-         double tmp_3 = fabs(prevHigh - prevClose);
-         if( tmp_3 > range_3 )
+         heldMinusDM = prevMinusDM * kept;
+         prevMinusDM = heldMinusDM + minusDM1;
+         heldPlusDM = prevPlusDM * kept;
+         prevPlusDM = heldPlusDM + plusDM1;
+         tempReal = prevMinusDM + prevPlusDM;
+         if( tempReal >= 2.2250738585072014e-308 )
          {
-            range_3 = tmp_3;
-         }
-         tmp_3 = fabs(prevLow - prevClose);
-         if( tmp_3 > range_3 )
-         {
-            range_3 = tmp_3;
-         }
-         _true_range_3 = range_3;
-         tempReal = _true_range_3;
-         prevTR = prevTR - prevTR * invPeriod + tempReal;
-         prevClose = inClose[today];
-         if( prevTR >= 2.2250738585072014e-308 )
-         {
-            /* Calculate the DX. The value is rounded (see Wilder book). */
-            minusDI = (100.0 * (prevMinusDM / prevTR));
-            plusDI = (100.0 * (prevPlusDM / prevTR));
-            tempReal = minusDI + plusDI;
-            if( !TA_IS_ZERO(tempReal) )
-            {
-               tempReal = (100.0 * (fabs(minusDI - plusDI) / tempReal));
-               /* Calculate the ADX */
-               prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-            }
+            tempReal = (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
+            /* Calculate the ADX */
+            prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
          }
       }
       /* Output the first ADX */
@@ -1507,51 +1158,28 @@ static TA_OPEN_INLINE TA_RetCode TA_ADX_OpenBody( struct TA_ADX_Stream **stream,
       {
          /* Calculate the prevMinusDM and prevPlusDM */
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
-         prevMinusDM -= prevMinusDM * invPeriod;
-         prevPlusDM -= prevPlusDM * invPeriod;
+         prevLow = price;
          minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
          plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
          minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
          plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-         prevMinusDM += minusDM1;
-         prevPlusDM += plusDM1;
-         /* Calculate the prevTR */
-         double _true_range_4;
-         double range_4 = prevHigh - prevLow;
-         double tmp_4 = fabs(prevHigh - prevClose);
-         if( tmp_4 > range_4 )
+         heldMinusDM = prevMinusDM * kept;
+         prevMinusDM = heldMinusDM + minusDM1;
+         heldPlusDM = prevPlusDM * kept;
+         prevPlusDM = heldPlusDM + plusDM1;
+         tempReal = prevMinusDM + prevPlusDM;
+         if( tempReal >= 2.2250738585072014e-308 )
          {
-            range_4 = tmp_4;
-         }
-         tmp_4 = fabs(prevLow - prevClose);
-         if( tmp_4 > range_4 )
-         {
-            range_4 = tmp_4;
-         }
-         _true_range_4 = range_4;
-         tempReal = _true_range_4;
-         prevTR = prevTR - prevTR * invPeriod + tempReal;
-         prevClose = inClose[today];
-         if( prevTR >= 2.2250738585072014e-308 )
-         {
-            /* Calculate the DX. The value is rounded (see Wilder book). */
-            minusDI = (100.0 * (prevMinusDM / prevTR));
-            plusDI = (100.0 * (prevPlusDM / prevTR));
-            tempReal = minusDI + plusDI;
-            if( !TA_IS_ZERO(tempReal) )
-            {
-               tempReal = (100.0 * (fabs(minusDI - plusDI) / tempReal));
-               /* Calculate the ADX */
-               prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
-            }
+            tempReal = (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
+            /* Calculate the ADX */
+            prevADX = (prevADX - (prevADX - tempReal) * invPeriod);
          }
          /* Output the ADX */
          outReal[outIdx++ * outStride] = prevADX;
@@ -1564,12 +1192,11 @@ static TA_OPEN_INLINE TA_RetCode TA_ADX_OpenBody( struct TA_ADX_Stream **stream,
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
       sp->prevHigh = prevHigh;
+      sp->kept = kept;
       sp->prevLow = prevLow;
       sp->invPeriod = invPeriod;
-      sp->prevClose = prevClose;
       sp->prevMinusDM = prevMinusDM;
       sp->prevPlusDM = prevPlusDM;
-      sp->prevTR = prevTR;
       sp->prevADX = prevADX;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -1670,6 +1297,7 @@ TA_LIB_API TA_RetCode TA_ADX_Update( TA_ADX_Stream *stream, double inHigh, doubl
 TA_LIB_API TA_RetCode TA_ADX_Peek( const TA_ADX_Stream *stream, double inHigh, double inLow, double inClose, double *outReal )
 {
    const struct TA_ADX_Stream *sp = stream;
+   double price;
    double tempReal;
    double diffP;
    double diffM;
@@ -1677,71 +1305,44 @@ TA_LIB_API TA_RetCode TA_ADX_Peek( const TA_ADX_Stream *stream, double inHigh, d
    double plusSel;
    double minusDM1;
    double plusDM1;
-   double minusDI;
-   double plusDI;
+   double heldMinusDM;
+   double heldPlusDM;
    double prevADX;
-   double prevClose;
    double prevHigh;
    double prevLow;
    double prevMinusDM;
    double prevPlusDM;
-   double prevTR;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
    prevADX = sp->prevADX;
-   prevClose = sp->prevClose;
    prevHigh = sp->prevHigh;
    prevLow = sp->prevLow;
    prevMinusDM = sp->prevMinusDM;
    prevPlusDM = sp->prevPlusDM;
-   prevTR = sp->prevTR;
    /* Calculate the prevMinusDM and prevPlusDM */
-   tempReal = inHigh;
-   diffP = tempReal - prevHigh;
+   price = inHigh;
+   diffP = price - prevHigh;
    /* Plus Delta */
-   prevHigh = tempReal;
-   tempReal = inLow;
-   diffM = prevLow - tempReal;
+   prevHigh = price;
+   price = inLow;
+   diffM = prevLow - price;
    /* Minus Delta */
-   prevLow = tempReal;
-   prevMinusDM -= prevMinusDM * sp->invPeriod;
-   prevPlusDM -= prevPlusDM * sp->invPeriod;
+   prevLow = price;
    minusSel = TA_KEEP_IF_GT(diffM - diffP, 0.0, diffM);
    plusSel = TA_KEEP_IF_GT(diffP - diffM, 0.0, diffP);
    minusDM1 = TA_KEEP_IF_GT(diffM, 0.0, minusSel);
    plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusSel);
-   prevMinusDM += minusDM1;
-   prevPlusDM += plusDM1;
-   /* Calculate the prevTR */
-   double _true_range_5;
-   double range_5 = prevHigh - prevLow;
-   double tmp_5 = fabs(prevHigh - prevClose);
-   if( tmp_5 > range_5 )
+   heldMinusDM = prevMinusDM * sp->kept;
+   prevMinusDM = heldMinusDM + minusDM1;
+   heldPlusDM = prevPlusDM * sp->kept;
+   prevPlusDM = heldPlusDM + plusDM1;
+   tempReal = prevMinusDM + prevPlusDM;
+   if( tempReal >= 2.2250738585072014e-308 )
    {
-      range_5 = tmp_5;
-   }
-   tmp_5 = fabs(prevLow - prevClose);
-   if( tmp_5 > range_5 )
-   {
-      range_5 = tmp_5;
-   }
-   _true_range_5 = range_5;
-   tempReal = _true_range_5;
-   prevTR = prevTR - prevTR * sp->invPeriod + tempReal;
-   prevClose = inClose;
-   if( prevTR >= 2.2250738585072014e-308 )
-   {
-      /* Calculate the DX. The value is rounded (see Wilder book). */
-      minusDI = (100.0 * (prevMinusDM / prevTR));
-      plusDI = (100.0 * (prevPlusDM / prevTR));
-      tempReal = minusDI + plusDI;
-      if( !TA_IS_ZERO(tempReal) )
-      {
-         tempReal = (100.0 * (fabs(minusDI - plusDI) / tempReal));
-         /* Calculate the ADX */
-         prevADX = (prevADX - (prevADX - tempReal) * sp->invPeriod);
-      }
+      tempReal = (100.0 * (fabs(prevMinusDM - prevPlusDM) / tempReal));
+      /* Calculate the ADX */
+      prevADX = (prevADX - (prevADX - tempReal) * sp->invPeriod);
    }
    /* Output the ADX */
    *outReal= prevADX;
