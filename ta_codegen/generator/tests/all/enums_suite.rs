@@ -766,13 +766,9 @@ fn rust_fma_dispatch_fires_for_exactly_the_fusing_functions() {
     let mut dispatched: Vec<String> = Vec::new();
     let mut checked = 0usize;
     for name in discover_indicators() {
-        let (mut func, enums) = load_indicator(&name);
-        // The engine's own body repeats the trio behind its `cfg`.
-        for a in &mut func.alternates {
-            a.claims.retain(|c| c.lang != ta_codegen_lib::ir::LangClaim::Wasm);
-        }
-        func.alternates.retain(|a| !a.claims.is_empty());
-        let out = backends::rust_lang::generate(&func, &enums, registry, helpers);
+        let (func, enums) = load_indicator(&name);
+        // `generate` adds the engine's own body, which repeats the trio behind its `cfg`.
+        let out = backends::rust_prune::tidy(&backends::rust_lang::generate_untidied(&func, &enums, registry, helpers));
         checked += 1;
         if out.contains("ta_lib_dispatch::dispatch_fma!") {
             // Every dispatcher must come with exactly one clone: the

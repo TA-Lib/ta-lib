@@ -74,3 +74,19 @@ pub fn store(to: &[core::cell::Cell<f64>; 4], values: core::arch::x86_64::__m256
     // and the instruction needs no alignment.
     unsafe { core::arch::x86_64::_mm256_storeu_pd(to.as_ptr().cast::<f64>().cast_mut(), values) }
 }
+
+/// Two values at once, which no safe intrinsic reads.
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+#[inline(always)]
+pub fn load2(from: &[f64; 2]) -> core::arch::wasm32::v128 {
+    // SAFETY: `from` is 16 readable bytes, and the instruction needs no alignment.
+    unsafe { core::arch::wasm32::v128_load(from.as_ptr().cast()) }
+}
+
+/// Writes two values at once.
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+#[inline(always)]
+pub fn store2(to: &mut [f64; 2], values: core::arch::wasm32::v128) {
+    // SAFETY: `to` is 16 writable bytes, and the instruction needs no alignment.
+    unsafe { core::arch::wasm32::v128_store(to.as_mut_ptr().cast(), values) }
+}

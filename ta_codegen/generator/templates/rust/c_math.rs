@@ -462,3 +462,12 @@ mod tests {
         }
     }
 }
+
+/// Whether the CPU is x86-64, where a float operation that makes a NaN of other
+/// values sets its sign. WebAssembly leaves that sign open, so choose by this only
+/// between ways to compute the same bits.
+#[cfg(all(ta_lib_npm, target_arch = "wasm32", target_feature = "simd128"))]
+pub(crate) fn on_x86_64() -> bool {
+    let inf = core::hint::black_box(f64::INFINITY);
+    (inf - inf).is_sign_negative()
+}

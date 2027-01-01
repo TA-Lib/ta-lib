@@ -689,6 +689,56 @@ impl Core {
             outReal[0] = 0.0;
         }
         nbATR = endIdx - startIdx + 1;
+        if nbATR > 1 {
+            use core::arch::wasm32::*;
+            use ta_lib_dispatch::{load2, store2};
+            let bars: usize = nbATR - 1;
+            let passes = (bars - 1) / 2;
+            let from0 = &inLow[today..][..2 * passes].as_chunks::<2>().0[..passes];
+            let from1 = &inHigh[today..][..2 * passes].as_chunks::<2>().0[..passes];
+            let from2 = &inClose[today - 1..][..2 * passes].as_chunks::<2>().0[..passes];
+            let from3 = &inClose[today..][..2 * passes].as_chunks::<2>().0[..passes];
+            let to0 = &mut outReal[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+            let v12 = f64x2_splat(wAlpha);
+            let v15 = f64x2_splat(wBack);
+            let v17 = f64x2_splat(wBeta2);
+            let v22 = f64x2_splat(0.0);
+            let v26 = f64x2_splat(100.0);
+            let mut c0 = f64x2_splat(held);
+            let mut c1 = f64x2(back, prevATR);
+            let mut c2 = f64x2_splat(prevATR);
+            for i in 0..passes {
+                let v0 = load2(&from0[i]);
+                let v1 = load2(&from1[i]);
+                let v2 = load2(&from2[i]);
+                let v21 = load2(&from3[i]);
+                let v3 = f64x2_sub(v1, v0);
+                let v4 = f64x2_sub(v2, v1);
+                let v5 = f64x2_abs(v4);
+                let v7 = f64x2_pmax(v3, v5);
+                let v8 = f64x2_sub(v2, v0);
+                let v9 = f64x2_abs(v8);
+                let v11 = f64x2_pmax(v7, v9);
+                let v16 = f64x2_mul(v15, v11);
+                let v23 = f64x2_eq(v21, v22);
+                let v13 = i64x2_shuffle::<1, 2>(c0, v16);
+                let v14 = f64x2_add(f64x2_mul(v12, v11), v13);
+                let v19 = f64x2_add(f64x2_mul(v17, c1), v14);
+                let v25 = f64x2_div(v19, v21);
+                let v27 = f64x2_mul(v25, v26);
+                let v28 = v128_andnot(v27, v23);
+                store2(&mut to0[i], v28);
+                c0 = v16;
+                c1 = v19;
+                c2 = v19;
+            }
+            held = f64x2_extract_lane::<1>(c0);
+            back = f64x2_extract_lane::<0>(c1);
+            prevATR = f64x2_extract_lane::<1>(c2);
+            nbATR -= 2 * passes;
+            outIdx += 2 * passes;
+            today += 2 * passes;
+        }
         while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
             tempLT = inLow[today];
             tempHT = inHigh[today];

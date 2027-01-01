@@ -98,7 +98,7 @@ class Reader:
         self.u()
 
 
-def instruction(r, relaxed):
+def instruction(r, relaxed, shuffles):
     at = r.pos
     op = r.byte()
     if op in (0x02, 0x03, 0x04, 0x06):
@@ -143,6 +143,8 @@ def instruction(r, relaxed):
             r.memarg()
         elif sub in (12, 13):
             r.skip(16)
+            if sub == 13:
+                shuffles.append((at, r.data[r.pos - 16:r.pos]))
         elif 21 <= sub <= 34:
             r.byte()
         elif 0x54 <= sub <= 0x5b:
@@ -167,11 +169,12 @@ def instruction(r, relaxed):
 
 
 def scan(data):
-    """{'imports', 'custom' [names], 'bodies' [{relaxed opcode: [offset]}] in code-section order}."""
+    """{'imports', 'custom' [names], 'bodies' [{relaxed opcode: [offset]}] in code-section order,
+    'shuffles' [(offset, mask)]}."""
     if data[:8] != b'\0asm\x01\0\0\0':
         raise ValueError('not a WebAssembly 1.0 binary module')
     r = Reader(data, 8)
-    found = {'imports': 0, 'custom': [], 'bodies': []}
+    found = {'imports': 0, 'custom': [], 'bodies': [], 'shuffles': []}
     while r.pos < r.end:
         sid = r.byte()
         size = r.u()
@@ -209,7 +212,7 @@ def scan(data):
                     body.byte()
                 relaxed = {}
                 while body.pos < body.end:
-                    instruction(body, relaxed)
+                    instruction(body, relaxed, found['shuffles'])
                 sec.pos = body.end
                 found['bodies'].append(relaxed)
         r.pos = start + size

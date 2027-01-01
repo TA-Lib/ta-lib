@@ -343,26 +343,38 @@ impl FuncDef {
     /// This definition as the npm package's WASM engine computes its batch call,
     /// where that is not the crate's own body: an alternate claims it, or its
     /// averages step differently where nothing fuses. The claim reads as RUST's,
-    /// ahead of any other.
+    /// ahead of any other. `paired`: whether a loop that steps from two bars back
+    /// takes two bars a pass.
     #[must_use]
-    pub fn for_wasm(&self) -> Option<Self> {
+    pub fn for_wasm(&self, paired: bool) -> Option<Self> {
         let claimed = self.alternates.iter().rev().find(|a| a.claims_wasm());
         let body = claimed.map_or_else(|| self.batch_body(Lang::Rust), |a| &a.body);
-        let own = unfused_body(self, body, Tier::Batch);
+        let own = unfused_body(self, body, if paired { Tier::Batch } else { Tier::Stream });
         if claimed.is_none() && own.is_none() {
             return None;
         }
+        Some(self.with_wasm_body(claimed, own.unwrap_or_else(|| body.to_vec())))
+    }
+
+    /// This definition with the crate's own body as the WASM engine's.
+    #[must_use]
+    pub fn claimed_for_wasm(&self) -> Self {
+        self.with_wasm_body(None, self.batch_body(Lang::Rust).to_vec())
+    }
+
+    fn with_wasm_body(&self, claimed: Option<&AltDef>, body: Vec<Statement>) -> Self {
         let mut out = self.clone();
         out.alternates.push(AltDef {
             name: claimed.map_or_else(|| self.name.clone(), |a| a.name.clone()),
             index: claimed.map_or(0, |a| a.index),
             claims: [LangClaim::Rust, LangClaim::Wasm].map(|lang| AltClaim { api: ApiClaim::Batch, lang }).to_vec(),
-            body: own.unwrap_or_else(|| body.to_vec()),
+            body,
         });
-        Some(out)
+        out
     }
 
-    /// Whether this is what [`for_wasm`](Self::for_wasm) made.
+    /// Whether this is what [`for_wasm`](Self::for_wasm) or
+    /// [`claimed_for_wasm`](Self::claimed_for_wasm) made.
     #[must_use]
     pub fn is_for_wasm(&self) -> bool {
         self.resolve_alt(Tier::Batch, Lang::Rust).is_some_and(AltDef::claims_wasm)

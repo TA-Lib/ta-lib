@@ -920,6 +920,78 @@ impl Core {
         outIdx = 1;
         if optInSignalPeriod == 1 {
             // sma.c's copy at period 1.
+            if today <= endIdx {
+                use core::arch::wasm32::*;
+                use ta_lib_dispatch::{load2, store2};
+                let bars: usize = endIdx - today + 1;
+                let passes = (bars - 1) / 2;
+                let from0 = &inHigh[today..][..2 * passes].as_chunks::<2>().0[..passes];
+                let from1 = &inLow[today..][..2 * passes].as_chunks::<2>().0[..passes];
+                let from2 = &inClose[today..][..2 * passes].as_chunks::<2>().0[..passes];
+                let to0 = &mut outWT1[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+                let to1 = &mut outWT2[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+                let v5 = f64x2_splat(3.0);
+                let v10 = f64x2_splat(beta1);
+                let v11 = f64x2_splat(k1);
+                let v21 = f64x2_splat(0.0);
+                let v26 = f64x2_splat(devScale);
+                let v31 = f64x2_splat(beta2);
+                let v34 = f64x2_splat(k2);
+                let mut c0 = f64x2_splat(esa);
+                let mut c3 = f64x2_splat(d);
+                let mut c4 = f64x2_splat(wt1Sum);
+                let mut c1 = f64x2_splat(prevAp);
+                let mut c2 = f64x2_splat(prevEsa);
+                for i in 0..passes {
+                    let v0 = load2(&from0[i]);
+                    let v1 = load2(&from1[i]);
+                    let v3 = load2(&from2[i]);
+                    let v2 = f64x2_add(v0, v1);
+                    let v4 = f64x2_add(v2, v3);
+                    let v6 = f64x2_div(v4, v5);
+                    let v12 = f64x2_mul(v11, v6);
+                    let v16 = i64x2_shuffle::<1, 2>(c1, v6);
+                    let v17 = f64x2_eq(v6, v16);
+                    let v8_0 = f64x2_eq(i64x2_shuffle::<0, 2>(v6, v6), c0);
+                    let v13_0 = f64x2_add(f64x2_mul(v10, c0), i64x2_shuffle::<0, 2>(v12, v12));
+                    let v14_0 = v128_bitselect(c0, v13_0, v8_0);
+                    let v8_1 = f64x2_eq(i64x2_shuffle::<3, 1>(v6, v6), v14_0);
+                    let v13_1 = f64x2_add(f64x2_mul(v10, v14_0), i64x2_shuffle::<3, 1>(v12, v12));
+                    let v14_1 = v128_bitselect(v14_0, v13_1, v8_1);
+                    let v14 = i64x2_shuffle::<0, 3>(v14_0, v14_1);
+                    let v15 = f64x2_sub(v6, v14);
+                    let v18 = i64x2_shuffle::<1, 2>(c2, v14);
+                    let v19 = f64x2_eq(v14, v18);
+                    let v20 = v128_and(v17, v19);
+                    let v22 = v128_andnot(v15, v20);
+                    let v23 = f64x2_abs(v22);
+                    let v25_0 = f64x2_add(f64x2_mul(v10, c3), i64x2_shuffle::<0, 2>(v23, v23));
+                    let v25_1 = f64x2_add(f64x2_mul(v10, v25_0), i64x2_shuffle::<3, 1>(v23, v23));
+                    let v25 = i64x2_shuffle::<0, 3>(v25_0, v25_1);
+                    let v27 = f64x2_mul(v26, v25);
+                    let v28 = f64x2_lt(v21, v27);
+                    let v29 = f64x2_div(v22, v27);
+                    let v30 = v128_and(v28, v29);
+                    let v33_0 = f64x2_add(f64x2_mul(v31, c4), i64x2_shuffle::<0, 2>(v30, v30));
+                    let v33_1 = f64x2_add(f64x2_mul(v31, v33_0), i64x2_shuffle::<3, 1>(v30, v30));
+                    let v33 = i64x2_shuffle::<0, 3>(v33_0, v33_1);
+                    let v35 = f64x2_mul(v34, v33);
+                    store2(&mut to0[i], v35);
+                    store2(&mut to1[i], v35);
+                    c0 = v14_1;
+                    c3 = v25_1;
+                    c4 = v33_1;
+                    c1 = v6;
+                    c2 = v14;
+                }
+                esa = f64x2_extract_lane::<0>(c0);
+                d = f64x2_extract_lane::<0>(c3);
+                wt1Sum = f64x2_extract_lane::<0>(c4);
+                prevAp = f64x2_extract_lane::<1>(c1);
+                prevEsa = f64x2_extract_lane::<1>(c2);
+                outIdx += 2 * passes;
+                today += 2 * passes;
+            }
             carry!(let esa_c = esa);
             carry!(let d_c = d);
             carry!(let wt1Sum_c = wt1Sum);

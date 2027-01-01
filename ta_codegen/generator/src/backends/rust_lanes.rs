@@ -21,6 +21,7 @@ pub(crate) fn step(plan: &Plan) -> String {
         match *op {
             Op::In(k, back) => plan.input_name(k, back),
             Op::Carried(k) => plan.carried_name(k),
+            Op::Test(_) => unreachable!("no plan holds one"),
             Op::Inv(k) => format!("$k[{k}]"),
             Op::Const(bits) => format!("all({:?})", f64::from_bits(bits)),
             Op::Add(a, b) => call("add", &[a, b]),

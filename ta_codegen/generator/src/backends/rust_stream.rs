@@ -397,6 +397,7 @@ fn build_typing_from(
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
+            pairs: std::rc::Rc::default(),
         },
         extrema_i32,
         stride: Stride::Param,
@@ -5081,6 +5082,7 @@ fn plan_ctx(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> RustRenderCtx {
         carried: Vec::new(),
         carry_loop: 0,
         carry_site: None,
+        pairs: std::rc::Rc::default(),
     }
 }
 

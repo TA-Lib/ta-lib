@@ -462,12 +462,13 @@ def build_wasm(root_dir: str) -> int:
     staged = out + '.tmp'
     os.makedirs(os.path.dirname(out), exist_ok=True)
     shutil.copyfile(built, staged)
+    for step in ('wasm_lane_moves.py', 'check_wasm_module.py'):
+        rc = subprocess.run([sys.executable, os.path.join(root_dir, 'scripts', step), staged]).returncode
+        if rc:
+            os.remove(staged)
+            return rc
     os.replace(staged, out)
-    rc = subprocess.run([sys.executable, os.path.join(root_dir, 'scripts', 'check_wasm_module.py'),
-                         out]).returncode
-    if rc:
-        os.remove(out)
-    return rc
+    return 0
 
 def build_ref(root_dir: str, build_dir: str, jobs: int, versions, build_only: bool) -> int:
     """Builds the serve of every selected member of ta_ref/ (all by default),

@@ -125,6 +125,7 @@ impl Core {
     /// [`Core::cmo_impl`] with four stretches of its last loop side by side, or
     /// `None` where that is not faster. Kept out of it: its own code must stay as
     /// it is without.
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[inline(never)]
     fn cmo_long(
@@ -151,6 +152,7 @@ impl Core {
         #[cfg(target_arch = "aarch64")]
         return ta_lib_dispatch::try_neon!(self, cmo_long_packed, (startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal));
     }
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
@@ -270,6 +272,7 @@ impl Core {
     /// C-shaped body behind [`Core::cmo`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn cmo_impl(
         &self,
         startIdx: usize,
@@ -288,6 +291,191 @@ impl Core {
         }
         self.cmo_impl_plain(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn cmo_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.cmo_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut gainDelta: f64 = 0.0_f64;
+        let mut prevGain: f64 = 0.0_f64;
+        let mut prevLoss: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
+        let mut prevValue: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
+        let mut tempValue1: f64 = 0.0_f64;
+        let mut tempValue2: f64 = 0.0_f64;
+        let mut heldGain: f64 = 0.0_f64;
+        let mut heldLoss: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        // Adjust startIdx to account for the lookback period.
+        lookbackTotal = self.cmo_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        outIdx = 0;
+        // Index into the output.
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
+        // Accumulate the gains and the losses of the initial period.
+        today = startIdx - lookbackTotal;
+        prevValue = inReal[today];
+        prevGain = 0.0;
+        prevLoss = 0.0;
+        today += 1;
+        i = optInTimePeriod as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today..][.._wn];
+            for _wk in 0.._wn {
+                price = _w0[_wk];
+                today += 1;
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                prevGain += gainDelta;
+                prevLoss += gainDelta - tempValue2;
+            }
+        }
+        // Subsequent prevLoss and prevGain are smoothed
+        // using the previous values (Wilder's approach):
+        //    prev = prev * (period-1)/period + today
+        // Both sums stay without his 1/period, which cancels in the ratio.
+        // gainDelta - tempValue2 is the exact loss delta for every finite
+        // tempValue2, so both accumulators step without a branch.
+        // Often documentation present the RSI calculation as follow:
+        //    RSI = 100 - (100 / 1 + (prevGain/prevLoss))
+        //
+        // The following is equivalent:
+        //    RSI = 100 * (prevGain/(prevGain+prevLoss))
+        //
+        // The second equation is used here for speed optimization.
+        //
+        // prevGain+prevLoss is tested against the smallest normal double, never a
+        // fixed band: a gain carries the quote unit, so a constant put against it
+        // zeroes a healthy oscillator for an instrument quoted below it (issue
+        // #253). Not against 0 either: in a flat run both only decay, and on their
+        // subnormal floor the quotient is rounding noise.
+        if today > startIdx {
+            tempValue1 = prevGain + prevLoss;
+            if tempValue1 >= 2.2250738585072014e-308 {
+                outReal[outIdx] = 100.0 * ((prevGain - prevLoss) / tempValue1);
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = 0.0;
+                outIdx += 1;
+            }
+        } else {
+            // Skip the unstable period. Do the processing
+            // but do not write it in the output.
+            while today < startIdx {
+                price = inReal[today];
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
+                today += 1;
+            }
+        }
+        // Unstable period skipped... now continue
+        // processing if needed.
+        if today <= endIdx {
+            use core::arch::wasm32::*;
+            use ta_lib_dispatch::{load2, store2};
+            let bars: usize = endIdx - today + 1;
+            let passes = (bars - 1) / 2;
+            let from0 = &inReal[today..][..2 * passes].as_chunks::<2>().0[..passes];
+            let to0 = &mut outReal[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+            let v3 = f64x2_splat(0.0);
+            let v7 = f64x2_splat(kept);
+            let v15 = f64x2_splat(2.2250738585072014e-308);
+            let v17 = f64x2_splat(100.0);
+            let mut c1 = f64x2(prevLoss, prevGain);
+            let mut c0 = f64x2_splat(prevValue);
+            for i in 0..passes {
+                let v0 = load2(&from0[i]);
+                let v1 = i64x2_shuffle::<1, 2>(c0, v0);
+                let v2 = f64x2_sub(v0, v1);
+                let v5 = f64x2_pmax(v3, v2);
+                let v12 = f64x2_sub(v5, v2);
+                let v8_10_0 = f64x2_mul(c1, v7);
+                let v13_11_0 = f64x2_add(v8_10_0, i64x2_shuffle::<0, 2>(v12, v5));
+                let v8_10_1 = f64x2_mul(v13_11_0, v7);
+                let v13_11_1 = f64x2_add(v8_10_1, i64x2_shuffle::<3, 1>(v5, v12));
+                let v11 = i64x2_shuffle::<3, 1>(v13_11_1, v13_11_0);
+                let v13 = i64x2_shuffle::<0, 2>(v13_11_0, v13_11_1);
+                let v14 = f64x2_add(v11, v13);
+                let v16 = f64x2_le(v15, v14);
+                let v18 = f64x2_sub(v11, v13);
+                let v19 = f64x2_div(v18, v14);
+                let v20 = f64x2_mul(v17, v19);
+                let v21 = v128_and(v16, v20);
+                store2(&mut to0[i], v21);
+                c1 = v13_11_1;
+                c0 = v0;
+            }
+            prevLoss = f64x2_extract_lane::<0>(c1);
+            prevGain = f64x2_extract_lane::<1>(c1);
+            prevValue = f64x2_extract_lane::<1>(c0);
+            outIdx += 2 * passes;
+            today += 2 * passes;
+        }
+        while today <= endIdx {
+            price = inReal[{ let _v = today; today += 1; _v }];
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
+            tempValue1 = prevGain + prevLoss;
+            if tempValue1 >= 2.2250738585072014e-308 {
+                outReal[outIdx] = 100.0 * ((prevGain - prevLoss) / tempValue1);
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = 0.0;
+                outIdx += 1;
+            }
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
+    #[cfg(not(ta_lib_npm))]
     #[cfg_attr(any(target_arch = "x86_64", target_arch = "aarch64"), inline(never))]
     fn cmo_impl_plain(
         &self,
@@ -537,7 +725,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 

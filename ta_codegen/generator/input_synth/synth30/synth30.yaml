@@ -1,0 +1,33 @@
+name: SYNTH30
+group: Math Operators
+hint: Synthetic gate function 30 - two averages side by side, and selects between equal values (never shipped)
+flags: [stream, path_dependent]
+inputs:
+  - name: inPriceHL
+    type: price
+    price_components: [high, low]
+optional_inputs:
+  - name: optInFastPeriod
+    type: integer
+    display_name: Fast Period
+    hint: Divisor of the fast average
+    range: [2, 100000]
+    default: 3
+    suggested: [2, 200, 1]
+  - name: optInSlowPeriod
+    type: integer
+    display_name: Slow Period
+    hint: Divisor of the slow average
+    range: [2, 100000]
+    default: 5
+    suggested: [2, 200, 1]
+outputs:
+  - name: outUpper
+    type: real
+    flags: [line]
+  - name: outLower
+    type: real
+    flags: [line]
+  - name: outGap
+    type: real
+    flags: [line]

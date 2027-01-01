@@ -991,29 +991,52 @@ impl Core {
             outReal[_eOutIdx] = _eFast - _eSlow;
             _eOutIdx += 1;
             _eToday = _eSlowStart + 1;
-            carry!(let _eFastBack_c = _eFastBack);
-            carry!(let _eSlowBack_c = _eSlowBack);
-            carry!(let _eFast_c = _eFast);
-            carry!(let _eSlow_c = _eSlow);
-            while _eToday < endIdx {
-                _eX = inReal[{ let _v = _eToday; _eToday += 1; _v }];
-                _eFastNew = fmadd!(_eFastBetaNowK, _eX, _eFastHeld);
-                _eFastHeld = _eFastBetaBackK * _eX;
-                _eFastBack = fmadd!(_eFastBeta2, _eFastBack @ _eFastBack_c, _eFastNew);
-                _eSlowNew = fmadd!(_eSlowBetaNowK, _eX, _eSlowHeld);
-                _eSlowHeld = _eSlowBetaBackK * _eX;
-                _eSlowBack = fmadd!(_eSlowBeta2, _eSlowBack @ _eSlowBack_c, _eSlowNew);
-                outReal[_eOutIdx] = _eFastBack - _eSlowBack;
-                _eOutIdx += 1;
-                _eX = inReal[{ let _v = _eToday; _eToday += 1; _v }];
-                _eFastNew = fmadd!(_eFastBetaNowK, _eX, _eFastHeld);
-                _eFastHeld = _eFastBetaBackK * _eX;
-                _eFast = fmadd!(_eFastBeta2, _eFast @ _eFast_c, _eFastNew);
-                _eSlowNew = fmadd!(_eSlowBetaNowK, _eX, _eSlowHeld);
-                _eSlowHeld = _eSlowBetaBackK * _eX;
-                _eSlow = fmadd!(_eSlowBeta2, _eSlow @ _eSlow_c, _eSlowNew);
-                outReal[_eOutIdx] = _eFast - _eSlow;
-                _eOutIdx += 1;
+            if _eToday <= endIdx {
+                use core::arch::wasm32::*;
+                use ta_lib_dispatch::{load2, store2};
+                let bars: usize = endIdx - _eToday + 1;
+                let passes = (bars - 1) / 2;
+                let from0 = &inReal[_eToday..][..2 * passes].as_chunks::<2>().0[..passes];
+                let to0 = &mut outReal[_eOutIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+                let v1 = f64x2_splat(_eFastBetaNowK);
+                let v4 = f64x2_splat(_eFastBetaBackK);
+                let v6 = f64x2_splat(_eFastBeta2);
+                let v10 = f64x2_splat(_eSlowBetaNowK);
+                let v13 = f64x2_splat(_eSlowBetaBackK);
+                let v15 = f64x2_splat(_eSlowBeta2);
+                let mut c0 = f64x2_splat(_eFastHeld);
+                let mut c1 = f64x2(_eFastBack, _eFast);
+                let mut c2 = f64x2_splat(_eFast);
+                let mut c3 = f64x2_splat(_eSlowHeld);
+                let mut c4 = f64x2(_eSlowBack, _eSlow);
+                let mut c5 = f64x2_splat(_eSlow);
+                for i in 0..passes {
+                    let v0 = load2(&from0[i]);
+                    let v5 = f64x2_mul(v4, v0);
+                    let v14 = f64x2_mul(v13, v0);
+                    let v2 = i64x2_shuffle::<1, 2>(c0, v5);
+                    let v3 = f64x2_add(f64x2_mul(v1, v0), v2);
+                    let v8 = f64x2_add(f64x2_mul(v6, c1), v3);
+                    let v11 = i64x2_shuffle::<1, 2>(c3, v14);
+                    let v12 = f64x2_add(f64x2_mul(v10, v0), v11);
+                    let v17 = f64x2_add(f64x2_mul(v15, c4), v12);
+                    let v19 = f64x2_sub(v8, v17);
+                    store2(&mut to0[i], v19);
+                    c0 = v5;
+                    c1 = v8;
+                    c2 = v8;
+                    c3 = v14;
+                    c4 = v17;
+                    c5 = v17;
+                }
+                _eFastHeld = f64x2_extract_lane::<1>(c0);
+                _eFastBack = f64x2_extract_lane::<0>(c1);
+                _eFast = f64x2_extract_lane::<1>(c2);
+                _eSlowHeld = f64x2_extract_lane::<1>(c3);
+                _eSlowBack = f64x2_extract_lane::<0>(c4);
+                _eSlow = f64x2_extract_lane::<1>(c5);
+                _eOutIdx += 2 * passes;
+                _eToday += 2 * passes;
             }
             if _eToday <= endIdx {
                 let _wn: usize = endIdx - _eToday + 1;

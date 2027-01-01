@@ -75,6 +75,7 @@ pub mod rust_lang;
 mod rust_lanes;
 pub mod rust_phantom_io;
 pub mod rust_npm;
+pub mod rust_pairs;
 pub mod rust_prune;
 pub mod rust_respell;
 pub mod lockstep;

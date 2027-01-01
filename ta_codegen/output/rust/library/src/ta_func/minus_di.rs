@@ -140,6 +140,7 @@ impl Core {
     /// [`Core::minus_di_impl`] with four stretches of its last loop side by side, or
     /// `None` where that is not faster. Kept out of it: its own code must stay as
     /// it is without.
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[inline(never)]
     fn minus_di_long(
@@ -168,6 +169,7 @@ impl Core {
         #[cfg(target_arch = "aarch64")]
         return ta_lib_dispatch::try_neon!(self, minus_di_long_packed, (startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal));
     }
+    #[cfg(not(ta_lib_npm))]
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
@@ -381,6 +383,7 @@ impl Core {
     /// C-shaped body behind [`Core::minus_di`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn minus_di_impl(
         &self,
         startIdx: usize,
@@ -401,6 +404,421 @@ impl Core {
         }
         self.minus_di_impl_plain(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn minus_di_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.minus_di_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx < inClose.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut prevHigh: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
+        let mut prevLow: f64 = 0.0_f64;
+        let mut prevClose: f64 = 0.0_f64;
+        let mut prevMinusDM: f64 = 0.0_f64;
+        let mut prevTR: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut diffP: f64 = 0.0_f64;
+        let mut diffM: f64 = 0.0_f64;
+        let mut minusDM1: f64 = 0.0_f64;
+        let mut heldMinusDM: f64 = 0.0_f64;
+        let mut heldTR: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        //
+        // The DM1 (one period) is base on the largest part of
+        // today's range that is outside of yesterdays range.
+        //
+        // The following 7 cases explain how the +DM and -DM are
+        // calculated on one period:
+        //
+        // Case 1:                       Case 2:
+        //    C|                        A|
+        //     |                         | C|
+        //     | +DM1 = (C-A)           B|  | +DM1 = 0
+        //     | -DM1 = 0                   | -DM1 = (B-D)
+        // A|  |                           D|
+        //  | D|
+        // B|
+        //
+        // Case 3:                       Case 4:
+        //    C|                           C|
+        //     |                        A|  |
+        //     | +DM1 = (C-A)            |  | +DM1 = 0
+        //     | -DM1 = 0               B|  | -DM1 = (B-D)
+        // A|  |                            |
+        //  |  |                           D|
+        // B|  |
+        //    D|
+        //
+        // Case 5:                      Case 6:
+        // A|                           A| C|
+        //  | C| +DM1 = 0                |  |  +DM1 = 0
+        //  |  | -DM1 = 0                |  |  -DM1 = 0
+        //  | D|                         |  |
+        // B|                           B| D|
+        //
+        //
+        // Case 7:
+        //
+        //    C|
+        // A|  |
+        //  |  | +DM1=0
+        // B|  | -DM1=0
+        //    D|
+        //
+        // In case 3 and 4, the rule is that the smallest delta between
+        // (C-A) and (B-D) determine which of +DM or -DM is zero.
+        //
+        // In case 7, (C-A) and (B-D) are equal, so both +DM and -DM are
+        // zero.
+        //
+        // The rules remain the same when A=B and C=D (when the highs
+        // equal the lows).
+        //
+        // When calculating the DM over a period > 1, the one-period DM
+        // for the desired period are initialy sum. In other word,
+        // for a -DM14, sum the -DM1 for the first 14 days (that's
+        // 13 values because there is no DM for the first day!)
+        // Subsequent DM are calculated using the Wilder's
+        // smoothing approach:
+        //
+        //                                    Previous -DM14
+        //  Today's -DM14 = Previous -DM14 -  -------------- + Today's -DM1
+        //                                         14
+        //
+        // Calculation of a -DI14 is as follow:
+        //
+        //               -DM14
+        //     -DI14 =  --------
+        //                TR14
+        //
+        // Calculation of the TR14 is:
+        //
+        //                                   Previous TR14
+        //    Today's TR14 = Previous TR14 - -------------- + Today's TR1
+        //                                         14
+        //
+        //    The first TR14 is the summation of the first 14 TR1. See the
+        //    TA_TRANGE function on how to calculate the true range.
+        //
+        // Reference:
+        //    New Concepts In Technical Trading Systems, J. Welles Wilder Jr
+        // Original implementation from Wilder's book was doing some integer
+        // rounding in its calculations.
+        //
+        // This was understandable in the context that at the time the book
+        // was written, most user were doing the calculation by hand.
+        //
+        // For a computer, rounding is unnecessary (and even problematic when inputs
+        // are close to 1).
+        //
+        // TA-Lib does not do the rounding.
+        lookbackTotal = self.minus_di_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        // Adjust startIdx to account for the lookback period.
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        let inClose = &inClose[..=endIdx];
+        // Indicate where the next output should be put
+        // in the outReal.
+        outIdx = 0;
+        // Trap the case where no smoothing is needed.
+        if optInTimePeriod <= 1 {
+            // No smoothing needed. Just do the following:
+            // for each price bar.
+            //          -DM1
+            //   -DI1 = ----
+            //           TR1
+            *outBegIdx = startIdx;
+            today = startIdx - 1;
+            prevHigh = inHigh[today];
+            prevLow = inLow[today];
+            prevClose = inClose[today];
+            while today < endIdx {
+                today += 1;
+                price = inHigh[today];
+                diffP = price - prevHigh;
+                // Plus Delta
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
+                // Minus Delta
+                prevLow = price;
+                if diffM > 0_f64 && diffP < diffM {
+                    // Case 2 and 4: +DM=0,-DM=diffM
+                    let _true_range_0: f64;
+                    let mut range_0: f64 = prevHigh - prevLow;
+                    let mut tmp_0: f64 = (prevHigh - prevClose).abs();
+                    if tmp_0 > range_0 {
+                        range_0 = tmp_0;
+                    }
+                    tmp_0 = (prevLow - prevClose).abs();
+                    if tmp_0 > range_0 {
+                        range_0 = tmp_0;
+                    }
+                    _true_range_0 = range_0;
+                    tempReal = _true_range_0;
+                    if tempReal <= 0.0 {
+                        outReal[outIdx] = 0.0 as f64;
+                        outIdx += 1;
+                    } else {
+                        outReal[outIdx] = 100.0 * (diffM / tempReal);
+                        outIdx += 1;
+                    }
+                } else {
+                    outReal[outIdx] = 0.0 as f64;
+                    outIdx += 1;
+                }
+                prevClose = inClose[today];
+            }
+            *outNBElement = outIdx;
+            return RetCode::Success;
+        }
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
+        // Process the initial DM and TR
+        today = startIdx;
+        *outBegIdx = today;
+        prevMinusDM = 0.0;
+        prevTR = 0.0;
+        today = startIdx - lookbackTotal;
+        prevHigh = inHigh[today];
+        prevLow = inLow[today];
+        prevClose = inClose[today];
+        i = (optInTimePeriod - 1) as usize;
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inClose[today + 1..][.._wn];
+            let _w1 = &inHigh[today + 1..][.._wn];
+            let _w2 = &inLow[today + 1..][.._wn];
+            for _wk in 0.._wn {
+                today += 1;
+                price = _w1[_wk];
+                diffP = price - prevHigh;
+                // Plus Delta
+                prevHigh = price;
+                price = _w2[_wk];
+                diffM = prevLow - price;
+                // Minus Delta
+                prevLow = price;
+                tempReal = diffM - diffP;
+                minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                prevMinusDM += minusDM1;
+                let _true_range_1: f64;
+                let mut range_1: f64 = prevHigh - prevLow;
+                let mut tmp_1: f64 = (prevHigh - prevClose).abs();
+                if tmp_1 > range_1 {
+                    range_1 = tmp_1;
+                }
+                tmp_1 = (prevLow - prevClose).abs();
+                if tmp_1 > range_1 {
+                    range_1 = tmp_1;
+                }
+                _true_range_1 = range_1;
+                tempReal = _true_range_1;
+                prevTR += tempReal;
+                prevClose = _w0[_wk];
+            }
+        }
+        // Process subsequent DI
+        // Skip the unstable period. Note that this loop must be executed
+        // at least ONCE to calculate the first DI.
+        i = lookbackTotal - ((optInTimePeriod - 1) as usize);
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inClose[today + 1..][.._wn];
+            let _w1 = &inHigh[today + 1..][.._wn];
+            let _w2 = &inLow[today + 1..][.._wn];
+            for _wk in 0.._wn {
+                // Calculate the prevMinusDM
+                today += 1;
+                price = _w1[_wk];
+                diffP = price - prevHigh;
+                // Plus Delta
+                prevHigh = price;
+                price = _w2[_wk];
+                diffM = prevLow - price;
+                // Minus Delta
+                prevLow = price;
+                tempReal = diffM - diffP;
+                minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                heldMinusDM = prevMinusDM * kept;
+                prevMinusDM = heldMinusDM + minusDM1;
+                // Calculate the prevTR
+                let _true_range_2: f64;
+                let mut range_2: f64 = prevHigh - prevLow;
+                let mut tmp_2: f64 = (prevHigh - prevClose).abs();
+                if tmp_2 > range_2 {
+                    range_2 = tmp_2;
+                }
+                tmp_2 = (prevLow - prevClose).abs();
+                if tmp_2 > range_2 {
+                    range_2 = tmp_2;
+                }
+                _true_range_2 = range_2;
+                tempReal = _true_range_2;
+                heldTR = prevTR * kept;
+                prevTR = heldTR + tempReal;
+                prevClose = _w0[_wk];
+            }
+        }
+        // Now start to write the output in
+        // the caller provided outReal.
+        // prevTR is tested against the smallest normal double, not a band: a true
+        // range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+        // for any instrument quoted below it (issue #253). Not against 0 either: in
+        // a flat run prevTR and the DM sum only decay, and on their subnormal floor
+        // the quotient is rounding noise.
+        if prevTR >= 2.2250738585072014e-308 {
+            outReal[0] = 100.0 * (prevMinusDM / prevTR);
+        } else {
+            outReal[0] = 0.0;
+        }
+        outIdx = 1;
+        if today < endIdx {
+            use core::arch::wasm32::*;
+            use ta_lib_dispatch::{load2, store2};
+            let bars: usize = endIdx - today;
+            let passes = (bars - 1) / 2;
+            let from0 = &inHigh[today + 1..][..2 * passes].as_chunks::<2>().0[..passes];
+            let from1 = &inLow[today + 1..][..2 * passes].as_chunks::<2>().0[..passes];
+            let from2 = &inClose[today + 1..][..2 * passes].as_chunks::<2>().0[..passes];
+            let to0 = &mut outReal[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+            let v7 = f64x2_splat(0.0);
+            let v13 = f64x2_splat(kept);
+            let v30 = f64x2_splat(2.2250738585072014e-308);
+            let v32 = f64x2_splat(100.0);
+            let mut c2 = f64x2(prevMinusDM, prevTR);
+            let mut c0 = f64x2_splat(prevHigh);
+            let mut c1 = f64x2_splat(prevLow);
+            let mut c3 = f64x2_splat(prevClose);
+            for i in 0..passes {
+                let v0 = load2(&from0[i]);
+                let v3 = load2(&from1[i]);
+                let v29 = load2(&from2[i]);
+                let v1 = i64x2_shuffle::<1, 2>(c0, v0);
+                let v2 = f64x2_sub(v0, v1);
+                let v4 = i64x2_shuffle::<1, 2>(c1, v3);
+                let v5 = f64x2_sub(v4, v3);
+                let v6 = f64x2_sub(v5, v2);
+                let v8 = f64x2_lt(v7, v6);
+                let v9 = v128_and(v8, v5);
+                let v10 = f64x2_lt(v7, v5);
+                let v11 = v128_and(v10, v9);
+                let v16 = f64x2_sub(v0, v3);
+                let v17 = i64x2_shuffle::<1, 2>(c3, v29);
+                let v18 = f64x2_sub(v0, v17);
+                let v19 = f64x2_abs(v18);
+                let v21 = f64x2_pmax(v16, v19);
+                let v22 = f64x2_sub(v3, v17);
+                let v23 = f64x2_abs(v22);
+                let v25 = f64x2_pmax(v21, v23);
+                let v14_27_0 = f64x2_mul(c2, v13);
+                let v15_28_0 = f64x2_add(v14_27_0, i64x2_shuffle::<0, 2>(v11, v25));
+                let v14_27_1 = f64x2_mul(v15_28_0, v13);
+                let v15_28_1 = f64x2_add(v14_27_1, i64x2_shuffle::<3, 1>(v25, v11));
+                let v28 = i64x2_shuffle::<3, 1>(v15_28_1, v15_28_0);
+                let v31 = f64x2_le(v30, v28);
+                let v15 = i64x2_shuffle::<0, 2>(v15_28_0, v15_28_1);
+                let v33 = f64x2_div(v15, v28);
+                let v34 = f64x2_mul(v32, v33);
+                let v35 = v128_and(v31, v34);
+                store2(&mut to0[i], v35);
+                c2 = v15_28_1;
+                c0 = v0;
+                c1 = v3;
+                c3 = v29;
+            }
+            prevMinusDM = f64x2_extract_lane::<0>(c2);
+            prevTR = f64x2_extract_lane::<1>(c2);
+            prevHigh = f64x2_extract_lane::<1>(c0);
+            prevLow = f64x2_extract_lane::<1>(c1);
+            prevClose = f64x2_extract_lane::<1>(c3);
+            outIdx += 2 * passes;
+            today += 2 * passes;
+        }
+        while today < endIdx {
+            // Calculate the prevMinusDM
+            today += 1;
+            price = inHigh[today];
+            diffP = price - prevHigh;
+            // Plus Delta
+            prevHigh = price;
+            price = inLow[today];
+            diffM = prevLow - price;
+            // Minus Delta
+            prevLow = price;
+            tempReal = diffM - diffP;
+            minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
+            minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+            heldMinusDM = prevMinusDM * kept;
+            prevMinusDM = heldMinusDM + minusDM1;
+            // Calculate the prevTR
+            let _true_range_3: f64;
+            let mut range_3: f64 = prevHigh - prevLow;
+            let mut tmp_3: f64 = (prevHigh - prevClose).abs();
+            if tmp_3 > range_3 {
+                range_3 = tmp_3;
+            }
+            tmp_3 = (prevLow - prevClose).abs();
+            if tmp_3 > range_3 {
+                range_3 = tmp_3;
+            }
+            _true_range_3 = range_3;
+            tempReal = _true_range_3;
+            heldTR = prevTR * kept;
+            prevTR = heldTR + tempReal;
+            prevClose = inClose[today];
+            // Calculate the DI. The value is rounded (see Wilder book).
+            if prevTR >= 2.2250738585072014e-308 {
+                outReal[outIdx] = 100.0 * (prevMinusDM / prevTR);
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = 0.0;
+                outIdx += 1;
+            }
+        }
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
+    #[cfg(not(ta_lib_npm))]
     #[cfg_attr(any(target_arch = "x86_64", target_arch = "aarch64"), inline(never))]
     fn minus_di_impl_plain(
         &self,
@@ -881,7 +1299,6 @@ impl Core {
             e => Err(e),
         }
     }
-
 }
 /**** Streaming API *****/
 

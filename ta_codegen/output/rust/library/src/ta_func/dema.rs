@@ -498,29 +498,51 @@ impl Core {
         // write the DEMA into the output.
         outReal[0] = 2.0 * prevEMA1 - prevEMA2;
         outIdx = 1;
-        carry!(let prevEMA1Back_c = prevEMA1Back);
-        carry!(let prevEMA2Back_c = prevEMA2Back);
-        carry!(let prevEMA1_c = prevEMA1);
-        carry!(let prevEMA2_c = prevEMA2);
-        while today < endIdx {
-            prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
-            prevEMA1New = fmadd!(emaBetaNowK, prevEMA1In, prevEMA1Held);
-            prevEMA1Held = emaBetaBackK * prevEMA1In;
-            prevEMA1Back = fmadd!(emaBeta2, prevEMA1Back @ prevEMA1Back_c, prevEMA1New);
-            prevEMA2New = fmadd!(emaBetaNowK, prevEMA1Back, prevEMA2Held);
-            prevEMA2Held = emaBetaBackK * prevEMA1Back;
-            prevEMA2Back = fmadd!(emaBeta2, prevEMA2Back @ prevEMA2Back_c, prevEMA2New);
-            outReal[outIdx] = 2.0 * prevEMA1Back - prevEMA2Back;
-            outIdx += 1;
-            prevEMA1In = inReal[{ let _v = today; today += 1; _v }];
-            prevEMA1New = fmadd!(emaBetaNowK, prevEMA1In, prevEMA1Held);
-            prevEMA1Held = emaBetaBackK * prevEMA1In;
-            prevEMA1 = fmadd!(emaBeta2, prevEMA1 @ prevEMA1_c, prevEMA1New);
-            prevEMA2New = fmadd!(emaBetaNowK, prevEMA1, prevEMA2Held);
-            prevEMA2Held = emaBetaBackK * prevEMA1;
-            prevEMA2 = fmadd!(emaBeta2, prevEMA2 @ prevEMA2_c, prevEMA2New);
-            outReal[outIdx] = 2.0 * prevEMA1 - prevEMA2;
-            outIdx += 1;
+        if today <= endIdx {
+            use core::arch::wasm32::*;
+            use ta_lib_dispatch::{load2, store2};
+            let bars: usize = endIdx - today + 1;
+            let passes = (bars - 1) / 2;
+            let from0 = &inReal[today..][..2 * passes].as_chunks::<2>().0[..passes];
+            let to0 = &mut outReal[outIdx..][..2 * passes].as_chunks_mut::<2>().0[..passes];
+            let v1 = f64x2_splat(emaBetaNowK);
+            let v4 = f64x2_splat(emaBetaBackK);
+            let v6 = f64x2_splat(emaBeta2);
+            let v16 = f64x2_splat(2.0);
+            let mut c0 = f64x2_splat(prevEMA1Held);
+            let mut c1 = f64x2(prevEMA1Back, prevEMA1);
+            let mut c2 = f64x2_splat(prevEMA1);
+            let mut c3 = f64x2_splat(prevEMA2Held);
+            let mut c4 = f64x2(prevEMA2Back, prevEMA2);
+            let mut c5 = f64x2_splat(prevEMA2);
+            for i in 0..passes {
+                let v0 = load2(&from0[i]);
+                let v5 = f64x2_mul(v4, v0);
+                let v2 = i64x2_shuffle::<1, 2>(c0, v5);
+                let v3 = f64x2_add(f64x2_mul(v1, v0), v2);
+                let v8 = f64x2_add(f64x2_mul(v6, c1), v3);
+                let v12 = f64x2_mul(v4, v8);
+                let v17 = f64x2_mul(v16, v8);
+                let v10 = i64x2_shuffle::<1, 2>(c3, v12);
+                let v11 = f64x2_add(f64x2_mul(v1, v8), v10);
+                let v14 = f64x2_add(f64x2_mul(v6, c4), v11);
+                let v18 = f64x2_sub(v17, v14);
+                store2(&mut to0[i], v18);
+                c0 = v5;
+                c1 = v8;
+                c2 = v8;
+                c3 = v12;
+                c4 = v14;
+                c5 = v14;
+            }
+            prevEMA1Held = f64x2_extract_lane::<1>(c0);
+            prevEMA1Back = f64x2_extract_lane::<0>(c1);
+            prevEMA1 = f64x2_extract_lane::<1>(c2);
+            prevEMA2Held = f64x2_extract_lane::<1>(c3);
+            prevEMA2Back = f64x2_extract_lane::<0>(c4);
+            prevEMA2 = f64x2_extract_lane::<1>(c5);
+            outIdx += 2 * passes;
+            today += 2 * passes;
         }
         if today <= endIdx {
             let _wn: usize = endIdx - today + 1;
