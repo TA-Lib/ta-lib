@@ -67,6 +67,9 @@ VHF. (#745, #785)
 TypeScript streams: `peek` is about 2x faster for 45 functions, most of them candlestick patterns.
 VORTEX ~4x, SAR and SAREXT ~3x. (#779)
 
+npm package, streams in TypeScript: `update` is ~2x faster or more for EMA, ADX, BBANDS, MACD, KC and
+T3, ~1.5x to 3x for ATR and SUPERTREND, and ~1.3x for the median function.
+
 ### Numerical Changes
 Values move in the last digits, from floating-point re-ordering (#692):
 - WMA
@@ -96,6 +99,10 @@ the last digits. (#785)
 
 EMV: a bad tick no longer makes the values after it less accurate. Other values can differ in the
 last digits. (#742)
+
+npm package: values can differ from the other languages in the last digits, because JavaScript has no
+fused multiply-add (FMA) and emulating it is slow. Batch calls, streams and the WebAssembly engine
+still agree bit for bit. See https://ta-lib.org/spec/#rj7
 
 MFI: a window in which no bar carried money flow (every typical price unchanged, or no volume)
 answers the neutral 50 instead of 0, which was wrongly read as oversold. (#760)
