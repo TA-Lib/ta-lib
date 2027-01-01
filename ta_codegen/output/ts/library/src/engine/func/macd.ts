@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/macd.ts';
 export * from '../../func/batch/macd.ts';
 
-const WASM_FROM_BARS = 250;
-
 /** @internal */
 export function macd(real: ArrayLike<number>, options?: MacdOptions): MacdResult {
-  let routed: MacdResult | null;
-  try {
-    routed = macdWasm(real, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('MACD', macdJs(real, options));
+  if (engineRoute.mode !== 0) {
+    let routed: MacdResult | null;
+    try {
+      routed = macdWasm(real, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('MACD', macdJs(real, options));
+    }
   }
   return macdJs(real, options);
 }
@@ -45,17 +45,19 @@ export function macdPositional(
   outMACDHist: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = macdPositionalWasm(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('MACD', macdPositionalJs(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = macdPositionalWasm(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('MACD', macdPositionalJs(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core));
+    }
   }
   return macdPositionalJs(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
 }
@@ -64,9 +66,6 @@ function macdWasm(real: ArrayLike<number>, options: MacdOptions | undefined): Ma
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -108,9 +107,6 @@ function macdWasm(real: ArrayLike<number>, options: MacdOptions | undefined): Ma
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outMACD !== undefined || outMACDSignal !== undefined || outMACDHist !== undefined) {
     return macdBuffered(first, last, lo, lookback, n, real, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
   }
@@ -177,9 +173,6 @@ function macdPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -203,9 +196,6 @@ function macdPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outMACD, outMACDSignal, outMACDHist], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

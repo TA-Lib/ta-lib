@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/tsi.ts';
 export * from '../../func/batch/tsi.ts';
 
-const WASM_FROM_BARS = 60;
-
 /** @internal */
 export function tsi(real: ArrayLike<number>, options?: TsiOptions): TsiResult {
-  let routed: TsiResult | null;
-  try {
-    routed = tsiWasm(real, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('TSI', tsiJs(real, options));
+  if (engineRoute.mode !== 0) {
+    let routed: TsiResult | null;
+    try {
+      routed = tsiWasm(real, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('TSI', tsiJs(real, options));
+    }
   }
   return tsiJs(real, options);
 }
@@ -42,17 +42,19 @@ export function tsiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = tsiPositionalWasm(startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('TSI', tsiPositionalJs(startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = tsiPositionalWasm(startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('TSI', tsiPositionalJs(startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outReal, core));
+    }
   }
   return tsiPositionalJs(startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outReal, core);
 }
@@ -61,9 +63,6 @@ function tsiWasm(real: ArrayLike<number>, options: TsiOptions | undefined): TsiR
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -101,9 +100,6 @@ function tsiWasm(real: ArrayLike<number>, options: TsiOptions | undefined): TsiR
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return tsiBuffered(first, last, lo, lookback, n, real, optInFirstPeriod, optInSecondPeriod, outReal, core);
   }
@@ -165,9 +161,6 @@ function tsiPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -191,9 +184,6 @@ function tsiPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

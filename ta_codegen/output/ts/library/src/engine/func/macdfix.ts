@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/macdfix.ts';
 export * from '../../func/batch/macdfix.ts';
 
-const WASM_FROM_BARS = 250;
-
 /** @internal */
 export function macdfix(real: ArrayLike<number>, options?: MacdfixOptions): MacdfixResult {
-  let routed: MacdfixResult | null;
-  try {
-    routed = macdfixWasm(real, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('MACDFIX', macdfixJs(real, options));
+  if (engineRoute.mode !== 0) {
+    let routed: MacdfixResult | null;
+    try {
+      routed = macdfixWasm(real, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('MACDFIX', macdfixJs(real, options));
+    }
   }
   return macdfixJs(real, options);
 }
@@ -43,17 +43,19 @@ export function macdfixPositional(
   outMACDHist: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = macdfixPositionalWasm(startIdx, endIdx, inReal, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('MACDFIX', macdfixPositionalJs(startIdx, endIdx, inReal, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = macdfixPositionalWasm(startIdx, endIdx, inReal, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('MACDFIX', macdfixPositionalJs(startIdx, endIdx, inReal, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core));
+    }
   }
   return macdfixPositionalJs(startIdx, endIdx, inReal, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
 }
@@ -62,9 +64,6 @@ function macdfixWasm(real: ArrayLike<number>, options: MacdfixOptions | undefine
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -102,9 +101,6 @@ function macdfixWasm(real: ArrayLike<number>, options: MacdfixOptions | undefine
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outMACD !== undefined || outMACDSignal !== undefined || outMACDHist !== undefined) {
     return macdfixBuffered(first, last, lo, lookback, n, real, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
   }
@@ -171,9 +167,6 @@ function macdfixPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -197,9 +190,6 @@ function macdfixPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outMACD, outMACDSignal, outMACDHist], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
