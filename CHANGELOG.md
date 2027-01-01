@@ -34,14 +34,18 @@ Batch calls, with factors measured in C:
   Also CMO, DX, PLUS_DI, MINUS_DI, PLUS_DM, MINUS_DM, NATR, T3, SSF and Ehlers' SWAK filters
   (HP, GAUSS, BUTTER, 2PHP). (#748)
 - ~3x to 4x: AROON, AROONOSC, DONCHIAN and MINMAXINDEX (b77b698293)
+- ~3.5x: WAD (26478322e4)
 - ~3x: ALLIGATOR and GATOR (a8b6c2a5bc)
+- ~3x: VHF (5dd0b5ab1a)
 - A further ~1.9x at any length: DX, ADX, ADXR, PLUS_DM and MINUS_DM, ~3x to 4x in Go. Also RSI,
   CMO, DOSC, PLUS_DI and MINUS_DI. (#785)
 - ~2x in C and Rust: STOCHF, STOCHRSI and SMI. STOCHF and STOCHRSI in C# too. (#785)
 - ~2x: HT_DCPHASE, HT_SINE and HT_TRENDMODE (b3b2114975)
 - ~2x: C built with gcc: BOP, MARKETFI, ROC, ROCP, ROCR and ROCR100 (#696)
 - ~1.9x: SMA (#690)
+- ~1.9x on x86-64: RVI (f441454309)
 - ~1.9x on x86-64: SUPERTREND. Its stream updates are ~1.8x faster, on Apple Silicon too. (#774)
+- ~1.7x: CHOP and CHOPTR (d4086380cd, 3819450b41)
 - ~1.5x: EMA, EFI and ZLEMA (#690, #776)
 - STOCH, OBV, VAR, STDDEV and BBANDS (#691)
 - WMA: ~2.3x on Apple Silicon, about level on Intel. Also HMA and COPPOCK. (#692)
@@ -49,6 +53,9 @@ Batch calls, with factors measured in C:
   Less on Apple Silicon for the regression functions. (#780)
 - C and Rust, same values: AD, ADOSC and CCI. Also LINEARREG_ANGLE, in TypeScript too. (#780)
 - BETA ~1.25x (#785)
+- FRACTAL ~1.3x, ~4x built with clang (bc02fcc9e4)
+- C built with gcc: APO with a simple moving average ~1.8x, AO and AC ~1.45x (e30f021e3e)
+- PERCENTRANK and CRSI: faster batch calls in C#, Go and Java (3d495fd1c9)
 - C#: ROC, ROCP, ROCR and ROCR100 ~2x, MOM and BBANDS ~1.5x. Also ATR and others. (#785)
 - C built with gcc 11 to 13: CPR (#629). Thanks @Kartikmaheshwari080205 !
 
