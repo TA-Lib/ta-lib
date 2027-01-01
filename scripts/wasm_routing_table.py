@@ -2,9 +2,15 @@
 """Turns wasm_routing_bench.mjs results into ta_codegen/input/wasm_routing.yaml.
 
 Usage: python3 scripts/wasm_routing_table.py <host1.jsonl> <host2.jsonl> [...]
-           [--margin=0.10] [--flat=0.05] [--min-hosts=3] [--max-iqr=PERCENT]
+           [--margin=0.10] [--flat=0.05] [--min-hosts=N] [--max-iqr=PERCENT]
            [--slack=1] [--fresh] [--write]
        python3 scripts/wasm_routing_table.py --self-test
+
+The file holds two maps, each decided from its own hosts alone: `batch_arm64`
+from the ARM64 ones and `batch`, for x86-64, from the rest. A host's
+CPU is the `arch=` of `<file>.env`, which wasm_routing_run.sh writes; a file
+without one, or with two, refuses. `batch` needs 2 hosts and `batch_arm64` 1, or --min-hosts
+each. Below, a host is one of the map's.
 
 One file per timing host; a file may hold several sweeps, and each (function,
 bars, arm) then takes the median over the sweeps of its median and of its IQR.
@@ -59,6 +65,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROUTING_FILE = os.path.join(ROOT, "ta_codegen", "input", "wasm_routing.yaml")
 EPS = 1e-12
 SLACK = 1
+# Each map of the table and the fewest hosts that set it.
+MIN_HOSTS = {"batch": 2, "batch_arm64": 1}
 MAX_MAJOR_GCS = 2
 
 
@@ -73,6 +81,8 @@ def load(path):
             for line in f:
                 if line.startswith("cpu="):
                     host["cpu"] = line[4:].strip()
+                elif line.startswith("arch="):
+                    host.setdefault("arches", set()).add(line[5:].strip())
     with open(path) as f:
         for n, line in enumerate(f, 1):
             line = line.strip()
@@ -340,39 +350,63 @@ def header(path):
 
 
 def previous(path, fresh):
-    """The `batch:` map of the table at `path` as {F: B | (LO, HI)}; {} with --fresh or no file."""
-    table = {}
+    """Each map of the table at `path` as {F: B | (LO, HI)}; empty maps with --fresh or no file."""
+    tables = {name: {} for name in MIN_HOSTS}
     if not os.path.exists(path):
-        return table
-    in_batch = found = False
+        return tables
+    table = None
+    found = set()
     with open(path) as f:
         for n, line in enumerate(f, 1):
             text = line.split("#")[0].rstrip()
             if not text:
                 continue
             if not line[0].isspace():
-                in_batch = text == "batch:"
-                if text.startswith("batch:"):
-                    if not re.fullmatch(r"batch:(\s*\{\s*\})?", text):
-                        raise ValueError("%s line %d: the batch map is neither a block map nor {}" % (path, n))
-                    found = True
+                name = text.split(":")[0]
+                table = tables.get(name)
+                if table is not None:
+                    if not re.fullmatch(name + r":(\s*\{\s*\})?", text):
+                        raise ValueError("%s line %d: the %s map is neither a block map nor {}" % (path, n, name))
+                    found.add(name)
                 continue
-            if not in_batch:
+            if table is None:
                 continue
             m = re.fullmatch(r"\s+(\w+):\s*(?:(\d+)|\[\s*(\d+)\s*,\s*(\d+)\s*\])", text)
             if not m:
                 raise ValueError("%s line %d: not `F: N` or `F: [LO, HI]`" % (path, n))
             table[m[1]] = int(m[2]) if m[2] else (int(m[3]), int(m[4]))
-    if not found:
-        raise ValueError("%s has no batch map; redirecting the output into it empties it first: use --write" % path)
-    return {} if fresh else table
+    for name in tables:
+        if name not in found:
+            raise ValueError("%s has no %s map; redirecting the output into it empties it first: use --write" % (path, name))
+    return {name: {} for name in tables} if fresh else tables
 
 
-def emit_yaml(table, head):
+def emit_map(name, table):
     if not table:
-        return head + "batch: {}\n"
-    return head + "batch:\n" + "".join(("  %s: %d\n" % (f, b) if isinstance(b, int) else "  %s: [%d, %d]\n" % ((f,) + b))
-                                        for f, b in sorted(table.items()))
+        return name + ": {}\n"
+    return name + ":\n" + "".join(("  %s: %d\n" % (f, b) if isinstance(b, int) else "  %s: [%d, %d]\n" % ((f,) + b))
+                                  for f, b in sorted(table.items()))
+
+
+def by_map(hosts):
+    """({map: its hosts}, refusals)."""
+    groups = {name: [] for name in MIN_HOSTS}
+    refusals = []
+    for h in hosts:
+        arches = h.get("arches", set())
+        if len(arches) != 1 or "" in arches:
+            refusals.append("%s: %s.env names %s, not one arch=, so no map to put it in"
+                            % (h["name"], h["path"], " and ".join(sorted(arches)) or "none"))
+        else:
+            groups["batch_arm64" if arches <= {"arm64", "aarch64"} else "batch"].append(h)
+    names = set().union(*(h["funcs"] for h in hosts)) if hosts else set()
+    for f in sorted(names):
+        if len({h["funcs"][f] is None for h in hosts if f in h["funcs"]}) > 1:
+            refusals.append("%s: a WASM export on some hosts and not on others" % f)
+    for name, group in groups.items():
+        for f in sorted(names - set().union(*(h["funcs"] for h in group))) if group else []:
+            refusals.append("%s: no host has %s, which a host of the other map has" % (name, f))
+    return groups, refusals
 
 
 # --- self-test -------------------------------------------------------------
@@ -399,11 +433,11 @@ def _run(case, host_rows, expect_yaml, expect_refusal=None, min_hosts=3, margin=
         if prev is not None:
             p = os.path.join(d, "wasm_routing.yaml")
             with open(p, "w") as f:
-                f.write("# header\n" + prev)
-            prev_table = previous(p, fresh)
+                f.write("# header\n" + prev + "batch_arm64: {}\n")
+            prev_table = previous(p, fresh)["batch"]
         kw = {} if slack is None else {"slack": slack}
         table, report, refusals = decide(hosts, margin, flat, min_hosts, max_iqr, prev_table, **kw)
-    got = None if table is None else emit_yaml(table, "")
+    got = None if table is None else emit_map("batch", table)
     ok = (got == expect_yaml and (expect_refusal is None or any(expect_refusal in r for r in refusals))
           and all(any(e in line for line in report) for e in expect_report))
     print("%-4s %s" % ("ok" if ok else "FAIL", case))
@@ -414,17 +448,31 @@ def _run(case, host_rows, expect_yaml, expect_refusal=None, min_hosts=3, margin=
 
 def _file_cases():
     with tempfile.TemporaryDirectory() as d:
-        host = os.path.join(d, "host1.jsonl")
-        with open(host, "w") as f:
-            f.write("".join(json.dumps(r) + "\n" for r in _curve("A", [0.5] * 3)))
+        def host(name, arch, rows):
+            path = os.path.join(d, name + ".jsonl")
+            with open(path, "w") as f:
+                f.write("".join(json.dumps(r) + "\n" for r in rows))
+            with open(path + ".env", "w") as f:
+                f.write("cpu=c\n" + ("arch=%s\n" % arch if arch else ""))
+            return path
+
+        x86 = host("x86", "x86_64", _curve("A", [0.5] * 3))
+        arm = host("arm", "arm64", _curve("A", [1.2, 0.5, 0.5]))
+        linux_arm = host("graviton", "aarch64", _curve("A", [1.2, 0.5, 0.5]))
+        loses = host("loses", "x86_64", _curve("A", [1.2] * 3))
+        unknown = host("unknown", None, _curve("A", [0.5] * 3))
+        mixed = host("mixed", "x86_64\narch=arm64", _curve("A", [0.5] * 3))
+        blank = host("blank", " ", _curve("A", [0.5] * 3))
+        bare = host("bare", "arm64", [{"func": "A", "wasm": False}])
+        other = host("other", "arm64", _curve("A", [0.5] * 3) + _curve("B", [0.5] * 3))
         routing = os.path.join(d, "wasm_routing.yaml")
 
-        def run(text, *args):
+        def run(text, *args, files=(x86, arm), least=1):
             with open(routing, "w") as f:
                 f.write(text)
             out, err = io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                rc = main([host, "--min-hosts=1"] + list(args), routing)
+                rc = main(list(files) + (["--min-hosts=%d" % least] if least else []) + list(args), routing)
             with open(routing) as f:
                 return rc, out.getvalue(), err.getvalue(), f.read()
 
@@ -437,32 +485,50 @@ def _file_cases():
                 return True
             return False
 
+        none = "# h\nbatch: {}\nbatch_arm64: {}\n"
+        ruled = "# h\nbatch:\n  A: 100\nbatch_arm64:\n  A: 1000\n"
         rc, out, err, after = run("")
         empty = rc == 1 and out == "" and "use --write" in err and after == ""
         rc, out, err, after = run("", "--fresh")
         empty_fresh = rc == 1 and out == "" and "use --write" in err and after == ""
-        holds = "# h\nbatch:\n  A: 1000\n"
+        holds = "# h\nbatch:\n  A: 1000\nbatch_arm64:\n  A: 10000\n"
         kept = run(holds)[:2] == (0, holds)
-        fresh = run(holds, "--fresh")[:2] == (0, "# h\nbatch:\n  A: 100\n")
-        strict = run(holds, "--slack=0")[:2] == (0, "# h\nbatch:\n  A: 100\n")
-        rc, out, _, _ = run("# h\nbatch: {}\n")
-        flow_empty = rc == 0 and out == "# h\nbatch:\n  A: 100\n"
-        flow = raises("batch: {SMA: 100}\n")
-        rc, out, _, after = run("# h1\n# h2\nbatch:\n  A: 500\n", "--write")
-        written = rc == 0 and out == "" and after == "# h1\n# h2\nbatch:\n  A: 100\n"
-        table = "# h\nbatch:\n  A: 500\n"
-        rc, out, _, after = run(table, "--write", "--min-hosts=2")
-        refused = rc == 1 and out == "" and after == table
+        fresh = run(holds, "--fresh")[:2] == (0, ruled)
+        strict = run(holds, "--slack=0")[:2] == (0, ruled)
+        flow_empty = run(none)[:2] == (0, ruled)
+        flow = raises("batch: {SMA: 100}\nbatch_arm64: {}\n") and raises("batch: {}\nbatch_arm64: {SMA: 100}\n")
+        one_map = raises("batch: {}\n") and raises("batch_arm64: {}\n")
+        rc, out, _, after = run("# h1\n# h2\nbatch:\n  A: 500\nbatch_arm64: {}\n", "--write")
+        written = rc == 0 and out == "" and after == ruled.replace("# h\n", "# h1\n# h2\n")
+        rc, out, _, after = run(ruled, "--write", least=2)
+        refused = rc == 1 and out == "" and after == ruled
+        alone = run(none, files=(x86, loses, arm))[:2] == (0, "# h\nbatch: {}\nbatch_arm64:\n  A: 1000\n")
+        aarch64 = run(none, files=(x86, linux_arm))[:2] == (0, ruled)
+        default = (run(none, files=(x86, x86, arm), least=None)[:2] == (0, ruled) and run(none, files=(x86, arm), least=None)[0] == 1
+                   and run(none, files=(x86, x86), least=None)[0] == 1)
+        archless = all(run(none, files=(x86, f, arm))[0] == 1 and "not one arch=" in run(none, files=(x86, f, arm))[2]
+                       for f in (unknown, mixed, blank))
+        rc, _, err, _ = run(none, files=(x86, bare))
+        exports = rc == 1 and "A: a WASM export on some hosts" in err
+        rc, _, err, _ = run(none, files=(x86, other))
+        lacks = rc == 1 and "batch: no host has B" in err
     checks = [
         ("a table file that exists but is empty refuses and names --write", empty),
         ("a table file that exists but is empty refuses with --fresh too", empty_fresh),
-        ("through main, an entry that holds is kept", kept),
+        ("through main, an entry that holds is kept, in each map", kept),
         ("through main, --fresh replaces it", fresh),
         ("through main, --slack=0 replaces it", strict),
-        ("`batch: {}` reads as an empty table", flow_empty),
-        ("a flow-style batch map that is not empty refuses", flow),
+        ("`{}` reads as an empty map", flow_empty),
+        ("a flow-style map that is not empty refuses", flow),
+        ("a file with one of the two maps refuses", one_map),
         ("--write writes the header and the table to the file and nothing to stdout", written),
         ("a refusal with --write leaves the file as it was", refused),
+        ("a host that loses keeps the entry out of its own map only", alone),
+        ("Linux names ARM64 aarch64", aarch64),
+        ("by default batch needs two hosts and batch_arm64 one", default),
+        ("a host file with no arch=, an empty one or two refuses", archless),
+        ("an export on the hosts of one map and not of the other refuses", exports),
+        ("a function the hosts of one map lack refuses", lacks),
     ]
     for case, ok in checks:
         print("%-4s %s" % ("ok" if ok else "FAIL", case))
@@ -686,7 +752,7 @@ def main(argv=None, routing=ROUTING_FILE):
     ap.add_argument("--margin", type=float, default=0.10)
     ap.add_argument("--flat", type=float, default=0.05,
                     help="a size where no host has WASM slower by more than this fraction, by median, is not a loss")
-    ap.add_argument("--min-hosts", type=int, default=3)
+    ap.add_argument("--min-hosts", type=int, help="the fewest hosts that set each map; by default 2 for batch and 1 for batch_arm64")
     ap.add_argument("--max-iqr", type=float,
                     help="percent; a hard ceiling, off by default: any row whose arm's IQR exceeds this percent of its"
                          " median refuses the whole table")
@@ -707,6 +773,8 @@ def main(argv=None, routing=ROUTING_FILE):
         ap.error("--margin is in [0, 1)")
     if not 0 <= args.flat < 1:
         ap.error("--flat is in [0, 1)")
+    if args.min_hosts is not None and args.min_hosts < 1:
+        ap.error("--min-hosts is at least 1")
     if args.slack < 0:
         ap.error("--slack is at least 0")
     try:
@@ -715,14 +783,21 @@ def main(argv=None, routing=ROUTING_FILE):
         print("refused; no table written:\n  %s" % e, file=sys.stderr)
         return 1
     hosts = [load(p) for p in args.files]
-    table, report, refusals = decide(hosts, args.margin, args.flat, args.min_hosts, args.max_iqr, prev, args.slack)
+    groups, refusals = by_map(hosts)
+    report = []
+    text = header(routing)
+    for name, group in groups.items():
+        least = MIN_HOSTS[name] if args.min_hosts is None else args.min_hosts
+        table, lines, refused = decide(group, args.margin, args.flat, least, args.max_iqr, prev[name], args.slack)
+        report += ["== %s ==" % name] + lines
+        refusals += ["%s: %s" % (name, r) for r in refused]
+        text += emit_map(name, table)
     if refusals:
         print("refused; no table written:", file=sys.stderr)
         for r in refusals:
             print("  " + r, file=sys.stderr)
         print("\n".join(report), file=sys.stderr)
         return 1
-    text = emit_yaml(table, header(routing))
     if args.write:
         with open(routing, "w") as f:
             f.write(text)

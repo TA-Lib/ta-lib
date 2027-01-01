@@ -79,8 +79,8 @@ export type EngineReason = 'not-loaded' | 'unavailable' | 'compile' | 'instantia
 
 /**
  * Whether the WebAssembly engine is loaded; what {@link ready} resolves to. A
- * loaded engine runs the batch calls the routing table sends it, by function
- * and the number of bars a call reads; every other call runs in TypeScript.
+ * loaded engine runs the batch calls the routing table sends it, by function,
+ * processor and the number of bars a call reads; every other call runs in TypeScript.
  */
 export interface EngineStatus {
   /**
@@ -211,6 +211,20 @@ function retire(engine: WasmEngine): void {
   }
   live = null;
 }
+
+function onArm64(): boolean {
+  const x = new Float64Array([Infinity]);
+  x[0]! -= x[0]!;
+  return new Uint8Array(x.buffer)[7]! < 128;
+}
+
+/**
+ * @internal Whether the routing table's ARM64 entries apply. An operation that
+ * makes a NaN of other values leaves its sign clear on ARM64 and sets it on
+ * x86-64. ECMAScript promises neither, so let this choose only between engines
+ * that compute the same bits.
+ */
+export const ARM64: boolean = onArm64();
 
 /**
  * @internal 0 routes by the routing table; 1 routes every call and falls

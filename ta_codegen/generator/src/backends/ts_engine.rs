@@ -56,10 +56,56 @@ impl From<RouteEntry> for Route {
     }
 }
 
+/// One function's entries: on ARM64, and on x86-64.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Routes {
+    pub arm64: Option<Route>,
+    pub other: Option<Route>,
+}
+
+impl Routes {
+    #[must_use]
+    pub fn on_both(route: Route) -> Self {
+        Routes { arm64: Some(route), other: Some(route) }
+    }
+
+    fn tabled(self) -> bool {
+        self.arm64.is_some() || self.other.is_some()
+    }
+
+    fn ranged(self) -> bool {
+        [self.arm64, self.other].iter().flatten().any(|r| r.to.is_some())
+    }
+
+    /// One bound as a TypeScript expression. `Infinity` is the first count of
+    /// a CPU without an entry, and the last one of an open entry.
+    fn bound(self, of: impl Fn(Route) -> Option<u32>) -> String {
+        let on = |route: Option<Route>| route.and_then(&of).map_or_else(|| "Infinity".to_string(), |n| n.to_string());
+        let (arm64, other) = (on(self.arm64), on(self.other));
+        if arm64 == other {
+            other
+        } else {
+            format!("ARM64 ? {arm64} : {other}")
+        }
+    }
+
+    fn consts(self) -> String {
+        if !self.tabled() {
+            return String::new();
+        }
+        let mut s = format!("\nconst WASM_FROM_BARS = {};\n", self.bound(|r| Some(r.from)));
+        if self.ranged() {
+            let _ = writeln!(s, "const WASM_TO_BARS = {};", self.bound(|r| r.to));
+        }
+        s
+    }
+}
+
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RoutingFile {
     batch: BTreeMap<String, Route>,
+    batch_arm64: BTreeMap<String, Route>,
 }
 
 /// Per function, the bar counts at which its batch call goes to the engine.
@@ -68,11 +114,11 @@ struct RoutingFile {
 /// When the file cannot be read or parsed, names a function without a WASM
 /// export, gives a count below 1, or closes a range below its start.
 #[must_use]
-pub fn load_routing(path: &Path, funcs: &[FuncDef]) -> BTreeMap<String, Route> {
+pub fn load_routing(path: &Path, funcs: &[FuncDef]) -> BTreeMap<String, Routes> {
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
     let file: RoutingFile = serde_yaml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let exported: BTreeSet<&str> = wasm::exported(funcs).iter().map(|f| f.name.as_str()).collect();
-    for (name, route) in &file.batch {
+    for (name, route) in file.batch.iter().chain(&file.batch_arm64) {
         let bars = route.from;
         assert!(exported.contains(name.as_str()), "{}: {name} has no WASM export", path.display());
         assert!(bars >= 1, "{}: {name} routes from {bars} bars; the least is 1", path.display());
@@ -80,7 +126,14 @@ pub fn load_routing(path: &Path, funcs: &[FuncDef]) -> BTreeMap<String, Route> {
             assert!(to >= bars, "{}: {name} routes from {bars} bars to {to}; the range ends below its start", path.display());
         }
     }
-    file.batch
+    let mut table: BTreeMap<String, Routes> = BTreeMap::new();
+    for (name, route) in file.batch {
+        table.entry(name).or_default().other = Some(route);
+    }
+    for (name, route) in file.batch_arm64 {
+        table.entry(name).or_default().arm64 = Some(route);
+    }
+    table
 }
 
 /// The functions the default entry routes: every one with a WASM export.
@@ -148,18 +201,19 @@ fn room_call(func: &FuncDef, first: &str, last: &str, outs: &[String], inputs: &
 /// function that may read the EMA variation), then the table's test on the
 /// bars `lo` through `last`, the ones the call copies: an entry's counts are
 /// of whole-series calls, which copy every bar.
-fn copy_start(func: &FuncDef, first: &str, last: &str, route: Option<Route>, reads_core: bool) -> String {
+fn copy_start(func: &FuncDef, first: &str, last: &str, routes: Routes, reads_core: bool) -> String {
     let seeded = if reads_core { "seedsFromFirstBar(core) ? 0 : " } else { "" };
     let mut s = format!(
         "  const lookback = {};\n  if (lookback < 0) {{\n    return fellThrough('parameter');\n  }}\n  \
          const lo = {seeded}({first} > lookback ? {first} : lookback) - lookback;\n",
         lookback_call(func)
     );
-    if let Some(route) = route {
+    if routes.tabled() {
         let bars = format!("{last} - lo + 1");
-        let test = match route.to {
-            None => format!("{bars} < WASM_FROM_BARS"),
-            Some(_) => format!("({bars} < WASM_FROM_BARS || {bars} > WASM_TO_BARS)"),
+        let test = if routes.ranged() {
+            format!("({bars} < WASM_FROM_BARS || {bars} > WASM_TO_BARS)")
+        } else {
+            format!("{bars} < WASM_FROM_BARS")
         };
         let _ = writeln!(s, "  if (engineRoute.mode === 0 && {test}) {{\n    return null;\n  }}");
     }
@@ -290,10 +344,11 @@ fn frame_call(func: &FuncDef, reads_core: bool) -> String {
 /// for an untabled function. No call copies more bars than the input holds, so
 /// a call this leaves in `./js` neither walks its options nor reads the
 /// engine's state here; [`copy_start`] tests the count copied.
-fn route_check(route: Option<Route>) -> &'static str {
-    match route {
-        None => "",
-        Some(_) => "  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {\n    return null;\n  }\n",
+fn route_check(routes: Routes) -> &'static str {
+    if routes.tabled() {
+        "  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {\n    return null;\n  }\n"
+    } else {
+        ""
     }
 }
 
@@ -329,7 +384,7 @@ fn wrapper(f: &Front, name: &str, tabled: bool) -> String {
 /// in new arrays itself; `<n>Into` copies into the caller's buffers.
 #[allow(clippy::implicit_hasher, clippy::too_many_lines)]
 #[must_use]
-pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, route: Option<Route>, reads_core: bool) -> String {
+pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, routes: Routes, reads_core: bool) -> String {
     let names = ts_names(&func.name);
     let stem = module_stem(func);
     let js_fn = format!("{stem}Js");
@@ -382,7 +437,7 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
         }
     }
     let _ = writeln!(b, "  const n = seriesLength({});\n  if (n < 1) {{\n    return fellThrough('input');\n  }}", raw[0]);
-    b.push_str(route_check(route));
+    b.push_str(route_check(routes));
     b.push_str(engine_down);
     b.push_str(&same_lengths(&raw[1..]));
     // After the table's length check, so a call too short for the table
@@ -411,7 +466,7 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
         "  const first = startIdx === undefined ? 0 : startIdx;\n  const last = endIdx === undefined ? n - 1 : endIdx;\n  \
          if (first < 0 || last < first || last >= n) {\n    return fellThrough('range');\n  }\n",
     );
-    b.push_str(&copy_start(func, "first", "last", route, reads_core));
+    b.push_str(&copy_start(func, "first", "last", routes, reads_core));
     let given: Vec<String> = out_names.iter().map(|o| format!("{o} !== undefined")).collect();
     let core_arg: &[&str] = if reads_core { &["core"] } else { &[] };
     let _ = writeln!(
@@ -454,7 +509,7 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
     // The positional front: its buffers are the caller's, all of them.
     let mut p = String::new();
     let _ = writeln!(p, "  const n = seriesLength({});\n  if (n < 1) {{\n    return fellThrough('input');\n  }}", inputs[0]);
-    p.push_str(route_check(route));
+    p.push_str(route_check(routes));
     p.push_str(engine_down);
     p.push_str(&same_lengths(&inputs[1..]));
     p.push_str("  if (!isInt32(startIdx) || !isInt32(endIdx)) {\n    return fellThrough('options');\n  }\n");
@@ -464,7 +519,7 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
     let absent: Vec<String> = out_names.iter().map(|o| format!("{o} === undefined")).collect();
     let _ = writeln!(p, "  if ({}) {{\n    return fellThrough('buffer');\n  }}", absent.join(" || "));
     p.push_str("  if (startIdx < 0 || endIdx < startIdx || endIdx >= n) {\n    return fellThrough('range');\n  }\n");
-    p.push_str(&copy_start(func, "startIdx", "endIdx", route, reads_core));
+    p.push_str(&copy_start(func, "startIdx", "endIdx", routes, reads_core));
     let _ = write!(p, "  const room = {};\n{room_fail}", room_call(func, "startIdx", "endIdx", &out_names, &inputs));
     p.push_str(&engine_for(func, "(endIdx - lo + 1)", "(endIdx - startIdx + 1)"));
     p.push_str(&conversions(&converted("F64", &inputs)));
@@ -520,6 +575,10 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
     if reads_core {
         imports.extend(["installCore", "seedsFromFirstBar"]);
     }
+    let bounds = routes.consts();
+    if bounds.contains("ARM64") {
+        imports.push("ARM64");
+    }
     imports.sort_unstable();
     let mut enum_types: Vec<&str> = func
         .optional_inputs
@@ -549,12 +608,7 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
     let _ = writeln!(s, "import {{ {} }} from '{RUNTIME}';\n", imports.join(", "));
     let _ = writeln!(s, "export * from '{shared_module}';");
     let _ = writeln!(s, "export * from '{js_module}';");
-    if let Some(r) = route {
-        let _ = writeln!(s, "\nconst WASM_FROM_BARS = {};", r.from);
-        if let Some(to) = r.to {
-            let _ = writeln!(s, "const WASM_TO_BARS = {to};");
-        }
-    }
+    s.push_str(&bounds);
     s.push_str(&wrapper(
         &Front {
             // Its declaration and TSDoc are the `./js` function's, through the
@@ -567,7 +621,7 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
             js_call: &format!("{js_fn}({call_args})"),
         },
         &func.name,
-        route.is_some(),
+        routes.tabled(),
     ));
     s.push_str(&wrapper(
         &Front {
@@ -579,7 +633,7 @@ pub fn render_routed(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
             js_call: &format!("{js_positional}({positional_args})"),
         },
         &func.name,
-        route.is_some(),
+        routes.tabled(),
     ));
     let _ = write!(s, "\nfunction {wasm_fn}({}): {} | null {{\n{b}}}\n", wasm_sig.join(", "), names.result_type);
     let _ = write!(s, "\nfunction {buffered_fn}({}): {} | null {{\n{bf}}}\n", buffered_sig.join(", "), names.result_type);
@@ -711,7 +765,7 @@ pub fn generate(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, core_reader
     let mut written = BTreeSet::new();
     for f in routed(funcs) {
         let name = format!("{}.ts", module_stem(f));
-        crate::emit::write_if_changed(func_dir.join(&name), render_routed(f, funcs, enums, table.get(&f.name).copied(), core_readers.contains(&f.name))).unwrap();
+        crate::emit::write_if_changed(func_dir.join(&name), render_routed(f, funcs, enums, table.get(&f.name).copied().unwrap_or_default(), core_readers.contains(&f.name))).unwrap();
         written.insert(name);
     }
     for entry in std::fs::read_dir(&func_dir).unwrap().flatten() {
@@ -906,10 +960,13 @@ pub fn generate_parity_test(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>,
     );
 }
 
-fn routing_row(f: &FuncDef, route: Route) -> String {
+fn routing_row(f: &FuncDef, routes: Routes) -> String {
     let sentinels: Vec<&str> = f.optional_inputs.iter().map(sentinel).collect();
-    let to = route.to.map_or(String::new(), |to| format!(", to: {to}"));
-    format!("{{ {}, bufs: {}, sentinels: [{}], bars: {}{to} }}", row_head(f), bufs_row(f), sentinels.join(", "), route.from)
+    let on = |key: &str, route: Option<Route>| {
+        route.map_or(String::new(), |r| r.to.map_or_else(|| format!(", {key}: [{}]", r.from), |to| format!(", {key}: [{}, {to}]", r.from)))
+    };
+    let counts = on("arm64", routes.arm64) + &on("other", routes.other);
+    format!("{{ {}, bufs: {}, sentinels: [{}]{counts} }}", row_head(f), bufs_row(f), sentinels.join(", "))
 }
 
 /// `test/engineRouting.test.ts`: the table mode against the routing table,
@@ -919,24 +976,26 @@ fn routing_row(f: &FuncDef, route: Route) -> String {
 /// # Panics
 /// When no function has a WASM export.
 #[must_use]
-pub fn render_routing_test(funcs: &[FuncDef], table: &BTreeMap<String, Route>) -> String {
+pub fn render_routing_test(funcs: &[FuncDef], table: &BTreeMap<String, Routes>) -> String {
     let mut sorted = routed(funcs);
     sorted.sort_by_key(|f| module_stem(f));
     let untabled = sorted.iter().find(|f| !table.contains_key(&f.name)).expect("an exported function the table does not name");
-    let max = table.values().map(|r| r.to.unwrap_or(r.from).saturating_add(RANGED_PAD)).max().unwrap_or(0).max(UNTABLED_BARS);
+    let routes = || table.values().flat_map(|r| [r.arm64, r.other]).flatten();
+    let max = routes().map(|r| r.to.unwrap_or(r.from).saturating_add(RANGED_PAD)).max().unwrap_or(0).max(UNTABLED_BARS);
     let mut o = String::from(super::ta_abstract_c::LICENSE);
     o.push_str("\n/* Generated by ta_codegen \u{2014} do not edit. */\n\n");
     o.push_str(ROUTING_HEAD);
-    o.push_str("\nconst TABLED: Row[] = [\n");
+    o.push_str("\nconst ROWS: Entry[] = [\n");
     for f in sorted.iter().filter(|f| table.contains_key(&f.name)) {
         let _ = writeln!(o, "  {},", routing_row(f, table[&f.name]));
     }
     o.push_str("];\n");
     let _ = write!(
         o,
-        "const TABLED_FLOOR = {};\nconst UNTABLED: Row = {};\nconst RANGED_PAD = {RANGED_PAD};\nconst MAX_BARS = {max};\n",
-        table.len(),
-        routing_row(untabled, Route { from: UNTABLED_BARS, to: None })
+        "const NO_ENTRY: Entry = {};\nconst TABLED_FLOOR = ARM64 ? {} : {};\nconst UNTABLED_BARS = {UNTABLED_BARS};\nconst RANGED_PAD = {RANGED_PAD};\nconst MAX_BARS = {max};\n",
+        routing_row(untabled, Routes::default()),
+        table.values().filter(|r| r.arm64.is_some()).count(),
+        table.values().filter(|r| r.other.is_some()).count(),
     );
     o.push_str(WALK);
     o.push_str(ROUTING_DRIVER);
@@ -972,15 +1031,27 @@ type Arr = Float64Array | Int32Array;
 type Data = { open: Float64Array; high: Float64Array; low: Float64Array; close: Float64Array; volume: Float64Array; periods: Float64Array };
 type Row = {
   name: string; fn: string; pos: string; lookback: string; stem: string; args: (d: Data) => unknown[]; legs: (d: Data) => unknown[]; outs: string[];
-  bufs: string[]; sentinels: number[]; bars: number; to?: number;
+  bufs: string[]; sentinels: number[]; bars: number; to?: number | undefined;
 };
+/** A row by CPU: an entry's first bar count, then a range's last. */
+type Entry = Omit<Row, 'bars' | 'to'> & { arm64?: [number, number?]; other?: [number, number?] };
 type Range = { begIdx: number; count: number };
+
+const ARM64 = process.arch === 'arm64';
 ";
 
 const ROUTING_DRIVER: &str = r"
+const TABLED: Row[] = [];
+const UNTABLED: Row[] = [];
+for (const { arm64, other, ...row } of [...ROWS, NO_ENTRY]) {
+  const [at, elsewhere] = ARM64 ? [arm64, other] : [other, arm64];
+  if (at !== undefined) TABLED.push({ ...row, bars: at[0], to: at[1] });
+  else for (const bars of [...(elsewhere ?? []), UNTABLED_BARS]) UNTABLED.push({ ...row, bars: bars! });
+}
+
 const DATA = walk(20261112, MAX_BARS);
 const MODULES = new Map<string, Modules>();
-for (const row of [...TABLED, UNTABLED]) MODULES.set(row.stem, await modules(row.stem));
+for (const row of [...TABLED, ...UNTABLED]) MODULES.set(row.stem, await modules(row.stem));
 
 function head(n: number): Data {
   const d = {} as Record<string, Float64Array>;
@@ -1054,7 +1125,7 @@ function copying(row: Row, lo: number, bars: number): Span | null {
   return lookback < bars ? { startIdx: lo + lookback, endIdx: lo + bars - 1 } : null;
 }
 
-/** Every tabled function under and at its bar count, at and over the end of its range, over the explicit whole input, and over ranges of a longer input copying as many bars from bar 0, 1 and 2, and one untabled function at UNTABLED.bars, in every call form; returns the tabled functions, the ranged calls and those copying from a bar past 0 checked. */
+/** Every tabled function under and at its bar count, at and over the end of its range, over the explicit whole input, and over ranges of a longer input copying as many bars from bar 0, 1 and 2, and every function this CPU has no entry for at UNTABLED_BARS and at the other CPU's counts, in every call form; returns the tabled functions, the ranged calls and those copying from a bar past 0 checked. */
 function sweep(mode: string): { checked: number; ranged: number; shifted: number } {
   let checked = 0;
   let ranged = 0;
@@ -1097,12 +1168,18 @@ function sweep(mode: string): { checked: number; ranged: number; shifted: number
       }
       if (form === 'options') checked++;
     }
-    const off = run(UNTABLED, UNTABLED.bars);
-    assert.equal(off.ran, 0, `${mode}, ${form}: ${UNTABLED.name}, which the table does not name, entered the module`);
-    assert.equal(off.fell, 0, `${mode}, ${form}: ${UNTABLED.name} counted a fall-through`);
+    for (const row of UNTABLED) {
+      const off = run(row, row.bars);
+      assert.equal(off.ran, 0, `${mode}, ${form}: ${row.name}, which the table does not name on this CPU, entered the module at ${row.bars} bars`);
+      assert.equal(off.fell, 0, `${mode}, ${form}: ${row.name} counted a fall-through`);
+    }
   }
   return { checked, ranged, shifted };
 }
+
+test('the CPU is the one Node names', () => {
+  assert.equal(hooks.ARM64, ARM64);
+});
 
 test('a fresh engine routes by the table: each tabled function over the bars a call copies, whole input or ranged, and no other function', () => {
   const { checked, ranged, shifted } = sweep('fresh');

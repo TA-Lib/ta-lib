@@ -628,11 +628,11 @@ test('a declined MA type or a call over the budget, routed by the table, convert
       hooks.setBudget(budget);
       const fell = hooks.fallThroughCount();
       const entered = hooks.moduleCalls();
-      const mine = count(() => routed.apo(counted(), options));
+      const mine = count(() => routed.bbw(counted(), options));
       const ran = hooks.moduleCalls() - entered;
       const fellThrough = hooks.fallThroughCount() - fell;
       hooks.setBudget(hooks.BUDGET);
-      const theirs = count(() => js.apo(counted(), options));
+      const theirs = count(() => js.bbw(counted(), options));
       same(mine.got, theirs.got, where);
       assert.ok(theirs.calls > 0, `${where}: ta-lib/js converted nothing`);
       assert.equal(mine.calls, theirs.calls, `${where}: valueOf ran ${mine.calls} times, ta-lib/js runs it ${theirs.calls} times`);

@@ -7,7 +7,7 @@ use crate::common::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
-use ta_codegen_lib::backends::ts_engine::{self, Route};
+use ta_codegen_lib::backends::ts_engine::{self, Route, Routes};
 use ta_codegen_lib::backends::{self, wasm};
 use ta_codegen_lib::ir::{FuncDef, Statement};
 
@@ -235,7 +235,7 @@ fn ts_engine_routes_a_tabled_function_from_its_bar_count() {
     let funcs = corpus();
     let enums = load_enums();
     let sma = funcs.iter().find(|f| f.name == "SMA").unwrap();
-    let text = backends::ts_engine::render_routed(sma, &funcs, &enums, Some(Route { from: 37, to: None }), false);
+    let text = backends::ts_engine::render_routed(sma, &funcs, &enums, Routes::on_both(Route { from: 37, to: None }), false);
     assert!(text.contains("\nconst WASM_FROM_BARS = 37;\n"), "{text}");
     assert!(!text.contains("WASM_TO_BARS"), "an open entry has no upper bound:\n{text}");
     let at = |needle: &str| text.find(needle).unwrap_or_else(|| panic!("no `{needle}`:\n{text}"));
@@ -270,7 +270,7 @@ fn ts_engine_routes_a_tabled_function_from_its_bar_count() {
     let into = &text[at("function smaInto(")..];
     assert!(into.contains("wasmFrame(") && !into.contains("WASM_FROM_BARS"));
 
-    let untabled = backends::ts_engine::render_routed(sma, &funcs, &enums, None, false);
+    let untabled = backends::ts_engine::render_routed(sma, &funcs, &enums, Routes::default(), false);
     assert!(!untabled.contains("WASM_FROM_BARS"));
     assert!(untabled.contains("  if (engineRoute.mode !== 0) {\n"));
 }
@@ -283,7 +283,7 @@ fn ts_engine_routes_a_tabled_function_from_its_bar_count() {
 fn ts_engine_routes_a_ranged_function_only_within_its_bar_counts() {
     let (sma, _) = load_indicator("sma");
     let enums = load_enums();
-    let text = ts_engine::render_routed(&sma, std::slice::from_ref(&sma), &enums, Some(Route { from: 37, to: Some(90) }), false);
+    let text = ts_engine::render_routed(&sma, std::slice::from_ref(&sma), &enums, Routes::on_both(Route { from: 37, to: Some(90) }), false);
     assert!(text.contains("\nconst WASM_FROM_BARS = 37;\nconst WASM_TO_BARS = 90;\n"), "{text}");
     assert_eq!(text.matches("WASM_TO_BARS").count(), 3, "{text}");
     let at = |needle: &str| text.find(needle).unwrap_or_else(|| panic!("no `{needle}`:\n{text}"));
@@ -296,6 +296,22 @@ fn ts_engine_routes_a_ranged_function_only_within_its_bar_counts() {
         assert_eq!(body.matches("WASM_TO_BARS").count(), 1, "{body}");
         assert!(body.contains("  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {\n"), "{body}");
     }
+}
+
+/// A CPU without an entry routes at no count, and one whose entry is open has no last.
+#[test]
+fn ts_engine_bounds_a_function_by_cpu() {
+    let (sma, _) = load_indicator("sma");
+    let enums = load_enums();
+    let text = |arm64, other| ts_engine::render_routed(&sma, std::slice::from_ref(&sma), &enums, Routes { arm64, other }, false);
+    let (open, range) = (Route { from: 37, to: None }, Route { from: 60, to: Some(90) });
+    let both = text(Some(open), Some(range));
+    assert!(both.contains("\nconst WASM_FROM_BARS = ARM64 ? 37 : 60;\nconst WASM_TO_BARS = ARM64 ? Infinity : 90;\n"), "{both}");
+    assert!(both.contains("import { ARM64, "), "{both}");
+    let one = text(Some(open), None);
+    assert!(one.contains("\nconst WASM_FROM_BARS = ARM64 ? 37 : Infinity;\n") && !one.contains("WASM_TO_BARS"), "{one}");
+    let same = text(Some(range), Some(range));
+    assert!(same.contains("\nconst WASM_FROM_BARS = 60;\nconst WASM_TO_BARS = 90;\n") && !same.contains("ARM64"), "{same}");
 }
 
 /// The module sees only bars `lo` through `last`, rebased to start at 0: the
@@ -313,7 +329,7 @@ fn ts_engine_copies_only_the_bars_a_range_reads() {
     let zigzag = funcs.iter().find(|f| f.name == "ZIGZAG").unwrap();
     let positions: Vec<&str> = zigzag.outputs.iter().filter(|o| o.flags.iter().any(|f| f == "bar_index")).map(|o| o.name.as_str()).collect();
     assert_eq!(positions, ["outPivotIdx"]);
-    let text = ts_engine::render_routed(zigzag, &funcs, &enums, None, false);
+    let text = ts_engine::render_routed(zigzag, &funcs, &enums, Routes::default(), false);
     let at = |needle: &str| text.find(needle).unwrap_or_else(|| panic!("no `{needle}`:\n{text}"));
     for (front, next) in [("function zigzagWasm(", "function zigzagBuffered("), ("function zigzagPositionalWasm(", "function zigzagInto(")] {
         let body = &text[at(front)..at(next)];
@@ -338,7 +354,7 @@ fn ts_engine_copies_only_the_bars_a_range_reads() {
     assert!(into.contains("  const begIdx = w.begIdx() + lo;\n"), "{into}");
 
     let ema = funcs.iter().find(|f| f.name == "EMA").unwrap();
-    let plain = ts_engine::render_routed(ema, &funcs, &enums, None, true);
+    let plain = ts_engine::render_routed(ema, &funcs, &enums, Routes::default(), true);
     assert!(!plain.contains("shiftInts"), "EMA holds no bar position:\n{plain}");
 }
 
@@ -353,7 +369,7 @@ fn ts_engine_installs_a_configured_core() {
     let funcs = corpus();
     let enums = load_enums();
     let ema = funcs.iter().find(|f| f.name == "EMA").unwrap();
-    let text = ts_engine::render_routed(ema, &funcs, &enums, None, true);
+    let text = ts_engine::render_routed(ema, &funcs, &enums, Routes::default(), true);
     let at = |needle: &str| text.find(needle).unwrap_or_else(|| panic!("no `{needle}`:\n{text}"));
     let check = "  if (!engineCore(core)) {\n    return fellThrough('core');\n  }\n";
     assert!(text.contains("  const core = o.core === undefined ? Core.DEFAULT : o.core;\n  if (!engineCore(core)) {"), "{text}");
@@ -375,7 +391,7 @@ fn ts_engine_installs_a_configured_core() {
         assert!(body.contains(", outLen);\n"), "{body}");
     }
     let sma = funcs.iter().find(|f| f.name == "SMA").unwrap();
-    let plain = ts_engine::render_routed(sma, &funcs, &enums, None, false);
+    let plain = ts_engine::render_routed(sma, &funcs, &enums, Routes::default(), false);
     assert_eq!(plain.matches(check).count(), 2, "{plain}");
     assert!(plain.contains("  const core = o.core;\n"), "{plain}");
     assert!(plain.contains("const lookback = smaLookbackPositional(optInTimePeriod, core);\n"), "{plain}");
@@ -388,14 +404,15 @@ fn ts_engine_installs_a_configured_core() {
 fn ts_engine_routing_test_checks_both_ends_of_a_ranged_entry() {
     let funcs: Vec<FuncDef> = ["sma", "ema", "wma"].iter().map(|n| load_indicator(n).0).collect();
     let table = BTreeMap::from([
-        ("SMA".to_string(), Route { from: 5, to: Some(200_000) }),
-        ("EMA".to_string(), Route { from: 7, to: None }),
+        ("SMA".to_string(), Routes { arm64: None, other: Some(Route { from: 5, to: Some(200_000) }) }),
+        ("EMA".to_string(), Routes { arm64: Some(Route { from: 9, to: Some(30) }), other: Some(Route { from: 7, to: None }) }),
     ]);
     let text = ts_engine::render_routing_test(&funcs, &table);
     let row = |name: &str| text.lines().find(|l| l.starts_with(&format!("  {{ name: '{name}', "))).unwrap_or_else(|| panic!("no {name} row:\n{text}"));
-    assert!(row("SMA").ends_with(" bars: 5, to: 200000 },"), "{text}");
-    assert!(row("EMA").ends_with(" bars: 7 },"), "{text}");
+    assert!(row("SMA").ends_with("], other: [5, 200000] },"), "{text}");
+    assert!(row("EMA").ends_with("], arm64: [9, 30], other: [7] },"), "{text}");
     assert!(row("EMA").contains(" lookback: 'emaLookback', "), "{text}");
+    assert!(text.contains("\nconst TABLED_FLOOR = ARM64 ? 1 : 2;\n"), "{text}");
     assert!(text.contains("\nconst RANGED_PAD = 3;\nconst MAX_BARS = 200003;\n"), "MAX_BARS must hold a copy of one bar over the range from bar 2:\n{text}");
     assert!(text.contains("const over = run(row, row.to + 1);"), "{text}");
     assert!(text.contains("const counts: [number, boolean][] = [[row.bars - 1, false], [row.bars, true]];"), "{text}");
@@ -405,7 +422,7 @@ fn ts_engine_routing_test_checks_both_ends_of_a_ranged_entry() {
     assert!(text.contains("[['options', call], ['buffered', callBuffered], ['positional', callPositional]]"), "{text}");
 }
 
-fn load_table(tag: &str, yaml: &str) -> BTreeMap<String, Route> {
+fn load_table(tag: &str, yaml: &str) -> BTreeMap<String, Routes> {
     let path = std::env::temp_dir().join(format!("ta_wasm_routing_{}_{tag}.yaml", std::process::id()));
     std::fs::write(&path, yaml).unwrap();
     let funcs = vec![load_indicator("sma").0];
@@ -416,18 +433,19 @@ fn load_table(tag: &str, yaml: &str) -> BTreeMap<String, Route> {
 
 #[test]
 fn ts_engine_load_routing_reads_both_forms() {
-    assert_eq!(load_table("open", "batch:\n  SMA: 4\n")["SMA"], Route { from: 4, to: None });
-    assert_eq!(load_table("one", "batch:\n  SMA: [4, 4]\n")["SMA"], Route { from: 4, to: Some(4) });
+    let (open, one) = (Some(Route { from: 4, to: None }), Some(Route { from: 4, to: Some(4) }));
+    assert_eq!(load_table("open", "batch:\n  SMA: 4\nbatch_arm64:\n  SMA: [4, 4]\n")["SMA"], Routes { arm64: one, other: open });
+    assert_eq!(load_table("one", "batch:\n  SMA: [4, 4]\nbatch_arm64: {}\n")["SMA"], Routes { arm64: None, other: one });
 }
 
 #[test]
 #[should_panic(expected = "the range ends below its start")]
 fn ts_engine_load_routing_rejects_a_range_ending_below_its_start() {
-    let _ = load_table("inverted", "batch:\n  SMA: [10, 9]\n");
+    let _ = load_table("inverted", "batch:\n  SMA: [10, 9]\nbatch_arm64: {}\n");
 }
 
 #[test]
 #[should_panic(expected = "the least is 1")]
 fn ts_engine_load_routing_rejects_a_range_from_zero() {
-    let _ = load_table("zero", "batch:\n  SMA: [0, 9]\n");
+    let _ = load_table("zero", "batch: {}\nbatch_arm64:\n  SMA: [0, 9]\n");
 }
