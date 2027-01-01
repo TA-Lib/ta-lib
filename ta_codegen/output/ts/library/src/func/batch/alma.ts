@@ -121,8 +121,8 @@ export function almaImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    weights = alma_weights_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    weights = alma_weights_slot ?? new Float64Array(256);
     alma_weights_slot = null;
   } else {
     weights = new Float64Array(optInTimePeriod);
@@ -188,7 +188,7 @@ export function almaImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  if (weights.length === 30) {
+  if (weights.length === 256) {
     alma_weights_slot = weights;
   }
   return RetCode.SUCCESS;

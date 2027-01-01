@@ -117,8 +117,8 @@ export function sinwmaImpl(
   if (halfPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (halfPeriod <= 15) {
-    weights = sinwma_weights_slot ?? new Float64Array(15);
+  if (halfPeriod <= 256) {
+    weights = sinwma_weights_slot ?? new Float64Array(256);
     sinwma_weights_slot = null;
   } else {
     weights = new Float64Array(halfPeriod);
@@ -208,7 +208,7 @@ export function sinwmaImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  if (weights.length === 15) {
+  if (weights.length === 256) {
     sinwma_weights_slot = weights;
   }
   return RetCode.SUCCESS;

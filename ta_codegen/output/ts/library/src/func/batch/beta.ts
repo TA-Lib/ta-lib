@@ -155,8 +155,8 @@ export function betaImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 60) {
-    ret_x = beta_ret_x_slot ?? new Float64Array(60);
+  if (optInTimePeriod <= 256) {
+    ret_x = beta_ret_x_slot ?? new Float64Array(256);
     beta_ret_x_slot = null;
   } else {
     ret_x = new Float64Array(optInTimePeriod);
@@ -164,8 +164,8 @@ export function betaImpl(
   if (ret_x.length < optInTimePeriod) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 60) {
-    ret_y = beta_ret_y_slot ?? new Float64Array(60);
+  if (optInTimePeriod <= 256) {
+    ret_y = beta_ret_y_slot ?? new Float64Array(256);
     beta_ret_y_slot = null;
   } else {
     ret_y = new Float64Array(optInTimePeriod);
@@ -379,7 +379,7 @@ export function betaImpl(
     S_x -= x;
     S_y -= y;
   } while (i <= endIdx);
-  if (ret_x.length === 60) {
+  if (ret_x.length === 256) {
     beta_ret_x_slot = ret_x;
     beta_ret_y_slot = ret_y;
   }

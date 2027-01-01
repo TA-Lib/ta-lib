@@ -122,8 +122,8 @@ export function maxddImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    win = maxdd_win_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    win = maxdd_win_slot ?? new Float64Array(256);
     maxdd_win_slot = null;
   } else {
     win = new Float64Array(optInTimePeriod);
@@ -134,8 +134,8 @@ export function maxddImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    sufDrawdown = maxdd_sufDrawdown_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    sufDrawdown = maxdd_sufDrawdown_slot ?? new Float64Array(256);
     maxdd_sufDrawdown_slot = null;
   } else {
     sufDrawdown = new Float64Array(optInTimePeriod);
@@ -146,8 +146,8 @@ export function maxddImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    sufPeak = maxdd_sufPeak_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    sufPeak = maxdd_sufPeak_slot ?? new Float64Array(256);
     maxdd_sufPeak_slot = null;
   } else {
     sufPeak = new Float64Array(optInTimePeriod);
@@ -158,8 +158,8 @@ export function maxddImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    recPeak = maxdd_recPeak_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    recPeak = maxdd_recPeak_slot ?? new Float64Array(256);
     maxdd_recPeak_slot = null;
   } else {
     recPeak = new Float64Array(optInTimePeriod);
@@ -170,8 +170,8 @@ export function maxddImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    recLow = maxdd_recLow_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    recLow = maxdd_recLow_slot ?? new Float64Array(256);
     maxdd_recLow_slot = null;
   } else {
     recLow = new Float64Array(optInTimePeriod);
@@ -182,8 +182,8 @@ export function maxddImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    recDrawdown = maxdd_recDrawdown_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    recDrawdown = maxdd_recDrawdown_slot ?? new Float64Array(256);
     maxdd_recDrawdown_slot = null;
   } else {
     recDrawdown = new Float64Array(optInTimePeriod);
@@ -325,22 +325,22 @@ export function maxddImpl(
     haveFront = 1;
     blockStart = blockStart + optInTimePeriod;
   }
-  if (win.length === 30) {
+  if (win.length === 256) {
     maxdd_win_slot = win;
   }
-  if (sufDrawdown.length === 30) {
+  if (sufDrawdown.length === 256) {
     maxdd_sufDrawdown_slot = sufDrawdown;
   }
-  if (sufPeak.length === 30) {
+  if (sufPeak.length === 256) {
     maxdd_sufPeak_slot = sufPeak;
   }
-  if (recPeak.length === 30) {
+  if (recPeak.length === 256) {
     maxdd_recPeak_slot = recPeak;
   }
-  if (recLow.length === 30) {
+  if (recLow.length === 256) {
     maxdd_recLow_slot = recLow;
   }
-  if (recDrawdown.length === 30) {
+  if (recDrawdown.length === 256) {
     maxdd_recDrawdown_slot = recDrawdown;
   }
   outNBElement.value = outIdx;

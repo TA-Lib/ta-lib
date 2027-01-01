@@ -247,8 +247,8 @@ export function hmaImpl(
     if (ringSize < 1) {
       return RetCode.INTERNAL_ERROR;
     }
-    if (ringSize <= 50) {
-      dRing = hma_dRing_slot ?? new Float64Array(50);
+    if (ringSize <= 256) {
+      dRing = hma_dRing_slot ?? new Float64Array(256);
       hma_dRing_slot = null;
     } else {
       dRing = new Float64Array(ringSize);
@@ -443,7 +443,7 @@ export function hmaImpl(
         outReal[outIdx++] = periodSumSqrt / dividerSqrt;
       }
     }
-    if (dRing.length === 50) {
+    if (dRing.length === 256) {
       hma_dRing_slot = dRing;
     }
   }

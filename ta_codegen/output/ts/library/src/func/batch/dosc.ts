@@ -157,8 +157,8 @@ export function doscImpl(
   if (optInSignalPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSignalPeriod <= 32) {
-    dsBuffer = dosc_dsBuffer_slot ?? new Float64Array(32);
+  if (optInSignalPeriod <= 256) {
+    dsBuffer = dosc_dsBuffer_slot ?? new Float64Array(256);
     dosc_dsBuffer_slot = null;
   } else {
     dsBuffer = new Float64Array(optInSignalPeriod);
@@ -521,7 +521,7 @@ export function doscImpl(
       runEndIdx = today + resumInterval - 1;
     }
   }
-  if (dsBuffer.length === 32) {
+  if (dsBuffer.length === 256) {
     dosc_dsBuffer_slot = dsBuffer;
   }
   outNBElement.value = outIdx;

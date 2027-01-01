@@ -819,12 +819,16 @@ pub(crate) struct TsCtx<'a> {
 /// take, so a re-entrant or throwing call never shares a buffer.
 pub(crate) struct TsPool {
     module: String,
-    /// Ring id and C's static size: a ring that size is pooled, a larger one
-    /// is allocated exactly, as C's heap fallback is.
+    /// Ring id and the size its slot holds; a larger ring is allocated exactly,
+    /// as C's heap fallback is.
     rings: BTreeMap<String, i64>,
     /// Scratch name and its typed-array constructor.
     temps: BTreeMap<String, &'static str>,
 }
+
+/// A typed array costs about 300 ns to allocate, which shows on a short series
+/// until the window is longer than this.
+const POOLED_RING: i64 = 256;
 
 impl TsPool {
     fn plan(body: &[Statement], module: &str) -> Self {
@@ -840,6 +844,11 @@ impl TsPool {
                 && (!any_stmt(body, &|s| matches!(s, Statement::CircBuf(CircBuf::InitLocalOnly { id: i, .. }) if i == id))
                     || super::common::circbuf_bound_is_static(body, id))
         });
+        for (id, cap) in &mut rings {
+            if !any_stmt(body, &|s| matches!(s, Statement::CircBuf(CircBuf::InitLocalOnly { id: i, .. }) if i == id)) {
+                *cap = (*cap).max(POOLED_RING);
+            }
+        }
         let mut temps: BTreeMap<String, &'static str> = BTreeMap::new();
         let mut refused = BTreeSet::new();
         for (name, size) in super::ir_cleanup::scratch_allocations(body) {
@@ -2446,7 +2455,7 @@ impl StatementEmitter for TsStmt<'_> {
             CircBuf::Prolog { .. } => String::new(),
             CircBuf::Destroy { id, layout } => {
                 let Some(pool) = self.c.pool.as_ref() else { return String::new() };
-                // Only a ring from the slot or its size is exactly the static size. Test the array, not
+                // Only a ring from the slot or its size is exactly the slot's size. Test the array, not
                 // `maxIdx`: a read here keeps `maxIdx` live through the body's loops.
                 let arrays = circbuf_arrays(id, layout);
                 let mut s = format!("{pad}if ({}.length === {}) {{\n", arrays[0].0, pool.rings[id]);
@@ -2465,7 +2474,7 @@ impl StatementEmitter for TsStmt<'_> {
                 for (arr, t) in circbuf_arrays(id, layout) {
                     let ctor = circbuf_ctor(&t);
                     match self.c.pool.as_ref().and_then(|p| p.rings.get(id).map(|cap| (*cap, p.slot(&arr)))) {
-                        // A ring above the static size leaves the slot alone, so the next small call still finds it.
+                        // A ring above the slot's size leaves the slot alone, so the next small call still finds it.
                         Some((cap, slot)) => {
                             let _ = writeln!(
                                 s,

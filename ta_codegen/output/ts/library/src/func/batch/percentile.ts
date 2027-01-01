@@ -161,8 +161,8 @@ export function percentileImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 100) {
-    ring = percentile_ring_slot ?? new Float64Array(100);
+  if (optInTimePeriod <= 256) {
+    ring = percentile_ring_slot ?? new Float64Array(256);
     percentile_ring_slot = null;
   } else {
     ring = new Float64Array(optInTimePeriod);
@@ -175,8 +175,8 @@ export function percentileImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 100) {
-    sorted = percentile_sorted_slot ?? new Float64Array(100);
+  if (optInTimePeriod <= 256) {
+    sorted = percentile_sorted_slot ?? new Float64Array(256);
     percentile_sorted_slot = null;
   } else {
     sorted = new Float64Array(optInTimePeriod);
@@ -774,10 +774,10 @@ export function percentileImpl(
   } while (i <= endIdx);
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  if (ring.length === 100) {
+  if (ring.length === 256) {
     percentile_ring_slot = ring;
   }
-  if (sorted.length === 100) {
+  if (sorted.length === 256) {
     percentile_sorted_slot = sorted;
   }
   return RetCode.SUCCESS;

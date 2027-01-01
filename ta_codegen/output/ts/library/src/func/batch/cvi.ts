@@ -97,8 +97,8 @@ export function cviImpl(
   if (optInROCPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInROCPeriod <= 32) {
-    emaRing = cvi_emaRing_slot ?? new Float64Array(32);
+  if (optInROCPeriod <= 256) {
+    emaRing = cvi_emaRing_slot ?? new Float64Array(256);
     cvi_emaRing_slot = null;
   } else {
     emaRing = new Float64Array(optInROCPeriod);
@@ -169,7 +169,7 @@ export function cviImpl(
       outReal[outIdx++] = 0.0;
     }
   }
-  if (emaRing.length === 32) {
+  if (emaRing.length === 256) {
     cvi_emaRing_slot = emaRing;
   }
   outBegIdx.value = startIdx;

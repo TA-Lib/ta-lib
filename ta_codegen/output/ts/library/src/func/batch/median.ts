@@ -84,8 +84,8 @@ export function medianImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    ring = median_ring_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    ring = median_ring_slot ?? new Float64Array(256);
     median_ring_slot = null;
   } else {
     ring = new Float64Array(optInTimePeriod);
@@ -98,8 +98,8 @@ export function medianImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    sorted = median_sorted_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    sorted = median_sorted_slot ?? new Float64Array(256);
     median_sorted_slot = null;
   } else {
     sorted = new Float64Array(optInTimePeriod);
@@ -258,10 +258,10 @@ export function medianImpl(
   } while (i <= endIdx);
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  if (ring.length === 30) {
+  if (ring.length === 256) {
     median_ring_slot = ring;
   }
-  if (sorted.length === 30) {
+  if (sorted.length === 256) {
     median_sorted_slot = sorted;
   }
   return RetCode.SUCCESS;

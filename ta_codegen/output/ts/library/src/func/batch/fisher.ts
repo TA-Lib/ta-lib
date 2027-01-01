@@ -111,8 +111,8 @@ export function fisherImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    sufHighest = fisher_sufHighest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    sufHighest = fisher_sufHighest_slot ?? new Float64Array(256);
     fisher_sufHighest_slot = null;
   } else {
     sufHighest = new Float64Array(optInTimePeriod);
@@ -123,8 +123,8 @@ export function fisherImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    preHighest = fisher_preHighest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    preHighest = fisher_preHighest_slot ?? new Float64Array(256);
     fisher_preHighest_slot = null;
   } else {
     preHighest = new Float64Array(optInTimePeriod);
@@ -135,8 +135,8 @@ export function fisherImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    sufLowest = fisher_sufLowest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    sufLowest = fisher_sufLowest_slot ?? new Float64Array(256);
     fisher_sufLowest_slot = null;
   } else {
     sufLowest = new Float64Array(optInTimePeriod);
@@ -147,8 +147,8 @@ export function fisherImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    preLowest = fisher_preLowest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    preLowest = fisher_preLowest_slot ?? new Float64Array(256);
     fisher_preLowest_slot = null;
   } else {
     preLowest = new Float64Array(optInTimePeriod);
@@ -251,16 +251,16 @@ export function fisherImpl(
     today = today + nAvail + 1;
     blockStart = blockNext;
   }
-  if (sufHighest.length === 30) {
+  if (sufHighest.length === 256) {
     fisher_sufHighest_slot = sufHighest;
   }
-  if (preHighest.length === 30) {
+  if (preHighest.length === 256) {
     fisher_preHighest_slot = preHighest;
   }
-  if (sufLowest.length === 30) {
+  if (sufLowest.length === 256) {
     fisher_sufLowest_slot = sufLowest;
   }
-  if (preLowest.length === 30) {
+  if (preLowest.length === 256) {
     fisher_preLowest_slot = preLowest;
   }
   outNBElement.value = outIdx;

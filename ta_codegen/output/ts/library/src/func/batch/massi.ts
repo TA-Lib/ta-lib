@@ -95,8 +95,8 @@ export function massiImpl(
   if (optInSlowPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSlowPeriod <= 32) {
-    ratioRing = massi_ratioRing_slot ?? new Float64Array(32);
+  if (optInSlowPeriod <= 256) {
+    ratioRing = massi_ratioRing_slot ?? new Float64Array(256);
     massi_ratioRing_slot = null;
   } else {
     ratioRing = new Float64Array(optInSlowPeriod);
@@ -344,7 +344,7 @@ export function massiImpl(
     today = today + 1;
   }
   outNBElement.value = outIdx;
-  if (ratioRing.length === 32) {
+  if (ratioRing.length === 256) {
     massi_ratioRing_slot = ratioRing;
   }
   return RetCode.SUCCESS;

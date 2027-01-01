@@ -96,8 +96,8 @@ export function rogerssatchellImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 32) {
-    termRing = rogerssatchell_termRing_slot ?? new Float64Array(32);
+  if (optInTimePeriod <= 256) {
+    termRing = rogerssatchell_termRing_slot ?? new Float64Array(256);
     rogerssatchell_termRing_slot = null;
   } else {
     termRing = new Float64Array(optInTimePeriod);
@@ -219,7 +219,7 @@ export function rogerssatchellImpl(
     outIdx = outIdx + 1;
     i += 1;
   } while (i <= endIdx);
-  if (termRing.length === 32) {
+  if (termRing.length === 256) {
     rogerssatchell_termRing_slot = termRing;
   }
   outNBElement.value = outIdx;

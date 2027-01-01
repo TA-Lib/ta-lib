@@ -182,8 +182,8 @@ export function kstImpl(
   if (optInSMA1Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSMA1Period <= 30) {
-    ring1 = kst_ring1_slot ?? new Float64Array(30);
+  if (optInSMA1Period <= 256) {
+    ring1 = kst_ring1_slot ?? new Float64Array(256);
     kst_ring1_slot = null;
   } else {
     ring1 = new Float64Array(optInSMA1Period);
@@ -196,8 +196,8 @@ export function kstImpl(
   if (optInSMA2Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSMA2Period <= 30) {
-    ring2 = kst_ring2_slot ?? new Float64Array(30);
+  if (optInSMA2Period <= 256) {
+    ring2 = kst_ring2_slot ?? new Float64Array(256);
     kst_ring2_slot = null;
   } else {
     ring2 = new Float64Array(optInSMA2Period);
@@ -210,8 +210,8 @@ export function kstImpl(
   if (optInSMA3Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSMA3Period <= 30) {
-    ring3 = kst_ring3_slot ?? new Float64Array(30);
+  if (optInSMA3Period <= 256) {
+    ring3 = kst_ring3_slot ?? new Float64Array(256);
     kst_ring3_slot = null;
   } else {
     ring3 = new Float64Array(optInSMA3Period);
@@ -224,8 +224,8 @@ export function kstImpl(
   if (optInSMA4Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSMA4Period <= 30) {
-    ring4 = kst_ring4_slot ?? new Float64Array(30);
+  if (optInSMA4Period <= 256) {
+    ring4 = kst_ring4_slot ?? new Float64Array(256);
     kst_ring4_slot = null;
   } else {
     ring4 = new Float64Array(optInSMA4Period);
@@ -238,8 +238,8 @@ export function kstImpl(
   if (optInSignalPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSignalPeriod <= 30) {
-    sigRing = kst_sigRing_slot ?? new Float64Array(30);
+  if (optInSignalPeriod <= 256) {
+    sigRing = kst_sigRing_slot ?? new Float64Array(256);
     kst_sigRing_slot = null;
   } else {
     sigRing = new Float64Array(optInSignalPeriod);
@@ -1390,19 +1390,19 @@ export function kstImpl(
       }
     }
   }
-  if (ring1.length === 30) {
+  if (ring1.length === 256) {
     kst_ring1_slot = ring1;
   }
-  if (ring2.length === 30) {
+  if (ring2.length === 256) {
     kst_ring2_slot = ring2;
   }
-  if (ring3.length === 30) {
+  if (ring3.length === 256) {
     kst_ring3_slot = ring3;
   }
-  if (ring4.length === 30) {
+  if (ring4.length === 256) {
     kst_ring4_slot = ring4;
   }
-  if (sigRing.length === 30) {
+  if (sigRing.length === 256) {
     kst_sigRing_slot = sigRing;
   }
   outBegIdx.value = startIdx;

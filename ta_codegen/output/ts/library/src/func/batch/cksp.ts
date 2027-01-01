@@ -135,8 +135,8 @@ export function ckspImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    hhBuf = cksp_hhBuf_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    hhBuf = cksp_hhBuf_slot ?? new Float64Array(256);
     cksp_hhBuf_slot = null;
   } else {
     hhBuf = new Float64Array(optInTimePeriod);
@@ -149,8 +149,8 @@ export function ckspImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    llBuf = cksp_llBuf_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    llBuf = cksp_llBuf_slot ?? new Float64Array(256);
     cksp_llBuf_slot = null;
   } else {
     llBuf = new Float64Array(optInTimePeriod);
@@ -161,8 +161,8 @@ export function ckspImpl(
   if (optInStopPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInStopPeriod <= 30) {
-    hsBuf = cksp_hsBuf_slot ?? new Float64Array(30);
+  if (optInStopPeriod <= 256) {
+    hsBuf = cksp_hsBuf_slot ?? new Float64Array(256);
     cksp_hsBuf_slot = null;
   } else {
     hsBuf = new Float64Array(optInStopPeriod);
@@ -175,8 +175,8 @@ export function ckspImpl(
   if (optInStopPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInStopPeriod <= 30) {
-    lsBuf = cksp_lsBuf_slot ?? new Float64Array(30);
+  if (optInStopPeriod <= 256) {
+    lsBuf = cksp_lsBuf_slot ?? new Float64Array(256);
     cksp_lsBuf_slot = null;
   } else {
     lsBuf = new Float64Array(optInStopPeriod);
@@ -555,16 +555,16 @@ export function ckspImpl(
     outIdx += 1;
     today += 1;
   }
-  if (hhBuf.length === 30) {
+  if (hhBuf.length === 256) {
     cksp_hhBuf_slot = hhBuf;
   }
-  if (llBuf.length === 30) {
+  if (llBuf.length === 256) {
     cksp_llBuf_slot = llBuf;
   }
-  if (hsBuf.length === 30) {
+  if (hsBuf.length === 256) {
     cksp_hsBuf_slot = hsBuf;
   }
-  if (lsBuf.length === 30) {
+  if (lsBuf.length === 256) {
     cksp_lsBuf_slot = lsBuf;
   }
   outBegIdx.value = startIdx;
