@@ -44,10 +44,7 @@
       int longestPeriod;
       int retValue;
       int diLookback;
-      longestPeriod = optInTimePeriod;
-      if( optInADXPeriod > longestPeriod ) {
-         longestPeriod = optInADXPeriod;
-      }
+      longestPeriod = Math.max(optInTimePeriod, optInADXPeriod);
       retValue = adxLookback(longestPeriod) + optInTimePeriod + optInADXPeriod - 2 * longestPeriod;
       diLookback = plusDiLookback(optInTimePeriod);
       if( diLookback > retValue ) {

@@ -743,7 +743,7 @@ fn respelled(func: &FuncDef, registry: &Registry, helpers: &HelperRegistry) -> (
         if !func.has_explicit_private && func.is_for_wasm() {
             kernels.pairs = super::rust_pairs::kernels(func, body, &sets, helpers);
         } else if !func.has_explicit_private && kernels.lanes.is_none() {
-            kernels.lanes = super::segments::plan(func, body, &sets, helpers);
+            kernels.lanes = super::segments::plan(func, body, &sets, helpers, registry);
         }
         *body = super::rust_respell::rewrite(body, &sets.view(), helpers, &sets.recurrent_select_targets, &sets.ordered_step_targets, true);
     }

@@ -152,9 +152,9 @@ pub(crate) fn least(warm: usize, halves: usize) -> usize {
     (halves * (warm / 2)).max(LEAST)
 }
 
-/// A loop's remaining passes: `I` inputs, `C` values carried from pass to pass
-/// and `K` that no pass changes.
-pub(crate) struct Lanes<'a, const I: usize, const C: usize, const K: usize> {
+/// A loop's remaining passes: `I` inputs, `C` values carried from pass to pass,
+/// `K` that no pass changes and `O` outputs.
+pub(crate) struct Lanes<'a, const I: usize, const C: usize, const K: usize, const O: usize> {
     /// Passes to make.
     pub(crate) bars: usize,
     /// Passes a lane makes before its output counts, a multiple of 4.
@@ -167,10 +167,10 @@ pub(crate) struct Lanes<'a, const I: usize, const C: usize, const K: usize> {
     pub(crate) before: [[f64; NEW]; I],
     pub(crate) carried: [f64; C],
     pub(crate) fixed: [f64; K],
-    pub(crate) out: &'a mut [f64],
+    pub(crate) outs: [&'a mut [f64]; O],
 }
 
-impl<const I: usize, const C: usize, const K: usize> Lanes<'_, I, C, K> {
+impl<const I: usize, const C: usize, const K: usize, const O: usize> Lanes<'_, I, C, K, O> {
     /// All passes of the loop, four stretches side by side while they last.
     ///
     /// Lane 0 goes on from the bar before; a later one starts `warm` bars early,
@@ -183,15 +183,15 @@ impl<const I: usize, const C: usize, const K: usize> Lanes<'_, I, C, K> {
     #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
     #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
     #[inline]
-    pub(crate) fn run(self, block: impl Fn(&mut [V4; C], &[V4; K], &[[V4; 8]; I]) -> [V4; 4]) {
-        let Lanes { bars, warm, least, inputs, mut before, mut carried, fixed, out } = self;
-        let out = Cell::from_mut(out).as_slice_of_cells();
+    pub(crate) fn run(self, block: impl Fn(&mut [V4; C], &[V4; K], &[[V4; 8]; I]) -> [[V4; 4]; O]) {
+        let Lanes { bars, warm, least, inputs, mut before, mut carried, fixed, outs } = self;
+        let outs = outs.map(|out| Cell::from_mut(out).as_slice_of_cells());
         let mut k = [all(0.0); K];
         for (k, fixed) in k.iter_mut().zip(fixed) {
             *k = all(fixed);
         }
         let mut short = [[[0.0; 4]]; I];
-        let short_out = [[0.0; 4].map(Cell::new)];
+        let short_outs = [(); O].map(|()| [[0.0; 4].map(Cell::new)]);
         let mut done = 0;
         while done < bars {
             let left = bars - done;
@@ -227,8 +227,11 @@ impl<const I: usize, const C: usize, const K: usize> Lanes<'_, I, C, K> {
                 let lane = |lane: usize| if filled { &short[..fours] } else { &input[done + lane * apart..].as_chunks::<4>().0[..fours] };
                 *from = [lane(0), lane(1), lane(2), lane(3)];
             }
-            let lane = |lane: usize| if filled { &short_out[..fours] } else { &out[done + lane * apart..].as_chunks::<4>().0[..fours] };
-            let to = [lane(0), lane(1), lane(2), lane(3)];
+            let mut to: [[&[[Cell<f64>; 4]]; 4]; O] = [[&[]; 4]; O];
+            for ((to, out), short) in to.iter_mut().zip(outs).zip(&short_outs) {
+                let lane = |lane: usize| if filled { &short[..fours] } else { &out[done + lane * apart..].as_chunks::<4>().0[..fours] };
+                *to = [lane(0), lane(1), lane(2), lane(3)];
+            }
 
             let mut start = c;
             for part in [0..lead / 4, lead / 4..fours] {
@@ -243,8 +246,11 @@ impl<const I: usize, const C: usize, const K: usize> Lanes<'_, I, C, K> {
                     }
                     // What a lane writes while it warms up, the lane before it
                     // writes again later.
-                    for (to, y) in to.iter().zip(turn(block(&mut c, &k, &x))) {
-                        put(y, &to[i]);
+                    let y = block(&mut c, &k, &x);
+                    for n in 0..O {
+                        for (to, y) in to[n].iter().zip(turn(y[n])) {
+                            put(y, &to[i]);
+                        }
                     }
                 }
             }
@@ -258,8 +264,10 @@ impl<const I: usize, const C: usize, const K: usize> Lanes<'_, I, C, K> {
             let good = if split { (1..4).find(|lane| !joined(*lane)).unwrap_or(4) } else { 1 };
             carried = ended.map(|c| c[good - 1]);
             if filled {
-                for (out, short) in out[done..bars].iter().zip(&short_out[0]) {
-                    out.set(short.get());
+                for (out, short) in outs.iter().zip(&short_outs) {
+                    for (out, short) in out[done..bars].iter().zip(&short[0]) {
+                        out.set(short.get());
+                    }
                 }
                 break;
             }

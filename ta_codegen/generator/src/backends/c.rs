@@ -1020,7 +1020,7 @@ fn gen_func_inner(
     // across variants.
     let fma_sets = fma::build_fma_var_sets(body, &func.outputs, &fma::INDEX_PARAM_SEEDS);
     let reload = super::common::reload_coefficient_assigns(body);
-    let lanes = if single_precision { None } else { super::segments::plan(func, body, &fma_sets, helpers) };
+    let lanes = if single_precision { None } else { super::segments::plan(func, body, &fma_sets, helpers, registry) };
 
     // Declare local variables from body (deduplicated)
     let mut declared_vars: Vec<String> = Vec::new();

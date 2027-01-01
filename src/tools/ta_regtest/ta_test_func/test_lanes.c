@@ -14,6 +14,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  122626 MF,CC  First version (#748).
+ *  010127 MF,CC  Several outputs, inherited unstable periods (#789).
  */
 
 /* Description:
@@ -26,8 +27,8 @@
  *     B. Every language bitwise against C, and every language's stream, which
  *        goes bar by bar, against its own batch over the whole series.
  *
- *   No list of functions: every one with an unstable period and a single
- *   output. One without stretches passes A trivially.
+ *   No list of functions: every one whose lookback has an unstable period, its
+ *   own or one it inherits. One without stretches passes A trivially.
  *
  *   A stretch that takes over on a state it did not converge to must be thrown
  *   away. The spikes make some: a state remembers one long after its warm-up,
@@ -44,18 +45,19 @@
 #include "server_verify.h"
 
 /**** Local declarations. ****/
-#define LN_BARS   8000
+#define LN_BARS   16000
 #define LN_GUARD  8
 #define LN_SERIES 2
+#define LN_OUT    3
 
 typedef struct
 {
    ErrorNumber err;
-   int nbFunc, nbCompared;
+   int nbFunc, nbSeveral, nbCompared;
 } LnRun;
 
 static TA_Real ln_price[LN_SERIES][3][LN_BARS];   /* high, low, close */
-static TA_Real ln_apart[LN_BARS + LN_GUARD], ln_same[LN_BARS + LN_GUARD];
+static TA_Real ln_apart[LN_OUT][LN_BARS + LN_GUARD], ln_same[LN_OUT][LN_BARS + LN_GUARD];
 
 static unsigned int ln_lcg( unsigned int *seed )
 {
@@ -73,12 +75,13 @@ static double ln_cents( double x )
    return floor( x * 100.0 + 0.5 ) / 100.0;
 }
 
-/* A walk around 100; the second series also spikes to 1e14 every 1500 bars, and
- * stands still for 300 bars before that. */
+/* A walk around 100. The second series also gaps, so that the true range needs the
+ * close before, spikes to 1e14 every 1500 bars and stands still for 300 bars
+ * before that. */
 static void ln_build( int s )
 {
    unsigned int seed = 748u + (unsigned int)s;
-   double v = 100.0, last = 100.0, top, bottom;
+   double v = 100.0, last = 100.0, open, top, bottom;
    int i;
 
    for( i = 0; i < LN_BARS; i++ )
@@ -86,11 +89,12 @@ static void ln_build( int s )
       v += 2.0 * ln_unit( &seed ) - 1.0 + (100.0 - v) * 0.01;
       top = 0.3 * ln_unit( &seed );
       bottom = 0.3 * ln_unit( &seed );
+      open = s == 1 ? v + ln_unit( &seed ) - 0.5 : last;
       if( s == 1 && i % 1500 >= 1200 )
-         v = last, top = bottom = 0.0;
+         v = open = last, top = bottom = 0.0;
       ln_price[s][2][i] = s == 1 && i % 1500 == 1499 ? 1e14 : ln_cents( v );
-      ln_price[s][0][i] = ln_cents( fmax( ln_price[s][2][i], last ) + top );
-      ln_price[s][1][i] = ln_cents( fmin( ln_price[s][2][i], last ) - bottom );
+      ln_price[s][0][i] = ln_cents( fmax( ln_price[s][2][i], open ) + top );
+      ln_price[s][1][i] = ln_cents( fmin( ln_price[s][2][i], open ) - bottom );
       last = ln_cents( v );
    }
 }
@@ -125,30 +129,36 @@ static int ln_inputs( const TA_FuncInfo *fi, TA_ParamHolder *ph, const TA_Real *
    return nb;
 }
 
-/* One range into a buffer of its own, then in place through each input. */
+/* One range into buffers of its own, then each output in place through each input. */
 static ErrorNumber ln_compare( const TA_FuncInfo *fi, TA_ParamHolder *ph, int s, int from, int start,
                                int nbBar, int period, int unstable, int *nbCompared )
 {
    const TA_Real *in[3], *own[3];
-   int used[3], nbUsed, k, i;
+   const int nbOut = (int)fi->nbOutput;
+   int used[3], nbUsed, j, k, o, i;
    TA_Integer beg, nb, begSame, nbSame;
    TA_RetCode rc, rcSame;
 
    for( k = 0; k < 3; k++ )
       in[k] = &ln_price[s][k][from];
    nbUsed = ln_inputs( fi, ph, in, used );
-   for( i = 0; i < nbBar + LN_GUARD; i++ )
-      ln_apart[i] = -7.25;
-   TA_SetOutputParamRealPtr( ph, 0, ln_apart );
+   for( o = 0; o < nbOut; o++ )
+   {
+      for( i = 0; i < nbBar + LN_GUARD; i++ )
+         ln_apart[o][i] = -7.25;
+      TA_SetOutputParamRealPtr( ph, (unsigned int)o, ln_apart[o] );
+   }
    rc = TA_CallFunc( ph, start, nbBar-1, &beg, &nb );
 
+   for( j = 0; j < nbOut; j++ )
    for( k = 0; k < nbUsed; k++ )
    {
       memcpy( own, in, sizeof(own) );
-      memcpy( ln_same, in[used[k]], (size_t)nbBar * sizeof(TA_Real) );
-      own[used[k]] = ln_same;
+      memcpy( ln_same[j], in[used[k]], (size_t)nbBar * sizeof(TA_Real) );
+      own[used[k]] = ln_same[j];
       ln_inputs( fi, ph, own, used );
-      TA_SetOutputParamRealPtr( ph, 0, ln_same );
+      for( o = 0; o < nbOut; o++ )
+         TA_SetOutputParamRealPtr( ph, (unsigned int)o, ln_same[o] );
       rcSame = TA_CallFunc( ph, start, nbBar-1, &begSame, &nbSame );
       if( rc != TA_SUCCESS || rcSame != rc || begSame != beg || nbSame != nb )
       {
@@ -156,29 +166,33 @@ static ErrorNumber ln_compare( const TA_FuncInfo *fi, TA_ParamHolder *ph, int s,
                  period, (int)rc, (int)beg, (int)nb, (int)rcSame, (int)begSame, (int)nbSame );
          return TA_LANES_RANGE;
       }
-      if( memcmp( ln_apart, ln_same, (size_t)nb * sizeof(TA_Real) ) != 0 )
+      for( o = 0; o < nbOut; o++ )
       {
-         for( i = 0; memcmp( &ln_apart[i], &ln_same[i], sizeof(TA_Real) ) == 0; i++ );
-         printf( "LANES [%s period %d, unstable %d, series %d, bars %d..%d of the %d from %d]: "
-                 "output %d is %.17g, bar by bar %.17g\n", fi->name, period, unstable, s, start,
-                 nbBar-1, nbBar, from, i, ln_apart[i], ln_same[i] );
-         return TA_LANES_BITS;
+         if( memcmp( ln_apart[o], ln_same[o], (size_t)nb * sizeof(TA_Real) ) != 0 )
+         {
+            for( i = 0; memcmp( &ln_apart[o][i], &ln_same[o][i], sizeof(TA_Real) ) == 0; i++ );
+            printf( "LANES [%s period %d, unstable %d, series %d, bars %d..%d of the %d from %d]: "
+                    "output %d at %d is %.17g, bar by bar %.17g\n", fi->name, period, unstable, s,
+                    start, nbBar-1, nbBar, from, o, i, ln_apart[o][i], ln_same[o][i] );
+            return TA_LANES_BITS;
+         }
+         *nbCompared += nb;
       }
-      *nbCompared += nb;
    }
-   for( i = nb; i < nbBar + LN_GUARD; i++ )
-      if( ln_apart[i] != -7.25 )
-      {
-         printf( "LANES [%s period %d]: wrote output %d of %d\n", fi->name, period, i, (int)nb );
-         return TA_LANES_RANGE;
-      }
+   for( o = 0; o < nbOut; o++ )
+      for( i = nb; i < nbBar + LN_GUARD; i++ )
+         if( ln_apart[o][i] != -7.25 )
+         {
+            printf( "LANES [%s period %d]: wrote output %d at %d of %d\n", fi->name, period, o, i, (int)nb );
+            return TA_LANES_RANGE;
+         }
    return TA_TEST_PASS;
 }
 
 /* The whole first series through every server and its streams. */
 static ErrorNumber ln_servers( const TA_FuncInfo *fi, TA_ParamHolder *ph, const double *opt )
 {
-   const TA_Real *in[3], *svIn[4], *svOut[2];
+   const TA_Real *in[3], *svIn[4], *svOut[LN_OUT+1];
    int used[3], nbUsed, k, rides, valBefore = server_verify_value_comparisons();
    int cmpBefore = server_verify_comparisons(), rideBefore = server_verify_ride_cases();
    long long rideBars = server_verify_ride_bars();
@@ -194,9 +208,12 @@ static ErrorNumber ln_servers( const TA_FuncInfo *fi, TA_ParamHolder *ph, const 
    for( k = 0; k < nbUsed; k++ )
       svIn[k] = in[used[k]];
    svIn[nbUsed] = NULL;
-   svOut[0] = ln_apart;
-   svOut[1] = NULL;
-   TA_SetOutputParamRealPtr( ph, 0, ln_apart );
+   for( k = 0; k < (int)fi->nbOutput; k++ )
+   {
+      svOut[k] = ln_apart[k];
+      TA_SetOutputParamRealPtr( ph, (unsigned int)k, ln_apart[k] );
+   }
+   svOut[k] = NULL;
    rc = TA_CallFunc( ph, 0, LN_BARS-1, &beg, &nb );
    server_verify_set_ride_whole( 1 );
    err = server_verify( fi->name, 0, LN_BARS-1, LN_BARS, rc, beg, nb, svIn, opt,
@@ -218,6 +235,18 @@ static ErrorNumber ln_servers( const TA_FuncInfo *fi, TA_ParamHolder *ph, const 
    return TA_TEST_PASS;
 }
 
+/* Whether an unstable period moves the lookback at the parameters ph holds. */
+static int ln_unstable( const TA_ParamHolder *ph )
+{
+   TA_Integer stable = 0, moved = 0;
+
+   TA_GetLookback( ph, &stable );
+   TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 30 );
+   TA_GetLookback( ph, &moved );
+   TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
+   return moved != stable;
+}
+
 static void ln_func( const TA_FuncInfo *fi, void *opaque )
 {
    static const int periods[] = { 2, 6, 14, 40 };   /* even: FRAMA takes no odd one */
@@ -230,11 +259,15 @@ static void ln_func( const TA_FuncInfo *fi, void *opaque )
    unsigned int seed = 748u, k;
    int used[3], period = -1, least = 0, n, p, u, s, i;
 
-   if( run->err != TA_TEST_PASS || !(fi->flags & TA_FUNC_FLG_UNST_PER) || fi->nbOutput != 1 ||
-       fi->nbOptInput > 8 )
+   if( run->err != TA_TEST_PASS || fi->nbOutput > LN_OUT || fi->nbOptInput > 8 )
       return;
-   TA_GetOutputParameterInfo( fi->handle, 0, &out );
-   if( out->type != TA_Output_Real || TA_ParamHolderAlloc( fi->handle, &ph ) != TA_SUCCESS )
+   for( k = 0; k < fi->nbOutput; k++ )
+   {
+      TA_GetOutputParameterInfo( fi->handle, k, &out );
+      if( out->type != TA_Output_Real )
+         return;
+   }
+   if( TA_ParamHolderAlloc( fi->handle, &ph ) != TA_SUCCESS )
       return;
    for( k = 0; k < fi->nbOptInput; k++ )
    {
@@ -246,13 +279,14 @@ static void ln_func( const TA_FuncInfo *fi, void *opaque )
          least = (int)((const TA_IntegerRange *)info->dataSet)->min;
       }
    }
-   if( period < 0 || !ln_inputs( fi, ph, in, used ) )
+   if( period < 0 || !ln_unstable( ph ) || !ln_inputs( fi, ph, in, used ) )
    {
       TA_ParamHolderFree( ph );
       return;
    }
 
    run->nbFunc++;
+   run->nbSeveral += fi->nbOutput > 1;
    for( p = 0; p < 4 && run->err == TA_TEST_PASS; p++ )
    {
       n = periods[p] < least ? least : periods[p];
@@ -265,7 +299,7 @@ static void ln_func( const TA_FuncInfo *fi, void *opaque )
             for( i = 0; i < 24 && run->err == TA_TEST_PASS; i++ )
             {
                /* The whole series, then lengths from below any kernel's on. */
-               const int nbBar = i == 0 ? LN_BARS : 200 + (int)(ln_lcg( &seed ) % (i < 12 ? 1500u : 7000u));
+               const int nbBar = i == 0 ? LN_BARS : 200 + (int)(ln_lcg( &seed ) % (i < 12 ? 1500u : 15000u));
                const int from = (int)(ln_lcg( &seed ) % (unsigned int)(LN_BARS - nbBar + 1));
                const int start = i % 3 == 0 ? 0 : (int)(ln_lcg( &seed ) % 150u);
                run->err = ln_compare( fi, ph, s, from, start, nbBar, n, u, &run->nbCompared );
@@ -281,7 +315,7 @@ static void ln_func( const TA_FuncInfo *fi, void *opaque )
 /**** Global functions definitions. ****/
 ErrorNumber test_func_lanes( TA_History *history )
 {
-   LnRun run = { TA_TEST_PASS, 0, 0 };
+   LnRun run = { TA_TEST_PASS, 0, 0, 0 };
    int s;
 
    (void)history;
@@ -291,9 +325,10 @@ ErrorNumber test_func_lanes( TA_History *history )
    TA_ForEachFunc( ln_func, &run );
    if( run.err != TA_TEST_PASS )
       return run.err;
-   if( run.nbFunc < 20 || run.nbCompared == 0 )
+   if( run.nbFunc < 20 || run.nbSeveral == 0 || run.nbCompared == 0 )
    {
-      printf( "LANES: %d functions, %d values compared\n", run.nbFunc, run.nbCompared );
+      printf( "LANES: %d functions, %d with several outputs, %d values compared\n", run.nbFunc,
+              run.nbSeveral, run.nbCompared );
       return TA_LANES_VACUOUS;
    }
    return TA_TEST_PASS;

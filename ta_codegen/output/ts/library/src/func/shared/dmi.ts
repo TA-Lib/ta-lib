@@ -30,10 +30,7 @@ export function dmiLookbackPositional(optInTimePeriod: number, optInADXPeriod: n
   let longestPeriod = 0;
   let retValue = 0;
   let diLookback = 0;
-  longestPeriod = optInTimePeriod;
-  if (optInADXPeriod > longestPeriod) {
-    longestPeriod = optInADXPeriod;
-  }
+  longestPeriod = (optInTimePeriod > optInADXPeriod ? optInTimePeriod : optInADXPeriod);
   retValue = adxLookbackPositional(longestPeriod, core) + optInTimePeriod + optInADXPeriod - ((2 * longestPeriod) | 0);
   diLookback = plusDiLookbackPositional(optInTimePeriod, core);
   if (diLookback > retValue) {

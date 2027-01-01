@@ -1210,7 +1210,7 @@ static ErrorNumber testTAFunction_ALL( void )
             "SQZMOM,MA,SMA",
             "Periodic re-anchors on a long series" );
    DO_TEST_LBL( test_func_lanes,
-            "LANES,RMA,ATR,NATR,RSI,CMO,PLUS_DM,MINUS_DM,PLUS_DI,MINUS_DI,DX,ADX,ADXR,T3,"
+            "LANES,RMA,ATR,NATR,RSI,CMO,PLUS_DM,MINUS_DM,PLUS_DI,MINUS_DI,DX,ADX,ADXR,DMI,T3,"
             "SSF,USF,UNIOSC,SWAK_2PHP,SWAK_BUTTER,SWAK_GAUSS,SWAK_HP",
             "Stretches side by side on a long series" );
    DO_TEST( test_candle_precision, "CDLDOJI,CANDLE,VARIANT,PRECISION" );

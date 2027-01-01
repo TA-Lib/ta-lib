@@ -41,7 +41,12 @@ fn step(name: &str, plan: &Plan) -> String {
     for (k, s) in plan.inputs.iter().enumerate() {
         params.extend((0..=s.back).map(|b| format!("TA_V4 {}", plan.input_name(k, b))));
     }
-    let mut out = format!("TA_LANES_INLINE TA_V4 TA_{name}_LaneStep( {} )\n{{\n", params.join(", "));
+    // One output is answered, several are stored.
+    let one = plan.outputs.len() == 1;
+    if !one {
+        params.extend(plan.outputs.iter().map(|s| format!("TA_V4 *{}", s.array)));
+    }
+    let mut out = format!("TA_LANES_INLINE {} TA_{name}_LaneStep( {} )\n{{\n", if one { "TA_V4" } else { "void" }, params.join(", "));
     for k in 0..plan.carried.len() {
         out.push_str(&format!("   const TA_V4 {} = c[{k}];\n", plan.carried_name(k)));
     }
@@ -51,7 +56,14 @@ fn step(name: &str, plan: &Plan) -> String {
     for (k, c) in plan.carried.iter().enumerate() {
         out.push_str(&format!("   c[{k}] = {};\n", body.text[c.next]));
     }
-    out.push_str(&format!("   return {};\n}}\n\n", body.text[plan.results[0]]));
+    if one {
+        out.push_str(&format!("   return {};\n", body.text[plan.results[0]]));
+    } else {
+        for (s, r) in plan.outputs.iter().zip(&plan.results) {
+            out.push_str(&format!("   *{} = {};\n", s.array, body.text[*r]));
+        }
+    }
+    out.push_str("}\n\n");
     out
 }
 
@@ -68,7 +80,10 @@ fn kernel(name: &str, plan: &Plan) -> String {
     let before = plan.before();
     let mut params = vec!["int nbBar".to_string(), "int warm".to_string()];
     params.extend(plan.inputs.iter().map(|s| format!("const double *{}", s.array)));
-    params.push(format!("double *{}", plan.outputs[0].array));
+    params.extend(plan.outputs.iter().map(|s| format!("double *{}", s.array)));
+    // Four bars of an output, by lane or by bar.
+    let one = plan.outputs.len() == 1;
+    let fours: Vec<String> = plan.outputs.iter().map(|s| if one { "out4".to_string() } else { format!("{}4", s.array) }).collect();
     params.extend((0..nc).map(|k| format!("double c{k}")));
     params.extend((0..before.len()).map(|k| format!("double b{k}")));
     params.extend((0..plan.invariants.len()).map(|k| format!("double k{k}")));
@@ -97,7 +112,10 @@ fn kernel(name: &str, plan: &Plan) -> String {
             ));
         }
     }
-    out.push_str("      TA_V4 out4[4];\n      int i, lane;\n\n");
+    for f in &fours {
+        out.push_str(&format!("      TA_V4 {f}[4];\n"));
+    }
+    out.push_str("      int i, lane;\n\n");
     for k in 0..nc {
         out.push_str(&format!("      c[{k}] = ta_v4_of( c{k}, 0.0, 0.0, 0.0 );\n"));
     }
@@ -121,20 +139,28 @@ fn kernel(name: &str, plan: &Plan) -> String {
         for s in &plan.inputs {
             args.extend((0..=s.back).map(|b| if b <= bar { now(&s.array, bar - b) } else { format!("{}_{}", s.array, b - bar) }));
         }
+        if one {
+            return format!("{}[{bar}] = TA_{name}_LaneStep( {} )", fours[0], args.join(", "));
+        }
+        args.extend(fours.iter().map(|f| format!("&{f}[{bar}]")));
         format!("TA_{name}_LaneStep( {} )", args.join(", "))
     };
     for bar in 0..4 {
-        out.push_str(&format!("         out4[{bar}] = {};\n", step_call(bar, &|a, k| format!("{a}4[{k}]"))));
+        out.push_str(&format!("         {};\n", step_call(bar, &|a, k| format!("{a}4[{k}]"))));
     }
     for s in &plan.inputs {
         for b in 1..=s.back {
             out.push_str(&format!("         {a}_{b} = {a}4[{}];\n", 4 - b, a = s.array));
         }
     }
-    out.push_str("         ta_v4_turn( out4 );\n");
+    for f in &fours {
+        out.push_str(&format!("         ta_v4_turn( {f} );\n"));
+    }
     out.push_str("         /* What a lane writes while it warms up, the lane before it writes again later. */\n");
-    for lane in 0..4 {
-        out.push_str(&format!("         ta_v4_store( {}, out4[{lane}] );\n", at(&plan.outputs[0].array, lane)));
+    for (s, f) in plan.outputs.iter().zip(&fours) {
+        for lane in 0..4 {
+            out.push_str(&format!("         ta_v4_store( {}, {f}[{lane}] );\n", at(&s.array, lane)));
+        }
     }
     out.push_str("      }\n");
     for k in 0..nc {
@@ -156,6 +182,9 @@ fn kernel(name: &str, plan: &Plan) -> String {
         out.push_str(&format!("   c[{k}] = ta_v4_all( c{k} );\n"));
     }
     out.push_str("   for( ; done < nbBar; done++ )\n   {\n      double out4[4];\n");
+    if !one {
+        out.push_str(&format!("      TA_V4 {};\n", fours.join(", ")));
+    }
     let mut args = vec!["c".to_string()];
     if !plan.invariants.is_empty() {
         args.push("k".into());
@@ -163,8 +192,16 @@ fn kernel(name: &str, plan: &Plan) -> String {
     for s in &plan.inputs {
         args.extend((0..=s.back).map(|b| if b == 0 { format!("ta_v4_all( *{} )", s.array) } else { format!("ta_v4_all( {}[-{b}] )", s.array) }));
     }
-    out.push_str(&format!("      ta_v4_store( out4, TA_{name}_LaneStep( {} ) );\n", args.join(", ")));
-    out.push_str(&format!("      *{}++ = out4[0];\n", plan.outputs[0].array));
+    if one {
+        out.push_str(&format!("      ta_v4_store( out4, TA_{name}_LaneStep( {} ) );\n", args.join(", ")));
+        out.push_str(&format!("      *{}++ = out4[0];\n", plan.outputs[0].array));
+    } else {
+        args.extend(fours.iter().map(|f| format!("&{f}")));
+        out.push_str(&format!("      TA_{name}_LaneStep( {} );\n", args.join(", ")));
+        for (s, f) in plan.outputs.iter().zip(&fours) {
+            out.push_str(&format!("      ta_v4_store( out4, {f} );\n      *{}++ = out4[0];\n", s.array));
+        }
+    }
     for s in &plan.inputs {
         out.push_str(&format!("      {}++;\n", s.array));
     }
@@ -208,7 +245,10 @@ fn is_long(func: &FuncDef, plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> Strin
     let opts: Vec<&str> = func.optional_inputs.iter().map(|o| o.name.as_str()).collect();
     let mut tests = vec![format!("endIdx - max( startIdx, lookback ) > ta_lanes_least( {}, {} )", warm(plan, expr), least(plan)), "TA_LANES_AVAILABLE".to_string(), "ta_lanes_unfused()".to_string()];
     // In place, a lane would read what the one before it wrote.
-    tests.extend(plan.inputs.iter().map(|s| format!("ta_lanes_apart( {}, {}, endIdx+1 )", s.array, plan.outputs[0].array)));
+    for (k, o) in plan.outputs.iter().enumerate() {
+        let others = plan.inputs.iter().chain(&plan.outputs[..k]);
+        tests.extend(others.map(|s| format!("ta_lanes_apart( {}, {}, endIdx+1 )", s.array, o.array)));
+    }
     format!(
         "/* Whether TA_{name}_Long gives what TA_{name} does, and sooner. */\n\
         TA_LANES_NOINLINE static int TA_{name}_IsLong( {} )\n{{\n   const int lookback = TA_{name}_Lookback( {} );\n   return {};\n}}\n\n",
@@ -236,12 +276,11 @@ pub(crate) fn enter(func: &FuncDef, plan: &Plan) -> String {
 /// The kernel's call, in the loop's place. `expr` renders a value of the
 /// function's body.
 pub(crate) fn call(name: &str, plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
-    let out = &plan.outputs[0];
     let mut args = vec!["nbBar".to_string(), warm(plan, expr)];
     args.extend(plan.inputs.iter().chain(&plan.outputs).map(|s| format!("&{}", element(s, 0))));
     args.extend(plan.carried.iter().map(|c| match &c.slot {
         Slot::Local(n) => n.clone(),
-        Slot::LastOutput(_) => element(out, 1),
+        Slot::LastOutput(o) => element(&plan.outputs[*o], 1),
     }));
     args.extend(plan.before().iter().map(|(k, b, held)| held.map_or_else(|| element(&plan.inputs[*k], *b), str::to_string)));
     args.extend(plan.invariants.iter().map(expr));

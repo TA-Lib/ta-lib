@@ -59,7 +59,7 @@ macro_rules! lanes_pass {
         let v9 = abs(sub(inClose_1, inLow));
         let v16 = fma($k[0], prevATR, mul($k[1], larger(v9, v7)));
         let v23 = clear(equal(inClose, all(0.0)), mul(div(v16, inClose), all(100.0)));
-        ([v16], v23)
+        ([v16], [v23])
     }};
 }
 
@@ -68,14 +68,14 @@ macro_rules! lanes_pass {
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 #[inline]
-fn lanes_block(carried: &mut [V4; 1], k: &[V4; 2], x: &[[V4; 8]; 3]) -> [V4; 4] {
+fn lanes_block(carried: &mut [V4; 1], k: &[V4; 2], x: &[[V4; 8]; 3]) -> [[V4; 4]; 1] {
     let c = *carried;
     let (c, y0) = lanes_pass!(c, k, x, NEW);
     let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
     let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
     let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
     *carried = c;
-    [y0, y1, y2, y3]
+    [[y0[0], y1[0], y2[0], y3[0]]]
 }
 
 impl Core {
@@ -288,7 +288,7 @@ impl Core {
                 before: [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [inClose[today - 1], 0.0, 0.0, 0.0]],
                 carried: [prevATR],
                 fixed: [wBeta, wAlpha],
-                out: &mut outReal[outIdx..],
+                outs: [&mut outReal[outIdx..]],
             }
             .run(|c, k, x| lanes_block(c, k, x));
             outIdx += bars;

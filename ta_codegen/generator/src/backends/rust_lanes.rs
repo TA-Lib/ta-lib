@@ -47,6 +47,7 @@ pub(crate) fn step(plan: &Plan) -> String {
         }
     });
     let (i, c, k) = sizes(plan);
+    let o = plan.outputs.len();
     let mut out = format!(
         "{WHERE}\nuse super::lanes::*;\n\n\
         /// A pass of the function's last loop, on four lanes. A macro because\n\
@@ -71,20 +72,21 @@ pub(crate) fn step(plan: &Plan) -> String {
     }
     let next: Vec<String> = plan.carried.iter().map(|c| body.text[c.next].clone()).collect();
     out.push_str(&format!(
-        "        ([{}], {})\n    }}}};\n}}\n\n\
+        "        ([{}], [{}])\n    }}}};\n}}\n\n\
         /// Four of them.\n{WHERE}\n\
         #[cfg_attr(target_arch = \"x86_64\", target_feature(enable = \"fma\"))]\n\
         #[cfg_attr(target_arch = \"aarch64\", target_feature(enable = \"neon\"))]\n#[inline]\n\
-        fn lanes_block(carried: &mut [V4; {c}], {fixed}: &[V4; {k}], x: &[[V4; 8]; {i}]) -> [V4; 4] {{\n\
+        fn lanes_block(carried: &mut [V4; {c}], {fixed}: &[V4; {k}], x: &[[V4; 8]; {i}]) -> [[V4; 4]; {o}] {{\n\
         \x20   let c = *carried;\n\
         \x20   let (c, y0) = lanes_pass!(c, {fixed}, x, NEW);\n\
         \x20   let (c, y1) = lanes_pass!(c, {fixed}, x, NEW + 1);\n\
         \x20   let (c, y2) = lanes_pass!(c, {fixed}, x, NEW + 2);\n\
         \x20   let (c, y3) = lanes_pass!(c, {fixed}, x, NEW + 3);\n\
         \x20   *carried = c;\n\
-        \x20   [y0, y1, y2, y3]\n}}\n\n",
+        \x20   [{}]\n}}\n\n",
         next.join(", "),
-        body.text[plan.results[0]],
+        plan.results.iter().map(|r| body.text[*r].clone()).collect::<Vec<_>>().join(", "),
+        (0..o).map(|n| format!("[y0[{n}], y1[{n}], y2[{n}], y3[{n}]]")).collect::<Vec<_>>().join(", "),
         fixed = if k == 0 { "_k" } else { "k" },
     ));
     out
@@ -161,12 +163,11 @@ const WARM: &str = "let warm = ";
 
 /// The kernel's call, in the loop's place.
 pub(crate) fn call(plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
-    let out = &plan.outputs[0];
     let list = |v: Vec<String>| v.join(", ");
     let entry = |s: &Stream, back: usize| format!("{}[{}]", s.array, at(s, back));
     let carried = plan.carried.iter().map(|c| match &c.slot {
         Slot::Local(n) => n.clone(),
-        Slot::LastOutput(_) => entry(out, 1),
+        Slot::LastOutput(o) => entry(&plan.outputs[*o], 1),
     });
     let mut before = vec![vec!["0.0".to_string(); 4]; plan.inputs.len()];
     for (k, b, held) in plan.before() {
@@ -184,7 +185,7 @@ pub(crate) fn call(plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
         \x20               before: [{}],\n\
         \x20               carried: [{}],\n\
         \x20               fixed: [{}],\n\
-        \x20               out: &mut {}[{}..],\n\
+        \x20               outs: [{}],\n\
         \x20           }}\n\
         \x20           .run(|c, k, x| lanes_block(c, k, x));\n",
         expr(&plan.guard),
@@ -196,8 +197,7 @@ pub(crate) fn call(plan: &Plan, expr: &dyn Fn(&Expr) -> String) -> String {
         list(before.iter().map(|b| format!("[{}]", b.join(", "))).collect()),
         list(carried.collect()),
         list(plan.invariants.iter().map(expr).collect()),
-        out.array,
-        at(out, 0),
+        list(plan.outputs.iter().map(|s| format!("&mut {}[{}..]", s.array, at(s, 0))).collect()),
     );
     for (v, by) in &plan.steps {
         s.push_str(&format!("            {v} {} bars;\n", if *by > 0 { "+=" } else { "-=" }));

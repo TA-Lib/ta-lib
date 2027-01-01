@@ -26,10 +26,7 @@ func (c *Core) dmiLookback(optInTimePeriod, optInADXPeriod int32) int32 {
 	var longestPeriod int32
 	var retValue int32
 	var diLookback int32
-	longestPeriod = optInTimePeriod
-	if optInADXPeriod > longestPeriod {
-		longestPeriod = optInADXPeriod
-	}
+	longestPeriod = maxI(optInTimePeriod, optInADXPeriod)
 	retValue = c.adxLookback(longestPeriod) + optInTimePeriod + optInADXPeriod - 2*longestPeriod
 	diLookback = c.plusDiLookback(optInTimePeriod)
 	if diLookback > retValue {

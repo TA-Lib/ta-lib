@@ -57,10 +57,7 @@ public partial class Core
       int longestPeriod;
       int retValue;
       int diLookback;
-      longestPeriod = optInTimePeriod;
-      if( optInADXPeriod > longestPeriod ) {
-         longestPeriod = optInADXPeriod;
-      }
+      longestPeriod = MaxGt(optInTimePeriod, optInADXPeriod);
       retValue = AdxLookback(longestPeriod) + optInTimePeriod + optInADXPeriod - 2 * longestPeriod;
       diLookback = PlusDiLookback(optInTimePeriod);
       if( diLookback > retValue ) {

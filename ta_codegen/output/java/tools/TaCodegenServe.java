@@ -109663,10 +109663,7 @@ class Core {
           int longestPeriod;
           int retValue;
           int diLookback;
-          longestPeriod = optInTimePeriod;
-          if( optInADXPeriod > longestPeriod ) {
-             longestPeriod = optInADXPeriod;
-          }
+          longestPeriod = Math.max(optInTimePeriod, optInADXPeriod);
           retValue = adxLookback(longestPeriod) + optInTimePeriod + optInADXPeriod - 2 * longestPeriod;
           diLookback = plusDiLookback(optInTimePeriod);
           if( diLookback > retValue ) {
@@ -280048,7 +280045,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "c98f30ee0cdafc3f";
+    static final String SPLICED_GENCODE_DIGEST = "0f17e35129b82356";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

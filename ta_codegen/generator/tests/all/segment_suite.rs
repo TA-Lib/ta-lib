@@ -1,7 +1,7 @@
 //! Which functions have a kernel for long ranges. A change to a function's loop
 //! or to the analysis that loses one costs no value and no other test.
 
-use crate::common::{discover_indicators, load_indicator, load_indicator_with_source, make_helpers, sweep_filtered};
+use crate::common::{discover_indicators, load_indicator, load_indicator_with_source, make_helpers, make_registry, sweep_filtered};
 use ta_codegen_lib::backends::{fma, segments};
 use ta_codegen_lib::ir::Lang;
 
@@ -11,6 +11,7 @@ const KERNELS: &[(&str, usize, bool, i64)] = &[
     ("ADX", 3, false, 4),
     ("ATR", 1, false, 8),
     ("CMO", 2, false, 4),
+    ("DMI", 4, false, 9),
     ("DX", 3, false, 8),
     ("MINUS_DI", 2, false, 9),
     ("MINUS_DM", 1, false, 3),
@@ -42,7 +43,7 @@ fn every_kernel_is_accounted_for() {
             continue;
         }
         let sets = fma::build_fma_var_sets(&f.body, &f.outputs, &fma::INDEX_PARAM_SEEDS);
-        if let Some(p) = segments::plan(&f, &f.body, &sets, make_helpers()) {
+        if let Some(p) = segments::plan(&f, &f.body, &sets, make_helpers(), make_registry()) {
             found.push((f.name.clone(), p.carried.len(), p.delayed, segments::least(&p)));
         }
     }
@@ -88,7 +89,7 @@ TA_RetCode rma(int startIdx, int endIdx, const double inReal[], int optInTimePer
     let (f, _) = load_indicator_with_source("rma", &source);
     let f = f.resolved_for(Lang::C);
     let sets = fma::build_fma_var_sets(&f.body, &f.outputs, &fma::INDEX_PARAM_SEEDS);
-    segments::plan(&f, &f.body, &sets, make_helpers()).is_some()
+    segments::plan(&f, &f.body, &sets, make_helpers(), make_registry()).is_some()
 }
 
 /// Each of these once had a kernel that was wrong.

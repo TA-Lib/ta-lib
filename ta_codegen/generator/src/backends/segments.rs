@@ -22,9 +22,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use super::builtins::{unstable_count_at, SpecialBuiltin};
 use super::fma::{self, FmaVarSets};
 use super::lockstep::{as_step, form, inline, linear, Facts, Form, Names};
-use crate::helper_registry::{hoist_block_helpers, try_inline_expr, HelperRegistry};
+use crate::helper_registry::{hoist_block_helpers, substitute_expr, try_inline_expr, HelperRegistry};
 use crate::ir::{BinOp, Expr, FuncDef, LookbackExpr, ParamType, Statement, VarType};
-use crate::streaming::{names_read, rewrite_expr, walk_expr, walk_stmt_exprs};
+use crate::streaming::{for_each_stmt, names_read, rewrite_expr, walk_expr, walk_stmt_exprs, CalleeLookup};
 
 /// E-folds and digits at which two starts of a filter have the same bits: a
 /// double carries 53 bits, 36.7 e-folds. Measured: a start needs 36 e-folds
@@ -34,6 +34,8 @@ const EFOLDS: i64 = 44;
 const DIGITS: i64 = 19;
 /// Bars a pass may look back at an input; the block holds four.
 const MAX_BACK: usize = 4;
+/// Functions this can plan whose kernel has not been timed on the benchmark hosts.
+const UNTIMED: &[&str] = &["ALLIGATOR", "DEMA", "ERI", "TEMA", "TRIX", "TSI"];
 
 pub type Id = usize;
 
@@ -170,10 +172,8 @@ pub struct Plan {
     pub results: Vec<Id>,
 }
 
-/// The bars the function's own lookback lets its start fade over, at the
-/// e-folds that leave no bit of it.
-pub fn warm_up(func: &FuncDef, helpers: &HelperRegistry) -> Option<Expr> {
-    let Some(LookbackExpr::Code(code)) = &func.lookback else { return None };
+/// The unstable counts of a lookback's own, at [`DIGITS`] and [`EFOLDS`].
+fn own_counts(code: &[Statement]) -> Vec<Expr> {
     let mut counts: Vec<Expr> = Vec::new();
     for s in code {
         walk_stmt_exprs(s, &mut |top| {
@@ -187,8 +187,54 @@ pub fn warm_up(func: &FuncDef, helpers: &HelperRegistry) -> Option<Expr> {
             });
         });
     }
-    let [count] = counts.as_slice() else { return None };
-    let count = rewrite_expr(count, &|e| match &e {
+    counts
+}
+
+/// The counts of the lookbacks that `code` calls, in the terms of its caller. A
+/// local it gives one value is read through to it.
+fn called_counts(code: &[Statement], callees: &dyn CalleeLookup) -> Option<Vec<Expr>> {
+    let mut given: HashMap<String, Vec<Expr>> = HashMap::new();
+    for_each_stmt(code, &mut |s| {
+        if let Statement::Assign { target: Expr::Var(n), value, .. } = s {
+            given.entry(n.clone()).or_default().push(value.clone());
+        }
+    });
+    let given: HashMap<String, Expr> = given.into_iter().filter_map(|(n, mut v)| (v.len() == 1).then(|| (n, v.remove(0)))).collect();
+    let mut counts: Vec<Expr> = Vec::new();
+    let mut known = true;
+    for s in code {
+        walk_stmt_exprs(s, &mut |top| {
+            walk_expr(top, &mut |e| {
+                let Expr::FuncCall(name, args) = e else { return };
+                let Some(callee) = name.strip_suffix("_lookback") else { return };
+                let Some(callee) = callees.lookback(callee).filter(|c| c.params.len() == args.len()) else {
+                    known = false;
+                    return;
+                };
+                let subs = callee.params.iter().map(|p| p.name.clone()).zip(args.iter().map(|a| substitute_expr(a, &given))).collect();
+                for count in own_counts(&callee.body) {
+                    let count = substitute_expr(&count, &subs);
+                    if !counts.contains(&count) {
+                        counts.push(count);
+                    }
+                }
+            });
+        });
+    }
+    known.then_some(counts)
+}
+
+/// The bars the function's lookback lets its start fade over, at the e-folds
+/// that leave no bit of it: the longest of the lookbacks it calls where it has
+/// no count of its own.
+pub fn warm_up(func: &FuncDef, helpers: &HelperRegistry, callees: &dyn CalleeLookup) -> Option<Expr> {
+    let Some(LookbackExpr::Code(code)) = &func.lookback else { return None };
+    let count = match own_counts(code).as_slice() {
+        [count] => count.clone(),
+        [] => called_counts(code, callees)?.into_iter().reduce(|a, b| Expr::FuncCall("max".into(), vec![a, b]))?,
+        _ => return None,
+    };
+    let count = rewrite_expr(&count, &|e| match &e {
         Expr::FuncCall(name, args) => helpers.get(name).and_then(|h| try_inline_expr(h, args)).unwrap_or(e),
         _ => e,
     });
@@ -196,7 +242,7 @@ pub fn warm_up(func: &FuncDef, helpers: &HelperRegistry) -> Option<Expr> {
     let mut known = true;
     walk_expr(&count, &mut |e| match e {
         Expr::Var(n) => known &= func.optional_inputs.iter().any(|o| o.name == *n),
-        Expr::FuncCall(..) => known = false,
+        Expr::FuncCall(name, _) => known &= name == "max",
         _ => {}
     });
     known.then_some(count)
@@ -683,11 +729,11 @@ fn lower<'a>(func: &'a FuncDef, condition: &Expr, pass: &[Statement], sets: &'a 
 
 /// The last loop of `body` as a [`Plan`], or `None` to leave it as written.
 /// `body` is the batch body the backend renders, helpers not yet inlined.
-pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &HelperRegistry) -> Option<Plan> {
-    if func.has_explicit_private || func.outputs.len() != 1 || takes_a_name(func, body) {
+pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &HelperRegistry, callees: &dyn CalleeLookup) -> Option<Plan> {
+    if func.has_explicit_private || UNTIMED.contains(&func.name.as_str()) || takes_a_name(func, body) {
         return None;
     }
-    let warm = warm_up(func, helpers)?;
+    let warm = warm_up(func, helpers, callees)?;
     let at = body.iter().rposition(|s| matches!(s, Statement::While { .. }))?;
     let Statement::While { condition, body: pass } = &body[at] else { return None };
     let Lowered { l, form, steps, outputs, results, next } = lower(func, condition, pass, sets, helpers)?;
@@ -695,7 +741,7 @@ pub fn plan(func: &FuncDef, body: &[Statement], sets: &FmaVarSets, helpers: &Hel
         return None;
     }
     let delayed = next.iter().enumerate().any(|(k, i)| matches!(l.ops[*i], Op::Carried(j) if j != k));
-    if l.carried.iter().any(|c| matches!(c, Slot::LastOutput(_))) && !wrote_one(&body[..at], &outputs[0]) {
+    if l.carried.iter().any(|c| matches!(c, Slot::LastOutput(o) if !wrote_one(&body[..at], &outputs[*o]))) {
         return None;
     }
     finish(&l, warm, delayed, at, &form, steps, outputs, results, &next, &body[at + 1..])

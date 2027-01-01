@@ -19,9 +19,7 @@ int dmi_lookback(int optInTimePeriod, int optInADXPeriod)
 {
    int longestPeriod, retValue, diLookback;
 
-   longestPeriod = optInTimePeriod;
-   if( optInADXPeriod > longestPeriod )
-      longestPeriod = optInADXPeriod;
+   longestPeriod = max( optInTimePeriod, optInADXPeriod );
    retValue = adx_lookback( longestPeriod ) + optInTimePeriod + optInADXPeriod - 2 * longestPeriod;
 
    diLookback = plus_di_lookback( optInTimePeriod );

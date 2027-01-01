@@ -60,7 +60,7 @@ macro_rules! lanes_pass {
         let v17 = fma($k[0], e5, mul($k[1], v14));
         let v20 = fma($k[0], e6, mul($k[1], v17));
         let v28 = fma($k[2], v11, fma($k[3], v14, fma($k[4], v20, mul($k[5], v17))));
-        ([v5, v8, v11, v14, v17, v20], v28)
+        ([v5, v8, v11, v14, v17, v20], [v28])
     }};
 }
 
@@ -69,14 +69,14 @@ macro_rules! lanes_pass {
 #[cfg_attr(target_arch = "x86_64", target_feature(enable = "fma"))]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "neon"))]
 #[inline]
-fn lanes_block(carried: &mut [V4; 6], k: &[V4; 6], x: &[[V4; 8]; 1]) -> [V4; 4] {
+fn lanes_block(carried: &mut [V4; 6], k: &[V4; 6], x: &[[V4; 8]; 1]) -> [[V4; 4]; 1] {
     let c = *carried;
     let (c, y0) = lanes_pass!(c, k, x, NEW);
     let (c, y1) = lanes_pass!(c, k, x, NEW + 1);
     let (c, y2) = lanes_pass!(c, k, x, NEW + 2);
     let (c, y3) = lanes_pass!(c, k, x, NEW + 3);
     *carried = c;
-    [y0, y1, y2, y3]
+    [[y0[0], y1[0], y2[0], y3[0]]]
 }
 
 impl Core {
@@ -360,7 +360,7 @@ impl Core {
                 before: [[0.0, 0.0, 0.0, 0.0]],
                 carried: [e1, e2, e3, e4, e5, e6],
                 fixed: [one_minus_k, k, c4, c3, c1, c2],
-                out: &mut outReal[outIdx..],
+                outs: [&mut outReal[outIdx..]],
             }
             .run(|c, k, x| lanes_block(c, k, x));
             outIdx += bars;
