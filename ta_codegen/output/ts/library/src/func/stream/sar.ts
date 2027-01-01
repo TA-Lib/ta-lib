@@ -7,7 +7,6 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { minusDmPositional } from '../batch/minusDm.ts';
 import { PARAM_RANGES, sarLookbackPositional, sarOptionsOf } from '../shared/sar.ts';
 import type { SarOptions, SarResult } from '../shared/sar.ts';
 import type { sar } from '../batch/sar.ts';
@@ -343,7 +342,6 @@ function sarStepImpl(sp: SarStream, inHigh: number, inLow: number): void {
 
 function sarOpenImpl(
   sp: SarStream,
-  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -357,7 +355,6 @@ function sarOpenImpl(
   let isLong = 0;
   let todayIdx = 0;
   let outIdx = 0;
-  const tempInt = new MInteger();
   let newHigh = 0;
   let newLow = 0;
   let prevHigh = 0;
@@ -365,7 +362,8 @@ function sarOpenImpl(
   let af = 0;
   let ep = 0;
   let sar = 0;
-  const ep_temp = new Float64Array(1);
+  let diffP = 0;
+  let diffM = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -453,14 +451,12 @@ function sarOpenImpl(
     optInAcceleration = optInMaximum;
     af = optInAcceleration;
   }
-  /* Identify if the initial direction is long or short.
-   * (ep is just used as a temp buffer here, the name
-   *  of the parameter is not significant).
-   */
-  const _xr8 = minusDmPositional(startIdx, startIdx, inHigh, inLow, 1, ep_temp, core);
-  tempInt.value = _xr8.begIdx;
-  tempInt.value = _xr8.count;
-  if (ep_temp[0] > 0) {
+  /* Identify if the initial direction is long or short. */
+  diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+  /* Plus Delta */
+  diffM = inLow[startIdx - 1] - inLow[startIdx];
+  /* Minus Delta */
+  if (diffM > 0 && diffP < diffM) {
     isLong = 0;
   } else {
     isLong = 1;
@@ -681,7 +677,7 @@ export function sarOpenAndFillInternal(
   outReal: Float64Array,
 ): SarStream {
   const sp = SarStream.of();
-  const retCode = sarOpenImpl(sp, core, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outReal, 1);
+  const retCode = sarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -709,7 +705,7 @@ export function sarOpenInternal(
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = sarOpenImpl(sp, core, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = sarOpenImpl(sp, inHigh, inLow, startIdx, optInAcceleration, optInMaximum, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

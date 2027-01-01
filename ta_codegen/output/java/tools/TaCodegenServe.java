@@ -219644,6 +219644,8 @@ class Core {
      *  122104 MF,CF  Fix#1089506 for out-of-bound access to ep_temp.
      *  082726 MF,CC  Answer a rejected minus_dm before reading ep_temp, not after:
      *                the read was of an uninitialised local.
+     *  123126 MF,CC  Read the first direction from the two bars instead of
+     *                calling minus_dm.
      */
 
        /**
@@ -219713,11 +219715,9 @@ class Core {
                         MInteger outNBElement,
                         double outReal[] )
        {
-          RetCode retCode;
           int isLong;
           int todayIdx;
           int outIdx;
-          MInteger tempInt = new MInteger();
           double newHigh;
           double newLow;
           double prevHigh;
@@ -219725,7 +219725,8 @@ class Core {
           double af;
           double ep;
           double sar;
-          double[] ep_temp = new double[1];
+          double diffP;
+          double diffM;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -219806,15 +219807,12 @@ class Core {
              optInAcceleration = optInMaximum;
              af = optInAcceleration;
           }
-          /* Identify if the initial direction is long or short.
-           * (ep is just used as a temp buffer here, the name
-           *  of the parameter is not significant).
-           */
-          OutRange _xr0 = minusDm(startIdx, startIdx, inHigh, inLow, 1, ep_temp);
-          tempInt.value = _xr0.begIdx();
-          tempInt.value = _xr0.count();
-          retCode = RetCode.SUCCESS;
-          if( ep_temp[0] > 0 ) {
+          /* Identify if the initial direction is long or short. */
+          diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+          /* Plus Delta */
+          diffM = inLow[startIdx - 1] - inLow[startIdx];
+          /* Minus Delta */
+          if( diffM > 0 && diffP < diffM ) {
              isLong = 0;
           } else {
              isLong = 1;
@@ -219966,11 +219964,9 @@ class Core {
                         MInteger outNBElement,
                         double outReal[] )
        {
-          RetCode retCode;
           int isLong;
           int todayIdx;
           int outIdx;
-          MInteger tempInt = new MInteger();
           double newHigh;
           double newLow;
           double prevHigh;
@@ -219978,7 +219974,8 @@ class Core {
           double af;
           double ep;
           double sar;
-          double[] ep_temp = new double[1];
+          double diffP;
+          double diffM;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -220008,11 +220005,9 @@ class Core {
              optInAcceleration = optInMaximum;
              af = optInAcceleration;
           }
-          OutRange _xr0 = minusDm(startIdx, startIdx, inHigh, inLow, 1, ep_temp);
-          tempInt.value = _xr0.begIdx();
-          tempInt.value = _xr0.count();
-          retCode = RetCode.SUCCESS;
-          if( ep_temp[0] > 0 ) {
+          diffP = (double)inHigh[startIdx] - (double)inHigh[startIdx - 1];
+          diffM = (double)inLow[startIdx - 1] - (double)inLow[startIdx];
+          if( diffM > 0 && diffP < diffM ) {
              isLong = 0;
           } else {
              isLong = 1;
@@ -220623,11 +220618,9 @@ class Core {
        }
        private RetCode sarOpenImpl( SarStream sp, double inHigh[], double inLow[], int startIdx, double optInAcceleration, double optInMaximum, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
        {
-          RetCode retCode;
           int isLong;
           int todayIdx;
           int outIdx;
-          MInteger tempInt = new MInteger();
           double newHigh;
           double newLow;
           double prevHigh = 0;
@@ -220635,7 +220628,8 @@ class Core {
           double af;
           double ep;
           double sar;
-          double[] ep_temp = new double[1];
+          double diffP;
+          double diffM;
           int historyLen = inHigh.length;
           int endIdx = historyLen - 1;
           if( historyLen > INDEX_MAX + 1 ) {
@@ -220723,15 +220717,12 @@ class Core {
              optInAcceleration = optInMaximum;
              af = optInAcceleration;
           }
-          /* Identify if the initial direction is long or short.
-           * (ep is just used as a temp buffer here, the name
-           *  of the parameter is not significant).
-           */
-          OutRange _xr0 = minusDm(startIdx, startIdx, inHigh, inLow, 1, ep_temp);
-          tempInt.value = _xr0.begIdx();
-          tempInt.value = _xr0.count();
-          retCode = RetCode.SUCCESS;
-          if( ep_temp[0] > 0 ) {
+          /* Identify if the initial direction is long or short. */
+          diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+          /* Plus Delta */
+          diffM = inLow[startIdx - 1] - inLow[startIdx];
+          /* Minus Delta */
+          if( diffM > 0 && diffP < diffM ) {
              isLong = 0;
           } else {
              isLong = 1;
@@ -220980,6 +220971,8 @@ class Core {
      *  122104 MF,CF Fix#1089506 for out-of-bound access to ep_temp.
      *  082726 MF,CC Answer a rejected minus_dm before reading ep_temp, not after:
      *               the read was of an uninitialised local.
+     *  123126 MF,CC Read the first direction from the two bars instead of
+     *               calling minus_dm.
      */
 
        /**
@@ -221111,11 +221104,9 @@ class Core {
                            MInteger outNBElement,
                            double outReal[] )
        {
-          RetCode retCode;
           int isLong;
           int todayIdx;
           int outIdx;
-          MInteger tempInt = new MInteger();
           double newHigh;
           double newLow;
           double prevHigh;
@@ -221124,7 +221115,8 @@ class Core {
           double afShort;
           double ep;
           double sar;
-          double[] ep_temp = new double[1];
+          double diffP;
+          double diffM;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -221268,15 +221260,12 @@ class Core {
           /* Initialise SAR calculations */
           if( optInStartValue == 0 ) {
              /* Default action */
-             /* Identify if the initial direction is long or short.
-              * (ep is just used as a temp buffer here, the name
-              *  of the parameter is not significant).
-              */
-             OutRange _xr0 = minusDm(startIdx, startIdx, inHigh, inLow, 1, ep_temp);
-             tempInt.value = _xr0.begIdx();
-             tempInt.value = _xr0.count();
-             retCode = RetCode.SUCCESS;
-             if( ep_temp[0] > 0 ) {
+             /* Identify if the initial direction is long or short. */
+             diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+             /* Plus Delta */
+             diffM = inLow[startIdx - 1] - inLow[startIdx];
+             /* Minus Delta */
+             if( diffM > 0 && diffP < diffM ) {
                 isLong = 0;
              } else {
                 isLong = 1;
@@ -221458,11 +221447,9 @@ class Core {
                            MInteger outNBElement,
                            double outReal[] )
        {
-          RetCode retCode;
           int isLong;
           int todayIdx;
           int outIdx;
-          MInteger tempInt = new MInteger();
           double newHigh;
           double newLow;
           double prevHigh;
@@ -221471,7 +221458,8 @@ class Core {
           double afShort;
           double ep;
           double sar;
-          double[] ep_temp = new double[1];
+          double diffP;
+          double diffM;
           if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
              return RetCode.OUT_OF_RANGE_START_INDEX ;
           }
@@ -221543,11 +221531,9 @@ class Core {
              optInAccelerationShort = optInAccelerationMaxShort;
           }
           if( optInStartValue == 0 ) {
-             OutRange _xr0 = minusDm(startIdx, startIdx, inHigh, inLow, 1, ep_temp);
-             tempInt.value = _xr0.begIdx();
-             tempInt.value = _xr0.count();
-             retCode = RetCode.SUCCESS;
-             if( ep_temp[0] > 0 ) {
+             diffP = (double)inHigh[startIdx] - (double)inHigh[startIdx - 1];
+             diffM = (double)inLow[startIdx - 1] - (double)inLow[startIdx];
+             if( diffM > 0 && diffP < diffM ) {
                 isLong = 0;
              } else {
                 isLong = 1;
@@ -222226,11 +222212,9 @@ class Core {
        }
        private RetCode sarextOpenImpl( SarextStream sp, double inHigh[], double inLow[], int startIdx, double optInStartValue, double optInOffsetOnReverse, double optInAccelerationInitLong, double optInAccelerationLong, double optInAccelerationMaxLong, double optInAccelerationInitShort, double optInAccelerationShort, double optInAccelerationMaxShort, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
        {
-          RetCode retCode;
           int isLong;
           int todayIdx;
           int outIdx;
-          MInteger tempInt = new MInteger();
           double newHigh;
           double newLow;
           double prevHigh = 0;
@@ -222239,7 +222223,8 @@ class Core {
           double afShort;
           double ep;
           double sar;
-          double[] ep_temp = new double[1];
+          double diffP = 0;
+          double diffM = 0;
           int historyLen = inHigh.length;
           int endIdx = historyLen - 1;
           if( historyLen > INDEX_MAX + 1 ) {
@@ -222390,15 +222375,12 @@ class Core {
           /* Initialise SAR calculations */
           if( optInStartValue == 0 ) {
              /* Default action */
-             /* Identify if the initial direction is long or short.
-              * (ep is just used as a temp buffer here, the name
-              *  of the parameter is not significant).
-              */
-             OutRange _xr0 = minusDm(startIdx, startIdx, inHigh, inLow, 1, ep_temp);
-             tempInt.value = _xr0.begIdx();
-             tempInt.value = _xr0.count();
-             retCode = RetCode.SUCCESS;
-             if( ep_temp[0] > 0 ) {
+             /* Identify if the initial direction is long or short. */
+             diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+             /* Plus Delta */
+             diffM = inLow[startIdx - 1] - inLow[startIdx];
+             /* Minus Delta */
+             if( diffM > 0 && diffP < diffM ) {
                 isLong = 0;
              } else {
                 isLong = 1;
@@ -278484,7 +278466,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "cce39b634c02365f";
+    static final String SPLICED_GENCODE_DIGEST = "0e3e358e6f3c4629";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

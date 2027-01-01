@@ -27,6 +27,8 @@
  *  122104 MF,CF  Fix#1089506 for out-of-bound access to ep_temp.
  *  082726 MF,CC  Answer a rejected minus_dm before reading ep_temp, not after:
  *                the read was of an uninitialised local.
+ *  123126 MF,CC  Read the first direction from the two bars instead of
+ *                calling minus_dm.
  */
 
 // Import types from parent module
@@ -165,7 +167,8 @@ impl Core {
         let mut af: f64 = 0.0_f64;
         let mut ep: f64 = 0.0_f64;
         let mut sar: f64 = 0.0_f64;
-        let mut ep_temp: [f64; 1 as usize] = [0.0_f64; 1 as usize];
+        let mut diffP: f64 = 0.0_f64;
+        let mut diffM: f64 = 0.0_f64;
         // > 0 indicates long. == 0 indicates short
         // Implementation of the SAR has been a little bit open to interpretation
         // since Wilder (the original author) did not define a precise algorithm
@@ -230,10 +233,11 @@ impl Core {
             af = optInAcceleration;
         }
         // Identify if the initial direction is long or short.
-        // (ep is just used as a temp buffer here, the name
-        //  of the parameter is not significant).
-        let _xr0 = match self.minus_dm(startIdx, startIdx, inHigh, inLow, 1, &mut ep_temp) { Ok(_r) => _r, Err(_e) => return _e };
-        if ep_temp[0] > 0_f64 {
+        diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+        // Plus Delta
+        diffM = inLow[startIdx - 1] - inLow[startIdx];
+        // Minus Delta
+        if diffM > 0_f64 && diffP < diffM {
             isLong = 0;
         } else {
             isLong = 1;
@@ -717,7 +721,8 @@ impl Core {
         let mut af: f64 = 0.0_f64;
         let mut ep: f64 = 0.0_f64;
         let mut sar: f64 = 0.0_f64;
-        let mut ep_temp: [f64; 1 as usize] = [0.0_f64; 1 as usize];
+        let mut diffP: f64 = 0.0_f64;
+        let mut diffM: f64 = 0.0_f64;
         // > 0 indicates long. == 0 indicates short
         // Implementation of the SAR has been a little bit open to interpretation
         // since Wilder (the original author) did not define a precise algorithm
@@ -780,10 +785,11 @@ impl Core {
             af = optInAcceleration;
         }
         // Identify if the initial direction is long or short.
-        // (ep is just used as a temp buffer here, the name
-        //  of the parameter is not significant).
-        let _xr0 = match self.minus_dm(startIdx, startIdx, inHigh, inLow, 1, &mut ep_temp) { Ok(_r) => _r, Err(_e) => return Err(_e) };
-        if ep_temp[0] > 0_f64 {
+        diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+        // Plus Delta
+        diffM = inLow[startIdx - 1] - inLow[startIdx];
+        // Minus Delta
+        if diffM > 0_f64 && diffP < diffM {
             isLong = 0;
         } else {
             isLong = 1;

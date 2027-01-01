@@ -8,7 +8,7 @@ import { sarextLookbackPositional, sarextOptionsOf } from '../../func/shared/sar
 import type { SarextOptions, SarextResult } from '../../func/shared/sarext.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/sarext.ts';
 export * from '../../func/batch/sarext.ts';
@@ -94,7 +94,7 @@ function sarextWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
   }
-  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  const core = o.core;
   if (!engineCore(core)) {
     return fellThrough('core');
   }
@@ -127,12 +127,12 @@ function sarextWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  const lo = (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
-    return sarextBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outReal, core);
+    return sarextBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outReal);
   }
   if (!engineFor((last - lo + 1) * 16 + (last - first + 1) * 8)) {
     return null;
@@ -150,9 +150,6 @@ function sarextWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
-    return null;
-  }
-  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -175,7 +172,7 @@ function sarextWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   return result;
 }
 
-function sarextBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInStartValue: number, optInOffsetOnReverse: number, optInAccelerationInitLong: number, optInAccelerationLong: number, optInAccelerationMaxLong: number, optInAccelerationInitShort: number, optInAccelerationShort: number, optInAccelerationMaxShort: number, outReal: Float64Array<ArrayBuffer>, core: Core): SarextResult | null {
+function sarextBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInStartValue: number, optInOffsetOnReverse: number, optInAccelerationInitLong: number, optInAccelerationLong: number, optInAccelerationMaxLong: number, optInAccelerationInitShort: number, optInAccelerationShort: number, optInAccelerationMaxShort: number, outReal: Float64Array<ArrayBuffer>): SarextResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -188,7 +185,7 @@ function sarextBuffered(first: number, last: number, lo: number, lookback: numbe
   if (inHigh === null || inHigh.length !== n || inLow === null || inLow.length !== n) {
     return fellThrough('input');
   }
-  const range = sarextInto(first, last, lo, inHigh, inLow, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outReal, room, core);
+  const range = sarextInto(first, last, lo, inHigh, inLow, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outReal, room);
   return range === null ? null : { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
 }
 
@@ -225,7 +222,7 @@ function sarextPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -241,10 +238,10 @@ function sarextPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLik
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n) {
     return fellThrough('input');
   }
-  return sarextInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outReal, room, core);
+  return sarextInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outReal, room);
 }
 
-function sarextInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInStartValue: number, optInOffsetOnReverse: number, optInAccelerationInitLong: number, optInAccelerationLong: number, optInAccelerationMaxLong: number, optInAccelerationInitShort: number, optInAccelerationShort: number, optInAccelerationMaxShort: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
+function sarextInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInStartValue: number, optInOffsetOnReverse: number, optInAccelerationInitLong: number, optInAccelerationLong: number, optInAccelerationMaxLong: number, optInAccelerationInitShort: number, optInAccelerationShort: number, optInAccelerationMaxShort: number, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inStride = (len + 3) & ~3;
@@ -253,9 +250,6 @@ function sarextInto(first: number, last: number, lo: number, inHigh: Float64Arra
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
-    return null;
-  }
-  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
