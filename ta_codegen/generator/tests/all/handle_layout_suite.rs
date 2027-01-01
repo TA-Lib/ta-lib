@@ -520,11 +520,11 @@ fn a_csharp_step_that_may_not_store_its_output_is_refused() {
 /// whose nested handles separate nothing, and a run of constants.
 fn order_pinned(name: &str) -> Option<&'static [&'static str]> {
     Some(match name {
-        // The bar reads `i` with `xMask`; `j` with it only in a loop of the rebuild.
+        // The bar stores the ring's position and reads its last index with it.
         "beta" => &[
-            "n", "x_inReal0", "S_xx", "x_inReal1", "S_xy", "i", "xMask", "S_x", "optInTimePeriod", "trailingIdx", "S_y", "barsSinceReseed",
-            "last_price_x", "j", "last_price_y", "_pad0", "trailing_last_price_x", "_pad1", "trailing_last_price_y", "_pad2", "shift_x",
-            "_pad3", "shift_y", "_pad4", "leaving_xx", "_pad5", "leaving_yy", "_pad6", "S_yy", "_pad7", "cur_outReal",
+            "n", "cb_ret_x", "S_xx", "cb_ret_y", "S_xy", "ret_Idx", "maxIdx_ret", "S_x", "optInTimePeriod", "barsSinceReseed", "S_y", "_pad0",
+            "last_price_x", "_pad1", "last_price_y", "_pad2", "shift_x", "_pad3", "shift_y", "_pad4", "leaving_xx", "_pad5",
+            "leaving_yy", "_pad6", "S_yy", "_pad7", "cur_outReal",
         ],
         "kama" => &[
             "lag1_inReal", "ring_trailingIdx_inReal", "constMax", "constDiff", "optInTimePeriod", "nullRun", "sumROC1",

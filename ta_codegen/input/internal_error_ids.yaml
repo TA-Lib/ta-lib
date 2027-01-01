@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 626
+next: 628
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -47,7 +47,8 @@ sites:
   AROONOSC.circbuf.sufLowestIdx: 600
   AROONOSC.extrema: 189
   AVGDEV.wincap.i: 190
-  BETA.extrema: 191
+  BETA.cbsize.ret: 627
+  BETA.circbuf.ret: 626
   CCI.cbsize.circBuffer: 193
   CCI.circbuf.circBuffer: 192
   CCI.circbuf.work: 616

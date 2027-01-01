@@ -1379,7 +1379,7 @@ static int sv_steq_TA_BBW( const struct TA_BBW_Stream *a, const struct TA_BBW_St
 static int sv_steq_TA_BETA( const struct TA_BETA_Stream *a, const struct TA_BETA_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -1390,8 +1390,6 @@ static int sv_steq_TA_BETA( const struct TA_BETA_Stream *a, const struct TA_BETA
    if( sv_xtier_ne(a->S_y, b->S_y, z) ) { *w = "S_y"; return 1; }
    if( sv_xtier_ne(a->last_price_x, b->last_price_x, z) ) { *w = "last_price_x"; return 1; }
    if( sv_xtier_ne(a->last_price_y, b->last_price_y, z) ) { *w = "last_price_y"; return 1; }
-   if( sv_xtier_ne(a->trailing_last_price_x, b->trailing_last_price_x, z) ) { *w = "trailing_last_price_x"; return 1; }
-   if( sv_xtier_ne(a->trailing_last_price_y, b->trailing_last_price_y, z) ) { *w = "trailing_last_price_y"; return 1; }
    if( sv_xtier_ne(a->shift_x, b->shift_x, z) ) { *w = "shift_x"; return 1; }
    if( sv_xtier_ne(a->shift_y, b->shift_y, z) ) { *w = "shift_y"; return 1; }
    if( sv_xtier_ne(a->leaving_xx, b->leaving_xx, z) ) { *w = "leaving_xx"; return 1; }
@@ -1399,24 +1397,13 @@ static int sv_steq_TA_BETA( const struct TA_BETA_Stream *a, const struct TA_BETA
    if( sv_xtier_ne(a->S_yy, b->S_yy, z) ) { *w = "S_yy"; return 1; }
    if( a->barsSinceReseed != b->barsSinceReseed ) { *w = "barsSinceReseed"; return 1; }
    if( sv_xtier_ne(a->n, b->n, z) ) { *w = "n"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
-   if( a->j != b->j ) { *w = "j"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inReal0 == NULL) != (b->x_inReal0 == NULL) ) { *w = "x_inReal0"; return 1; }
-   if( a->x_inReal0 ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inReal0[ix], b->x_inReal0[ix], z) ) { *w = "x_inReal0"; return 1; }
-   }
-   if( (a->x_inReal1 == NULL) != (b->x_inReal1 == NULL) ) { *w = "x_inReal1"; return 1; }
-   if( a->x_inReal1 ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inReal1[ix], b->x_inReal1[ix], z) ) { *w = "x_inReal1"; return 1; }
-   }
+   if( a->ret_Idx != b->ret_Idx ) { *w = "ret_Idx"; return 1; }
+   if( a->maxIdx_ret != b->maxIdx_ret ) { *w = "maxIdx_ret"; return 1; }
+   if( a->cbSize_ret != b->cbSize_ret ) { *w = "cbSize_ret"; return 1; }
+   if( (a->cb_ret_x == NULL) != (b->cb_ret_x == NULL) ) { *w = "cb_ret_x"; return 1; }
+   if( a->cb_ret_x ) for( k = 0; k < a->cbSize_ret; k++ ) if( sv_xtier_ne(a->cb_ret_x[k], b->cb_ret_x[k], z) ) { *w = "cb_ret_x"; return 1; }
+   if( (a->cb_ret_y == NULL) != (b->cb_ret_y == NULL) ) { *w = "cb_ret_y"; return 1; }
+   if( a->cb_ret_y ) for( k = 0; k < a->cbSize_ret; k++ ) if( sv_xtier_ne(a->cb_ret_y[k], b->cb_ret_y[k], z) ) { *w = "cb_ret_y"; return 1; }
    return 0;
 }
 

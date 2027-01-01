@@ -36,10 +36,6 @@ export class BetaStream {
   /** @internal */
   last_price_y: number = 0;
   /** @internal */
-  trailing_last_price_x: number = 0;
-  /** @internal */
-  trailing_last_price_y: number = 0;
-  /** @internal */
   shift_x: number = 0;
   /** @internal */
   shift_y: number = 0;
@@ -54,17 +50,13 @@ export class BetaStream {
   /** @internal */
   n: number = 0;
   /** @internal */
-  trailingIdx: number = 0;
+  ret_Idx: number = 0;
   /** @internal */
-  j: number = 0;
+  maxIdx_ret: number = 0;
   /** @internal */
-  i: number = 0;
+  cb_ret_x: Float64Array = new Float64Array(1);
   /** @internal */
-  xMask: number = 0;
-  /** @internal */
-  x_inReal0: Float64Array = new Float64Array(1);
-  /** @internal */
-  x_inReal1: Float64Array = new Float64Array(1);
+  cb_ret_y: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
   /** @internal */
@@ -143,77 +135,66 @@ export class BetaStream {
       throw nonFiniteBar('BETA peek', !finite(real0) ? 'real0' : 'real1');
     }
     const sp = this;
-    let i = sp.i;
     const last_price_x = sp.last_price_x;
     const last_price_y = sp.last_price_y;
+    const ret_Idx = sp.ret_Idx;
     let shift_x = sp.shift_x;
     let shift_y = sp.shift_y;
-    const trailingIdx = sp.trailingIdx;
-    const trailing_last_price_x = sp.trailing_last_price_x;
-    const trailing_last_price_y = sp.trailing_last_price_y;
-    const xMask = sp.xMask;
-    const pkSlot0 = i & xMask;
-    let x = last_price_x !== 0.0 ? (real0 - last_price_x) / last_price_x - shift_x : -shift_x;
-    const pkIdx0 = i++ & xMask;
-    let tmp_real = pkIdx0 !== pkSlot0 ? sp.x_inReal1[pkIdx0] : real1;
-    let y = last_price_y !== 0.0 ? (tmp_real - last_price_y) / last_price_y - shift_y : -shift_y;
-    let S_xx = sp.S_xx + x * x;
-    let S_yy = sp.S_yy + y * y;
-    let S_xy = sp.S_xy + x * y;
-    let S_x = sp.S_x + x;
-    let S_y = sp.S_y + y;
+    let x = 0.0;
+    if (last_price_x !== 0.0) {
+      x = (real0 - last_price_x) / last_price_x;
+    }
+    let x2 = x - shift_x;
+    let y = 0.0;
+    if (last_price_y !== 0.0) {
+      y = (real1 - last_price_y) / last_price_y;
+    }
+    let y2 = y - shift_y;
+    let ret_Idx2 = ret_Idx + 1;
+    if (ret_Idx2 > sp.maxIdx_ret) {
+      ret_Idx2 = 0;
+    }
+    let S_xx = sp.S_xx + x2 * x2;
+    let S_yy = sp.S_yy + y2 * y2;
+    let S_xy = sp.S_xy + x2 * y2;
+    let S_x = sp.S_x + x2;
+    let S_y = sp.S_y + y2;
     const n = sp.n;
     let denom_scale = n * S_xx;
     let denom = denom_scale - S_x * S_x;
     if (denom < 1e-6 * denom_scale || sp.leaving_xx > 1000.0 * S_xx || sp.leaving_yy > 1000.0 * S_yy || sp.barsSinceReseed - 1 <= 0) {
-      let prev_x = trailing_last_price_x;
-      let prev_y = trailing_last_price_y;
-      tmp_real = 0.0;
       shift_y = 0.0;
+      let k = ret_Idx2;
       let j = 0;
-      for (j = trailingIdx; j < i; j += 1) {
-        if (prev_x !== 0.0) {
-          const term = j & xMask;
-          tmp_real += ((term !== pkSlot0 ? sp.x_inReal0[term] : real0) - prev_x) / prev_x;
+      let tmp_real = 0.0;
+      for (j = 0; j < sp.optInTimePeriod; j += 1) {
+        tmp_real += k !== ret_Idx ? sp.cb_ret_x[k] : x;
+        shift_y += k !== ret_Idx ? sp.cb_ret_y[k] : y;
+        k += 1;
+        if (k >= sp.optInTimePeriod) {
+          k = 0;
         }
-        const term2 = j & xMask;
-        const test = term2 !== pkSlot0;
-        prev_x = test ? sp.x_inReal0[term2] : real0;
-        if (prev_y !== 0.0) {
-          shift_y += ((test ? sp.x_inReal1[term2] : real1) - prev_y) / prev_y;
-        }
-        prev_y = test ? sp.x_inReal1[term2] : real1;
       }
       shift_x = tmp_real / n;
       shift_y = shift_y / n;
-      prev_x = trailing_last_price_x;
-      prev_y = trailing_last_price_y;
       S_xx = 0.0;
       S_yy = 0.0;
       S_xy = 0.0;
       S_x = 0.0;
       S_y = 0.0;
-      for (j = trailingIdx; j < i; j += 1) {
-        if (prev_x !== 0.0) {
-          const term3 = j & xMask;
-          x = ((term3 !== pkSlot0 ? sp.x_inReal0[term3] : real0) - prev_x) / prev_x - shift_x;
-        } else {
-          x = -shift_x;
+      k = ret_Idx2;
+      for (j = 0; j < sp.optInTimePeriod; j += 1) {
+        x2 = (k !== ret_Idx ? sp.cb_ret_x[k] : x) - shift_x;
+        y2 = (k !== ret_Idx ? sp.cb_ret_y[k] : y) - shift_y;
+        S_xx += x2 * x2;
+        S_yy += y2 * y2;
+        S_xy += x2 * y2;
+        S_x += x2;
+        S_y += y2;
+        k += 1;
+        if (k >= sp.optInTimePeriod) {
+          k = 0;
         }
-        const term4 = j & xMask;
-        const test2 = term4 !== pkSlot0;
-        prev_x = test2 ? sp.x_inReal0[term4] : real0;
-        if (prev_y !== 0.0) {
-          y = ((test2 ? sp.x_inReal1[term4] : real1) - prev_y) / prev_y - shift_y;
-        } else {
-          y = -shift_y;
-        }
-        prev_y = test2 ? sp.x_inReal1[term4] : real1;
-        S_xx += x * x;
-        S_yy += y * y;
-        S_xy += x * y;
-        S_x += x;
-        S_y += y;
       }
       denom_scale = n * S_xx;
       denom = denom_scale - S_x * S_x;
@@ -248,8 +229,6 @@ export class BetaStream {
     c.S_y = this.S_y;
     c.last_price_x = this.last_price_x;
     c.last_price_y = this.last_price_y;
-    c.trailing_last_price_x = this.trailing_last_price_x;
-    c.trailing_last_price_y = this.trailing_last_price_y;
     c.shift_x = this.shift_x;
     c.shift_y = this.shift_y;
     c.leaving_xx = this.leaving_xx;
@@ -257,12 +236,10 @@ export class BetaStream {
     c.S_yy = this.S_yy;
     c.barsSinceReseed = this.barsSinceReseed;
     c.n = this.n;
-    c.trailingIdx = this.trailingIdx;
-    c.j = this.j;
-    c.i = this.i;
-    c.xMask = this.xMask;
-    c.x_inReal0 = this.x_inReal0.slice();
-    c.x_inReal1 = this.x_inReal1.slice();
+    c.ret_Idx = this.ret_Idx;
+    c.maxIdx_ret = this.maxIdx_ret;
+    c.cb_ret_x = this.cb_ret_x.slice();
+    c.cb_ret_y = this.cb_ret_y.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -274,27 +251,30 @@ function betaStepImpl(sp: BetaStream, inReal0: number, inReal1: number): void {
   let tmp_real = 0;
   let denom = 0;
   let denom_scale = 0;
-  let prev_x = 0;
-  let prev_y = 0;
-  let windowStart = 0;
+  let j = 0;
+  let k = 0;
   let x = 0;
   let y = 0;
-  sp.x_inReal0[sp.i & sp.xMask] = inReal0;
-  sp.x_inReal1[sp.i & sp.xMask] = inReal1;
+  x = 0.0;
   tmp_real = inReal0;
   if (sp.last_price_x !== 0.0) {
-    x = (tmp_real - sp.last_price_x) / sp.last_price_x - sp.shift_x;
-  } else {
-    x = -sp.shift_x;
+    x = (tmp_real - sp.last_price_x) / sp.last_price_x;
   }
   sp.last_price_x = tmp_real;
-  tmp_real = sp.x_inReal1[sp.i++ & sp.xMask];
+  sp.cb_ret_x[sp.ret_Idx] = x;
+  x -= sp.shift_x;
+  y = 0.0;
+  tmp_real = inReal1;
   if (sp.last_price_y !== 0.0) {
-    y = (tmp_real - sp.last_price_y) / sp.last_price_y - sp.shift_y;
-  } else {
-    y = -sp.shift_y;
+    y = (tmp_real - sp.last_price_y) / sp.last_price_y;
   }
   sp.last_price_y = tmp_real;
+  sp.cb_ret_y[sp.ret_Idx] = y;
+  y -= sp.shift_y;
+  sp.ret_Idx = sp.ret_Idx + 1;
+  if (sp.ret_Idx > sp.maxIdx_ret) {
+    sp.ret_Idx = 0;
+  }
   sp.S_xx += x * x;
   sp.S_yy += y * y;
   sp.S_xy += x * y;
@@ -342,63 +322,41 @@ function betaStepImpl(sp: BetaStream, inReal0: number, inReal1: number): void {
    * an order or two below the value-scale case. At 1e6 a 1e5 tick slips
    * through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
    * Pinned by test_beta_outlier_transit.
-   *
-   * Reading the window here is safe when outReal aliases an input: the
-   * outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-   * startIdx-optInTimePeriod+outIdx, which is >= outIdx.
    */
   sp.barsSinceReseed -= 1;
   if (denom < 1e-6 * denom_scale || sp.leaving_xx > 1000.0 * sp.S_xx || sp.leaving_yy > 1000.0 * sp.S_yy || sp.barsSinceReseed <= 0) {
     sp.barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
-    windowStart = sp.trailingIdx;
-    /* Walk the window forward from the price the trailing cursor already
-     * carries. A return needs its predecessor, and reading inReal[j-1]
-     * would reach one slot BEFORE the window -- which the batch can do and
-     * a streaming ring sized for the window cannot. trailing_last_price_*
-     * IS that predecessor, so carrying it forward keeps every read inside
-     * [trailingIdx, i-1] and the two paths stay identical.
-     */
-    prev_x = sp.trailing_last_price_x;
-    prev_y = sp.trailing_last_price_y;
     tmp_real = 0.0;
     sp.shift_y = 0.0;
-    for (sp.j = windowStart; sp.j < sp.i; sp.j += 1) {
-      if (prev_x !== 0.0) {
-        tmp_real += (sp.x_inReal0[sp.j & sp.xMask] - prev_x) / prev_x;
+    k = sp.ret_Idx;
+    for (j = 0; j < sp.optInTimePeriod; j += 1) {
+      tmp_real += sp.cb_ret_x[k];
+      sp.shift_y += sp.cb_ret_y[k];
+      k += 1;
+      if (k >= sp.optInTimePeriod) {
+        k = 0;
       }
-      prev_x = sp.x_inReal0[sp.j & sp.xMask];
-      if (prev_y !== 0.0) {
-        sp.shift_y += (sp.x_inReal1[sp.j & sp.xMask] - prev_y) / prev_y;
-      }
-      prev_y = sp.x_inReal1[sp.j & sp.xMask];
     }
     sp.shift_x = tmp_real / sp.n;
     sp.shift_y = sp.shift_y / sp.n;
-    prev_x = sp.trailing_last_price_x;
-    prev_y = sp.trailing_last_price_y;
     sp.S_xx = 0.0;
     sp.S_yy = 0.0;
     sp.S_xy = 0.0;
     sp.S_x = 0.0;
     sp.S_y = 0.0;
-    for (sp.j = windowStart; sp.j < sp.i; sp.j += 1) {
-      if (prev_x !== 0.0) {
-        x = (sp.x_inReal0[sp.j & sp.xMask] - prev_x) / prev_x - sp.shift_x;
-      } else {
-        x = -sp.shift_x;
-      }
-      prev_x = sp.x_inReal0[sp.j & sp.xMask];
-      if (prev_y !== 0.0) {
-        y = (sp.x_inReal1[sp.j & sp.xMask] - prev_y) / prev_y - sp.shift_y;
-      } else {
-        y = -sp.shift_y;
-      }
-      prev_y = sp.x_inReal1[sp.j & sp.xMask];
+    k = sp.ret_Idx;
+    for (j = 0; j < sp.optInTimePeriod; j += 1) {
+      x = sp.cb_ret_x[k] - sp.shift_x;
+      y = sp.cb_ret_y[k] - sp.shift_y;
       sp.S_xx += x * x;
       sp.S_yy += y * y;
       sp.S_xy += x * y;
       sp.S_x += x;
       sp.S_y += y;
+      k += 1;
+      if (k >= sp.optInTimePeriod) {
+        k = 0;
+      }
     }
     denom_scale = sp.n * sp.S_xx;
     denom = denom_scale - sp.S_x * sp.S_x;
@@ -414,24 +372,8 @@ function betaStepImpl(sp: BetaStream, inReal0: number, inReal1: number): void {
       denom = 0.0;
     }
   }
-  /* Always read the trailing before writing the output because the input and output
-   * buffer can be the same.
-   */
-  tmp_real = sp.x_inReal0[sp.trailingIdx & sp.xMask];
-  if (sp.trailing_last_price_x !== 0.0) {
-    x = (tmp_real - sp.trailing_last_price_x) / sp.trailing_last_price_x - sp.shift_x;
-  } else {
-    x = -sp.shift_x;
-  }
-  sp.trailing_last_price_x = tmp_real;
-  tmp_real = sp.x_inReal1[sp.trailingIdx & sp.xMask];
-  sp.trailingIdx += 1;
-  if (sp.trailing_last_price_y !== 0.0) {
-    y = (tmp_real - sp.trailing_last_price_y) / sp.trailing_last_price_y - sp.shift_y;
-  } else {
-    y = -sp.shift_y;
-  }
-  sp.trailing_last_price_y = tmp_real;
+  x = sp.cb_ret_x[sp.ret_Idx] - sp.shift_x;
+  y = sp.cb_ret_y[sp.ret_Idx] - sp.shift_y;
   /* Write the output.
    *
    * The denominator is tested against ITS OWN scale, not a fixed band: it
@@ -445,7 +387,7 @@ function betaStepImpl(sp: BetaStream, inReal0: number, inReal1: number): void {
   } else {
     sp.cur_outReal = 0.0;
   }
-  /* Remove the calculation starting with the trailingIdx. */
+  /* Remove the return that leaves the window. */
   sp.leaving_xx = x * x;
   sp.leaving_yy = y * y;
   sp.S_xx -= x * x;
@@ -472,28 +414,27 @@ function betaOpenImpl(
   let S_y = 0;
   let last_price_x = 0;
   let last_price_y = 0;
-  let trailing_last_price_x = 0;
-  let trailing_last_price_y = 0;
   let tmp_real = 0;
   let shift_x = 0;
   let shift_y = 0;
   let denom = 0;
   let denom_scale = 0;
-  let prev_x = 0;
   let leaving_xx = 0;
   let leaving_yy = 0;
   let S_yy = 0;
-  let prev_y = 0;
   let j = 0;
-  let windowStart = 0;
+  let k = 0;
   let barsSinceReseed = 0;
   let x = 0;
   let y = 0;
   let n = 0;
   let i = 0;
   let outIdx = 0;
-  let trailingIdx = 0;
   let nbInitialElementNeeded = 0;
+  let ret_x!: Float64Array;
+  let ret_y!: Float64Array;
+  let ret_Idx = 0;
+  let maxIdx_ret = 0;
   const historyLen = inReal0.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -518,18 +459,14 @@ function betaOpenImpl(
   S_y = 0.0;
   last_price_x = 0.0;
   last_price_y = 0.0;
-  trailing_last_price_x = 0.0;
-  trailing_last_price_y = 0.0;
   tmp_real = 0.0;
   shift_x = 0.0;
   shift_y = 0.0;
   denom = 0.0;
   denom_scale = 0.0;
-  prev_x = 0.0;
   leaving_xx = 0.0;
   leaving_yy = 0.0;
   S_yy = 0.0;
-  prev_y = 0.0;
   n = 0.0;
   /* sum of x * x */
   /* sum of x * y */
@@ -537,19 +474,19 @@ function betaOpenImpl(
   /* sum of y */
   /* the last price read from inReal0 */
   /* the last price read from inReal1 */
-  /* same as last_price_x except used to remove elements from the trailing summation */
-  /* same as last_price_y except used to remove elements from the trailing summation */
   /* temporary variable */
   /* origin the x returns are measured against */
   /* origin the y returns are measured against */
   /* n*S_xx - S_x*S_x, the regression denominator */
   /* n*S_xx, the scale denom is extracted from */
-  /* price walked forward when rebuilding the window */
   /* squared x deviation the previous bar removed */
   /* squared y deviation the previous bar removed */
   /* sum of y * y, carried ONLY for the outlier trigger */
   /* the 'x' value, which is the last change between values in inReal0 */
   /* the 'y' value, which is the last change between values in inReal1 */
+  /* The returns in the window: a divide each, and every bar reads one again
+   * when it leaves.
+   */
   /* DESCRIPTION OF ALGORITHM:
    *   The Beta 'algorithm' is a measure of a stocks volatility vs from index. The index prices
    *   are given in inReal0 and the stock prices are given in inReal1. The size of these vectors
@@ -579,11 +516,16 @@ function betaOpenImpl(
     return RetCode.INSUFFICIENT_HISTORY;
   }
   /* Consume first input. */
-  trailingIdx = startIdx - nbInitialElementNeeded;
-  trailing_last_price_x = inReal0[trailingIdx];
-  last_price_x = trailing_last_price_x;
-  trailing_last_price_y = inReal1[trailingIdx];
-  last_price_y = trailing_last_price_y;
+  if (optInTimePeriod < 1) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  ret_x = new Float64Array(optInTimePeriod);
+  ret_y = new Float64Array(optInTimePeriod);
+  maxIdx_ret = optInTimePeriod - 1;
+  ret_Idx = 0;
+  i = startIdx - nbInitialElementNeeded;
+  last_price_x = inReal0[i];
+  last_price_y = inReal1[i];
   /* Measure the returns against a shift near the window, as TA_VAR does for
    * its values (#118) and TA_CORREL for its prices (#242).
    *
@@ -599,7 +541,7 @@ function betaOpenImpl(
    * window mean, which is better centred but costs a pass this one cannot
    * afford before the sums exist.
    */
-  i = ++trailingIdx;
+  i += 1;
   /* A return needs a non-zero base price and nothing more: the test is exact,
    * not the fixed TA_IS_ZERO band it used to be. A price carries the quote
    * unit, so that band declared every bar of a small-quoted instrument
@@ -613,20 +555,26 @@ function betaOpenImpl(
     shift_y = (inReal1[i] - last_price_y) / last_price_y;
   }
   while (i < startIdx) {
+    x = 0.0;
     tmp_real = inReal0[i];
     if (last_price_x !== 0.0) {
-      x = (tmp_real - last_price_x) / last_price_x - shift_x;
-    } else {
-      x = -shift_x;
+      x = (tmp_real - last_price_x) / last_price_x;
     }
     last_price_x = tmp_real;
+    ret_x[ret_Idx] = x;
+    x -= shift_x;
+    y = 0.0;
     tmp_real = inReal1[i++];
     if (last_price_y !== 0.0) {
-      y = (tmp_real - last_price_y) / last_price_y - shift_y;
-    } else {
-      y = -shift_y;
+      y = (tmp_real - last_price_y) / last_price_y;
     }
     last_price_y = tmp_real;
+    ret_y[ret_Idx] = y;
+    y -= shift_y;
+    ret_Idx++;
+    if (ret_Idx > maxIdx_ret) {
+      ret_Idx = 0;
+    }
     S_xx += x * x;
     S_yy += y * y;
     S_xy += x * y;
@@ -638,20 +586,26 @@ function betaOpenImpl(
   n = optInTimePeriod;
   barsSinceReseed = ((32 * optInTimePeriod) | 0);
   do {
+    x = 0.0;
     tmp_real = inReal0[i];
     if (last_price_x !== 0.0) {
-      x = (tmp_real - last_price_x) / last_price_x - shift_x;
-    } else {
-      x = -shift_x;
+      x = (tmp_real - last_price_x) / last_price_x;
     }
     last_price_x = tmp_real;
+    ret_x[ret_Idx] = x;
+    x -= shift_x;
+    y = 0.0;
     tmp_real = inReal1[i++];
     if (last_price_y !== 0.0) {
-      y = (tmp_real - last_price_y) / last_price_y - shift_y;
-    } else {
-      y = -shift_y;
+      y = (tmp_real - last_price_y) / last_price_y;
     }
     last_price_y = tmp_real;
+    ret_y[ret_Idx] = y;
+    y -= shift_y;
+    ret_Idx++;
+    if (ret_Idx > maxIdx_ret) {
+      ret_Idx = 0;
+    }
     S_xx += x * x;
     S_yy += y * y;
     S_xy += x * y;
@@ -699,63 +653,41 @@ function betaOpenImpl(
      * an order or two below the value-scale case. At 1e6 a 1e5 tick slips
      * through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
      * Pinned by test_beta_outlier_transit.
-     *
-     * Reading the window here is safe when outReal aliases an input: the
-     * outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-     * startIdx-optInTimePeriod+outIdx, which is >= outIdx.
      */
     barsSinceReseed -= 1;
     if (denom < 1e-6 * denom_scale || leaving_xx > 1000.0 * S_xx || leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0) {
       barsSinceReseed = ((32 * optInTimePeriod) | 0);
-      windowStart = trailingIdx;
-      /* Walk the window forward from the price the trailing cursor already
-       * carries. A return needs its predecessor, and reading inReal[j-1]
-       * would reach one slot BEFORE the window -- which the batch can do and
-       * a streaming ring sized for the window cannot. trailing_last_price_*
-       * IS that predecessor, so carrying it forward keeps every read inside
-       * [trailingIdx, i-1] and the two paths stay identical.
-       */
-      prev_x = trailing_last_price_x;
-      prev_y = trailing_last_price_y;
       tmp_real = 0.0;
       shift_y = 0.0;
-      for (j = windowStart; j < i; j += 1) {
-        if (prev_x !== 0.0) {
-          tmp_real += (inReal0[j] - prev_x) / prev_x;
+      k = ret_Idx;
+      for (j = 0; j < optInTimePeriod; j += 1) {
+        tmp_real += ret_x[k];
+        shift_y += ret_y[k];
+        k += 1;
+        if (k >= optInTimePeriod) {
+          k = 0;
         }
-        prev_x = inReal0[j];
-        if (prev_y !== 0.0) {
-          shift_y += (inReal1[j] - prev_y) / prev_y;
-        }
-        prev_y = inReal1[j];
       }
       shift_x = tmp_real / n;
       shift_y = shift_y / n;
-      prev_x = trailing_last_price_x;
-      prev_y = trailing_last_price_y;
       S_xx = 0.0;
       S_yy = 0.0;
       S_xy = 0.0;
       S_x = 0.0;
       S_y = 0.0;
-      for (j = windowStart; j < i; j += 1) {
-        if (prev_x !== 0.0) {
-          x = (inReal0[j] - prev_x) / prev_x - shift_x;
-        } else {
-          x = -shift_x;
-        }
-        prev_x = inReal0[j];
-        if (prev_y !== 0.0) {
-          y = (inReal1[j] - prev_y) / prev_y - shift_y;
-        } else {
-          y = -shift_y;
-        }
-        prev_y = inReal1[j];
+      k = ret_Idx;
+      for (j = 0; j < optInTimePeriod; j += 1) {
+        x = ret_x[k] - shift_x;
+        y = ret_y[k] - shift_y;
         S_xx += x * x;
         S_yy += y * y;
         S_xy += x * y;
         S_x += x;
         S_y += y;
+        k += 1;
+        if (k >= optInTimePeriod) {
+          k = 0;
+        }
       }
       denom_scale = n * S_xx;
       denom = denom_scale - S_x * S_x;
@@ -771,24 +703,8 @@ function betaOpenImpl(
         denom = 0.0;
       }
     }
-    /* Always read the trailing before writing the output because the input and output
-     * buffer can be the same.
-     */
-    tmp_real = inReal0[trailingIdx];
-    if (trailing_last_price_x !== 0.0) {
-      x = (tmp_real - trailing_last_price_x) / trailing_last_price_x - shift_x;
-    } else {
-      x = -shift_x;
-    }
-    trailing_last_price_x = tmp_real;
-    tmp_real = inReal1[trailingIdx];
-    trailingIdx += 1;
-    if (trailing_last_price_y !== 0.0) {
-      y = (tmp_real - trailing_last_price_y) / trailing_last_price_y - shift_y;
-    } else {
-      y = -shift_y;
-    }
-    trailing_last_price_y = tmp_real;
+    x = ret_x[ret_Idx] - shift_x;
+    y = ret_y[ret_Idx] - shift_y;
     /* Write the output.
      *
      * The denominator is tested against ITS OWN scale, not a fixed band: it
@@ -802,7 +718,7 @@ function betaOpenImpl(
     } else {
       outReal[((outIdx++ * outStride) | 0)] = 0.0;
     }
-    /* Remove the calculation starting with the trailingIdx. */
+    /* Remove the return that leaves the window. */
     leaving_xx = x * x;
     leaving_yy = y * y;
     S_xx -= x * x;
@@ -814,19 +730,9 @@ function betaOpenImpl(
   /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  const capX = i - trailingIdx + 1;
-  if (capX < 1 || capX > historyLen) {
+  const capCb_ret = maxIdx_ret + 1;
+  if (capCb_ret > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;
-  }
-  let physX = 1;
-  while (physX < capX) {
-    physX <<= 1;
-  }
-  const capX_inReal0 = new Float64Array(physX);
-  const capX_inReal1 = new Float64Array(physX);
-  for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
-    capX_inReal0[fillJ & (physX - 1)] = inReal0[fillJ];
-    capX_inReal1[fillJ & (physX - 1)] = inReal1[fillJ];
   }
   sp.optInTimePeriod = optInTimePeriod;
   sp.S_xx = S_xx;
@@ -835,8 +741,6 @@ function betaOpenImpl(
   sp.S_y = S_y;
   sp.last_price_x = last_price_x;
   sp.last_price_y = last_price_y;
-  sp.trailing_last_price_x = trailing_last_price_x;
-  sp.trailing_last_price_y = trailing_last_price_y;
   sp.shift_x = shift_x;
   sp.shift_y = shift_y;
   sp.leaving_xx = leaving_xx;
@@ -844,12 +748,10 @@ function betaOpenImpl(
   sp.S_yy = S_yy;
   sp.barsSinceReseed = barsSinceReseed;
   sp.n = n;
-  sp.trailingIdx = trailingIdx;
-  sp.j = j;
-  sp.i = i;
-  sp.xMask = physX - 1;
-  sp.x_inReal0 = capX_inReal0;
-  sp.x_inReal1 = capX_inReal1;
+  sp.ret_Idx = ret_Idx;
+  sp.maxIdx_ret = maxIdx_ret;
+  sp.cb_ret_x = ret_x;
+  sp.cb_ret_y = ret_y;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }

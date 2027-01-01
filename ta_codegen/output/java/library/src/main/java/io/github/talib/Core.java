@@ -22239,6 +22239,7 @@ public final class Core {
  *  082326 MF,CC Fix #253. Test the base price of a return exactly instead of
  *               against the fixed TA_IS_ZERO band, which collapsed beta to
  *               zero for any instrument quoted small enough to fall under it.
+ *  123026 MF,CC Keep the window's returns in a ring: one divide per return.
  */
 
    /**
@@ -22301,28 +22302,27 @@ public final class Core {
       double S_y;
       double last_price_x;
       double last_price_y;
-      double trailing_last_price_x;
-      double trailing_last_price_y;
       double tmp_real;
       double shift_x;
       double shift_y;
       double denom;
       double denom_scale;
-      double prev_x;
       double leaving_xx;
       double leaving_yy;
       double S_yy;
-      double prev_y;
       int j;
-      int windowStart;
+      int k;
       int barsSinceReseed;
       double x;
       double y;
       double n;
       int i;
       int outIdx;
-      int trailingIdx;
       int nbInitialElementNeeded;
+      double[] ret_x;
+      double[] ret_y;
+      int ret_Idx = 0;
+      int maxIdx_ret;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -22340,18 +22340,14 @@ public final class Core {
       S_y = 0.0;
       last_price_x = 0.0;
       last_price_y = 0.0;
-      trailing_last_price_x = 0.0;
-      trailing_last_price_y = 0.0;
       tmp_real = 0.0;
       shift_x = 0.0;
       shift_y = 0.0;
       denom = 0.0;
       denom_scale = 0.0;
-      prev_x = 0.0;
       leaving_xx = 0.0;
       leaving_yy = 0.0;
       S_yy = 0.0;
-      prev_y = 0.0;
       n = 0.0;
       /* sum of x * x */
       /* sum of x * y */
@@ -22359,19 +22355,19 @@ public final class Core {
       /* sum of y */
       /* the last price read from inReal0 */
       /* the last price read from inReal1 */
-      /* same as last_price_x except used to remove elements from the trailing summation */
-      /* same as last_price_y except used to remove elements from the trailing summation */
       /* temporary variable */
       /* origin the x returns are measured against */
       /* origin the y returns are measured against */
       /* n*S_xx - S_x*S_x, the regression denominator */
       /* n*S_xx, the scale denom is extracted from */
-      /* price walked forward when rebuilding the window */
       /* squared x deviation the previous bar removed */
       /* squared y deviation the previous bar removed */
       /* sum of y * y, carried ONLY for the outlier trigger */
       /* the 'x' value, which is the last change between values in inReal0 */
       /* the 'y' value, which is the last change between values in inReal1 */
+      /* The returns in the window: a divide each, and every bar reads one again
+       * when it leaves.
+       */
       /* DESCRIPTION OF ALGORITHM:
        *   The Beta 'algorithm' is a measure of a stocks volatility vs from index. The index prices
        *   are given in inReal0 and the stock prices are given in inReal1. The size of these vectors
@@ -22401,11 +22397,14 @@ public final class Core {
          return RetCode.SUCCESS ;
       }
       /* Consume first input. */
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      trailing_last_price_x = inReal0[trailingIdx];
-      last_price_x = trailing_last_price_x;
-      trailing_last_price_y = inReal1[trailingIdx];
-      last_price_y = trailing_last_price_y;
+      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      ret_x = new double[optInTimePeriod];
+      ret_y = new double[optInTimePeriod];
+      maxIdx_ret = (optInTimePeriod)-1;
+      ret_Idx = 0;
+      i = startIdx - nbInitialElementNeeded;
+      last_price_x = inReal0[i];
+      last_price_y = inReal1[i];
       /* Measure the returns against a shift near the window, as TA_VAR does for
        * its values (#118) and TA_CORREL for its prices (#242).
        *
@@ -22421,7 +22420,7 @@ public final class Core {
        * window mean, which is better centred but costs a pass this one cannot
        * afford before the sums exist.
        */
-      i = ++trailingIdx;
+      i += 1;
       /* A return needs a non-zero base price and nothing more: the test is exact,
        * not the fixed TA_IS_ZERO band it used to be. A price carries the quote
        * unit, so that band declared every bar of a small-quoted instrument
@@ -22435,20 +22434,24 @@ public final class Core {
          shift_y = (inReal1[i] - last_price_y) / last_price_y;
       }
       while( i < startIdx ) {
+         x = 0.0;
          tmp_real = inReal0[i];
          if( last_price_x != 0.0 ) {
-            x = (tmp_real - last_price_x) / last_price_x - shift_x;
-         } else {
-            x = -shift_x;
+            x = (tmp_real - last_price_x) / last_price_x;
          }
          last_price_x = tmp_real;
+         ret_x[ret_Idx] = x;
+         x -= shift_x;
+         y = 0.0;
          tmp_real = inReal1[i++];
          if( last_price_y != 0.0 ) {
-            y = (tmp_real - last_price_y) / last_price_y - shift_y;
-         } else {
-            y = -shift_y;
+            y = (tmp_real - last_price_y) / last_price_y;
          }
          last_price_y = tmp_real;
+         ret_y[ret_Idx] = y;
+         y -= shift_y;
+         ret_Idx++;
+         if( ret_Idx > maxIdx_ret ) { ret_Idx = 0; }
          S_xx += x * x;
          S_yy += y * y;
          S_xy += x * y;
@@ -22460,20 +22463,24 @@ public final class Core {
       n = (double)optInTimePeriod;
       barsSinceReseed = 32 * optInTimePeriod;
       do {
+         x = 0.0;
          tmp_real = inReal0[i];
          if( last_price_x != 0.0 ) {
-            x = (tmp_real - last_price_x) / last_price_x - shift_x;
-         } else {
-            x = -shift_x;
+            x = (tmp_real - last_price_x) / last_price_x;
          }
          last_price_x = tmp_real;
+         ret_x[ret_Idx] = x;
+         x -= shift_x;
+         y = 0.0;
          tmp_real = inReal1[i++];
          if( last_price_y != 0.0 ) {
-            y = (tmp_real - last_price_y) / last_price_y - shift_y;
-         } else {
-            y = -shift_y;
+            y = (tmp_real - last_price_y) / last_price_y;
          }
          last_price_y = tmp_real;
+         ret_y[ret_Idx] = y;
+         y -= shift_y;
+         ret_Idx++;
+         if( ret_Idx > maxIdx_ret ) { ret_Idx = 0; }
          S_xx += x * x;
          S_yy += y * y;
          S_xy += x * y;
@@ -22521,63 +22528,41 @@ public final class Core {
           * an order or two below the value-scale case. At 1e6 a 1e5 tick slips
           * through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
           * Pinned by test_beta_outlier_transit.
-          *
-          * Reading the window here is safe when outReal aliases an input: the
-          * outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-          * startIdx-optInTimePeriod+outIdx, which is >= outIdx.
           */
          barsSinceReseed -= 1;
          if( denom < 0.000001 * denom_scale || leaving_xx > 1000.0 * S_xx || leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0 ) {
             barsSinceReseed = 32 * optInTimePeriod;
-            windowStart = trailingIdx;
-            /* Walk the window forward from the price the trailing cursor already
-             * carries. A return needs its predecessor, and reading inReal[j-1]
-             * would reach one slot BEFORE the window -- which the batch can do and
-             * a streaming ring sized for the window cannot. trailing_last_price_*
-             * IS that predecessor, so carrying it forward keeps every read inside
-             * [trailingIdx, i-1] and the two paths stay identical.
-             */
-            prev_x = trailing_last_price_x;
-            prev_y = trailing_last_price_y;
             tmp_real = 0.0;
             shift_y = 0.0;
-            for( j = windowStart; j < i; j += 1 ) {
-               if( prev_x != 0.0 ) {
-                  tmp_real += (inReal0[j] - prev_x) / prev_x;
+            k = ret_Idx;
+            for( j = 0; j < optInTimePeriod; j += 1 ) {
+               tmp_real += ret_x[k];
+               shift_y += ret_y[k];
+               k += 1;
+               if( k >= optInTimePeriod ) {
+                  k = 0;
                }
-               prev_x = inReal0[j];
-               if( prev_y != 0.0 ) {
-                  shift_y += (inReal1[j] - prev_y) / prev_y;
-               }
-               prev_y = inReal1[j];
             }
             shift_x = tmp_real / n;
             shift_y = shift_y / n;
-            prev_x = trailing_last_price_x;
-            prev_y = trailing_last_price_y;
             S_xx = 0.0;
             S_yy = 0.0;
             S_xy = 0.0;
             S_x = 0.0;
             S_y = 0.0;
-            for( j = windowStart; j < i; j += 1 ) {
-               if( prev_x != 0.0 ) {
-                  x = (inReal0[j] - prev_x) / prev_x - shift_x;
-               } else {
-                  x = -shift_x;
-               }
-               prev_x = inReal0[j];
-               if( prev_y != 0.0 ) {
-                  y = (inReal1[j] - prev_y) / prev_y - shift_y;
-               } else {
-                  y = -shift_y;
-               }
-               prev_y = inReal1[j];
+            k = ret_Idx;
+            for( j = 0; j < optInTimePeriod; j += 1 ) {
+               x = ret_x[k] - shift_x;
+               y = ret_y[k] - shift_y;
                S_xx += x * x;
                S_yy += y * y;
                S_xy += x * y;
                S_x += x;
                S_y += y;
+               k += 1;
+               if( k >= optInTimePeriod ) {
+                  k = 0;
+               }
             }
             denom_scale = n * S_xx;
             denom = denom_scale - S_x * S_x;
@@ -22593,24 +22578,8 @@ public final class Core {
                denom = 0.0;
             }
          }
-         /* Always read the trailing before writing the output because the input and output
-          * buffer can be the same.
-          */
-         tmp_real = inReal0[trailingIdx];
-         if( trailing_last_price_x != 0.0 ) {
-            x = (tmp_real - trailing_last_price_x) / trailing_last_price_x - shift_x;
-         } else {
-            x = -shift_x;
-         }
-         trailing_last_price_x = tmp_real;
-         tmp_real = inReal1[trailingIdx];
-         trailingIdx += 1;
-         if( trailing_last_price_y != 0.0 ) {
-            y = (tmp_real - trailing_last_price_y) / trailing_last_price_y - shift_y;
-         } else {
-            y = -shift_y;
-         }
-         trailing_last_price_y = tmp_real;
+         x = ret_x[ret_Idx] - shift_x;
+         y = ret_y[ret_Idx] - shift_y;
          /* Write the output.
           *
           * The denominator is tested against ITS OWN scale, not a fixed band: it
@@ -22624,7 +22593,7 @@ public final class Core {
          } else {
             outReal[outIdx++] = 0.0;
          }
-         /* Remove the calculation starting with the trailingIdx. */
+         /* Remove the return that leaves the window. */
          leaving_xx = x * x;
          leaving_yy = y * y;
          S_xx -= x * x;
@@ -22653,28 +22622,27 @@ public final class Core {
       double S_y;
       double last_price_x;
       double last_price_y;
-      double trailing_last_price_x;
-      double trailing_last_price_y;
       double tmp_real;
       double shift_x;
       double shift_y;
       double denom;
       double denom_scale;
-      double prev_x;
       double leaving_xx;
       double leaving_yy;
       double S_yy;
-      double prev_y;
       int j;
-      int windowStart;
+      int k;
       int barsSinceReseed;
       double x;
       double y;
       double n;
       int i;
       int outIdx;
-      int trailingIdx;
       int nbInitialElementNeeded;
+      double[] ret_x;
+      double[] ret_y;
+      int ret_Idx = 0;
+      int maxIdx_ret;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -22692,18 +22660,14 @@ public final class Core {
       S_y = 0.0;
       last_price_x = 0.0;
       last_price_y = 0.0;
-      trailing_last_price_x = 0.0;
-      trailing_last_price_y = 0.0;
       tmp_real = 0.0;
       shift_x = 0.0;
       shift_y = 0.0;
       denom = 0.0;
       denom_scale = 0.0;
-      prev_x = 0.0;
       leaving_xx = 0.0;
       leaving_yy = 0.0;
       S_yy = 0.0;
-      prev_y = 0.0;
       n = 0.0;
       nbInitialElementNeeded = optInTimePeriod;
       if( startIdx < nbInitialElementNeeded ) {
@@ -22714,12 +22678,15 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      trailing_last_price_x = (double)inReal0[trailingIdx];
-      last_price_x = trailing_last_price_x;
-      trailing_last_price_y = (double)inReal1[trailingIdx];
-      last_price_y = trailing_last_price_y;
-      i = ++trailingIdx;
+      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      ret_x = new double[optInTimePeriod];
+      ret_y = new double[optInTimePeriod];
+      maxIdx_ret = (optInTimePeriod)-1;
+      ret_Idx = 0;
+      i = startIdx - nbInitialElementNeeded;
+      last_price_x = (double)inReal0[i];
+      last_price_y = (double)inReal1[i];
+      i += 1;
       if( last_price_x != 0.0 ) {
          shift_x = ((double)inReal0[i] - last_price_x) / last_price_x;
       }
@@ -22727,20 +22694,24 @@ public final class Core {
          shift_y = ((double)inReal1[i] - last_price_y) / last_price_y;
       }
       while( i < startIdx ) {
+         x = 0.0;
          tmp_real = (double)inReal0[i];
          if( last_price_x != 0.0 ) {
-            x = (tmp_real - last_price_x) / last_price_x - shift_x;
-         } else {
-            x = -shift_x;
+            x = (tmp_real - last_price_x) / last_price_x;
          }
          last_price_x = tmp_real;
+         ret_x[ret_Idx] = x;
+         x -= shift_x;
+         y = 0.0;
          tmp_real = (double)inReal1[i++];
          if( last_price_y != 0.0 ) {
-            y = (tmp_real - last_price_y) / last_price_y - shift_y;
-         } else {
-            y = -shift_y;
+            y = (tmp_real - last_price_y) / last_price_y;
          }
          last_price_y = tmp_real;
+         ret_y[ret_Idx] = y;
+         y -= shift_y;
+         ret_Idx++;
+         if( ret_Idx > maxIdx_ret ) { ret_Idx = 0; }
          S_xx += x * x;
          S_yy += y * y;
          S_xy += x * y;
@@ -22751,20 +22722,24 @@ public final class Core {
       n = (double)optInTimePeriod;
       barsSinceReseed = 32 * optInTimePeriod;
       do {
+         x = 0.0;
          tmp_real = (double)inReal0[i];
          if( last_price_x != 0.0 ) {
-            x = (tmp_real - last_price_x) / last_price_x - shift_x;
-         } else {
-            x = -shift_x;
+            x = (tmp_real - last_price_x) / last_price_x;
          }
          last_price_x = tmp_real;
+         ret_x[ret_Idx] = x;
+         x -= shift_x;
+         y = 0.0;
          tmp_real = (double)inReal1[i++];
          if( last_price_y != 0.0 ) {
-            y = (tmp_real - last_price_y) / last_price_y - shift_y;
-         } else {
-            y = -shift_y;
+            y = (tmp_real - last_price_y) / last_price_y;
          }
          last_price_y = tmp_real;
+         ret_y[ret_Idx] = y;
+         y -= shift_y;
+         ret_Idx++;
+         if( ret_Idx > maxIdx_ret ) { ret_Idx = 0; }
          S_xx += x * x;
          S_yy += y * y;
          S_xy += x * y;
@@ -22775,48 +22750,37 @@ public final class Core {
          barsSinceReseed -= 1;
          if( denom < 0.000001 * denom_scale || leaving_xx > 1000.0 * S_xx || leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0 ) {
             barsSinceReseed = 32 * optInTimePeriod;
-            windowStart = trailingIdx;
-            prev_x = trailing_last_price_x;
-            prev_y = trailing_last_price_y;
             tmp_real = 0.0;
             shift_y = 0.0;
-            for( j = windowStart; j < i; j += 1 ) {
-               if( prev_x != 0.0 ) {
-                  tmp_real += ((double)inReal0[j] - prev_x) / prev_x;
+            k = ret_Idx;
+            for( j = 0; j < optInTimePeriod; j += 1 ) {
+               tmp_real += ret_x[k];
+               shift_y += ret_y[k];
+               k += 1;
+               if( k >= optInTimePeriod ) {
+                  k = 0;
                }
-               prev_x = (double)inReal0[j];
-               if( prev_y != 0.0 ) {
-                  shift_y += ((double)inReal1[j] - prev_y) / prev_y;
-               }
-               prev_y = (double)inReal1[j];
             }
             shift_x = tmp_real / n;
             shift_y = shift_y / n;
-            prev_x = trailing_last_price_x;
-            prev_y = trailing_last_price_y;
             S_xx = 0.0;
             S_yy = 0.0;
             S_xy = 0.0;
             S_x = 0.0;
             S_y = 0.0;
-            for( j = windowStart; j < i; j += 1 ) {
-               if( prev_x != 0.0 ) {
-                  x = ((double)inReal0[j] - prev_x) / prev_x - shift_x;
-               } else {
-                  x = -shift_x;
-               }
-               prev_x = (double)inReal0[j];
-               if( prev_y != 0.0 ) {
-                  y = ((double)inReal1[j] - prev_y) / prev_y - shift_y;
-               } else {
-                  y = -shift_y;
-               }
-               prev_y = (double)inReal1[j];
+            k = ret_Idx;
+            for( j = 0; j < optInTimePeriod; j += 1 ) {
+               x = ret_x[k] - shift_x;
+               y = ret_y[k] - shift_y;
                S_xx += x * x;
                S_yy += y * y;
                S_xy += x * y;
                S_x += x;
                S_y += y;
+               k += 1;
+               if( k >= optInTimePeriod ) {
+                  k = 0;
+               }
             }
             denom_scale = n * S_xx;
             denom = denom_scale - S_x * S_x;
@@ -22824,21 +22788,8 @@ public final class Core {
                denom = 0.0;
             }
          }
-         tmp_real = (double)inReal0[trailingIdx];
-         if( trailing_last_price_x != 0.0 ) {
-            x = (tmp_real - trailing_last_price_x) / trailing_last_price_x - shift_x;
-         } else {
-            x = -shift_x;
-         }
-         trailing_last_price_x = tmp_real;
-         tmp_real = (double)inReal1[trailingIdx];
-         trailingIdx += 1;
-         if( trailing_last_price_y != 0.0 ) {
-            y = (tmp_real - trailing_last_price_y) / trailing_last_price_y - shift_y;
-         } else {
-            y = -shift_y;
-         }
-         trailing_last_price_y = tmp_real;
+         x = ret_x[ret_Idx] - shift_x;
+         y = ret_y[ret_Idx] - shift_y;
          if( denom > 0.00000000000001 * denom_scale ) {
             outReal[outIdx++] = (n * S_xy - S_x * S_y) / denom;
          } else {
@@ -23021,8 +22972,6 @@ public final class Core {
       private double S_y;
       private double last_price_x;
       private double last_price_y;
-      private double trailing_last_price_x;
-      private double trailing_last_price_y;
       private double shift_x;
       private double shift_y;
       private double leaving_xx;
@@ -23030,12 +22979,10 @@ public final class Core {
       private double S_yy;
       private int barsSinceReseed;
       private double n;
-      private int trailingIdx;
-      private int j;
-      private int i;
-      private int xMask;
-      private double[] x_inReal0;
-      private double[] x_inReal1;
+      private int ret_Idx;
+      private int maxIdx_ret;
+      private double[] cb_ret_x;
+      private double[] cb_ret_y;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
@@ -23084,8 +23031,6 @@ public final class Core {
          this.S_y = other.S_y;
          this.last_price_x = other.last_price_x;
          this.last_price_y = other.last_price_y;
-         this.trailing_last_price_x = other.trailing_last_price_x;
-         this.trailing_last_price_y = other.trailing_last_price_y;
          this.shift_x = other.shift_x;
          this.shift_y = other.shift_y;
          this.leaving_xx = other.leaving_xx;
@@ -23093,12 +23038,10 @@ public final class Core {
          this.S_yy = other.S_yy;
          this.barsSinceReseed = other.barsSinceReseed;
          this.n = other.n;
-         this.trailingIdx = other.trailingIdx;
-         this.j = other.j;
-         this.i = other.i;
-         this.xMask = other.xMask;
-         this.x_inReal0 = other.x_inReal0.clone();
-         this.x_inReal1 = other.x_inReal1.clone();
+         this.ret_Idx = other.ret_Idx;
+         this.maxIdx_ret = other.maxIdx_ret;
+         this.cb_ret_x = other.cb_ret_x.clone();
+         this.cb_ret_y = other.cb_ret_y.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -23147,9 +23090,8 @@ public final class Core {
          double tmp_real;
          double denom;
          double denom_scale;
-         double prev_x;
-         double prev_y;
-         int windowStart;
+         int j;
+         int k;
          double x;
          double y;
          double S_x = sp.S_x;
@@ -23159,34 +23101,34 @@ public final class Core {
          double S_yy = sp.S_yy;
          int barsSinceReseed = sp.barsSinceReseed;
          double cur_outReal;
-         int i = sp.i;
-         int j;
          double last_price_x = sp.last_price_x;
          double last_price_y = sp.last_price_y;
+         int ret_Idx = sp.ret_Idx;
          double shift_x = sp.shift_x;
          double shift_y = sp.shift_y;
-         int trailingIdx = sp.trailingIdx;
-         double trailing_last_price_x = sp.trailing_last_price_x;
-         double trailing_last_price_y = sp.trailing_last_price_y;
          int pkSlot0;
          double pkVal0;
+         int pkSlot1;
          double pkVal1;
-         int pkIdx0;
-         pkSlot0 = i & sp.xMask;
-         pkVal0 = inReal0;
-         pkVal1 = inReal1;
+         x = 0.0;
          tmp_real = inReal0;
          if( last_price_x != 0.0 ) {
-            x = (tmp_real - last_price_x) / last_price_x - shift_x;
-         } else {
-            x = -shift_x;
+            x = (tmp_real - last_price_x) / last_price_x;
          }
-         pkIdx0 = i++ & sp.xMask;
-         tmp_real = (pkIdx0 != pkSlot0) ? sp.x_inReal1[pkIdx0] : pkVal1;
+         pkSlot0 = ret_Idx;
+         pkVal0 = x;
+         x -= shift_x;
+         y = 0.0;
+         tmp_real = inReal1;
          if( last_price_y != 0.0 ) {
-            y = (tmp_real - last_price_y) / last_price_y - shift_y;
-         } else {
-            y = -shift_y;
+            y = (tmp_real - last_price_y) / last_price_y;
+         }
+         pkSlot1 = ret_Idx;
+         pkVal1 = y;
+         y -= shift_y;
+         ret_Idx = ret_Idx + 1;
+         if( ret_Idx > sp.maxIdx_ret ) {
+            ret_Idx = 0;
          }
          S_xx += x * x;
          S_yy += y * y;
@@ -23235,62 +23177,40 @@ public final class Core {
           * an order or two below the value-scale case. At 1e6 a 1e5 tick slips
           * through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
           * Pinned by test_beta_outlier_transit.
-          *
-          * Reading the window here is safe when outReal aliases an input: the
-          * outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-          * startIdx-optInTimePeriod+outIdx, which is >= outIdx.
           */
          barsSinceReseed -= 1;
          if( denom < 0.000001 * denom_scale || sp.leaving_xx > 1000.0 * S_xx || sp.leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0 ) {
-            windowStart = trailingIdx;
-            /* Walk the window forward from the price the trailing cursor already
-             * carries. A return needs its predecessor, and reading inReal[j-1]
-             * would reach one slot BEFORE the window -- which the batch can do and
-             * a streaming ring sized for the window cannot. trailing_last_price_*
-             * IS that predecessor, so carrying it forward keeps every read inside
-             * [trailingIdx, i-1] and the two paths stay identical.
-             */
-            prev_x = trailing_last_price_x;
-            prev_y = trailing_last_price_y;
             tmp_real = 0.0;
             shift_y = 0.0;
-            for( j = windowStart; j < i; j += 1 ) {
-               if( prev_x != 0.0 ) {
-                  tmp_real += ((((j & sp.xMask) != pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0) - prev_x) / prev_x;
+            k = ret_Idx;
+            for( j = 0; j < sp.optInTimePeriod; j += 1 ) {
+               tmp_real += (k != pkSlot0) ? sp.cb_ret_x[k] : pkVal0;
+               shift_y += (k != pkSlot1) ? sp.cb_ret_y[k] : pkVal1;
+               k += 1;
+               if( k >= sp.optInTimePeriod ) {
+                  k = 0;
                }
-               prev_x = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
-               if( prev_y != 0.0 ) {
-                  shift_y += ((((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y;
-               }
-               prev_y = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
             }
             shift_x = tmp_real / sp.n;
             shift_y = shift_y / sp.n;
-            prev_x = trailing_last_price_x;
-            prev_y = trailing_last_price_y;
             S_xx = 0.0;
             S_yy = 0.0;
             S_xy = 0.0;
             S_x = 0.0;
             S_y = 0.0;
-            for( j = windowStart; j < i; j += 1 ) {
-               if( prev_x != 0.0 ) {
-                  x = ((((j & sp.xMask) != pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0) - prev_x) / prev_x - shift_x;
-               } else {
-                  x = -shift_x;
-               }
-               prev_x = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
-               if( prev_y != 0.0 ) {
-                  y = ((((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y - shift_y;
-               } else {
-                  y = -shift_y;
-               }
-               prev_y = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
+            k = ret_Idx;
+            for( j = 0; j < sp.optInTimePeriod; j += 1 ) {
+               x = ((k != pkSlot0) ? sp.cb_ret_x[k] : pkVal0) - shift_x;
+               y = ((k != pkSlot1) ? sp.cb_ret_y[k] : pkVal1) - shift_y;
                S_xx += x * x;
                S_yy += y * y;
                S_xy += x * y;
                S_x += x;
                S_y += y;
+               k += 1;
+               if( k >= sp.optInTimePeriod ) {
+                  k = 0;
+               }
             }
             denom_scale = sp.n * S_xx;
             denom = denom_scale - S_x * S_x;
@@ -23306,10 +23226,6 @@ public final class Core {
                denom = 0.0;
             }
          }
-         /* Always read the trailing before writing the output because the input and output
-          * buffer can be the same.
-          */
-         trailingIdx += 1;
          /* Write the output.
           *
           * The denominator is tested against ITS OWN scale, not a fixed band: it
@@ -23355,27 +23271,30 @@ public final class Core {
       double tmp_real;
       double denom;
       double denom_scale;
-      double prev_x;
-      double prev_y;
-      int windowStart;
+      int j;
+      int k;
       double x;
       double y;
-      sp.x_inReal0[sp.i & sp.xMask] = inReal0;
-      sp.x_inReal1[sp.i & sp.xMask] = inReal1;
+      x = 0.0;
       tmp_real = inReal0;
       if( sp.last_price_x != 0.0 ) {
-         x = (tmp_real - sp.last_price_x) / sp.last_price_x - sp.shift_x;
-      } else {
-         x = -sp.shift_x;
+         x = (tmp_real - sp.last_price_x) / sp.last_price_x;
       }
       sp.last_price_x = tmp_real;
-      tmp_real = sp.x_inReal1[sp.i++ & sp.xMask];
+      sp.cb_ret_x[sp.ret_Idx] = x;
+      x -= sp.shift_x;
+      y = 0.0;
+      tmp_real = inReal1;
       if( sp.last_price_y != 0.0 ) {
-         y = (tmp_real - sp.last_price_y) / sp.last_price_y - sp.shift_y;
-      } else {
-         y = -sp.shift_y;
+         y = (tmp_real - sp.last_price_y) / sp.last_price_y;
       }
       sp.last_price_y = tmp_real;
+      sp.cb_ret_y[sp.ret_Idx] = y;
+      y -= sp.shift_y;
+      sp.ret_Idx = sp.ret_Idx + 1;
+      if( sp.ret_Idx > sp.maxIdx_ret ) {
+         sp.ret_Idx = 0;
+      }
       sp.S_xx += x * x;
       sp.S_yy += y * y;
       sp.S_xy += x * y;
@@ -23423,63 +23342,41 @@ public final class Core {
        * an order or two below the value-scale case. At 1e6 a 1e5 tick slips
        * through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
        * Pinned by test_beta_outlier_transit.
-       *
-       * Reading the window here is safe when outReal aliases an input: the
-       * outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-       * startIdx-optInTimePeriod+outIdx, which is >= outIdx.
        */
       sp.barsSinceReseed -= 1;
       if( denom < 0.000001 * denom_scale || sp.leaving_xx > 1000.0 * sp.S_xx || sp.leaving_yy > 1000.0 * sp.S_yy || sp.barsSinceReseed <= 0 ) {
          sp.barsSinceReseed = 32 * sp.optInTimePeriod;
-         windowStart = sp.trailingIdx;
-         /* Walk the window forward from the price the trailing cursor already
-          * carries. A return needs its predecessor, and reading inReal[j-1]
-          * would reach one slot BEFORE the window -- which the batch can do and
-          * a streaming ring sized for the window cannot. trailing_last_price_*
-          * IS that predecessor, so carrying it forward keeps every read inside
-          * [trailingIdx, i-1] and the two paths stay identical.
-          */
-         prev_x = sp.trailing_last_price_x;
-         prev_y = sp.trailing_last_price_y;
          tmp_real = 0.0;
          sp.shift_y = 0.0;
-         for( sp.j = windowStart; sp.j < sp.i; sp.j += 1 ) {
-            if( prev_x != 0.0 ) {
-               tmp_real += (sp.x_inReal0[sp.j & sp.xMask] - prev_x) / prev_x;
+         k = sp.ret_Idx;
+         for( j = 0; j < sp.optInTimePeriod; j += 1 ) {
+            tmp_real += sp.cb_ret_x[k];
+            sp.shift_y += sp.cb_ret_y[k];
+            k += 1;
+            if( k >= sp.optInTimePeriod ) {
+               k = 0;
             }
-            prev_x = sp.x_inReal0[sp.j & sp.xMask];
-            if( prev_y != 0.0 ) {
-               sp.shift_y += (sp.x_inReal1[sp.j & sp.xMask] - prev_y) / prev_y;
-            }
-            prev_y = sp.x_inReal1[sp.j & sp.xMask];
          }
          sp.shift_x = tmp_real / sp.n;
          sp.shift_y = sp.shift_y / sp.n;
-         prev_x = sp.trailing_last_price_x;
-         prev_y = sp.trailing_last_price_y;
          sp.S_xx = 0.0;
          sp.S_yy = 0.0;
          sp.S_xy = 0.0;
          sp.S_x = 0.0;
          sp.S_y = 0.0;
-         for( sp.j = windowStart; sp.j < sp.i; sp.j += 1 ) {
-            if( prev_x != 0.0 ) {
-               x = (sp.x_inReal0[sp.j & sp.xMask] - prev_x) / prev_x - sp.shift_x;
-            } else {
-               x = -sp.shift_x;
-            }
-            prev_x = sp.x_inReal0[sp.j & sp.xMask];
-            if( prev_y != 0.0 ) {
-               y = (sp.x_inReal1[sp.j & sp.xMask] - prev_y) / prev_y - sp.shift_y;
-            } else {
-               y = -sp.shift_y;
-            }
-            prev_y = sp.x_inReal1[sp.j & sp.xMask];
+         k = sp.ret_Idx;
+         for( j = 0; j < sp.optInTimePeriod; j += 1 ) {
+            x = sp.cb_ret_x[k] - sp.shift_x;
+            y = sp.cb_ret_y[k] - sp.shift_y;
             sp.S_xx += x * x;
             sp.S_yy += y * y;
             sp.S_xy += x * y;
             sp.S_x += x;
             sp.S_y += y;
+            k += 1;
+            if( k >= sp.optInTimePeriod ) {
+               k = 0;
+            }
          }
          denom_scale = sp.n * sp.S_xx;
          denom = denom_scale - sp.S_x * sp.S_x;
@@ -23495,24 +23392,8 @@ public final class Core {
             denom = 0.0;
          }
       }
-      /* Always read the trailing before writing the output because the input and output
-       * buffer can be the same.
-       */
-      tmp_real = sp.x_inReal0[sp.trailingIdx & sp.xMask];
-      if( sp.trailing_last_price_x != 0.0 ) {
-         x = (tmp_real - sp.trailing_last_price_x) / sp.trailing_last_price_x - sp.shift_x;
-      } else {
-         x = -sp.shift_x;
-      }
-      sp.trailing_last_price_x = tmp_real;
-      tmp_real = sp.x_inReal1[sp.trailingIdx & sp.xMask];
-      sp.trailingIdx += 1;
-      if( sp.trailing_last_price_y != 0.0 ) {
-         y = (tmp_real - sp.trailing_last_price_y) / sp.trailing_last_price_y - sp.shift_y;
-      } else {
-         y = -sp.shift_y;
-      }
-      sp.trailing_last_price_y = tmp_real;
+      x = sp.cb_ret_x[sp.ret_Idx] - sp.shift_x;
+      y = sp.cb_ret_y[sp.ret_Idx] - sp.shift_y;
       /* Write the output.
        *
        * The denominator is tested against ITS OWN scale, not a fixed band: it
@@ -23526,7 +23407,7 @@ public final class Core {
       } else {
          sp.cur_outReal = 0.0;
       }
-      /* Remove the calculation starting with the trailingIdx. */
+      /* Remove the return that leaves the window. */
       sp.leaving_xx = x * x;
       sp.leaving_yy = y * y;
       sp.S_xx -= x * x;
@@ -23543,28 +23424,27 @@ public final class Core {
       double S_y;
       double last_price_x;
       double last_price_y;
-      double trailing_last_price_x;
-      double trailing_last_price_y;
       double tmp_real;
       double shift_x;
       double shift_y;
       double denom;
       double denom_scale;
-      double prev_x;
       double leaving_xx;
       double leaving_yy;
       double S_yy;
-      double prev_y;
       int j = 0;
-      int windowStart = 0;
+      int k = 0;
       int barsSinceReseed;
       double x = 0;
       double y = 0;
       double n;
       int i;
       int outIdx;
-      int trailingIdx;
       int nbInitialElementNeeded;
+      double[] ret_x;
+      double[] ret_y;
+      int ret_Idx = 0;
+      int maxIdx_ret = 0;
       int historyLen = inReal0.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -23589,18 +23469,14 @@ public final class Core {
       S_y = 0.0;
       last_price_x = 0.0;
       last_price_y = 0.0;
-      trailing_last_price_x = 0.0;
-      trailing_last_price_y = 0.0;
       tmp_real = 0.0;
       shift_x = 0.0;
       shift_y = 0.0;
       denom = 0.0;
       denom_scale = 0.0;
-      prev_x = 0.0;
       leaving_xx = 0.0;
       leaving_yy = 0.0;
       S_yy = 0.0;
-      prev_y = 0.0;
       n = 0.0;
       /* sum of x * x */
       /* sum of x * y */
@@ -23608,19 +23484,19 @@ public final class Core {
       /* sum of y */
       /* the last price read from inReal0 */
       /* the last price read from inReal1 */
-      /* same as last_price_x except used to remove elements from the trailing summation */
-      /* same as last_price_y except used to remove elements from the trailing summation */
       /* temporary variable */
       /* origin the x returns are measured against */
       /* origin the y returns are measured against */
       /* n*S_xx - S_x*S_x, the regression denominator */
       /* n*S_xx, the scale denom is extracted from */
-      /* price walked forward when rebuilding the window */
       /* squared x deviation the previous bar removed */
       /* squared y deviation the previous bar removed */
       /* sum of y * y, carried ONLY for the outlier trigger */
       /* the 'x' value, which is the last change between values in inReal0 */
       /* the 'y' value, which is the last change between values in inReal1 */
+      /* The returns in the window: a divide each, and every bar reads one again
+       * when it leaves.
+       */
       /* DESCRIPTION OF ALGORITHM:
        *   The Beta 'algorithm' is a measure of a stocks volatility vs from index. The index prices
        *   are given in inReal0 and the stock prices are given in inReal1. The size of these vectors
@@ -23650,11 +23526,14 @@ public final class Core {
          return RetCode.INSUFFICIENT_HISTORY ;
       }
       /* Consume first input. */
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      trailing_last_price_x = inReal0[trailingIdx];
-      last_price_x = trailing_last_price_x;
-      trailing_last_price_y = inReal1[trailingIdx];
-      last_price_y = trailing_last_price_y;
+      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      ret_x = new double[optInTimePeriod];
+      ret_y = new double[optInTimePeriod];
+      maxIdx_ret = (optInTimePeriod)-1;
+      ret_Idx = 0;
+      i = startIdx - nbInitialElementNeeded;
+      last_price_x = inReal0[i];
+      last_price_y = inReal1[i];
       /* Measure the returns against a shift near the window, as TA_VAR does for
        * its values (#118) and TA_CORREL for its prices (#242).
        *
@@ -23670,7 +23549,7 @@ public final class Core {
        * window mean, which is better centred but costs a pass this one cannot
        * afford before the sums exist.
        */
-      i = ++trailingIdx;
+      i += 1;
       /* A return needs a non-zero base price and nothing more: the test is exact,
        * not the fixed TA_IS_ZERO band it used to be. A price carries the quote
        * unit, so that band declared every bar of a small-quoted instrument
@@ -23684,20 +23563,24 @@ public final class Core {
          shift_y = (inReal1[i] - last_price_y) / last_price_y;
       }
       while( i < startIdx ) {
+         x = 0.0;
          tmp_real = inReal0[i];
          if( last_price_x != 0.0 ) {
-            x = (tmp_real - last_price_x) / last_price_x - shift_x;
-         } else {
-            x = -shift_x;
+            x = (tmp_real - last_price_x) / last_price_x;
          }
          last_price_x = tmp_real;
+         ret_x[ret_Idx] = x;
+         x -= shift_x;
+         y = 0.0;
          tmp_real = inReal1[i++];
          if( last_price_y != 0.0 ) {
-            y = (tmp_real - last_price_y) / last_price_y - shift_y;
-         } else {
-            y = -shift_y;
+            y = (tmp_real - last_price_y) / last_price_y;
          }
          last_price_y = tmp_real;
+         ret_y[ret_Idx] = y;
+         y -= shift_y;
+         ret_Idx++;
+         if( ret_Idx > maxIdx_ret ) { ret_Idx = 0; }
          S_xx += x * x;
          S_yy += y * y;
          S_xy += x * y;
@@ -23709,20 +23592,24 @@ public final class Core {
       n = (double)optInTimePeriod;
       barsSinceReseed = 32 * optInTimePeriod;
       do {
+         x = 0.0;
          tmp_real = inReal0[i];
          if( last_price_x != 0.0 ) {
-            x = (tmp_real - last_price_x) / last_price_x - shift_x;
-         } else {
-            x = -shift_x;
+            x = (tmp_real - last_price_x) / last_price_x;
          }
          last_price_x = tmp_real;
+         ret_x[ret_Idx] = x;
+         x -= shift_x;
+         y = 0.0;
          tmp_real = inReal1[i++];
          if( last_price_y != 0.0 ) {
-            y = (tmp_real - last_price_y) / last_price_y - shift_y;
-         } else {
-            y = -shift_y;
+            y = (tmp_real - last_price_y) / last_price_y;
          }
          last_price_y = tmp_real;
+         ret_y[ret_Idx] = y;
+         y -= shift_y;
+         ret_Idx++;
+         if( ret_Idx > maxIdx_ret ) { ret_Idx = 0; }
          S_xx += x * x;
          S_yy += y * y;
          S_xy += x * y;
@@ -23770,63 +23657,41 @@ public final class Core {
           * an order or two below the value-scale case. At 1e6 a 1e5 tick slips
           * through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
           * Pinned by test_beta_outlier_transit.
-          *
-          * Reading the window here is safe when outReal aliases an input: the
-          * outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-          * startIdx-optInTimePeriod+outIdx, which is >= outIdx.
           */
          barsSinceReseed -= 1;
          if( denom < 0.000001 * denom_scale || leaving_xx > 1000.0 * S_xx || leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0 ) {
             barsSinceReseed = 32 * optInTimePeriod;
-            windowStart = trailingIdx;
-            /* Walk the window forward from the price the trailing cursor already
-             * carries. A return needs its predecessor, and reading inReal[j-1]
-             * would reach one slot BEFORE the window -- which the batch can do and
-             * a streaming ring sized for the window cannot. trailing_last_price_*
-             * IS that predecessor, so carrying it forward keeps every read inside
-             * [trailingIdx, i-1] and the two paths stay identical.
-             */
-            prev_x = trailing_last_price_x;
-            prev_y = trailing_last_price_y;
             tmp_real = 0.0;
             shift_y = 0.0;
-            for( j = windowStart; j < i; j += 1 ) {
-               if( prev_x != 0.0 ) {
-                  tmp_real += (inReal0[j] - prev_x) / prev_x;
+            k = ret_Idx;
+            for( j = 0; j < optInTimePeriod; j += 1 ) {
+               tmp_real += ret_x[k];
+               shift_y += ret_y[k];
+               k += 1;
+               if( k >= optInTimePeriod ) {
+                  k = 0;
                }
-               prev_x = inReal0[j];
-               if( prev_y != 0.0 ) {
-                  shift_y += (inReal1[j] - prev_y) / prev_y;
-               }
-               prev_y = inReal1[j];
             }
             shift_x = tmp_real / n;
             shift_y = shift_y / n;
-            prev_x = trailing_last_price_x;
-            prev_y = trailing_last_price_y;
             S_xx = 0.0;
             S_yy = 0.0;
             S_xy = 0.0;
             S_x = 0.0;
             S_y = 0.0;
-            for( j = windowStart; j < i; j += 1 ) {
-               if( prev_x != 0.0 ) {
-                  x = (inReal0[j] - prev_x) / prev_x - shift_x;
-               } else {
-                  x = -shift_x;
-               }
-               prev_x = inReal0[j];
-               if( prev_y != 0.0 ) {
-                  y = (inReal1[j] - prev_y) / prev_y - shift_y;
-               } else {
-                  y = -shift_y;
-               }
-               prev_y = inReal1[j];
+            k = ret_Idx;
+            for( j = 0; j < optInTimePeriod; j += 1 ) {
+               x = ret_x[k] - shift_x;
+               y = ret_y[k] - shift_y;
                S_xx += x * x;
                S_yy += y * y;
                S_xy += x * y;
                S_x += x;
                S_y += y;
+               k += 1;
+               if( k >= optInTimePeriod ) {
+                  k = 0;
+               }
             }
             denom_scale = n * S_xx;
             denom = denom_scale - S_x * S_x;
@@ -23842,24 +23707,8 @@ public final class Core {
                denom = 0.0;
             }
          }
-         /* Always read the trailing before writing the output because the input and output
-          * buffer can be the same.
-          */
-         tmp_real = inReal0[trailingIdx];
-         if( trailing_last_price_x != 0.0 ) {
-            x = (tmp_real - trailing_last_price_x) / trailing_last_price_x - shift_x;
-         } else {
-            x = -shift_x;
-         }
-         trailing_last_price_x = tmp_real;
-         tmp_real = inReal1[trailingIdx];
-         trailingIdx += 1;
-         if( trailing_last_price_y != 0.0 ) {
-            y = (tmp_real - trailing_last_price_y) / trailing_last_price_y - shift_y;
-         } else {
-            y = -shift_y;
-         }
-         trailing_last_price_y = tmp_real;
+         x = ret_x[ret_Idx] - shift_x;
+         y = ret_y[ret_Idx] - shift_y;
          /* Write the output.
           *
           * The denominator is tested against ITS OWN scale, not a fixed band: it
@@ -23873,7 +23722,7 @@ public final class Core {
          } else {
             outReal[outIdx++ * outStride] = 0.0;
          }
-         /* Remove the calculation starting with the trailingIdx. */
+         /* Remove the return that leaves the window. */
          leaving_xx = x * x;
          leaving_yy = y * y;
          S_xx -= x * x;
@@ -23886,19 +23735,9 @@ public final class Core {
       outNBElement.value = outIdx;
       outBegIdx.value = startIdx;
       /* Capture the live batch state into the handle. */
-      int capX = i - trailingIdx + 1;
-      if( capX < 1 || capX > historyLen ) {
+      int capCb_ret = maxIdx_ret + 1;
+      if( capCb_ret > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
-      }
-      int physX = 1;
-      while( physX < capX ) {
-         physX <<= 1;
-      }
-      double[] capX_inReal0 = new double[physX];
-      double[] capX_inReal1 = new double[physX];
-      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
-         capX_inReal0[fillJ & (physX - 1)] = inReal0[fillJ];
-         capX_inReal1[fillJ & (physX - 1)] = inReal1[fillJ];
       }
       sp.optInTimePeriod = optInTimePeriod;
       sp.S_xx = S_xx;
@@ -23907,8 +23746,6 @@ public final class Core {
       sp.S_y = S_y;
       sp.last_price_x = last_price_x;
       sp.last_price_y = last_price_y;
-      sp.trailing_last_price_x = trailing_last_price_x;
-      sp.trailing_last_price_y = trailing_last_price_y;
       sp.shift_x = shift_x;
       sp.shift_y = shift_y;
       sp.leaving_xx = leaving_xx;
@@ -23916,12 +23753,10 @@ public final class Core {
       sp.S_yy = S_yy;
       sp.barsSinceReseed = barsSinceReseed;
       sp.n = n;
-      sp.trailingIdx = trailingIdx;
-      sp.j = j;
-      sp.i = i;
-      sp.xMask = physX - 1;
-      sp.x_inReal0 = capX_inReal0;
-      sp.x_inReal1 = capX_inReal1;
+      sp.ret_Idx = ret_Idx;
+      sp.maxIdx_ret = maxIdx_ret;
+      sp.cb_ret_x = ret_x;
+      sp.cb_ret_y = ret_y;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }
