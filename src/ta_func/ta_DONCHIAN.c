@@ -681,8 +681,8 @@ static void TA_DONCHIAN_StepImpl( struct TA_DONCHIAN_Stream *sp, double inHigh, 
    highest = sp->highest;
    sp->x_inHigh[sp->today & sp->xMask] = inHigh;
    sp->x_inLow[sp->today & sp->xMask] = inLow;
-   tmpHigh = sp->x_inHigh[sp->today & sp->xMask];
-   tmpLow = sp->x_inLow[sp->today & sp->xMask];
+   tmpHigh = inHigh;
+   tmpLow = inLow;
    if( sp->highestIdx < sp->trailingIdx )
    {
       sp->highestIdx = sp->trailingIdx;
@@ -988,8 +988,8 @@ TA_LIB_API TA_RetCode TA_DONCHIAN_Peek( const TA_DONCHIAN_Stream *stream, double
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inHigh;
    pkVal1 = inLow;
-   tmpHigh = pkVal0;
-   tmpLow = pkVal1;
+   tmpHigh = inHigh;
+   tmpLow = inLow;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;

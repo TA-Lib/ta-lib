@@ -504,7 +504,7 @@ static TA_FMA_STEP_INLINE void TA_KURTOSIS_StepImpl( struct TA_KURTOSIS_Stream *
    int windowStart;
 
    sp->x_inReal[sp->i & sp->xMask] = inReal;
-   dev = sp->x_inReal[sp->i & sp->xMask] - sp->shift;
+   dev = inReal - sp->shift;
    dev2 = dev * dev;
    sp->total1 += dev;
    sp->total2 += dev2;
@@ -987,7 +987,7 @@ TA_LIB_API TA_RetCode TA_KURTOSIS_Peek( const TA_KURTOSIS_Stream *stream, double
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->i & sp->xMask;
    pkVal0 = inReal;
-   dev = pkVal0 - shift;
+   dev = inReal - shift;
    dev2 = dev * dev;
    total1 += dev;
    total2 += dev2;

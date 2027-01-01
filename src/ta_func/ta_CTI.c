@@ -482,7 +482,7 @@ static void TA_CTI_StepImpl( struct TA_CTI_Stream *sp, double inReal, double *ou
    /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
     * leaves sumXY alone.
     */
-   x = sp->x_inReal[sp->today & sp->xMask] - sp->shift;
+   x = inReal - sp->shift;
    sumX += x;
    sumX2 += x * x;
    sp->peakX2 = (sumX2 > sp->peakX2) ? sumX2 : sp->peakX2;
@@ -529,7 +529,7 @@ static void TA_CTI_StepImpl( struct TA_CTI_Stream *sp, double inReal, double *ou
        */
       if( sumX2 - sumX * sumX * sp->invPeriod < 0.000001 * sumX2 )
       {
-         sp->shift = sp->x_inReal[sp->today & sp->xMask];
+         sp->shift = inReal;
          sumXY = 0.0;
          sumX2 = sumXY;
          sumX = sumX2;
@@ -970,7 +970,7 @@ TA_LIB_API TA_RetCode TA_CTI_Peek( const TA_CTI_Stream *stream, double inReal, d
    /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
     * leaves sumXY alone.
     */
-   x = pkVal0 - shift;
+   x = inReal - shift;
    sumX += x;
    sumX2 += x * x;
    peakX2 = (sumX2 > peakX2) ? sumX2 : peakX2;
@@ -1017,7 +1017,7 @@ TA_LIB_API TA_RetCode TA_CTI_Peek( const TA_CTI_Stream *stream, double inReal, d
        */
       if( sumX2 - sumX * sumX * sp->invPeriod < 0.000001 * sumX2 )
       {
-         shift = pkVal0;
+         shift = inReal;
          sumXY = 0.0;
          sumX2 = sumXY;
          sumX = sumX2;

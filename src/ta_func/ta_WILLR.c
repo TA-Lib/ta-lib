@@ -623,7 +623,6 @@ struct TA_WILLR_Stream {
    int xMask;
    double *x_inHigh;
    double *x_inLow;
-   double *x_inClose;
 };
 
 /* Private function, not in public API. */
@@ -632,7 +631,6 @@ static void TA_WILLR_ReleaseImpl( struct TA_WILLR_Stream *sp )
    if( !sp ) return;
    if( sp->x_inHigh ) TA_Free( sp->x_inHigh );
    if( sp->x_inLow ) TA_Free( sp->x_inLow );
-   if( sp->x_inClose ) TA_Free( sp->x_inClose );
    TA_Free( sp );
 }
 
@@ -644,9 +642,8 @@ static void TA_WILLR_StepImpl( struct TA_WILLR_Stream *sp, double inHigh, double
 
    sp->x_inHigh[sp->today & sp->xMask] = inHigh;
    sp->x_inLow[sp->today & sp->xMask] = inLow;
-   sp->x_inClose[sp->today & sp->xMask] = inClose;
    /* Set the lowest low */
-   tmp = sp->x_inLow[sp->today & sp->xMask];
+   tmp = inLow;
    if( sp->lowestIdx < sp->trailingIdx )
    {
       sp->lowestIdx = sp->trailingIdx;
@@ -668,7 +665,7 @@ static void TA_WILLR_StepImpl( struct TA_WILLR_Stream *sp, double inHigh, double
       sp->lowest = tmp;
    }
    /* Set the highest high */
-   tmp = sp->x_inHigh[sp->today & sp->xMask];
+   tmp = inHigh;
    if( sp->highestIdx < sp->trailingIdx )
    {
       sp->highestIdx = sp->trailingIdx;
@@ -692,7 +689,7 @@ static void TA_WILLR_StepImpl( struct TA_WILLR_Stream *sp, double inHigh, double
    /* Same rule, band and clamp as the block scan above. */
    if( !TA_IS_ZERO_SCALED(sp->highest - sp->lowest, fabs(sp->highest) + fabs(sp->lowest)) )
    {
-      tempReal = (sp->highest - sp->x_inClose[sp->today & sp->xMask]) / (sp->highest - sp->lowest) * -100.0;
+      tempReal = (sp->highest - inClose) / (sp->highest - sp->lowest) * -100.0;
       if( tempReal > 0.0 )
       {
          tempReal = 0.0;
@@ -868,14 +865,11 @@ static TA_OPEN_INLINE TA_RetCode TA_WILLR_OpenBody( struct TA_WILLR_Stream **str
       if( !sp->x_inHigh ) { TA_WILLR_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       sp->x_inLow = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
       if( !sp->x_inLow ) { TA_WILLR_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      sp->x_inClose = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
-      if( !sp->x_inClose ) { TA_WILLR_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       { int fillJ;
         for( fillJ = historyLen - sp->xCap; fillJ < historyLen; fillJ++ )
         {
            sp->x_inHigh[fillJ & sp->xMask] = inHigh[fillJ];
            sp->x_inLow[fillJ & sp->xMask] = inLow[fillJ];
-           sp->x_inClose[fillJ & sp->xMask] = inClose[fillJ];
         }
       }
       sp->outRangeBegIdx = *outBegIdx;
@@ -989,7 +983,6 @@ TA_LIB_API TA_RetCode TA_WILLR_Peek( const TA_WILLR_Stream *stream, double inHig
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
    double pkVal1 = 0.0;
-   double pkVal2 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
@@ -1003,9 +996,8 @@ TA_LIB_API TA_RetCode TA_WILLR_Peek( const TA_WILLR_Stream *stream, double inHig
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inHigh;
    pkVal1 = inLow;
-   pkVal2 = inClose;
    /* Set the lowest low */
-   tmp = pkVal1;
+   tmp = inLow;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;
@@ -1036,7 +1028,7 @@ TA_LIB_API TA_RetCode TA_WILLR_Peek( const TA_WILLR_Stream *stream, double inHig
       lowest = tmp;
    }
    /* Set the highest high */
-   tmp = pkVal0;
+   tmp = inHigh;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
@@ -1069,7 +1061,7 @@ TA_LIB_API TA_RetCode TA_WILLR_Peek( const TA_WILLR_Stream *stream, double inHig
    /* Same rule, band and clamp as the block scan above. */
    if( !TA_IS_ZERO_SCALED(highest - lowest, fabs(highest) + fabs(lowest)) )
    {
-      tempReal = (highest - pkVal2) / (highest - lowest) * -100.0;
+      tempReal = (highest - inClose) / (highest - lowest) * -100.0;
       if( tempReal > 0.0 )
       {
          tempReal = 0.0;
@@ -1127,7 +1119,6 @@ TA_LIB_API TA_RetCode TA_WILLR_Clone( const TA_WILLR_Stream *stream, TA_WILLR_St
    *sp = *stream;
    sp->x_inHigh = NULL;
    sp->x_inLow = NULL;
-   sp->x_inClose = NULL;
    if( stream->x_inHigh )
    { size_t copyN = (size_t)(sp->xPhys);
      sp->x_inHigh = (double *)TA_Malloc( sizeof(double) * copyN );
@@ -1138,11 +1129,6 @@ TA_LIB_API TA_RetCode TA_WILLR_Clone( const TA_WILLR_Stream *stream, TA_WILLR_St
      sp->x_inLow = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->x_inLow ) { TA_WILLR_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->x_inLow, stream->x_inLow, sizeof(double) * copyN ); }
-   if( stream->x_inClose )
-   { size_t copyN = (size_t)(sp->xPhys);
-     sp->x_inClose = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->x_inClose ) { TA_WILLR_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->x_inClose, stream->x_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
 }

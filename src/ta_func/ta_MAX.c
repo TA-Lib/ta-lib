@@ -420,7 +420,7 @@ static void TA_MAX_StepImpl( struct TA_MAX_Stream *sp, double inReal, double *ou
    double tmp;
 
    sp->x_inReal[sp->today & sp->xMask] = inReal;
-   tmp = sp->x_inReal[sp->today & sp->xMask];
+   tmp = inReal;
    if( sp->highestIdx < sp->trailingIdx )
    {
       sp->highestIdx = sp->trailingIdx;
@@ -672,7 +672,7 @@ TA_LIB_API TA_RetCode TA_MAX_Peek( const TA_MAX_Stream *stream, double inReal, d
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal;
-   tmp = pkVal0;
+   tmp = inReal;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;

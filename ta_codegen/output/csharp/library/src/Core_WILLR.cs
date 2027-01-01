@@ -629,7 +629,6 @@ public partial class Core
       internal int xMask;
       internal double[] x_inHigh = [];
       internal double[] x_inLow = [];
-      internal double[] x_inClose = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
@@ -683,8 +682,6 @@ public partial class Core
          Array.Copy( other.x_inHigh, this.x_inHigh, other.x_inHigh.Length );
          this.x_inLow = new double[other.x_inLow.Length];
          Array.Copy( other.x_inLow, this.x_inLow, other.x_inLow.Length );
-         this.x_inClose = new double[other.x_inClose.Length];
-         Array.Copy( other.x_inClose, this.x_inClose, other.x_inClose.Length );
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -749,13 +746,11 @@ public partial class Core
          int pkSlot0;
          double pkVal0;
          double pkVal1;
-         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
-         pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = pkVal1;
+         tmp = inLow;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
             lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
@@ -777,7 +772,7 @@ public partial class Core
             lowest = tmp;
          }
          /* Set the highest high */
-         tmp = pkVal0;
+         tmp = inHigh;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = sp.trailingIdx;
             highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -800,7 +795,7 @@ public partial class Core
          }
          /* Same rule, band and clamp as the block scan above. */
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
-            tempReal = (highest - pkVal2) / (highest - lowest) * -100.0;
+            tempReal = (highest - inClose) / (highest - lowest) * -100.0;
             if( tempReal > 0.0 ) {
                tempReal = 0.0;
             } else {
@@ -836,9 +831,8 @@ public partial class Core
       double tempReal;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
-      sp.x_inClose[sp.today & sp.xMask] = inClose;
       /* Set the lowest low */
-      tmp = sp.x_inLow[sp.today & sp.xMask];
+      tmp = inLow;
       if( sp.lowestIdx < sp.trailingIdx ) {
          sp.lowestIdx = sp.trailingIdx;
          sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -855,7 +849,7 @@ public partial class Core
          sp.lowest = tmp;
       }
       /* Set the highest high */
-      tmp = sp.x_inHigh[sp.today & sp.xMask];
+      tmp = inHigh;
       if( sp.highestIdx < sp.trailingIdx ) {
          sp.highestIdx = sp.trailingIdx;
          sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -873,7 +867,7 @@ public partial class Core
       }
       /* Same rule, band and clamp as the block scan above. */
       if( !(Math.Abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.Abs(sp.highest) + Math.Abs(sp.lowest))) ) {
-         tempReal = (sp.highest - sp.x_inClose[sp.today & sp.xMask]) / (sp.highest - sp.lowest) * -100.0;
+         tempReal = (sp.highest - inClose) / (sp.highest - sp.lowest) * -100.0;
          if( tempReal > 0.0 ) {
             tempReal = 0.0;
          } else {
@@ -1031,11 +1025,9 @@ public partial class Core
       }
       double[] capX_inHigh = new double[physX];
       double[] capX_inLow = new double[physX];
-      double[] capX_inClose = new double[physX];
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-         capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
       sp.lowest = lowest;
       sp.highest = highest;
@@ -1047,7 +1039,6 @@ public partial class Core
       sp.xMask = physX - 1;
       sp.x_inHigh = capX_inHigh;
       sp.x_inLow = capX_inLow;
-      sp.x_inClose = capX_inClose;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;
    }

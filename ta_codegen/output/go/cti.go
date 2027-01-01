@@ -327,7 +327,7 @@ func (sp *CTIStream) Update(inReal float64) (float64, error) {
 	var sumX2 float64
 	var sumXY float64
 	sp.x_inReal[sp.today&sp.xMask] = inReal
-	x = sp.x_inReal[sp.today&sp.xMask] - sp.shift
+	x = inReal - sp.shift
 	sp.sumX += x
 	sp.sumX2 += float64(x * x)
 	sp.peakX2 = selF(sp.sumX2 > sp.peakX2, sp.sumX2, sp.peakX2)
@@ -369,7 +369,7 @@ func (sp *CTIStream) Update(inReal float64) (float64, error) {
 		sp.sumX2 = sumX2
 		sp.sumXY = sumXY
 		if sp.sumX2-float64(float64(sp.sumX*sp.sumX)*sp.invPeriod) < float64(1e-6*sp.sumX2) {
-			sp.shift = sp.x_inReal[sp.today&sp.xMask]
+			sp.shift = inReal
 			sp.sumXY = 0.0
 			sp.sumX2 = sp.sumXY
 			sp.sumX = sp.sumX2
@@ -442,7 +442,7 @@ func (sp *CTIStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
-	x = pkVal0 - shift
+	x = inReal - shift
 	sumX += x
 	sumX2 += float64(x * x)
 	peakX2 = selF(sumX2 > peakX2, sumX2, peakX2)
@@ -484,7 +484,7 @@ func (sp *CTIStream) Peek(inReal float64) (float64, error) {
 			sumXY += float64(x * float64(today-j))
 		}
 		if sumX2-float64(float64(sumX*sumX)*sp.invPeriod) < float64(1e-6*sumX2) {
-			shift = pkVal0
+			shift = inReal
 			sumXY = 0.0
 			sumX2 = sumXY
 			sumX = sumX2

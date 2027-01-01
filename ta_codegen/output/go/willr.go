@@ -336,7 +336,6 @@ type WILLRStream struct {
 	xMask          int32
 	x_inHigh       []float64
 	x_inLow        []float64
-	x_inClose      []float64
 	cur_outReal    float64
 	outRangeBegIdx int32
 	outRangeCount  int32
@@ -384,8 +383,7 @@ func (sp *WILLRStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 	var x_inHigh []float64
 	sp.x_inHigh[sp.today&sp.xMask] = inHigh
 	sp.x_inLow[sp.today&sp.xMask] = inLow
-	sp.x_inClose[sp.today&sp.xMask] = inClose
-	tmp = sp.x_inLow[sp.today&sp.xMask]
+	tmp = inLow
 	if sp.lowestIdx < sp.trailingIdx {
 		sp.lowestIdx = sp.trailingIdx
 		sp.lowest = sp.x_inLow[sp.lowestIdx&sp.xMask]
@@ -416,7 +414,7 @@ func (sp *WILLRStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 		sp.lowestIdx = sp.today
 		sp.lowest = tmp
 	}
-	tmp = sp.x_inHigh[sp.today&sp.xMask]
+	tmp = inHigh
 	if sp.highestIdx < sp.trailingIdx {
 		sp.highestIdx = sp.trailingIdx
 		sp.highest = sp.x_inHigh[sp.highestIdx&sp.xMask]
@@ -448,7 +446,7 @@ func (sp *WILLRStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 		sp.highest = tmp
 	}
 	if !isZeroScaled(sp.highest-sp.lowest, math.Abs(sp.highest)+math.Abs(sp.lowest)) {
-		tempReal = float64((sp.highest - sp.x_inClose[sp.today&sp.xMask]) / (sp.highest - sp.lowest) * -100.0)
+		tempReal = float64((sp.highest - inClose) / (sp.highest - sp.lowest) * -100.0)
 		if tempReal > 0.0 {
 			tempReal = 0.0
 		} else if tempReal < -100.0 {
@@ -485,12 +483,10 @@ func (sp *WILLRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
-	var pkVal2 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
 	pkVal1 = inLow
-	pkVal2 = inClose
-	tmp = pkVal1
+	tmp = inLow
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
 		var _T0 float64
@@ -526,7 +522,7 @@ func (sp *WILLRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	} else if tmp <= lowest {
 		lowest = tmp
 	}
-	tmp = pkVal0
+	tmp = inHigh
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx
 		var _T1 float64
@@ -563,7 +559,7 @@ func (sp *WILLRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		highest = tmp
 	}
 	if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
-		tempReal = float64((highest - pkVal2) / (highest - lowest) * -100.0)
+		tempReal = float64((highest - inClose) / (highest - lowest) * -100.0)
 		if tempReal > 0.0 {
 			tempReal = 0.0
 		} else if tempReal < -100.0 {
@@ -587,7 +583,6 @@ func (sp *WILLRStream) Clone() *WILLRStream {
 	cl := *sp
 	cl.x_inHigh = append(sp.x_inHigh[:0:0], sp.x_inHigh...)
 	cl.x_inLow = append(sp.x_inLow[:0:0], sp.x_inLow...)
-	cl.x_inClose = append(sp.x_inClose[:0:0], sp.x_inClose...)
 	return &cl
 }
 
@@ -710,11 +705,9 @@ func (c *Core) willrOpenImpl(sp *WILLRStream, inHigh, inLow, inClose []float64, 
 	}
 	capX_inHigh := make([]float64, physX)
 	capX_inLow := make([]float64, physX)
-	capX_inClose := make([]float64, physX)
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inHigh[fillJ&(physX-1)] = inHigh[fillJ]
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
-		capX_inClose[fillJ&(physX-1)] = inClose[fillJ]
 	}
 	sp.lowest = lowest
 	sp.highest = highest
@@ -726,7 +719,6 @@ func (c *Core) willrOpenImpl(sp *WILLRStream, inHigh, inLow, inClose []float64, 
 	sp.xMask = physX - 1
 	sp.x_inHigh = capX_inHigh
 	sp.x_inLow = capX_inLow
-	sp.x_inClose = capX_inClose
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
 }

@@ -293,7 +293,7 @@ function fisherStepImpl(sp: FisherStream, inHigh: number, inLow: number): void {
    * with the midpoint recomputed on the rare rescan rather than held in a
    * buffer the caller would have to own.
    */
-  price = (sp.x_inHigh[sp.today & sp.xMask] + sp.x_inLow[sp.today & sp.xMask]) / 2.0;
+  price = (inHigh + inLow) / 2.0;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;
     tempHigh = sp.x_inHigh[sp.highestIdx & sp.xMask];

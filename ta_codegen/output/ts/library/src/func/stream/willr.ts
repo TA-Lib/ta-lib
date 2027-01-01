@@ -44,8 +44,6 @@ export class WillrStream {
   /** @internal */
   x_inLow: Float64Array = new Float64Array(1);
   /** @internal */
-  x_inClose: Float64Array = new Float64Array(1);
-  /** @internal */
   cur_outReal: number = 0;
   /** @internal */
   outRangeBegIdx: number = 0;
@@ -210,7 +208,6 @@ export class WillrStream {
     c.xMask = this.xMask;
     c.x_inHigh = this.x_inHigh.slice();
     c.x_inLow = this.x_inLow.slice();
-    c.x_inClose = this.x_inClose.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -223,9 +220,8 @@ function willrStepImpl(sp: WillrStream, inHigh: number, inLow: number, inClose: 
   let tempReal = 0;
   sp.x_inHigh[sp.today & sp.xMask] = inHigh;
   sp.x_inLow[sp.today & sp.xMask] = inLow;
-  sp.x_inClose[sp.today & sp.xMask] = inClose;
   /* Set the lowest low */
-  tmp = sp.x_inLow[sp.today & sp.xMask];
+  tmp = inLow;
   if (sp.lowestIdx < sp.trailingIdx) {
     sp.lowestIdx = sp.trailingIdx;
     sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -242,7 +238,7 @@ function willrStepImpl(sp: WillrStream, inHigh: number, inLow: number, inClose: 
     sp.lowest = tmp;
   }
   /* Set the highest high */
-  tmp = sp.x_inHigh[sp.today & sp.xMask];
+  tmp = inHigh;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;
     sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -260,7 +256,7 @@ function willrStepImpl(sp: WillrStream, inHigh: number, inLow: number, inClose: 
   }
   /* Same rule, band and clamp as the block scan above. */
   if (!(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest)))) {
-    tempReal = (sp.highest - sp.x_inClose[sp.today & sp.xMask]) / (sp.highest - sp.lowest) * -100.0;
+    tempReal = (sp.highest - inClose) / (sp.highest - sp.lowest) * -100.0;
     if (tempReal > 0.0) {
       tempReal = 0.0;
     } else if (tempReal < -100.0) {
@@ -425,11 +421,9 @@ function willrOpenImpl(
   }
   const capX_inHigh = new Float64Array(physX);
   const capX_inLow = new Float64Array(physX);
-  const capX_inClose = new Float64Array(physX);
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-    capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
   sp.lowest = lowest;
   sp.highest = highest;
@@ -441,7 +435,6 @@ function willrOpenImpl(
   sp.xMask = physX - 1;
   sp.x_inHigh = capX_inHigh;
   sp.x_inLow = capX_inLow;
-  sp.x_inClose = capX_inClose;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;
 }

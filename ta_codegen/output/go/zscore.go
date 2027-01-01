@@ -322,7 +322,7 @@ func (sp *ZSCOREStream) Update(inReal float64) (float64, error) {
 	var periodTotal2 float64
 	var shift float64
 	sp.x_inReal[sp.i&sp.xMask] = inReal
-	x = sp.x_inReal[sp.i&sp.xMask]
+	x = inReal
 	tempReal = x - sp.shift
 	sp.periodTotal1 += tempReal
 	tempReal = float64(tempReal * tempReal)
@@ -373,7 +373,7 @@ func (sp *ZSCOREStream) Update(inReal float64) (float64, error) {
 		meanValue1 = float64(sp.periodTotal1 * sp.invPeriod)
 		variance = float64(sp.periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
 		if variance < float64(1e-6*float64(sp.periodTotal2*sp.invPeriod)) {
-			sp.shift = sp.x_inReal[sp.i&sp.xMask]
+			sp.shift = inReal
 			sp.periodTotal1 = 0.0
 			sp.periodTotal2 = 0.0
 			i = sp.i
@@ -444,7 +444,7 @@ func (sp *ZSCOREStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
-	x = pkVal0
+	x = inReal
 	tempReal = x - shift
 	periodTotal1 += tempReal
 	tempReal = float64(tempReal * tempReal)
@@ -501,7 +501,7 @@ func (sp *ZSCOREStream) Peek(inReal float64) (float64, error) {
 		meanValue1 = float64(periodTotal1 * sp.invPeriod)
 		variance = float64(periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
 		if variance < float64(1e-6*float64(periodTotal2*sp.invPeriod)) {
-			shift = pkVal0
+			shift = inReal
 			periodTotal1 = 0.0
 			periodTotal2 = 0.0
 			i = sp.i

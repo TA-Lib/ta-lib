@@ -564,8 +564,8 @@ static void TA_MIDPRICE_StepImpl( struct TA_MIDPRICE_Stream *sp, double inHigh, 
 
    sp->x_inHigh[sp->today & sp->xMask] = inHigh;
    sp->x_inLow[sp->today & sp->xMask] = inLow;
-   tmpHigh = sp->x_inHigh[sp->today & sp->xMask];
-   tmpLow = sp->x_inLow[sp->today & sp->xMask];
+   tmpHigh = inHigh;
+   tmpLow = inLow;
    if( sp->highestIdx < sp->trailingIdx )
    {
       sp->highestIdx = sp->trailingIdx;
@@ -889,8 +889,8 @@ TA_LIB_API TA_RetCode TA_MIDPRICE_Peek( const TA_MIDPRICE_Stream *stream, double
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inHigh;
    pkVal1 = inLow;
-   tmpHigh = pkVal0;
-   tmpLow = pkVal1;
+   tmpHigh = inHigh;
+   tmpLow = inLow;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;

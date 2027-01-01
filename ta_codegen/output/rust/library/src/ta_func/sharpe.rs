@@ -534,7 +534,7 @@ impl Core {
         let mut excess: f64 = 0.0_f64;
         let mut ratio: f64 = 0.0_f64;
         sp.x_inReal[(sp.i & sp.xMask) as usize] = inReal;
-        price = sp.x_inReal[(sp.i & sp.xMask) as usize];
+        price = inReal;
         ret = 0.0;
         if sp.prevPrice != 0.0 {
             ret = (price - sp.prevPrice) / sp.prevPrice;
@@ -1496,7 +1496,7 @@ impl SharpeStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.i & sp.xMask) as usize;
             pkVal0 = inReal;
-            price = pkVal0;
+            price = inReal;
             ret = 0.0;
             if prevPrice != 0.0 {
                 ret = (price - prevPrice) / prevPrice;

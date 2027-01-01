@@ -338,7 +338,7 @@ func (sp *FOSCStream) Update(inReal float64) (float64, error) {
 	fit = math.FMA(sp.slopeScale, float64(float64(sp.optInTimePeriod)*sp.SumXY)-float64(sp.SumX*sp.SumY), sp.SumY/float64(sp.optInTimePeriod))
 	sp.trailingValue = sp.x_inReal[sp.trailingIdx&sp.xMask]
 	sp.trailingIdx += 1
-	closeValue = sp.x_inReal[sp.today&sp.xMask]
+	closeValue = inReal
 	if closeValue != 0.0 {
 		sp.cur_outReal = float64(100.0*(closeValue-fit)) / closeValue
 	} else {
@@ -415,7 +415,7 @@ func (sp *FOSCStream) Peek(inReal float64) (float64, error) {
 		}
 	}
 	fit = math.FMA(sp.slopeScale, float64(float64(sp.optInTimePeriod)*SumXY)-float64(sp.SumX*SumY), SumY/float64(sp.optInTimePeriod))
-	closeValue = pkVal0
+	closeValue = inReal
 	if closeValue != 0.0 {
 		cur_outReal = float64(100.0*(closeValue-fit)) / closeValue
 	} else {

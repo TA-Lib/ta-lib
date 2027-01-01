@@ -69,8 +69,6 @@ export class SmiStream {
   /** @internal */
   x_inLow: Float64Array = new Float64Array(1);
   /** @internal */
-  x_inClose: Float64Array = new Float64Array(1);
-  /** @internal */
   cur_outSMI: number = 0;
   /** @internal */
   cur_outSMISignal: number = 0;
@@ -358,7 +356,6 @@ export class SmiStream {
     c.xMask = this.xMask;
     c.x_inHigh = this.x_inHigh.slice();
     c.x_inLow = this.x_inLow.slice();
-    c.x_inClose = this.x_inClose.slice();
     c.cur_outSMI = this.cur_outSMI;
     c.cur_outSMISignal = this.cur_outSMISignal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -388,9 +385,8 @@ function smiStepImpl(sp: SmiStream, inHigh: number, inLow: number, inClose: numb
   let smiValue = 0;
   sp.x_inHigh[sp.today & sp.xMask] = inHigh;
   sp.x_inLow[sp.today & sp.xMask] = inLow;
-  sp.x_inClose[sp.today & sp.xMask] = inClose;
   /* Set the lowest low */
-  tmp = sp.x_inLow[sp.today & sp.xMask];
+  tmp = inLow;
   if (sp.lowestIdx < sp.trailingIdx) {
     sp.lowestIdx = sp.trailingIdx;
     sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -407,7 +403,7 @@ function smiStepImpl(sp: SmiStream, inHigh: number, inLow: number, inClose: numb
     sp.lowest = tmp;
   }
   /* Set the highest high */
-  tmp = sp.x_inHigh[sp.today & sp.xMask];
+  tmp = inHigh;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;
     sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -424,7 +420,7 @@ function smiStepImpl(sp: SmiStream, inHigh: number, inLow: number, inClose: numb
     sp.highest = tmp;
   }
   den = sp.highest - sp.lowest;
-  num = sp.x_inClose[sp.today & sp.xMask] - (sp.highest + sp.lowest) * 0.5;
+  num = inClose - (sp.highest + sp.lowest) * 0.5;
   {
     const _a: number = sp.betaSlow, _b: number = sp.emaSlowNum, _c: number = sp.kSlow * num;
     const _p = _a * _b;
@@ -1136,11 +1132,9 @@ function smiOpenImpl(
   }
   const capX_inHigh = new Float64Array(physX);
   const capX_inLow = new Float64Array(physX);
-  const capX_inClose = new Float64Array(physX);
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-    capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
   sp.kSlow = kSlow;
   sp.kFast = kFast;
@@ -1163,7 +1157,6 @@ function smiOpenImpl(
   sp.xMask = physX - 1;
   sp.x_inHigh = capX_inHigh;
   sp.x_inLow = capX_inLow;
-  sp.x_inClose = capX_inClose;
   sp.cur_outSMI = outSMI[(outNBElement.value - 1) * outStride];
   sp.cur_outSMISignal = outSMISignal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

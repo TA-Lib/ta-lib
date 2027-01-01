@@ -237,7 +237,7 @@ function rviStepImpl(sp: RviStream, inReal: number): void {
   let dnValue = 0;
   let total = 0;
   sp.x_inReal[sp.today & sp.xMask] = inReal;
-  tempReal = sp.x_inReal[sp.today & sp.xMask] - sp.shift;
+  tempReal = inReal - sp.shift;
   sp.periodTotal1 += tempReal;
   tempReal *= tempReal;
   sp.periodTotal2 += tempReal;
@@ -269,7 +269,7 @@ function rviStepImpl(sp: RviStream, inReal: number): void {
     meanValue1 = sp.periodTotal1 * sp.invPeriod;
     variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
     if (variance < 1e-6 * (sp.periodTotal2 * sp.invPeriod)) {
-      sp.shift = sp.x_inReal[sp.today & sp.xMask];
+      sp.shift = inReal;
       sp.periodTotal1 = 0.0;
       sp.periodTotal2 = 0.0;
       for (sp.j = sp.windowStart; sp.j <= sp.today; sp.j += 1) {
@@ -291,7 +291,7 @@ function rviStepImpl(sp: RviStream, inReal: number): void {
     sp.periodTotal2 -= tempReal;
   }
   sigma = Math.sqrt(variance);
-  delta = sp.x_inReal[sp.today & sp.xMask] - sp.x_inReal[(sp.today - 1) & sp.xMask];
+  delta = inReal - sp.x_inReal[(sp.today - 1) & sp.xMask];
   upValue = (delta > 0.0) ? sigma : 0.0;
   dnValue = (delta < 0.0) ? sigma : 0.0;
   sp.prevUp = fma(sp.wBeta, sp.prevUp, sp.wAlpha * upValue);

@@ -771,7 +771,7 @@ static void TA_BETA_StepImpl( struct TA_BETA_Stream *sp, double inReal0, double 
    S_yy = sp->S_yy;
    sp->x_inReal0[sp->i & sp->xMask] = inReal0;
    sp->x_inReal1[sp->i & sp->xMask] = inReal1;
-   tmp_real = sp->x_inReal0[sp->i & sp->xMask];
+   tmp_real = inReal0;
    if( sp->last_price_x != 0.0 )
    {
       x = (tmp_real - sp->last_price_x) / sp->last_price_x - sp->shift_x;
@@ -1511,7 +1511,7 @@ TA_LIB_API TA_RetCode TA_BETA_Peek( const TA_BETA_Stream *stream, double inReal0
    pkSlot0 = i & sp->xMask;
    pkVal0 = inReal0;
    pkVal1 = inReal1;
-   tmp_real = pkVal0;
+   tmp_real = inReal0;
    if( last_price_x != 0.0 )
    {
       x = (tmp_real - last_price_x) / last_price_x - shift_x;

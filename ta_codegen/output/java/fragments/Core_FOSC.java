@@ -609,7 +609,7 @@
          }
          fit = Math.fma(sp.slopeScale, sp.optInTimePeriod * SumXY - sp.SumX * SumY, SumY / sp.optInTimePeriodReal);
          trailingIdx += 1;
-         closeValue = pkVal0;
+         closeValue = inReal;
          if( closeValue != 0.0 ) {
             cur_outReal = 100.0 * (closeValue - fit) / closeValue;
          } else {
@@ -674,7 +674,7 @@
       fit = Math.fma(sp.slopeScale, sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / sp.optInTimePeriodReal);
       sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
       sp.trailingIdx += 1;
-      closeValue = sp.x_inReal[sp.today & sp.xMask];
+      closeValue = inReal;
       if( closeValue != 0.0 ) {
          sp.cur_outReal = 100.0 * (closeValue - fit) / closeValue;
       } else {

@@ -644,7 +644,7 @@
          pkSlot0 = sp.i & sp.xMask;
          pkVal0 = inReal;
          /* Add the incoming value, measured against the shift. */
-         tempReal = pkVal0 - shift;
+         tempReal = inReal - shift;
          periodTotal1 += tempReal;
          tempReal *= tempReal;
          periodTotal2 += tempReal;
@@ -690,7 +690,7 @@
              * is then at least 1/(2n) of the mean square it is extracted from.
              */
             if( variance < 0.000001 * (periodTotal2 * sp.invPeriod) ) {
-               shift = pkVal0;
+               shift = inReal;
                periodTotal1 = 0.0;
                periodTotal2 = 0.0;
                for( j = windowStart; j <= sp.i; j += 1 ) {
@@ -755,7 +755,7 @@
       double variance;
       sp.x_inReal[sp.i & sp.xMask] = inReal;
       /* Add the incoming value, measured against the shift. */
-      tempReal = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
+      tempReal = inReal - sp.shift;
       sp.periodTotal1 += tempReal;
       tempReal *= tempReal;
       sp.periodTotal2 += tempReal;
@@ -802,7 +802,7 @@
           * is then at least 1/(2n) of the mean square it is extracted from.
           */
          if( variance < 0.000001 * (sp.periodTotal2 * sp.invPeriod) ) {
-            sp.shift = sp.x_inReal[sp.i & sp.xMask];
+            sp.shift = inReal;
             sp.periodTotal1 = 0.0;
             sp.periodTotal2 = 0.0;
             for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {

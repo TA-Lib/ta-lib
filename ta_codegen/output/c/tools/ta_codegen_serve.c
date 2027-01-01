@@ -6394,12 +6394,6 @@ static int sv_steq_TA_PSO( const struct TA_PSO_Stream *a, const struct TA_PSO_St
       ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
       if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
    }
-   if( (a->x_inClose == NULL) != (b->x_inClose == NULL) ) { *w = "x_inClose"; return 1; }
-   if( a->x_inClose ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inClose[ix], b->x_inClose[ix], z) ) { *w = "x_inClose"; return 1; }
-   }
    return 0;
 }
 
@@ -6984,12 +6978,6 @@ static int sv_steq_TA_SMI( const struct TA_SMI_Stream *a, const struct TA_SMI_St
       ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
       if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
    }
-   if( (a->x_inClose == NULL) != (b->x_inClose == NULL) ) { *w = "x_inClose"; return 1; }
-   if( a->x_inClose ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inClose[ix], b->x_inClose[ix], z) ) { *w = "x_inClose"; return 1; }
-   }
    return 0;
 }
 
@@ -7195,12 +7183,6 @@ static int sv_steq_TA_STOCH( const struct TA_STOCH_Stream *a, const struct TA_ST
       ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
       if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
    }
-   if( (a->x_inClose == NULL) != (b->x_inClose == NULL) ) { *w = "x_inClose"; return 1; }
-   if( a->x_inClose ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inClose[ix], b->x_inClose[ix], z) ) { *w = "x_inClose"; return 1; }
-   }
    if( (a->sub0 == NULL) != (b->sub0 == NULL) ) { *w = "sub0"; return 1; }
    if( a->sub0 && sv_steq_TA_MA( a->sub0, b->sub0, w, z ) ) return 1;
    if( (a->sub1 == NULL) != (b->sub1 == NULL) ) { *w = "sub1"; return 1; }
@@ -7240,12 +7222,6 @@ static int sv_steq_TA_STOCHF( const struct TA_STOCHF_Stream *a, const struct TA_
    {
       ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
       if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
-   }
-   if( (a->x_inClose == NULL) != (b->x_inClose == NULL) ) { *w = "x_inClose"; return 1; }
-   if( a->x_inClose ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inClose[ix], b->x_inClose[ix], z) ) { *w = "x_inClose"; return 1; }
    }
    if( (a->sub0 == NULL) != (b->sub0 == NULL) ) { *w = "sub0"; return 1; }
    if( a->sub0 && sv_steq_TA_MA( a->sub0, b->sub0, w, z ) ) return 1;
@@ -7968,12 +7944,6 @@ static int sv_steq_TA_WILLR( const struct TA_WILLR_Stream *a, const struct TA_WI
    {
       ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
       if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
-   }
-   if( (a->x_inClose == NULL) != (b->x_inClose == NULL) ) { *w = "x_inClose"; return 1; }
-   if( a->x_inClose ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inClose[ix], b->x_inClose[ix], z) ) { *w = "x_inClose"; return 1; }
    }
    return 0;
 }

@@ -250,7 +250,7 @@ static void TA_MININDEX_StepImpl( struct TA_MININDEX_Stream *sp, double inReal, 
    double tmp;
 
    sp->x_inReal[sp->today & sp->xMask] = inReal;
-   tmp = sp->x_inReal[sp->today & sp->xMask];
+   tmp = inReal;
    if( sp->lowestIdx < sp->trailingIdx )
    {
       sp->lowestIdx = sp->trailingIdx;
@@ -492,7 +492,7 @@ TA_LIB_API TA_RetCode TA_MININDEX_Peek( const TA_MININDEX_Stream *stream, double
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal;
-   tmp = pkVal0;
+   tmp = inReal;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;

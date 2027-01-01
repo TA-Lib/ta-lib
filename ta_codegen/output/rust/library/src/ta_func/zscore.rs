@@ -538,7 +538,7 @@ impl Core {
         let mut variance: f64 = 0.0_f64;
         sp.x_inReal[(sp.i & sp.xMask) as usize] = inReal;
         // Add the incoming value, measured against the shift.
-        x = sp.x_inReal[(sp.i & sp.xMask) as usize];
+        x = inReal;
         tempReal = x - sp.shift;
         sp.periodTotal1 += tempReal;
         tempReal *= tempReal;
@@ -594,7 +594,7 @@ impl Core {
             // every bar. Anchored on one of its own values it cannot: the variance
             // is then at least 1/(2n) of the mean square it is extracted from.
             if variance < 0.000001 * (sp.periodTotal2 * sp.invPeriod) {
-                sp.shift = sp.x_inReal[(sp.i & sp.xMask) as usize];
+                sp.shift = inReal;
                 sp.periodTotal1 = 0.0;
                 sp.periodTotal2 = 0.0;
                 // for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 )
@@ -1423,7 +1423,7 @@ impl ZscoreStream {
             pkSlot0 = (sp.i & sp.xMask) as usize;
             pkVal0 = inReal;
             // Add the incoming value, measured against the shift.
-            x = pkVal0;
+            x = inReal;
             tempReal = x - shift;
             periodTotal1 += tempReal;
             tempReal *= tempReal;
@@ -1477,7 +1477,7 @@ impl ZscoreStream {
                 // every bar. Anchored on one of its own values it cannot: the variance
                 // is then at least 1/(2n) of the mean square it is extracted from.
                 if variance < 0.000001 * (periodTotal2 * sp.invPeriod) {
-                    shift = pkVal0;
+                    shift = inReal;
                     periodTotal1 = 0.0;
                     periodTotal2 = 0.0;
                     // for( j = windowStart; j <= sp.i; j += 1 )

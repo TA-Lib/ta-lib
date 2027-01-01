@@ -261,7 +261,7 @@ function sharpeStepImpl(sp: SharpeStream, inReal: number): void {
   let excess = 0;
   let ratio = 0;
   sp.x_inReal[sp.i & sp.xMask] = inReal;
-  price = sp.x_inReal[sp.i & sp.xMask];
+  price = inReal;
   ret = 0.0;
   if (sp.prevPrice !== 0.0) {
     ret = (price - sp.prevPrice) / sp.prevPrice;

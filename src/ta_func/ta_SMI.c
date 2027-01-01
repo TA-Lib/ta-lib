@@ -1192,7 +1192,6 @@ struct TA_SMI_Stream {
    int xMask;
    double *x_inHigh;
    double *x_inLow;
-   double *x_inClose;
 };
 
 /* Private function, not in public API. */
@@ -1201,7 +1200,6 @@ static void TA_SMI_ReleaseImpl( struct TA_SMI_Stream *sp )
    if( !sp ) return;
    if( sp->x_inHigh ) TA_Free( sp->x_inHigh );
    if( sp->x_inLow ) TA_Free( sp->x_inLow );
-   if( sp->x_inClose ) TA_Free( sp->x_inClose );
    TA_Free( sp );
 }
 
@@ -1218,9 +1216,8 @@ static TA_FMA_STEP_INLINE void TA_SMI_StepImpl( struct TA_SMI_Stream *sp, double
    prevSignal = sp->prevSignal;
    sp->x_inHigh[sp->today & sp->xMask] = inHigh;
    sp->x_inLow[sp->today & sp->xMask] = inLow;
-   sp->x_inClose[sp->today & sp->xMask] = inClose;
    /* Set the lowest low */
-   tmp = sp->x_inLow[sp->today & sp->xMask];
+   tmp = inLow;
    if( sp->lowestIdx < sp->trailingIdx )
    {
       sp->lowestIdx = sp->trailingIdx;
@@ -1241,7 +1238,7 @@ static TA_FMA_STEP_INLINE void TA_SMI_StepImpl( struct TA_SMI_Stream *sp, double
       sp->lowest = tmp;
    }
    /* Set the highest high */
-   tmp = sp->x_inHigh[sp->today & sp->xMask];
+   tmp = inHigh;
    if( sp->highestIdx < sp->trailingIdx )
    {
       sp->highestIdx = sp->trailingIdx;
@@ -1262,7 +1259,7 @@ static TA_FMA_STEP_INLINE void TA_SMI_StepImpl( struct TA_SMI_Stream *sp, double
       sp->highest = tmp;
    }
    den = sp->highest - sp->lowest;
-   num = sp->x_inClose[sp->today & sp->xMask] - (sp->highest + sp->lowest) * 0.5;
+   num = inClose - (sp->highest + sp->lowest) * 0.5;
    sp->emaSlowNum = fma(sp->betaSlow, sp->emaSlowNum, sp->kSlow * num);
    sp->emaSlowDen = fma(sp->betaSlow, sp->emaSlowDen, sp->kSlow * den);
    sp->emaFastNum = fma(sp->betaFast, sp->emaFastNum, sp->kFast * sp->emaSlowNum);
@@ -1769,14 +1766,11 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SMI_OpenImpl( struct TA_SMI_Stream **str
       if( !sp->x_inHigh ) { TA_SMI_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       sp->x_inLow = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
       if( !sp->x_inLow ) { TA_SMI_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      sp->x_inClose = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
-      if( !sp->x_inClose ) { TA_SMI_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       { int fillJ;
         for( fillJ = historyLen - sp->xCap; fillJ < historyLen; fillJ++ )
         {
            sp->x_inHigh[fillJ & sp->xMask] = inHigh[fillJ];
            sp->x_inLow[fillJ & sp->xMask] = inLow[fillJ];
-           sp->x_inClose[fillJ & sp->xMask] = inClose[fillJ];
         }
       }
       sp->outRangeBegIdx = *outBegIdx;
@@ -1893,7 +1887,6 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
    double pkVal1 = 0.0;
-   double pkVal2 = 0.0;
 
    if( !stream || !outSMI || !outSMISignal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
@@ -1912,9 +1905,8 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inHigh;
    pkVal1 = inLow;
-   pkVal2 = inClose;
    /* Set the lowest low */
-   tmp = pkVal1;
+   tmp = inLow;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;
@@ -1944,7 +1936,7 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
       lowest = tmp;
    }
    /* Set the highest high */
-   tmp = pkVal0;
+   tmp = inHigh;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
@@ -1974,7 +1966,7 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
       highest = tmp;
    }
    den = highest - lowest;
-   num = pkVal2 - (highest + lowest) * 0.5;
+   num = inClose - (highest + lowest) * 0.5;
    emaSlowNum = fma(sp->betaSlow, emaSlowNum, sp->kSlow * num);
    emaSlowDen = fma(sp->betaSlow, emaSlowDen, sp->kSlow * den);
    emaFastNum = fma(sp->betaFast, emaFastNum, sp->kFast * emaSlowNum);
@@ -2044,7 +2036,6 @@ TA_LIB_API TA_RetCode TA_SMI_Clone( const TA_SMI_Stream *stream, TA_SMI_Stream *
    *sp = *stream;
    sp->x_inHigh = NULL;
    sp->x_inLow = NULL;
-   sp->x_inClose = NULL;
    if( stream->x_inHigh )
    { size_t copyN = (size_t)(sp->xPhys);
      sp->x_inHigh = (double *)TA_Malloc( sizeof(double) * copyN );
@@ -2055,11 +2046,6 @@ TA_LIB_API TA_RetCode TA_SMI_Clone( const TA_SMI_Stream *stream, TA_SMI_Stream *
      sp->x_inLow = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->x_inLow ) { TA_SMI_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->x_inLow, stream->x_inLow, sizeof(double) * copyN ); }
-   if( stream->x_inClose )
-   { size_t copyN = (size_t)(sp->xPhys);
-     sp->x_inClose = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->x_inClose ) { TA_SMI_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->x_inClose, stream->x_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
 }

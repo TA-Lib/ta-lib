@@ -264,7 +264,7 @@ function aroonStepImpl(sp: AroonStream, inHigh: number, inLow: number): void {
   sp.x_inHigh[sp.today & sp.xMask] = inHigh;
   sp.x_inLow[sp.today & sp.xMask] = inLow;
   /* Keep track of the lowestIdx */
-  tmp = sp.x_inLow[sp.today & sp.xMask];
+  tmp = inLow;
   if (sp.lowestIdx < sp.trailingIdx) {
     sp.lowestIdx = sp.trailingIdx;
     sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -281,7 +281,7 @@ function aroonStepImpl(sp: AroonStream, inHigh: number, inLow: number): void {
     sp.lowest = tmp;
   }
   /* Keep track of the highestIdx */
-  tmp = sp.x_inHigh[sp.today & sp.xMask];
+  tmp = inHigh;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;
     sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];

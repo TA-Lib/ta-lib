@@ -279,10 +279,10 @@ function correlStepImpl(sp: CorrelStream, inReal0: number, inReal1: number): voi
   sp.x_inReal0[sp.today & sp.xMask] = inReal0;
   sp.x_inReal1[sp.today & sp.xMask] = inReal1;
   /* Add the incoming value, measured against the shift. */
-  x = sp.x_inReal0[sp.today & sp.xMask] - sp.shiftX;
+  x = inReal0 - sp.shiftX;
   sp.sumX += x;
   sp.sumX2 += x * x;
-  y = sp.x_inReal1[sp.today & sp.xMask] - sp.shiftY;
+  y = inReal1 - sp.shiftY;
   sp.sumXY += x * y;
   sp.sumY += y;
   sp.sumY2 += y * y;
@@ -352,10 +352,10 @@ function correlStepImpl(sp: CorrelStream, inReal0: number, inReal1: number): voi
      */
     if (ssX < 1e-6 * sp.sumX2 || ssY < 1e-6 * sp.sumY2) {
       if (ssX < 1e-6 * sp.sumX2) {
-        sp.shiftX = sp.x_inReal0[sp.today & sp.xMask];
+        sp.shiftX = inReal0;
       }
       if (ssY < 1e-6 * sp.sumY2) {
-        sp.shiftY = sp.x_inReal1[sp.today & sp.xMask];
+        sp.shiftY = inReal1;
       }
       sp.sumY2 = 0.0;
       sp.sumX2 = sp.sumY2;

@@ -400,7 +400,7 @@ func (sp *SHARPEStream) Update(inReal float64) (float64, error) {
 	var periodTotal2 float64
 	var shift float64
 	sp.x_inReal[sp.i&sp.xMask] = inReal
-	price = sp.x_inReal[sp.i&sp.xMask]
+	price = inReal
 	ret = 0.0
 	if sp.prevPrice != 0.0 {
 		ret = (price - sp.prevPrice) / sp.prevPrice
@@ -550,7 +550,7 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
-	price = pkVal0
+	price = inReal
 	ret = 0.0
 	if prevPrice != 0.0 {
 		ret = (price - prevPrice) / prevPrice

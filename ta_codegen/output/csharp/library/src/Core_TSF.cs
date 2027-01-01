@@ -696,8 +696,8 @@ public partial class Core
          pkVal0 = inReal;
          weightedTrailing = (double)sp.optInTimePeriod * trailingValue;
          SumXY = SumXY + SumY - weightedTrailing;
-         SumY = SumY - trailingValue + pkVal0;
-         sumAbs = sumAbs - Math.Abs(trailingValue) + Math.Abs(pkVal0);
+         SumY = SumY - trailingValue + inReal;
+         sumAbs = sumAbs - Math.Abs(trailingValue) + Math.Abs(inReal);
          /* Re-anchor: rebuild both sums from the window itself. #103 left them as
           * running totals that are never rebuilt, so each bar's rounding joins a
           * residue no later bar can subtract -- unbounded in the length of the
@@ -804,8 +804,8 @@ public partial class Core
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       weightedTrailing = (double)sp.optInTimePeriod * sp.trailingValue;
       sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
-      sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[sp.today & sp.xMask];
-      sp.sumAbs = sp.sumAbs - Math.Abs(sp.trailingValue) + Math.Abs(sp.x_inReal[sp.today & sp.xMask]);
+      sp.SumY = sp.SumY - sp.trailingValue + inReal;
+      sp.sumAbs = sp.sumAbs - Math.Abs(sp.trailingValue) + Math.Abs(inReal);
       /* Re-anchor: rebuild both sums from the window itself. #103 left them as
        * running totals that are never rebuilt, so each bar's rounding joins a
        * residue no later bar can subtract -- unbounded in the length of the

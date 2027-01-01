@@ -422,7 +422,7 @@ static void TA_ZSCORE_StepImpl( struct TA_ZSCORE_Stream *sp, double inReal, doub
 
    sp->x_inReal[sp->i & sp->xMask] = inReal;
    /* Add the incoming value, measured against the shift. */
-   x = sp->x_inReal[sp->i & sp->xMask];
+   x = inReal;
    tempReal = x - sp->shift;
    sp->periodTotal1 += tempReal;
    tempReal *= tempReal;
@@ -479,7 +479,7 @@ static void TA_ZSCORE_StepImpl( struct TA_ZSCORE_Stream *sp, double inReal, doub
        */
       if( variance < 0.000001 * (sp->periodTotal2 * sp->invPeriod) )
       {
-         sp->shift = sp->x_inReal[sp->i & sp->xMask];
+         sp->shift = inReal;
          sp->periodTotal1 = 0.0;
          sp->periodTotal2 = 0.0;
          for( sp->j = sp->windowStart; sp->j <= sp->i; sp->j += 1 )
@@ -851,7 +851,7 @@ TA_LIB_API TA_RetCode TA_ZSCORE_Peek( const TA_ZSCORE_Stream *stream, double inR
    pkSlot0 = sp->i & sp->xMask;
    pkVal0 = inReal;
    /* Add the incoming value, measured against the shift. */
-   x = pkVal0;
+   x = inReal;
    tempReal = x - shift;
    periodTotal1 += tempReal;
    tempReal *= tempReal;
@@ -908,7 +908,7 @@ TA_LIB_API TA_RetCode TA_ZSCORE_Peek( const TA_ZSCORE_Stream *stream, double inR
        */
       if( variance < 0.000001 * (periodTotal2 * sp->invPeriod) )
       {
-         shift = pkVal0;
+         shift = inReal;
          periodTotal1 = 0.0;
          periodTotal2 = 0.0;
          for( j = windowStart; j <= sp->i; j += 1 )

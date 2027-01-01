@@ -542,14 +542,14 @@
          pkVal0 = inHigh;
          pkVal1 = inLow;
          /* Keep track of the lowestIdx */
-         tmp = pkVal1;
+         tmp = inLow;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = Core.aroonoscPeekArmLowestIdx(sp, inHigh, inLow);
          } else if( tmp <= lowest ) {
             lowestIdx = sp.today;
          }
          /* Keep track of the highestIdx */
-         tmp = pkVal0;
+         tmp = inHigh;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = Core.aroonoscPeekArmHighestIdx(sp, inHigh, inLow);
          } else if( tmp >= highest ) {
@@ -606,7 +606,7 @@
       double pkVal1;
       pkSlot0 = sp.today & sp.xMask;
       pkVal1 = inLow;
-      tmp = pkVal1;
+      tmp = inLow;
       lowestIdx = sp.trailingIdx;
       lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
       i = lowestIdx;
@@ -636,7 +636,7 @@
       double pkVal0;
       pkSlot0 = sp.today & sp.xMask;
       pkVal0 = inHigh;
-      tmp = pkVal0;
+      tmp = inHigh;
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
       i = highestIdx;
@@ -662,7 +662,7 @@
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       /* Keep track of the lowestIdx */
-      tmp = sp.x_inLow[sp.today & sp.xMask];
+      tmp = inLow;
       if( sp.lowestIdx < sp.trailingIdx ) {
          sp.lowestIdx = sp.trailingIdx;
          sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -679,7 +679,7 @@
          sp.lowest = tmp;
       }
       /* Keep track of the highestIdx */
-      tmp = sp.x_inHigh[sp.today & sp.xMask];
+      tmp = inHigh;
       if( sp.highestIdx < sp.trailingIdx ) {
          sp.highestIdx = sp.trailingIdx;
          sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];

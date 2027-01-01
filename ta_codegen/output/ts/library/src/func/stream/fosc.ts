@@ -222,7 +222,7 @@ function foscStepImpl(sp: FoscStream, inReal: number): void {
   fit = fma(sp.slopeScale, sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / sp.optInTimePeriod);
   sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
   sp.trailingIdx += 1;
-  closeValue = sp.x_inReal[sp.today & sp.xMask];
+  closeValue = inReal;
   if (closeValue !== 0.0) {
     sp.cur_outReal = 100.0 * (closeValue - fit) / closeValue;
   } else {

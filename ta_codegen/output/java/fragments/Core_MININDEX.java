@@ -462,7 +462,7 @@
          double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
-         tmp = pkVal0;
+         tmp = inReal;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = Core.minindexPeekArmLowestIdx(sp, inReal);
          } else if( tmp <= lowest ) {
@@ -507,7 +507,7 @@
       double pkVal0;
       pkSlot0 = sp.today & sp.xMask;
       pkVal0 = inReal;
-      tmp = pkVal0;
+      tmp = inReal;
       lowestIdx = sp.trailingIdx;
       lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
       i = lowestIdx;
@@ -530,7 +530,7 @@
    {
       double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
-      tmp = sp.x_inReal[sp.today & sp.xMask];
+      tmp = inReal;
       if( sp.lowestIdx < sp.trailingIdx ) {
          sp.lowestIdx = sp.trailingIdx;
          sp.lowest = sp.x_inReal[sp.lowestIdx & sp.xMask];

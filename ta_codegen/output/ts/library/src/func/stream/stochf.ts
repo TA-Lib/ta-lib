@@ -47,8 +47,6 @@ export class StochfStream {
   /** @internal */
   x_inLow: Float64Array = new Float64Array(1);
   /** @internal */
-  x_inClose: Float64Array = new Float64Array(1);
-  /** @internal */
   cur_outFastK: number = 0;
   /** @internal */
   cur_outFastD: number = 0;
@@ -243,7 +241,6 @@ export class StochfStream {
     c.xMask = this.xMask;
     c.x_inHigh = this.x_inHigh.slice();
     c.x_inLow = this.x_inLow.slice();
-    c.x_inClose = this.x_inClose.slice();
     c.cur_outFastK = this.cur_outFastK;
     c.cur_outFastD = this.cur_outFastD;
     c.sub0 = this.sub0.clone();
@@ -272,9 +269,8 @@ function stochfStepImpl(sp: StochfStream, inHigh: number, inLow: number, inClose
   let cur_outFastD = 0;
   sp.x_inHigh[sp.today & sp.xMask] = inHigh;
   sp.x_inLow[sp.today & sp.xMask] = inLow;
-  sp.x_inClose[sp.today & sp.xMask] = inClose;
   /* Set the lowest low */
-  tmp = sp.x_inLow[sp.today & sp.xMask];
+  tmp = inLow;
   if (sp.lowestIdx < sp.trailingIdx) {
     sp.lowestIdx = sp.trailingIdx;
     sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -291,7 +287,7 @@ function stochfStepImpl(sp: StochfStream, inHigh: number, inLow: number, inClose
     sp.lowest = tmp;
   }
   /* Set the highest high */
-  tmp = sp.x_inHigh[sp.today & sp.xMask];
+  tmp = inHigh;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;
     sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -318,7 +314,7 @@ function stochfStepImpl(sp: StochfStream, inHigh: number, inLow: number, inClose
    * [0,100] noise (issue #107 / STOCHRSI).
    */
   if (!(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest)))) {
-    cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
+    cur_tempBuffer = (inClose - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
   } else {
     cur_tempBuffer = 50.0;
   }
@@ -548,11 +544,9 @@ function stochfOpenImpl(
   }
   const capX_inHigh = new Float64Array(physX);
   const capX_inLow = new Float64Array(physX);
-  const capX_inClose = new Float64Array(physX);
   for (let fillJ = historyLen - capX; fillJ < historyLen; fillJ++) {
     capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
     capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-    capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
   }
   sp.lowest = lowest;
   sp.highest = highest;
@@ -564,7 +558,6 @@ function stochfOpenImpl(
   sp.xMask = physX - 1;
   sp.x_inHigh = capX_inHigh;
   sp.x_inLow = capX_inLow;
-  sp.x_inClose = capX_inClose;
   sp.sub0 = sub0;
   sp.cur_outFastK = sc_outFastK[outNBElement.value - 1];
   sp.cur_outFastD = sc_outFastD[outNBElement.value - 1];

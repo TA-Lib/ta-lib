@@ -489,7 +489,7 @@ impl Core {
         sp.x_inReal[(sp.today & sp.xMask) as usize] = inReal;
         // The incoming bar is zero bars ago, so it moves sumX and sumX2 and
         // leaves sumXY alone.
-        x = sp.x_inReal[(sp.today & sp.xMask) as usize] - sp.shift;
+        x = inReal - sp.shift;
         sp.sumX += x;
         sp.sumX2 += x * x;
         sp.peakX2 = if sp.sumX2 > sp.peakX2 { sp.sumX2 } else { sp.peakX2 };
@@ -539,7 +539,7 @@ impl Core {
             // squared range and sumX2 at most n times it, so it cannot, short of
             // squares that underflow.
             if sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod < 0.000001 * sp.sumX2 {
-                sp.shift = sp.x_inReal[(sp.today & sp.xMask) as usize];
+                sp.shift = inReal;
                 sp.sumXY = 0.0;
                 sp.sumX2 = sp.sumXY;
                 sp.sumX = sp.sumX2;
@@ -1034,7 +1034,7 @@ impl CtiStream {
             pkVal0 = inReal;
             // The incoming bar is zero bars ago, so it moves sumX and sumX2 and
             // leaves sumXY alone.
-            x = pkVal0 - shift;
+            x = inReal - shift;
             sumX += x;
             sumX2 += x * x;
             peakX2 = if sumX2 > peakX2 { sumX2 } else { peakX2 };
@@ -1083,7 +1083,7 @@ impl CtiStream {
                 // squared range and sumX2 at most n times it, so it cannot, short of
                 // squares that underflow.
                 if sumX2 - sumX * sumX * sp.invPeriod < 0.000001 * sumX2 {
-                    shift = pkVal0;
+                    shift = inReal;
                     sumXY = 0.0;
                     sumX2 = sumXY;
                     sumX = sumX2;

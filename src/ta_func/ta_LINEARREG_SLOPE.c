@@ -407,8 +407,8 @@ static void TA_LINEARREG_SLOPE_StepImpl( struct TA_LINEARREG_SLOPE_Stream *sp, d
    sp->x_inReal[sp->today & sp->xMask] = inReal;
    weightedTrailing = (double)sp->optInTimePeriod * sp->trailingValue;
    sp->SumXY = sp->SumXY + sp->SumY - weightedTrailing;
-   sp->SumY = sp->SumY - sp->trailingValue + sp->x_inReal[sp->today & sp->xMask];
-   sp->sumAbs = sp->sumAbs - fabs(sp->trailingValue) + fabs(sp->x_inReal[sp->today & sp->xMask]);
+   sp->SumY = sp->SumY - sp->trailingValue + inReal;
+   sp->sumAbs = sp->sumAbs - fabs(sp->trailingValue) + fabs(inReal);
    /* Re-anchor: rebuild both sums from the window itself. #103 left them as
     * running totals that are never rebuilt, so each bar's rounding joins a
     * residue no later bar can subtract -- unbounded in the length of the
@@ -830,8 +830,8 @@ TA_LIB_API TA_RetCode TA_LINEARREG_SLOPE_Peek( const TA_LINEARREG_SLOPE_Stream *
    pkVal0 = inReal;
    weightedTrailing = (double)sp->optInTimePeriod * trailingValue;
    SumXY = SumXY + SumY - weightedTrailing;
-   SumY = SumY - trailingValue + pkVal0;
-   sumAbs = sumAbs - fabs(trailingValue) + fabs(pkVal0);
+   SumY = SumY - trailingValue + inReal;
+   sumAbs = sumAbs - fabs(trailingValue) + fabs(inReal);
    /* Re-anchor: rebuild both sums from the window itself. #103 left them as
     * running totals that are never rebuilt, so each bar's rounding joins a
     * residue no later bar can subtract -- unbounded in the length of the

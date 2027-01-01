@@ -243,7 +243,7 @@ function sortinoStepImpl(sp: SortinoStream, inReal: number): void {
   let windowBelow = 0;
   let windowAbove = 0;
   sp.x_inReal[sp.i & sp.xMask] = inReal;
-  price = sp.x_inReal[sp.i & sp.xMask];
+  price = inReal;
   ret = 0.0;
   if (sp.prevPrice !== 0.0) {
     ret = (price - sp.prevPrice) / sp.prevPrice;

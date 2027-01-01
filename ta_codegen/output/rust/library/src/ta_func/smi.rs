@@ -842,18 +842,18 @@ struct SmiStreamState {
     highest: f64,
     x_inLow: Box<[f64]>,
     lowest: f64,
-    x_inClose: Box<[f64]>,
-    emaSlowNum: f64,
     today: i32,
     xMask: i32,
-    emaFastNum: f64,
+    emaSlowNum: f64,
     trailingIdx: i32,
-    emaSlowDen: f64,
+    emaFastNum: f64,
     highestIdx: i32,
-    emaFastDen: f64,
+    emaSlowDen: f64,
     lowestIdx: i32,
-    prevSignal: f64,
+    emaFastDen: f64,
     i: i32,
+    prevSignal: f64,
+    _pad0: u64,
     cur_outSMI: f64,
     cur_outSMISignal: f64,
 }
@@ -882,7 +882,6 @@ struct SmiStreamState {
     xMask: i32,
     x_inHigh: Box<[f64]>,
     x_inLow: Box<[f64]>,
-    x_inClose: Box<[f64]>,
     cur_outSMI: f64,
     cur_outSMISignal: f64,
 }
@@ -900,9 +899,8 @@ impl Core {
         let mut smiValue: f64 = 0.0_f64;
         sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
         sp.x_inLow[(sp.today & sp.xMask) as usize] = inLow;
-        sp.x_inClose[(sp.today & sp.xMask) as usize] = inClose;
         // Set the lowest low
-        tmp = sp.x_inLow[(sp.today & sp.xMask) as usize];
+        tmp = inLow;
         if sp.lowestIdx < sp.trailingIdx {
             sp.lowestIdx = sp.trailingIdx;
             sp.lowest = sp.x_inLow[(sp.lowestIdx & sp.xMask) as usize];
@@ -919,7 +917,7 @@ impl Core {
             sp.lowest = tmp;
         }
         // Set the highest high
-        tmp = sp.x_inHigh[(sp.today & sp.xMask) as usize];
+        tmp = inHigh;
         if sp.highestIdx < sp.trailingIdx {
             sp.highestIdx = sp.trailingIdx;
             sp.highest = sp.x_inHigh[(sp.highestIdx & sp.xMask) as usize];
@@ -936,7 +934,7 @@ impl Core {
             sp.highest = tmp;
         }
         den = sp.highest - sp.lowest;
-        num = sp.x_inClose[(sp.today & sp.xMask) as usize] - (sp.highest + sp.lowest) * 0.5;
+        num = inClose - (sp.highest + sp.lowest) * 0.5;
         sp.emaSlowNum = fmadd!(sp.betaSlow, sp.emaSlowNum, sp.kSlow * num);
         sp.emaSlowDen = fmadd!(sp.betaSlow, sp.emaSlowDen, sp.kSlow * den);
         sp.emaFastNum = fmadd!(sp.betaFast, sp.emaFastNum, sp.kFast * sp.emaSlowNum);
@@ -1401,13 +1399,11 @@ impl Core {
         }
         let mut x_inHigh: Vec<f64> = vec![0.0_f64; physX as usize];
         let mut x_inLow: Vec<f64> = vec![0.0_f64; physX as usize];
-        let mut x_inClose: Vec<f64> = vec![0.0_f64; physX as usize];
         {
             let mut fillJ: usize = historyLen - capX as usize;
             while fillJ < historyLen {
                 x_inHigh[fillJ & (physX as usize - 1)] = inHigh[fillJ];
                 x_inLow[fillJ & (physX as usize - 1)] = inLow[fillJ];
-                x_inClose[fillJ & (physX as usize - 1)] = inClose[fillJ];
                 fillJ += 1;
             }
         }
@@ -1435,7 +1431,8 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inHigh: x_inHigh.into_boxed_slice(),
             x_inLow: x_inLow.into_boxed_slice(),
-            x_inClose: x_inClose.into_boxed_slice(),
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(SmiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
@@ -1640,13 +1637,11 @@ impl SmiStream {
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkVal2: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inHigh;
             pkVal1 = inLow;
-            pkVal2 = inClose;
             // Set the lowest low
-            tmp = pkVal1;
+            tmp = inLow;
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
@@ -1667,7 +1662,7 @@ impl SmiStream {
                 lowest = tmp;
             }
             // Set the highest high
-            tmp = pkVal0;
+            tmp = inHigh;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
@@ -1688,7 +1683,7 @@ impl SmiStream {
                 highest = tmp;
             }
             den = highest - lowest;
-            num = pkVal2 - (highest + lowest) * 0.5;
+            num = inClose - (highest + lowest) * 0.5;
             emaSlowNum = fmadd!(sp.betaSlow, emaSlowNum, sp.kSlow * num);
             emaSlowDen = fmadd!(sp.betaSlow, emaSlowDen, sp.kSlow * den);
             emaFastNum = fmadd!(sp.betaFast, emaFastNum, sp.kFast * emaSlowNum);

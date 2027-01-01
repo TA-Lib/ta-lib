@@ -304,7 +304,7 @@ impl Core {
         let outInteger = &mut outInteger;
         let mut tmp: f64 = 0.0_f64;
         sp.x_inReal[(sp.today & sp.xMask) as usize] = inReal;
-        tmp = sp.x_inReal[(sp.today & sp.xMask) as usize];
+        tmp = inReal;
         if sp.lowestIdx < sp.trailingIdx {
             sp.lowestIdx = sp.trailingIdx;
             sp.lowest = sp.x_inReal[(sp.lowestIdx & sp.xMask) as usize];
@@ -598,7 +598,7 @@ impl MinindexStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inReal;
-            tmp = pkVal0;
+            tmp = inReal;
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(lowestIdx & sp.xMask) as usize] } else { pkVal0 };

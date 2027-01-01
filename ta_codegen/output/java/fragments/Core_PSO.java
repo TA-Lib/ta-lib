@@ -1259,7 +1259,6 @@
       private int xMask;
       private double[] x_inHigh;
       private double[] x_inLow;
-      private double[] x_inClose;
       private double cur_outReal;
       private int outRangeBegIdx;
       private int outRangeCount;
@@ -1315,7 +1314,6 @@
          this.xMask = other.xMask;
          this.x_inHigh = other.x_inHigh.clone();
          this.x_inLow = other.x_inLow.clone();
-         this.x_inClose = other.x_inClose.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -1375,13 +1373,11 @@
          int pkSlot0;
          double pkVal0;
          double pkVal1;
-         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
-         pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = pkVal1;
+         tmp = inLow;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
             lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
@@ -1403,7 +1399,7 @@
             lowest = tmp;
          }
          /* Set the highest high */
-         tmp = pkVal0;
+         tmp = inHigh;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = sp.trailingIdx;
             highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -1425,7 +1421,7 @@
             highest = tmp;
          }
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-            fastK = (pkVal2 - lowest) / (highest - lowest) * 100.0;
+            fastK = (inClose - lowest) / (highest - lowest) * 100.0;
          } else {
             fastK = 50.0;
          }
@@ -1467,9 +1463,8 @@
       double nsk;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
-      sp.x_inClose[sp.today & sp.xMask] = inClose;
       /* Set the lowest low */
-      tmp = sp.x_inLow[sp.today & sp.xMask];
+      tmp = inLow;
       if( sp.lowestIdx < sp.trailingIdx ) {
          sp.lowestIdx = sp.trailingIdx;
          sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -1486,7 +1481,7 @@
          sp.lowest = tmp;
       }
       /* Set the highest high */
-      tmp = sp.x_inHigh[sp.today & sp.xMask];
+      tmp = inHigh;
       if( sp.highestIdx < sp.trailingIdx ) {
          sp.highestIdx = sp.trailingIdx;
          sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -1503,7 +1498,7 @@
          sp.highest = tmp;
       }
       if( !(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest))) ) {
-         fastK = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
+         fastK = (inClose - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
       } else {
          fastK = 50.0;
       }
@@ -1824,11 +1819,9 @@
       }
       double[] capX_inHigh = new double[physX];
       double[] capX_inLow = new double[physX];
-      double[] capX_inClose = new double[physX];
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-         capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
       sp.emaK = emaK;
       sp.emaBeta = emaBeta;
@@ -1844,7 +1837,6 @@
       sp.xMask = physX - 1;
       sp.x_inHigh = capX_inHigh;
       sp.x_inLow = capX_inLow;
-      sp.x_inClose = capX_inClose;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
    }

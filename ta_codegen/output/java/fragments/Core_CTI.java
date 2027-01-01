@@ -699,7 +699,7 @@
          /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
           * leaves sumXY alone.
           */
-         x = pkVal0 - shift;
+         x = inReal - shift;
          sumX += x;
          sumX2 += x * x;
          peakX2 = (sumX2 > peakX2) ? sumX2 : peakX2;
@@ -741,7 +741,7 @@
              * squares that underflow.
              */
             if( sumX2 - sumX * sumX * sp.invPeriod < 0.000001 * sumX2 ) {
-               shift = pkVal0;
+               shift = inReal;
                sumXY = 0.0;
                sumX2 = sumXY;
                sumX = sumX2;
@@ -825,7 +825,7 @@
       /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
        * leaves sumXY alone.
        */
-      x = sp.x_inReal[sp.today & sp.xMask] - sp.shift;
+      x = inReal - sp.shift;
       sp.sumX += x;
       sp.sumX2 += x * x;
       sp.peakX2 = (sp.sumX2 > sp.peakX2) ? sp.sumX2 : sp.peakX2;
@@ -868,7 +868,7 @@
           * squares that underflow.
           */
          if( sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod < 0.000001 * sp.sumX2 ) {
-            sp.shift = sp.x_inReal[sp.today & sp.xMask];
+            sp.shift = inReal;
             sp.sumXY = 0.0;
             sp.sumX2 = sp.sumXY;
             sp.sumX = sp.sumX2;

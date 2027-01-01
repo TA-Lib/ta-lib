@@ -13918,14 +13918,14 @@ class Core {
              pkVal0 = inHigh;
              pkVal1 = inLow;
              /* Keep track of the lowestIdx */
-             tmp = pkVal1;
+             tmp = inLow;
              if( lowestIdx < sp.trailingIdx ) {
                 lowestIdx = Core.aroonPeekArmLowestIdx(sp, inHigh, inLow);
              } else if( tmp <= lowest ) {
                 lowestIdx = sp.today;
              }
              /* Keep track of the highestIdx */
-             tmp = pkVal0;
+             tmp = inHigh;
              if( highestIdx < sp.trailingIdx ) {
                 highestIdx = Core.aroonPeekArmHighestIdx(sp, inHigh, inLow);
              } else if( tmp >= highest ) {
@@ -13999,7 +13999,7 @@ class Core {
           double pkVal1;
           pkSlot0 = sp.today & sp.xMask;
           pkVal1 = inLow;
-          tmp = pkVal1;
+          tmp = inLow;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
           i = lowestIdx;
@@ -14029,7 +14029,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inHigh;
-          tmp = pkVal0;
+          tmp = inHigh;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -14054,7 +14054,7 @@ class Core {
           sp.x_inHigh[sp.today & sp.xMask] = inHigh;
           sp.x_inLow[sp.today & sp.xMask] = inLow;
           /* Keep track of the lowestIdx */
-          tmp = sp.x_inLow[sp.today & sp.xMask];
+          tmp = inLow;
           if( sp.lowestIdx < sp.trailingIdx ) {
              sp.lowestIdx = sp.trailingIdx;
              sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -14071,7 +14071,7 @@ class Core {
              sp.lowest = tmp;
           }
           /* Keep track of the highestIdx */
-          tmp = sp.x_inHigh[sp.today & sp.xMask];
+          tmp = inHigh;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -14859,14 +14859,14 @@ class Core {
              pkVal0 = inHigh;
              pkVal1 = inLow;
              /* Keep track of the lowestIdx */
-             tmp = pkVal1;
+             tmp = inLow;
              if( lowestIdx < sp.trailingIdx ) {
                 lowestIdx = Core.aroonoscPeekArmLowestIdx(sp, inHigh, inLow);
              } else if( tmp <= lowest ) {
                 lowestIdx = sp.today;
              }
              /* Keep track of the highestIdx */
-             tmp = pkVal0;
+             tmp = inHigh;
              if( highestIdx < sp.trailingIdx ) {
                 highestIdx = Core.aroonoscPeekArmHighestIdx(sp, inHigh, inLow);
              } else if( tmp >= highest ) {
@@ -14923,7 +14923,7 @@ class Core {
           double pkVal1;
           pkSlot0 = sp.today & sp.xMask;
           pkVal1 = inLow;
-          tmp = pkVal1;
+          tmp = inLow;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
           i = lowestIdx;
@@ -14953,7 +14953,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inHigh;
-          tmp = pkVal0;
+          tmp = inHigh;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -14979,7 +14979,7 @@ class Core {
           sp.x_inHigh[sp.today & sp.xMask] = inHigh;
           sp.x_inLow[sp.today & sp.xMask] = inLow;
           /* Keep track of the lowestIdx */
-          tmp = sp.x_inLow[sp.today & sp.xMask];
+          tmp = inLow;
           if( sp.lowestIdx < sp.trailingIdx ) {
              sp.lowestIdx = sp.trailingIdx;
              sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -14996,7 +14996,7 @@ class Core {
              sp.lowest = tmp;
           }
           /* Keep track of the highestIdx */
-          tmp = sp.x_inHigh[sp.today & sp.xMask];
+          tmp = inHigh;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -22813,7 +22813,7 @@ class Core {
              pkSlot0 = i & sp.xMask;
              pkVal0 = inReal0;
              pkVal1 = inReal1;
-             tmp_real = pkVal0;
+             tmp_real = inReal0;
              if( last_price_x != 0.0 ) {
                 x = (tmp_real - last_price_x) / last_price_x - shift_x;
              } else {
@@ -23000,7 +23000,7 @@ class Core {
           double y;
           sp.x_inReal0[sp.i & sp.xMask] = inReal0;
           sp.x_inReal1[sp.i & sp.xMask] = inReal1;
-          tmp_real = sp.x_inReal0[sp.i & sp.xMask];
+          tmp_real = inReal0;
           if( sp.last_price_x != 0.0 ) {
              x = (tmp_real - sp.last_price_x) / sp.last_price_x - sp.shift_x;
           } else {
@@ -102014,10 +102014,10 @@ class Core {
              pkVal0 = inReal0;
              pkVal1 = inReal1;
              /* Add the incoming value, measured against the shift. */
-             x = pkVal0 - shiftX;
+             x = inReal0 - shiftX;
              sumX += x;
              sumX2 += x * x;
-             y = pkVal1 - shiftY;
+             y = inReal1 - shiftY;
              sumXY += x * y;
              sumY += y;
              sumY2 += y * y;
@@ -102086,10 +102086,10 @@ class Core {
                  */
                 if( ssX < 0.000001 * sumX2 || ssY < 0.000001 * sumY2 ) {
                    if( ssX < 0.000001 * sumX2 ) {
-                      shiftX = pkVal0;
+                      shiftX = inReal0;
                    }
                    if( ssY < 0.000001 * sumY2 ) {
-                      shiftY = pkVal1;
+                      shiftY = inReal1;
                    }
                    sumY2 = 0.0;
                    sumX2 = sumY2;
@@ -102210,10 +102210,10 @@ class Core {
           sp.x_inReal0[sp.today & sp.xMask] = inReal0;
           sp.x_inReal1[sp.today & sp.xMask] = inReal1;
           /* Add the incoming value, measured against the shift. */
-          x = sp.x_inReal0[sp.today & sp.xMask] - sp.shiftX;
+          x = inReal0 - sp.shiftX;
           sp.sumX += x;
           sp.sumX2 += x * x;
-          y = sp.x_inReal1[sp.today & sp.xMask] - sp.shiftY;
+          y = inReal1 - sp.shiftY;
           sp.sumXY += x * y;
           sp.sumY += y;
           sp.sumY2 += y * y;
@@ -102283,10 +102283,10 @@ class Core {
               */
              if( ssX < 0.000001 * sp.sumX2 || ssY < 0.000001 * sp.sumY2 ) {
                 if( ssX < 0.000001 * sp.sumX2 ) {
-                   sp.shiftX = sp.x_inReal0[sp.today & sp.xMask];
+                   sp.shiftX = inReal0;
                 }
                 if( ssY < 0.000001 * sp.sumY2 ) {
-                   sp.shiftY = sp.x_inReal1[sp.today & sp.xMask];
+                   sp.shiftY = inReal1;
                 }
                 sp.sumY2 = 0.0;
                 sp.sumX2 = sp.sumY2;
@@ -105839,7 +105839,7 @@ class Core {
              /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
               * leaves sumXY alone.
               */
-             x = pkVal0 - shift;
+             x = inReal - shift;
              sumX += x;
              sumX2 += x * x;
              peakX2 = (sumX2 > peakX2) ? sumX2 : peakX2;
@@ -105881,7 +105881,7 @@ class Core {
                  * squares that underflow.
                  */
                 if( sumX2 - sumX * sumX * sp.invPeriod < 0.000001 * sumX2 ) {
-                   shift = pkVal0;
+                   shift = inReal;
                    sumXY = 0.0;
                    sumX2 = sumXY;
                    sumX = sumX2;
@@ -105965,7 +105965,7 @@ class Core {
           /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
            * leaves sumXY alone.
            */
-          x = sp.x_inReal[sp.today & sp.xMask] - sp.shift;
+          x = inReal - sp.shift;
           sp.sumX += x;
           sp.sumX2 += x * x;
           sp.peakX2 = (sp.sumX2 > sp.peakX2) ? sp.sumX2 : sp.peakX2;
@@ -106008,7 +106008,7 @@ class Core {
               * squares that underflow.
               */
              if( sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod < 0.000001 * sp.sumX2 ) {
-                sp.shift = sp.x_inReal[sp.today & sp.xMask];
+                sp.shift = inReal;
                 sp.sumXY = 0.0;
                 sp.sumX2 = sp.sumXY;
                 sp.sumX = sp.sumX2;
@@ -110911,8 +110911,8 @@ class Core {
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inHigh;
              pkVal1 = inLow;
-             tmpHigh = pkVal0;
-             tmpLow = pkVal1;
+             tmpHigh = inHigh;
+             tmpLow = inLow;
              if( highestIdx < sp.trailingIdx ) {
                 highest = Core.donchianPeekArmHighest(sp, inHigh, inLow);
              } else if( tmpHigh >= highest ) {
@@ -110993,7 +110993,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inHigh;
-          tmpHigh = pkVal0;
+          tmpHigh = inHigh;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -111023,7 +111023,7 @@ class Core {
           double pkVal1;
           pkSlot0 = sp.today & sp.xMask;
           pkVal1 = inLow;
-          tmpLow = pkVal1;
+          tmpLow = inLow;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
           i = lowestIdx;
@@ -111048,8 +111048,8 @@ class Core {
           double tmpHigh;
           sp.x_inHigh[sp.today & sp.xMask] = inHigh;
           sp.x_inLow[sp.today & sp.xMask] = inLow;
-          tmpHigh = sp.x_inHigh[sp.today & sp.xMask];
-          tmpLow = sp.x_inLow[sp.today & sp.xMask];
+          tmpHigh = inHigh;
+          tmpLow = inLow;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -120742,7 +120742,7 @@ class Core {
               * with the midpoint recomputed on the rare rescan rather than held in a
               * buffer the caller would have to own.
               */
-             price = (pkVal0 + pkVal1) / 2.0;
+             price = (inHigh + inLow) / 2.0;
              if( highestIdx < sp.trailingIdx ) {
                 highestIdx = sp.trailingIdx;
                 tempHigh = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -120897,7 +120897,7 @@ class Core {
            * with the midpoint recomputed on the rare rescan rather than held in a
            * buffer the caller would have to own.
            */
-          price = (sp.x_inHigh[sp.today & sp.xMask] + sp.x_inLow[sp.today & sp.xMask]) / 2.0;
+          price = (inHigh + inLow) / 2.0;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              tempHigh = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -122283,7 +122283,7 @@ class Core {
              }
              fit = Math.fma(sp.slopeScale, sp.optInTimePeriod * SumXY - sp.SumX * SumY, SumY / sp.optInTimePeriodReal);
              trailingIdx += 1;
-             closeValue = pkVal0;
+             closeValue = inReal;
              if( closeValue != 0.0 ) {
                 cur_outReal = 100.0 * (closeValue - fit) / closeValue;
              } else {
@@ -122348,7 +122348,7 @@ class Core {
           fit = Math.fma(sp.slopeScale, sp.optInTimePeriod * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / sp.optInTimePeriodReal);
           sp.trailingValue = sp.x_inReal[sp.trailingIdx & sp.xMask];
           sp.trailingIdx += 1;
-          closeValue = sp.x_inReal[sp.today & sp.xMask];
+          closeValue = inReal;
           if( closeValue != 0.0 ) {
              sp.cur_outReal = 100.0 * (closeValue - fit) / closeValue;
           } else {
@@ -155712,7 +155712,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.i & sp.xMask;
              pkVal0 = inReal;
-             dev = pkVal0 - shift;
+             dev = inReal - shift;
              dev2 = dev * dev;
              total1 += dev;
              total2 += dev2;
@@ -155845,7 +155845,7 @@ class Core {
           double kurt;
           int windowStart;
           sp.x_inReal[sp.i & sp.xMask] = inReal;
-          dev = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
+          dev = inReal - sp.shift;
           dev2 = dev * dev;
           sp.total1 += dev;
           sp.total2 += dev2;
@@ -158439,8 +158439,8 @@ class Core {
              pkVal0 = inReal;
              weightedTrailing = sp.optInTimePeriodReal * trailingValue;
              SumXY = SumXY + SumY - weightedTrailing;
-             SumY = SumY - trailingValue + pkVal0;
-             sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(pkVal0);
+             SumY = SumY - trailingValue + inReal;
+             sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(inReal);
              /* Re-anchor: rebuild both sums from the window itself. #103 left them as
               * running totals that are never rebuilt, so each bar's rounding joins a
               * residue no later bar can subtract -- unbounded in the length of the
@@ -158554,8 +158554,8 @@ class Core {
           sp.x_inReal[sp.today & sp.xMask] = inReal;
           weightedTrailing = sp.optInTimePeriodReal * sp.trailingValue;
           sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
-          sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[sp.today & sp.xMask];
-          sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(sp.x_inReal[sp.today & sp.xMask]);
+          sp.SumY = sp.SumY - sp.trailingValue + inReal;
+          sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(inReal);
           /* Re-anchor: rebuild both sums from the window itself. #103 left them as
            * running totals that are never rebuilt, so each bar's rounding joins a
            * residue no later bar can subtract -- unbounded in the length of the
@@ -159563,8 +159563,8 @@ class Core {
              pkVal0 = inReal;
              weightedTrailing = sp.optInTimePeriodReal * trailingValue;
              SumXY = SumXY + SumY - weightedTrailing;
-             SumY = SumY - trailingValue + pkVal0;
-             sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(pkVal0);
+             SumY = SumY - trailingValue + inReal;
+             sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(inReal);
              /* Re-anchor: rebuild both sums from the window itself. #103 left them as
               * running totals that are never rebuilt, so each bar's rounding joins a
               * residue no later bar can subtract -- unbounded in the length of the
@@ -159678,8 +159678,8 @@ class Core {
           sp.x_inReal[sp.today & sp.xMask] = inReal;
           weightedTrailing = sp.optInTimePeriodReal * sp.trailingValue;
           sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
-          sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[sp.today & sp.xMask];
-          sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(sp.x_inReal[sp.today & sp.xMask]);
+          sp.SumY = sp.SumY - sp.trailingValue + inReal;
+          sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(inReal);
           /* Re-anchor: rebuild both sums from the window itself. #103 left them as
            * running totals that are never rebuilt, so each bar's rounding joins a
            * residue no later bar can subtract -- unbounded in the length of the
@@ -160681,8 +160681,8 @@ class Core {
              pkVal0 = inReal;
              weightedTrailing = sp.optInTimePeriodReal * trailingValue;
              SumXY = SumXY + SumY - weightedTrailing;
-             SumY = SumY - trailingValue + pkVal0;
-             sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(pkVal0);
+             SumY = SumY - trailingValue + inReal;
+             sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(inReal);
              /* Re-anchor: rebuild both sums from the window itself. #103 left them as
               * running totals that are never rebuilt, so each bar's rounding joins a
               * residue no later bar can subtract -- unbounded in the length of the
@@ -160799,8 +160799,8 @@ class Core {
           sp.x_inReal[sp.today & sp.xMask] = inReal;
           weightedTrailing = sp.optInTimePeriodReal * sp.trailingValue;
           sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
-          sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[sp.today & sp.xMask];
-          sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(sp.x_inReal[sp.today & sp.xMask]);
+          sp.SumY = sp.SumY - sp.trailingValue + inReal;
+          sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(inReal);
           /* Re-anchor: rebuild both sums from the window itself. #103 left them as
            * running totals that are never rebuilt, so each bar's rounding joins a
            * residue no later bar can subtract -- unbounded in the length of the
@@ -161799,8 +161799,8 @@ class Core {
              pkVal0 = inReal;
              weightedTrailing = sp.optInTimePeriodReal * trailingValue;
              SumXY = SumXY + SumY - weightedTrailing;
-             SumY = SumY - trailingValue + pkVal0;
-             sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(pkVal0);
+             SumY = SumY - trailingValue + inReal;
+             sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(inReal);
              /* Re-anchor: rebuild both sums from the window itself. #103 left them as
               * running totals that are never rebuilt, so each bar's rounding joins a
               * residue no later bar can subtract -- unbounded in the length of the
@@ -161912,8 +161912,8 @@ class Core {
           sp.x_inReal[sp.today & sp.xMask] = inReal;
           weightedTrailing = sp.optInTimePeriodReal * sp.trailingValue;
           sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
-          sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[sp.today & sp.xMask];
-          sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(sp.x_inReal[sp.today & sp.xMask]);
+          sp.SumY = sp.SumY - sp.trailingValue + inReal;
+          sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(inReal);
           /* Re-anchor: rebuild both sums from the window itself. #103 left them as
            * running totals that are never rebuilt, so each bar's rounding joins a
            * residue no later bar can subtract -- unbounded in the length of the
@@ -177733,7 +177733,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inReal;
-             tmp = pkVal0;
+             tmp = inReal;
              if( highestIdx < sp.trailingIdx ) {
                 highest = Core.maxPeekArmHighest(sp, inReal);
              } else if( tmp >= highest ) {
@@ -177778,7 +177778,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inReal;
-          tmp = pkVal0;
+          tmp = inReal;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -177801,7 +177801,7 @@ class Core {
        {
           double tmp;
           sp.x_inReal[sp.today & sp.xMask] = inReal;
-          tmp = sp.x_inReal[sp.today & sp.xMask];
+          tmp = inReal;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inReal[sp.highestIdx & sp.xMask];
@@ -179541,7 +179541,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inReal;
-             tmp = pkVal0;
+             tmp = inReal;
              if( highestIdx < sp.trailingIdx ) {
                 highestIdx = Core.maxindexPeekArmHighestIdx(sp, inReal);
              } else if( tmp >= highest ) {
@@ -179586,7 +179586,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inReal;
-          tmp = pkVal0;
+          tmp = inReal;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -179609,7 +179609,7 @@ class Core {
        {
           double tmp;
           sp.x_inReal[sp.today & sp.xMask] = inReal;
-          tmp = sp.x_inReal[sp.today & sp.xMask];
+          tmp = inReal;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inReal[sp.highestIdx & sp.xMask];
@@ -184340,7 +184340,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inReal;
-             tmpHigh = pkVal0;
+             tmpHigh = inReal;
              tmpLow = tmpHigh;
              if( highestIdx < sp.trailingIdx ) {
                 highest = Core.midpointPeekArmHighest(sp, inReal);
@@ -184391,7 +184391,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inReal;
-          tmpHigh = pkVal0;
+          tmpHigh = inReal;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -184422,7 +184422,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inReal;
-          tmpHigh = pkVal0;
+          tmpHigh = inReal;
           tmpLow = tmpHigh;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
@@ -184447,7 +184447,7 @@ class Core {
           double tmpLow;
           double tmpHigh;
           sp.x_inReal[sp.today & sp.xMask] = inReal;
-          tmpHigh = sp.x_inReal[sp.today & sp.xMask];
+          tmpHigh = inReal;
           tmpLow = tmpHigh;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
@@ -185615,8 +185615,8 @@ class Core {
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inHigh;
              pkVal1 = inLow;
-             tmpHigh = pkVal0;
-             tmpLow = pkVal1;
+             tmpHigh = inHigh;
+             tmpLow = inLow;
              if( highestIdx < sp.trailingIdx ) {
                 highest = Core.midpricePeekArmHighest(sp, inHigh, inLow);
              } else if( tmpHigh >= highest ) {
@@ -185666,7 +185666,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inHigh;
-          tmpHigh = pkVal0;
+          tmpHigh = inHigh;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -185696,7 +185696,7 @@ class Core {
           double pkVal1;
           pkSlot0 = sp.today & sp.xMask;
           pkVal1 = inLow;
-          tmpLow = pkVal1;
+          tmpLow = inLow;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
           i = lowestIdx;
@@ -185721,8 +185721,8 @@ class Core {
           double tmpHigh;
           sp.x_inHigh[sp.today & sp.xMask] = inHigh;
           sp.x_inLow[sp.today & sp.xMask] = inLow;
-          tmpHigh = sp.x_inHigh[sp.today & sp.xMask];
-          tmpLow = sp.x_inLow[sp.today & sp.xMask];
+          tmpHigh = inHigh;
+          tmpLow = inLow;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -186731,7 +186731,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inReal;
-             tmp = pkVal0;
+             tmp = inReal;
              if( lowestIdx < sp.trailingIdx ) {
                 lowest = Core.minPeekArmLowest(sp, inReal);
              } else if( tmp <= lowest ) {
@@ -186776,7 +186776,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inReal;
-          tmp = pkVal0;
+          tmp = inReal;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
           i = lowestIdx;
@@ -186799,7 +186799,7 @@ class Core {
        {
           double tmp;
           sp.x_inReal[sp.today & sp.xMask] = inReal;
-          tmp = sp.x_inReal[sp.today & sp.xMask];
+          tmp = inReal;
           if( sp.lowestIdx < sp.trailingIdx ) {
              sp.lowestIdx = sp.trailingIdx;
              sp.lowest = sp.x_inReal[sp.lowestIdx & sp.xMask];
@@ -187465,7 +187465,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inReal;
-             tmp = pkVal0;
+             tmp = inReal;
              if( lowestIdx < sp.trailingIdx ) {
                 lowestIdx = Core.minindexPeekArmLowestIdx(sp, inReal);
              } else if( tmp <= lowest ) {
@@ -187510,7 +187510,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inReal;
-          tmp = pkVal0;
+          tmp = inReal;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
           i = lowestIdx;
@@ -187533,7 +187533,7 @@ class Core {
        {
           double tmp;
           sp.x_inReal[sp.today & sp.xMask] = inReal;
-          tmp = sp.x_inReal[sp.today & sp.xMask];
+          tmp = inReal;
           if( sp.lowestIdx < sp.trailingIdx ) {
              sp.lowestIdx = sp.trailingIdx;
              sp.lowest = sp.x_inReal[sp.lowestIdx & sp.xMask];
@@ -188640,7 +188640,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inReal;
-             tmpHigh = pkVal0;
+             tmpHigh = inReal;
              tmpLow = tmpHigh;
              if( highestIdx < sp.trailingIdx ) {
                 highest = Core.minmaxPeekArmHighest(sp, inReal);
@@ -188717,7 +188717,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inReal;
-          tmpHigh = pkVal0;
+          tmpHigh = inReal;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -188748,7 +188748,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inReal;
-          tmpHigh = pkVal0;
+          tmpHigh = inReal;
           tmpLow = tmpHigh;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
@@ -188773,7 +188773,7 @@ class Core {
           double tmpHigh;
           double tmpLow;
           sp.x_inReal[sp.today & sp.xMask] = inReal;
-          tmpHigh = sp.x_inReal[sp.today & sp.xMask];
+          tmpHigh = inReal;
           tmpLow = tmpHigh;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
@@ -189565,7 +189565,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inReal;
-             tmpHigh = pkVal0;
+             tmpHigh = inReal;
              tmpLow = tmpHigh;
              if( highestIdx < sp.trailingIdx ) {
                 highestIdx = Core.minmaxindexPeekArmHighestIdx(sp, inReal);
@@ -189642,7 +189642,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inReal;
-          tmpHigh = pkVal0;
+          tmpHigh = inReal;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -189673,7 +189673,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inReal;
-          tmpHigh = pkVal0;
+          tmpHigh = inReal;
           tmpLow = tmpHigh;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
@@ -189698,7 +189698,7 @@ class Core {
           double tmpHigh;
           double tmpLow;
           sp.x_inReal[sp.today & sp.xMask] = inReal;
-          tmpHigh = sp.x_inReal[sp.today & sp.xMask];
+          tmpHigh = inReal;
           tmpLow = tmpHigh;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
@@ -205011,7 +205011,6 @@ class Core {
           private int xMask;
           private double[] x_inHigh;
           private double[] x_inLow;
-          private double[] x_inClose;
           private double cur_outReal;
           private int outRangeBegIdx;
           private int outRangeCount;
@@ -205067,7 +205066,6 @@ class Core {
              this.xMask = other.xMask;
              this.x_inHigh = other.x_inHigh.clone();
              this.x_inLow = other.x_inLow.clone();
-             this.x_inClose = other.x_inClose.clone();
              this.cur_outReal = other.cur_outReal;
              this.outRangeBegIdx = other.outRangeBegIdx;
              this.outRangeCount = other.outRangeCount;
@@ -205127,13 +205125,11 @@ class Core {
              int pkSlot0;
              double pkVal0;
              double pkVal1;
-             double pkVal2;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inHigh;
              pkVal1 = inLow;
-             pkVal2 = inClose;
              /* Set the lowest low */
-             tmp = pkVal1;
+             tmp = inLow;
              if( lowestIdx < sp.trailingIdx ) {
                 lowestIdx = sp.trailingIdx;
                 lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
@@ -205155,7 +205151,7 @@ class Core {
                 lowest = tmp;
              }
              /* Set the highest high */
-             tmp = pkVal0;
+             tmp = inHigh;
              if( highestIdx < sp.trailingIdx ) {
                 highestIdx = sp.trailingIdx;
                 highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -205177,7 +205173,7 @@ class Core {
                 highest = tmp;
              }
              if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-                fastK = (pkVal2 - lowest) / (highest - lowest) * 100.0;
+                fastK = (inClose - lowest) / (highest - lowest) * 100.0;
              } else {
                 fastK = 50.0;
              }
@@ -205219,9 +205215,8 @@ class Core {
           double nsk;
           sp.x_inHigh[sp.today & sp.xMask] = inHigh;
           sp.x_inLow[sp.today & sp.xMask] = inLow;
-          sp.x_inClose[sp.today & sp.xMask] = inClose;
           /* Set the lowest low */
-          tmp = sp.x_inLow[sp.today & sp.xMask];
+          tmp = inLow;
           if( sp.lowestIdx < sp.trailingIdx ) {
              sp.lowestIdx = sp.trailingIdx;
              sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -205238,7 +205233,7 @@ class Core {
              sp.lowest = tmp;
           }
           /* Set the highest high */
-          tmp = sp.x_inHigh[sp.today & sp.xMask];
+          tmp = inHigh;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -205255,7 +205250,7 @@ class Core {
              sp.highest = tmp;
           }
           if( !(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest))) ) {
-             fastK = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
+             fastK = (inClose - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
           } else {
              fastK = 50.0;
           }
@@ -205576,11 +205571,9 @@ class Core {
           }
           double[] capX_inHigh = new double[physX];
           double[] capX_inLow = new double[physX];
-          double[] capX_inClose = new double[physX];
           for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
              capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
              capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-             capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
           }
           sp.emaK = emaK;
           sp.emaBeta = emaBeta;
@@ -205596,7 +205589,6 @@ class Core {
           sp.xMask = physX - 1;
           sp.x_inHigh = capX_inHigh;
           sp.x_inLow = capX_inLow;
-          sp.x_inClose = capX_inClose;
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
@@ -217567,7 +217559,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inReal;
-             tempReal = pkVal0 - shift;
+             tempReal = inReal - shift;
              periodTotal1 += tempReal;
              tempReal *= tempReal;
              periodTotal2 += tempReal;
@@ -217598,7 +217590,7 @@ class Core {
                 meanValue1 = periodTotal1 * sp.invPeriod;
                 variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
                 if( variance < 0.000001 * (periodTotal2 * sp.invPeriod) ) {
-                   shift = pkVal0;
+                   shift = inReal;
                    periodTotal1 = 0.0;
                    periodTotal2 = 0.0;
                    for( j = windowStart; j <= sp.today; j += 1 ) {
@@ -217619,7 +217611,7 @@ class Core {
                 periodTotal2 -= tempReal;
              }
              sigma = Math.sqrt(variance);
-             delta = pkVal0 - ((((sp.today - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
+             delta = inReal - ((((sp.today - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
              upValue = (delta > 0.0) ? sigma : 0.0;
              dnValue = (delta < 0.0) ? sigma : 0.0;
              prevUp = Math.fma(sp.wBeta, prevUp, sp.wAlpha * upValue);
@@ -217664,7 +217656,7 @@ class Core {
           double dnValue;
           double total;
           sp.x_inReal[sp.today & sp.xMask] = inReal;
-          tempReal = sp.x_inReal[sp.today & sp.xMask] - sp.shift;
+          tempReal = inReal - sp.shift;
           sp.periodTotal1 += tempReal;
           tempReal *= tempReal;
           sp.periodTotal2 += tempReal;
@@ -217696,7 +217688,7 @@ class Core {
              meanValue1 = sp.periodTotal1 * sp.invPeriod;
              variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
              if( variance < 0.000001 * (sp.periodTotal2 * sp.invPeriod) ) {
-                sp.shift = sp.x_inReal[sp.today & sp.xMask];
+                sp.shift = inReal;
                 sp.periodTotal1 = 0.0;
                 sp.periodTotal2 = 0.0;
                 for( sp.j = sp.windowStart; sp.j <= sp.today; sp.j += 1 ) {
@@ -217718,7 +217710,7 @@ class Core {
              sp.periodTotal2 -= tempReal;
           }
           sigma = Math.sqrt(variance);
-          delta = sp.x_inReal[sp.today & sp.xMask] - sp.x_inReal[(sp.today - 1) & sp.xMask];
+          delta = inReal - sp.x_inReal[(sp.today - 1) & sp.xMask];
           upValue = (delta > 0.0) ? sigma : 0.0;
           dnValue = (delta < 0.0) ? sigma : 0.0;
           sp.prevUp = Math.fma(sp.wBeta, sp.prevUp, sp.wAlpha * upValue);
@@ -223628,7 +223620,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.i & sp.xMask;
              pkVal0 = inReal;
-             price = pkVal0;
+             price = inReal;
              ret = 0.0;
              if( prevPrice != 0.0 ) {
                 ret = (price - prevPrice) / prevPrice;
@@ -223775,7 +223767,7 @@ class Core {
           double excess;
           double ratio;
           sp.x_inReal[sp.i & sp.xMask] = inReal;
-          price = sp.x_inReal[sp.i & sp.xMask];
+          price = inReal;
           ret = 0.0;
           if( sp.prevPrice != 0.0 ) {
              ret = (price - sp.prevPrice) / sp.prevPrice;
@@ -227942,7 +227934,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.i & sp.xMask;
              pkVal0 = inReal;
-             dev = pkVal0 - shift;
+             dev = inReal - shift;
              dev2 = dev * dev;
              total1 += dev;
              total2 += dev2;
@@ -228065,7 +228057,7 @@ class Core {
           double denominator;
           int windowStart;
           sp.x_inReal[sp.i & sp.xMask] = inReal;
-          dev = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
+          dev = inReal - sp.shift;
           dev2 = dev * dev;
           sp.total1 += dev;
           sp.total2 += dev2;
@@ -230742,7 +230734,6 @@ class Core {
           private int xMask;
           private double[] x_inHigh;
           private double[] x_inLow;
-          private double[] x_inClose;
           private double cur_outSMI;
           private double cur_outSMISignal;
           private int outRangeBegIdx;
@@ -230806,7 +230797,6 @@ class Core {
              this.xMask = other.xMask;
              this.x_inHigh = other.x_inHigh.clone();
              this.x_inLow = other.x_inLow.clone();
-             this.x_inClose = other.x_inClose.clone();
              this.cur_outSMI = other.cur_outSMI;
              this.cur_outSMISignal = other.cur_outSMISignal;
              this.outRangeBegIdx = other.outRangeBegIdx;
@@ -230876,13 +230866,11 @@ class Core {
              int pkSlot0;
              double pkVal0;
              double pkVal1;
-             double pkVal2;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inHigh;
              pkVal1 = inLow;
-             pkVal2 = inClose;
              /* Set the lowest low */
-             tmp = pkVal1;
+             tmp = inLow;
              if( lowestIdx < sp.trailingIdx ) {
                 lowestIdx = sp.trailingIdx;
                 lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
@@ -230904,7 +230892,7 @@ class Core {
                 lowest = tmp;
              }
              /* Set the highest high */
-             tmp = pkVal0;
+             tmp = inHigh;
              if( highestIdx < sp.trailingIdx ) {
                 highestIdx = sp.trailingIdx;
                 highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -230926,7 +230914,7 @@ class Core {
                 highest = tmp;
              }
              den = highest - lowest;
-             num = pkVal2 - (highest + lowest) * 0.5;
+             num = inClose - (highest + lowest) * 0.5;
              emaSlowNum = Math.fma(sp.betaSlow, emaSlowNum, sp.kSlow * num);
              emaSlowDen = Math.fma(sp.betaSlow, emaSlowDen, sp.kSlow * den);
              emaFastNum = Math.fma(sp.betaFast, emaFastNum, sp.kFast * emaSlowNum);
@@ -231009,9 +230997,8 @@ class Core {
           double smiValue;
           sp.x_inHigh[sp.today & sp.xMask] = inHigh;
           sp.x_inLow[sp.today & sp.xMask] = inLow;
-          sp.x_inClose[sp.today & sp.xMask] = inClose;
           /* Set the lowest low */
-          tmp = sp.x_inLow[sp.today & sp.xMask];
+          tmp = inLow;
           if( sp.lowestIdx < sp.trailingIdx ) {
              sp.lowestIdx = sp.trailingIdx;
              sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -231028,7 +231015,7 @@ class Core {
              sp.lowest = tmp;
           }
           /* Set the highest high */
-          tmp = sp.x_inHigh[sp.today & sp.xMask];
+          tmp = inHigh;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -231045,7 +231032,7 @@ class Core {
              sp.highest = tmp;
           }
           den = sp.highest - sp.lowest;
-          num = sp.x_inClose[sp.today & sp.xMask] - (sp.highest + sp.lowest) * 0.5;
+          num = inClose - (sp.highest + sp.lowest) * 0.5;
           sp.emaSlowNum = Math.fma(sp.betaSlow, sp.emaSlowNum, sp.kSlow * num);
           sp.emaSlowDen = Math.fma(sp.betaSlow, sp.emaSlowDen, sp.kSlow * den);
           sp.emaFastNum = Math.fma(sp.betaFast, sp.emaFastNum, sp.kFast * sp.emaSlowNum);
@@ -231462,11 +231449,9 @@ class Core {
           }
           double[] capX_inHigh = new double[physX];
           double[] capX_inLow = new double[physX];
-          double[] capX_inClose = new double[physX];
           for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
              capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
              capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-             capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
           }
           sp.kSlow = kSlow;
           sp.kFast = kFast;
@@ -231489,7 +231474,6 @@ class Core {
           sp.xMask = physX - 1;
           sp.x_inHigh = capX_inHigh;
           sp.x_inLow = capX_inLow;
-          sp.x_inClose = capX_inClose;
           sp.cur_outSMI = outSMI[(outNBElement.value - 1) * outStride];
           sp.cur_outSMISignal = outSMISignal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
@@ -232389,7 +232373,7 @@ class Core {
              double pkVal0;
              pkSlot0 = sp.i & sp.xMask;
              pkVal0 = inReal;
-             price = pkVal0;
+             price = inReal;
              ret = 0.0;
              if( prevPrice != 0.0 ) {
                 ret = (price - prevPrice) / prevPrice;
@@ -232527,7 +232511,7 @@ class Core {
           int windowBelow;
           int windowAbove;
           sp.x_inReal[sp.i & sp.xMask] = inReal;
-          price = sp.x_inReal[sp.i & sp.xMask];
+          price = inReal;
           ret = 0.0;
           if( sp.prevPrice != 0.0 ) {
              ret = (price - sp.prevPrice) / sp.prevPrice;
@@ -239812,7 +239796,6 @@ class Core {
           private int xMask;
           private double[] x_inHigh;
           private double[] x_inLow;
-          private double[] x_inClose;
           private double cur_outSlowK;
           private double cur_outSlowD;
           private MaStream sub0;
@@ -239867,7 +239850,6 @@ class Core {
              this.xMask = other.xMask;
              this.x_inHigh = other.x_inHigh.clone();
              this.x_inLow = other.x_inLow.clone();
-             this.x_inClose = other.x_inClose.clone();
              this.cur_outSlowK = other.cur_outSlowK;
              this.cur_outSlowD = other.cur_outSlowD;
              this.sub0 = new MaStream(other.sub0);
@@ -239930,20 +239912,18 @@ class Core {
              int pkSlot0;
              double pkVal0;
              double pkVal1;
-             double pkVal2;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inHigh;
              pkVal1 = inLow;
-             pkVal2 = inClose;
              /* Set the lowest low */
-             tmp = pkVal1;
+             tmp = inLow;
              if( lowestIdx < sp.trailingIdx ) {
                 lowest = Core.stochPeekArmLowest(sp, inHigh, inLow, inClose);
              } else if( tmp <= lowest ) {
                 lowest = tmp;
              }
              /* Set the highest high */
-             tmp = pkVal0;
+             tmp = inHigh;
              if( highestIdx < sp.trailingIdx ) {
                 highest = Core.stochPeekArmHighest(sp, inHigh, inLow, inClose);
              } else if( tmp >= highest ) {
@@ -239960,7 +239940,7 @@ class Core {
               * [0,100] noise (issue #107 / STOCHRSI).
               */
              if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-                cur_tempBuffer = (pkVal2 - lowest) / (highest - lowest) * 100.0;
+                cur_tempBuffer = (inClose - lowest) / (highest - lowest) * 100.0;
              } else {
                 cur_tempBuffer = 50.0;
              }
@@ -240032,7 +240012,7 @@ class Core {
           double pkVal1;
           pkSlot0 = sp.today & sp.xMask;
           pkVal1 = inLow;
-          tmp = pkVal1;
+          tmp = inLow;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
           i = lowestIdx;
@@ -240063,7 +240043,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inHigh;
-          tmp = pkVal0;
+          tmp = inHigh;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -240089,9 +240069,8 @@ class Core {
           double cur_outSlowD = 0.0;
           sp.x_inHigh[sp.today & sp.xMask] = inHigh;
           sp.x_inLow[sp.today & sp.xMask] = inLow;
-          sp.x_inClose[sp.today & sp.xMask] = inClose;
           /* Set the lowest low */
-          tmp = sp.x_inLow[sp.today & sp.xMask];
+          tmp = inLow;
           if( sp.lowestIdx < sp.trailingIdx ) {
              sp.lowestIdx = sp.trailingIdx;
              sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -240108,7 +240087,7 @@ class Core {
              sp.lowest = tmp;
           }
           /* Set the highest high */
-          tmp = sp.x_inHigh[sp.today & sp.xMask];
+          tmp = inHigh;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -240135,7 +240114,7 @@ class Core {
            * [0,100] noise (issue #107 / STOCHRSI).
            */
           if( !(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest))) ) {
-             cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
+             cur_tempBuffer = (inClose - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
           } else {
              cur_tempBuffer = 50.0;
           }
@@ -240383,11 +240362,9 @@ class Core {
           }
           double[] capX_inHigh = new double[physX];
           double[] capX_inLow = new double[physX];
-          double[] capX_inClose = new double[physX];
           for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
              capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
              capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-             capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
           }
           sp.lowest = lowest;
           sp.highest = highest;
@@ -240399,7 +240376,6 @@ class Core {
           sp.xMask = physX - 1;
           sp.x_inHigh = capX_inHigh;
           sp.x_inLow = capX_inLow;
-          sp.x_inClose = capX_inClose;
           sp.sub0 = sub0;
           sp.sub1 = sub1;
           sp.cur_outSlowK = sc_outSlowK[outNBElement.value - 1];
@@ -241143,7 +241119,6 @@ class Core {
           private int xMask;
           private double[] x_inHigh;
           private double[] x_inLow;
-          private double[] x_inClose;
           private double cur_outFastK;
           private double cur_outFastD;
           private MaStream sub0;
@@ -241197,7 +241172,6 @@ class Core {
              this.xMask = other.xMask;
              this.x_inHigh = other.x_inHigh.clone();
              this.x_inLow = other.x_inLow.clone();
-             this.x_inClose = other.x_inClose.clone();
              this.cur_outFastK = other.cur_outFastK;
              this.cur_outFastD = other.cur_outFastD;
              this.sub0 = new MaStream(other.sub0);
@@ -241259,20 +241233,18 @@ class Core {
              int pkSlot0;
              double pkVal0;
              double pkVal1;
-             double pkVal2;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inHigh;
              pkVal1 = inLow;
-             pkVal2 = inClose;
              /* Set the lowest low */
-             tmp = pkVal1;
+             tmp = inLow;
              if( lowestIdx < sp.trailingIdx ) {
                 lowest = Core.stochfPeekArmLowest(sp, inHigh, inLow, inClose);
              } else if( tmp <= lowest ) {
                 lowest = tmp;
              }
              /* Set the highest high */
-             tmp = pkVal0;
+             tmp = inHigh;
              if( highestIdx < sp.trailingIdx ) {
                 highest = Core.stochfPeekArmHighest(sp, inHigh, inLow, inClose);
              } else if( tmp >= highest ) {
@@ -241289,7 +241261,7 @@ class Core {
               * [0,100] noise (issue #107 / STOCHRSI).
               */
              if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-                cur_tempBuffer = (pkVal2 - lowest) / (highest - lowest) * 100.0;
+                cur_tempBuffer = (inClose - lowest) / (highest - lowest) * 100.0;
              } else {
                 cur_tempBuffer = 50.0;
              }
@@ -241360,7 +241332,7 @@ class Core {
           double pkVal1;
           pkSlot0 = sp.today & sp.xMask;
           pkVal1 = inLow;
-          tmp = pkVal1;
+          tmp = inLow;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
           i = lowestIdx;
@@ -241391,7 +241363,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inHigh;
-          tmp = pkVal0;
+          tmp = inHigh;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -241417,9 +241389,8 @@ class Core {
           double cur_outFastD = 0.0;
           sp.x_inHigh[sp.today & sp.xMask] = inHigh;
           sp.x_inLow[sp.today & sp.xMask] = inLow;
-          sp.x_inClose[sp.today & sp.xMask] = inClose;
           /* Set the lowest low */
-          tmp = sp.x_inLow[sp.today & sp.xMask];
+          tmp = inLow;
           if( sp.lowestIdx < sp.trailingIdx ) {
              sp.lowestIdx = sp.trailingIdx;
              sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -241436,7 +241407,7 @@ class Core {
              sp.lowest = tmp;
           }
           /* Set the highest high */
-          tmp = sp.x_inHigh[sp.today & sp.xMask];
+          tmp = inHigh;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -241463,7 +241434,7 @@ class Core {
            * [0,100] noise (issue #107 / STOCHRSI).
            */
           if( !(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest))) ) {
-             cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
+             cur_tempBuffer = (inClose - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
           } else {
              cur_tempBuffer = 50.0;
           }
@@ -241686,11 +241657,9 @@ class Core {
           }
           double[] capX_inHigh = new double[physX];
           double[] capX_inLow = new double[physX];
-          double[] capX_inClose = new double[physX];
           for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
              capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
              capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-             capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
           }
           sp.lowest = lowest;
           sp.highest = highest;
@@ -241702,7 +241671,6 @@ class Core {
           sp.xMask = physX - 1;
           sp.x_inHigh = capX_inHigh;
           sp.x_inLow = capX_inLow;
-          sp.x_inClose = capX_inClose;
           sp.sub0 = sub0;
           sp.cur_outFastK = sc_outFastK[outNBElement.value - 1];
           sp.cur_outFastD = sc_outFastD[outNBElement.value - 1];
@@ -255651,8 +255619,8 @@ class Core {
              pkVal0 = inReal;
              weightedTrailing = sp.optInTimePeriodReal * trailingValue;
              SumXY = SumXY + SumY - weightedTrailing;
-             SumY = SumY - trailingValue + pkVal0;
-             sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(pkVal0);
+             SumY = SumY - trailingValue + inReal;
+             sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(inReal);
              /* Re-anchor: rebuild both sums from the window itself. #103 left them as
               * running totals that are never rebuilt, so each bar's rounding joins a
               * residue no later bar can subtract -- unbounded in the length of the
@@ -255766,8 +255734,8 @@ class Core {
           sp.x_inReal[sp.today & sp.xMask] = inReal;
           weightedTrailing = sp.optInTimePeriodReal * sp.trailingValue;
           sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
-          sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[sp.today & sp.xMask];
-          sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(sp.x_inReal[sp.today & sp.xMask]);
+          sp.SumY = sp.SumY - sp.trailingValue + inReal;
+          sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(inReal);
           /* Re-anchor: rebuild both sums from the window itself. #103 left them as
            * running totals that are never rebuilt, so each bar's rounding joins a
            * residue no later bar can subtract -- unbounded in the length of the
@@ -263496,7 +263464,7 @@ class Core {
              pkSlot0 = sp.i & sp.xMask;
              pkVal0 = inReal;
              /* Add the incoming value, measured against the shift. */
-             tempReal = pkVal0 - shift;
+             tempReal = inReal - shift;
              periodTotal1 += tempReal;
              tempReal *= tempReal;
              periodTotal2 += tempReal;
@@ -263542,7 +263510,7 @@ class Core {
                  * is then at least 1/(2n) of the mean square it is extracted from.
                  */
                 if( variance < 0.000001 * (periodTotal2 * sp.invPeriod) ) {
-                   shift = pkVal0;
+                   shift = inReal;
                    periodTotal1 = 0.0;
                    periodTotal2 = 0.0;
                    for( j = windowStart; j <= sp.i; j += 1 ) {
@@ -263607,7 +263575,7 @@ class Core {
           double variance;
           sp.x_inReal[sp.i & sp.xMask] = inReal;
           /* Add the incoming value, measured against the shift. */
-          tempReal = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
+          tempReal = inReal - sp.shift;
           sp.periodTotal1 += tempReal;
           tempReal *= tempReal;
           sp.periodTotal2 += tempReal;
@@ -263654,7 +263622,7 @@ class Core {
               * is then at least 1/(2n) of the mean square it is extracted from.
               */
              if( variance < 0.000001 * (sp.periodTotal2 * sp.invPeriod) ) {
-                sp.shift = sp.x_inReal[sp.i & sp.xMask];
+                sp.shift = inReal;
                 sp.periodTotal1 = 0.0;
                 sp.periodTotal2 = 0.0;
                 for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
@@ -273814,7 +273782,6 @@ class Core {
           private int xMask;
           private double[] x_inHigh;
           private double[] x_inLow;
-          private double[] x_inClose;
           private double cur_outReal;
           private int outRangeBegIdx;
           private int outRangeCount;
@@ -273866,7 +273833,6 @@ class Core {
              this.xMask = other.xMask;
              this.x_inHigh = other.x_inHigh.clone();
              this.x_inLow = other.x_inLow.clone();
-             this.x_inClose = other.x_inClose.clone();
              this.cur_outReal = other.cur_outReal;
              this.outRangeBegIdx = other.outRangeBegIdx;
              this.outRangeCount = other.outRangeCount;
@@ -273922,20 +273888,18 @@ class Core {
              int pkSlot0;
              double pkVal0;
              double pkVal1;
-             double pkVal2;
              pkSlot0 = sp.today & sp.xMask;
              pkVal0 = inHigh;
              pkVal1 = inLow;
-             pkVal2 = inClose;
              /* Set the lowest low */
-             tmp = pkVal1;
+             tmp = inLow;
              if( lowestIdx < sp.trailingIdx ) {
                 lowest = Core.willrPeekArmLowest(sp, inHigh, inLow, inClose);
              } else if( tmp <= lowest ) {
                 lowest = tmp;
              }
              /* Set the highest high */
-             tmp = pkVal0;
+             tmp = inHigh;
              if( highestIdx < sp.trailingIdx ) {
                 highest = Core.willrPeekArmHighest(sp, inHigh, inLow, inClose);
              } else if( tmp >= highest ) {
@@ -273943,7 +273907,7 @@ class Core {
              }
              /* Same rule, band and clamp as the block scan above. */
              if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-                tempReal = (highest - pkVal2) / (highest - lowest) * -100.0;
+                tempReal = (highest - inClose) / (highest - lowest) * -100.0;
                 if( tempReal > 0.0 ) {
                    tempReal = 0.0;
                 } else if( tempReal < -100.0 ) {
@@ -273991,7 +273955,7 @@ class Core {
           double pkVal1;
           pkSlot0 = sp.today & sp.xMask;
           pkVal1 = inLow;
-          tmp = pkVal1;
+          tmp = inLow;
           lowestIdx = sp.trailingIdx;
           lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
           i = lowestIdx;
@@ -274021,7 +273985,7 @@ class Core {
           double pkVal0;
           pkSlot0 = sp.today & sp.xMask;
           pkVal0 = inHigh;
-          tmp = pkVal0;
+          tmp = inHigh;
           highestIdx = sp.trailingIdx;
           highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
           i = highestIdx;
@@ -274046,9 +274010,8 @@ class Core {
           double tempReal;
           sp.x_inHigh[sp.today & sp.xMask] = inHigh;
           sp.x_inLow[sp.today & sp.xMask] = inLow;
-          sp.x_inClose[sp.today & sp.xMask] = inClose;
           /* Set the lowest low */
-          tmp = sp.x_inLow[sp.today & sp.xMask];
+          tmp = inLow;
           if( sp.lowestIdx < sp.trailingIdx ) {
              sp.lowestIdx = sp.trailingIdx;
              sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -274065,7 +274028,7 @@ class Core {
              sp.lowest = tmp;
           }
           /* Set the highest high */
-          tmp = sp.x_inHigh[sp.today & sp.xMask];
+          tmp = inHigh;
           if( sp.highestIdx < sp.trailingIdx ) {
              sp.highestIdx = sp.trailingIdx;
              sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -274083,7 +274046,7 @@ class Core {
           }
           /* Same rule, band and clamp as the block scan above. */
           if( !(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest))) ) {
-             tempReal = (sp.highest - sp.x_inClose[sp.today & sp.xMask]) / (sp.highest - sp.lowest) * -100.0;
+             tempReal = (sp.highest - inClose) / (sp.highest - sp.lowest) * -100.0;
              if( tempReal > 0.0 ) {
                 tempReal = 0.0;
              } else if( tempReal < -100.0 ) {
@@ -274238,11 +274201,9 @@ class Core {
           }
           double[] capX_inHigh = new double[physX];
           double[] capX_inLow = new double[physX];
-          double[] capX_inClose = new double[physX];
           for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
              capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
              capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-             capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
           }
           sp.lowest = lowest;
           sp.highest = highest;
@@ -274254,7 +274215,6 @@ class Core {
           sp.xMask = physX - 1;
           sp.x_inHigh = capX_inHigh;
           sp.x_inLow = capX_inLow;
-          sp.x_inClose = capX_inClose;
           sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
           return RetCode.SUCCESS;
        }
@@ -277910,7 +277870,7 @@ class Core {
              pkSlot0 = sp.i & sp.xMask;
              pkVal0 = inReal;
              /* Add the incoming value, measured against the shift. */
-             x = pkVal0;
+             x = inReal;
              tempReal = x - shift;
              periodTotal1 += tempReal;
              tempReal *= tempReal;
@@ -277962,7 +277922,7 @@ class Core {
                  * is then at least 1/(2n) of the mean square it is extracted from.
                  */
                 if( variance < 0.000001 * (periodTotal2 * sp.invPeriod) ) {
-                   shift = pkVal0;
+                   shift = inReal;
                    periodTotal1 = 0.0;
                    periodTotal2 = 0.0;
                    for( j = windowStart; j <= sp.i; j += 1 ) {
@@ -278034,7 +277994,7 @@ class Core {
           double variance;
           sp.x_inReal[sp.i & sp.xMask] = inReal;
           /* Add the incoming value, measured against the shift. */
-          x = sp.x_inReal[sp.i & sp.xMask];
+          x = inReal;
           tempReal = x - sp.shift;
           sp.periodTotal1 += tempReal;
           tempReal *= tempReal;
@@ -278087,7 +278047,7 @@ class Core {
               * is then at least 1/(2n) of the mean square it is extracted from.
               */
              if( variance < 0.000001 * (sp.periodTotal2 * sp.invPeriod) ) {
-                sp.shift = sp.x_inReal[sp.i & sp.xMask];
+                sp.shift = inReal;
                 sp.periodTotal1 = 0.0;
                 sp.periodTotal2 = 0.0;
                 for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
@@ -278689,7 +278649,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "5853b009b5f491d2";
+    static final String SPLICED_GENCODE_DIGEST = "3df7b2abbdbd2fb7";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

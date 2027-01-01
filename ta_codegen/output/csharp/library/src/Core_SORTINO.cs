@@ -869,7 +869,7 @@ public partial class Core
          double pkVal0;
          pkSlot0 = sp.i & sp.xMask;
          pkVal0 = inReal;
-         price = pkVal0;
+         price = inReal;
          ret = 0.0;
          if( prevPrice != 0.0 ) {
             ret = (price - prevPrice) / prevPrice;
@@ -1000,7 +1000,7 @@ public partial class Core
       int windowBelow;
       int windowAbove;
       sp.x_inReal[sp.i & sp.xMask] = inReal;
-      price = sp.x_inReal[sp.i & sp.xMask];
+      price = inReal;
       ret = 0.0;
       if( sp.prevPrice != 0.0 ) {
          ret = (price - sp.prevPrice) / sp.prevPrice;

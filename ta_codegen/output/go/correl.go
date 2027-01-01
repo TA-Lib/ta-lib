@@ -389,10 +389,10 @@ func (sp *CORRELStream) Update(inReal0, inReal1 float64) (float64, error) {
 	var sumY2 float64
 	sp.x_inReal0[sp.today&sp.xMask] = inReal0
 	sp.x_inReal1[sp.today&sp.xMask] = inReal1
-	x = sp.x_inReal0[sp.today&sp.xMask] - sp.shiftX
+	x = inReal0 - sp.shiftX
 	sp.sumX += x
 	sp.sumX2 += float64(x * x)
-	y = sp.x_inReal1[sp.today&sp.xMask] - sp.shiftY
+	y = inReal1 - sp.shiftY
 	sp.sumXY += float64(x * y)
 	sp.sumY += y
 	sp.sumY2 += float64(y * y)
@@ -458,10 +458,10 @@ func (sp *CORRELStream) Update(inReal0, inReal1 float64) (float64, error) {
 		spXY = sp.sumXY - float64(float64(sp.sumX*sp.sumY)*sp.invPeriod)
 		if ssX < float64(1e-6*sp.sumX2) || ssY < float64(1e-6*sp.sumY2) {
 			if ssX < float64(1e-6*sp.sumX2) {
-				sp.shiftX = sp.x_inReal0[sp.today&sp.xMask]
+				sp.shiftX = inReal0
 			}
 			if ssY < float64(1e-6*sp.sumY2) {
-				sp.shiftY = sp.x_inReal1[sp.today&sp.xMask]
+				sp.shiftY = inReal1
 			}
 			sp.sumY2 = 0.0
 			sp.sumX2 = sp.sumY2
@@ -566,10 +566,10 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal0
 	pkVal1 = inReal1
-	x = pkVal0 - shiftX
+	x = inReal0 - shiftX
 	sumX += x
 	sumX2 += float64(x * x)
-	y = pkVal1 - shiftY
+	y = inReal1 - shiftY
 	sumXY += float64(x * y)
 	sumY += y
 	sumY2 += float64(y * y)
@@ -640,10 +640,10 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 		spXY = sumXY - float64(float64(sumX*sumY)*sp.invPeriod)
 		if ssX < float64(1e-6*sumX2) || ssY < float64(1e-6*sumY2) {
 			if ssX < float64(1e-6*sumX2) {
-				shiftX = pkVal0
+				shiftX = inReal0
 			}
 			if ssY < float64(1e-6*sumY2) {
-				shiftY = pkVal1
+				shiftY = inReal1
 			}
 			sumY2 = 0.0
 			sumX2 = sumY2

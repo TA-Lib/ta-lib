@@ -661,7 +661,7 @@ impl Core {
         let mut y: f64 = 0.0_f64;
         sp.x_inReal0[(sp.i & sp.xMask) as usize] = inReal0;
         sp.x_inReal1[(sp.i & sp.xMask) as usize] = inReal1;
-        tmp_real = sp.x_inReal0[(sp.i & sp.xMask) as usize];
+        tmp_real = inReal0;
         if sp.last_price_x != 0.0 {
             x = (tmp_real - sp.last_price_x) / sp.last_price_x - sp.shift_x;
         } else {
@@ -1455,7 +1455,7 @@ impl BetaStream {
             pkSlot0 = (i & sp.xMask) as usize;
             pkVal0 = inReal0;
             pkVal1 = inReal1;
-            tmp_real = pkVal0;
+            tmp_real = inReal0;
             if last_price_x != 0.0 {
                 x = (tmp_real - last_price_x) / last_price_x - shift_x;
             } else {

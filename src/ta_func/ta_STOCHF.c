@@ -786,7 +786,6 @@ struct TA_STOCHF_Stream {
    int xMask;
    double *x_inHigh;
    double *x_inLow;
-   double *x_inClose;
    TA_MA_Stream *sub0;
 };
 
@@ -796,7 +795,6 @@ static void TA_STOCHF_ReleaseImpl( struct TA_STOCHF_Stream *sp )
    if( !sp ) return;
    if( sp->x_inHigh ) TA_Free( sp->x_inHigh );
    if( sp->x_inLow ) TA_Free( sp->x_inLow );
-   if( sp->x_inClose ) TA_Free( sp->x_inClose );
    TA_Free( sp );
 }
 
@@ -809,9 +807,8 @@ static TA_RetCode TA_STOCHF_StepImpl( struct TA_STOCHF_Stream *sp, double inHigh
 
    sp->x_inHigh[sp->today & sp->xMask] = inHigh;
    sp->x_inLow[sp->today & sp->xMask] = inLow;
-   sp->x_inClose[sp->today & sp->xMask] = inClose;
    /* Set the lowest low */
-   tmp = sp->x_inLow[sp->today & sp->xMask];
+   tmp = inLow;
    if( sp->lowestIdx < sp->trailingIdx )
    {
       sp->lowestIdx = sp->trailingIdx;
@@ -832,7 +829,7 @@ static TA_RetCode TA_STOCHF_StepImpl( struct TA_STOCHF_Stream *sp, double inHigh
       sp->lowest = tmp;
    }
    /* Set the highest high */
-   tmp = sp->x_inHigh[sp->today & sp->xMask];
+   tmp = inHigh;
    if( sp->highestIdx < sp->trailingIdx )
    {
       sp->highestIdx = sp->trailingIdx;
@@ -864,7 +861,7 @@ static TA_RetCode TA_STOCHF_StepImpl( struct TA_STOCHF_Stream *sp, double inHigh
     */
    if( !TA_IS_ZERO_SCALED(sp->highest - sp->lowest, fabs(sp->highest) + fabs(sp->lowest)) )
    {
-      cur_tempBuffer = (sp->x_inClose[sp->today & sp->xMask] - sp->lowest) / (sp->highest - sp->lowest) * 100.0;
+      cur_tempBuffer = (inClose - sp->lowest) / (sp->highest - sp->lowest) * 100.0;
    } else 
    {
       cur_tempBuffer = 50.0;
@@ -1145,14 +1142,11 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCHF_OpenBody( struct TA_STOCHF_Stream **s
       if( !sp->x_inHigh ) { TA_MA_Close( sub0 ); if( !outStride ) TA_Free( sc_outFastK ); if( !outStride ) TA_Free( sc_outFastD ); TA_STOCHF_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       sp->x_inLow = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
       if( !sp->x_inLow ) { TA_MA_Close( sub0 ); if( !outStride ) TA_Free( sc_outFastK ); if( !outStride ) TA_Free( sc_outFastD ); TA_STOCHF_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      sp->x_inClose = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
-      if( !sp->x_inClose ) { TA_MA_Close( sub0 ); if( !outStride ) TA_Free( sc_outFastK ); if( !outStride ) TA_Free( sc_outFastD ); TA_STOCHF_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       { int fillJ;
         for( fillJ = historyLen - sp->xCap; fillJ < historyLen; fillJ++ )
         {
            sp->x_inHigh[fillJ & sp->xMask] = inHigh[fillJ];
            sp->x_inLow[fillJ & sp->xMask] = inLow[fillJ];
-           sp->x_inClose[fillJ & sp->xMask] = inClose[fillJ];
         }
       }
       sp->sub0 = sub0;
@@ -1292,7 +1286,6 @@ TA_LIB_API TA_RetCode TA_STOCHF_Peek( const TA_STOCHF_Stream *stream, double inH
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
    double pkVal1 = 0.0;
-   double pkVal2 = 0.0;
 
    if( !stream || !outFastK || !outFastD ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
@@ -1306,9 +1299,8 @@ TA_LIB_API TA_RetCode TA_STOCHF_Peek( const TA_STOCHF_Stream *stream, double inH
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inHigh;
    pkVal1 = inLow;
-   pkVal2 = inClose;
    /* Set the lowest low */
-   tmp = pkVal1;
+   tmp = inLow;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;
@@ -1338,7 +1330,7 @@ TA_LIB_API TA_RetCode TA_STOCHF_Peek( const TA_STOCHF_Stream *stream, double inH
       lowest = tmp;
    }
    /* Set the highest high */
-   tmp = pkVal0;
+   tmp = inHigh;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
@@ -1379,7 +1371,7 @@ TA_LIB_API TA_RetCode TA_STOCHF_Peek( const TA_STOCHF_Stream *stream, double inH
     */
    if( !TA_IS_ZERO_SCALED(highest - lowest, fabs(highest) + fabs(lowest)) )
    {
-      cur_tempBuffer = (pkVal2 - lowest) / (highest - lowest) * 100.0;
+      cur_tempBuffer = (inClose - lowest) / (highest - lowest) * 100.0;
    } else 
    {
       cur_tempBuffer = 50.0;
@@ -1440,7 +1432,6 @@ TA_LIB_API TA_RetCode TA_STOCHF_Clone( const TA_STOCHF_Stream *stream, TA_STOCHF
    *sp = *stream;
    sp->x_inHigh = NULL;
    sp->x_inLow = NULL;
-   sp->x_inClose = NULL;
    sp->sub0 = NULL;
    if( stream->x_inHigh )
    { size_t copyN = (size_t)(sp->xPhys);
@@ -1452,11 +1443,6 @@ TA_LIB_API TA_RetCode TA_STOCHF_Clone( const TA_STOCHF_Stream *stream, TA_STOCHF
      sp->x_inLow = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->x_inLow ) { TA_STOCHF_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->x_inLow, stream->x_inLow, sizeof(double) * copyN ); }
-   if( stream->x_inClose )
-   { size_t copyN = (size_t)(sp->xPhys);
-     sp->x_inClose = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->x_inClose ) { TA_STOCHF_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->x_inClose, stream->x_inClose, sizeof(double) * copyN ); }
    if( stream->sub0 )
    { TA_RetCode subRc = TA_MA_Clone( stream->sub0, &sp->sub0 );
      if( subRc != TA_SUCCESS ) { TA_STOCHF_Close( sp ); return subRc; } }

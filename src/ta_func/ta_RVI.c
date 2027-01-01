@@ -759,7 +759,7 @@ static TA_FMA_STEP_INLINE void TA_RVI_StepImpl( struct TA_RVI_Stream *sp, double
    double total;
 
    sp->x_inReal[sp->today & sp->xMask] = inReal;
-   tempReal = sp->x_inReal[sp->today & sp->xMask] - sp->shift;
+   tempReal = inReal - sp->shift;
    sp->periodTotal1 += tempReal;
    tempReal *= tempReal;
    sp->periodTotal2 += tempReal;
@@ -795,7 +795,7 @@ static TA_FMA_STEP_INLINE void TA_RVI_StepImpl( struct TA_RVI_Stream *sp, double
       variance = sp->periodTotal2 * sp->invPeriod - meanValue1 * meanValue1;
       if( variance < 0.000001 * (sp->periodTotal2 * sp->invPeriod) )
       {
-         sp->shift = sp->x_inReal[sp->today & sp->xMask];
+         sp->shift = inReal;
          sp->periodTotal1 = 0.0;
          sp->periodTotal2 = 0.0;
          for( sp->j = sp->windowStart; sp->j <= sp->today; sp->j += 1 )
@@ -819,7 +819,7 @@ static TA_FMA_STEP_INLINE void TA_RVI_StepImpl( struct TA_RVI_Stream *sp, double
       sp->periodTotal2 -= tempReal;
    }
    sigma = sqrt(variance);
-   delta = sp->x_inReal[sp->today & sp->xMask] - sp->x_inReal[(sp->today - 1) & sp->xMask];
+   delta = inReal - sp->x_inReal[(sp->today - 1) & sp->xMask];
    upValue = TA_KEEP_IF_GT(delta, 0.0, sigma);
    dnValue = TA_KEEP_IF_LT(delta, 0.0, sigma);
    sp->prevUp = fma(sp->wBeta, sp->prevUp, sp->wAlpha * upValue);
@@ -1321,7 +1321,7 @@ TA_LIB_API TA_RetCode TA_RVI_Peek( const TA_RVI_Stream *stream, double inReal, d
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal;
-   tempReal = pkVal0 - shift;
+   tempReal = inReal - shift;
    periodTotal1 += tempReal;
    tempReal *= tempReal;
    periodTotal2 += tempReal;
@@ -1357,7 +1357,7 @@ TA_LIB_API TA_RetCode TA_RVI_Peek( const TA_RVI_Stream *stream, double inReal, d
       variance = periodTotal2 * sp->invPeriod - meanValue1 * meanValue1;
       if( variance < 0.000001 * (periodTotal2 * sp->invPeriod) )
       {
-         shift = pkVal0;
+         shift = inReal;
          periodTotal1 = 0.0;
          periodTotal2 = 0.0;
          for( j = windowStart; j <= sp->today; j += 1 )
@@ -1381,7 +1381,7 @@ TA_LIB_API TA_RetCode TA_RVI_Peek( const TA_RVI_Stream *stream, double inReal, d
       periodTotal2 -= tempReal;
    }
    sigma = sqrt(variance);
-   delta = pkVal0 - ((((sp->today - 1) & sp->xMask) != pkSlot0) ? x_inReal[(sp->today - 1) & sp->xMask] : pkVal0);
+   delta = inReal - ((((sp->today - 1) & sp->xMask) != pkSlot0) ? x_inReal[(sp->today - 1) & sp->xMask] : pkVal0);
    upValue = TA_KEEP_IF_GT(delta, 0.0, sigma);
    dnValue = TA_KEEP_IF_LT(delta, 0.0, sigma);
    prevUp = fma(sp->wBeta, prevUp, sp->wAlpha * upValue);

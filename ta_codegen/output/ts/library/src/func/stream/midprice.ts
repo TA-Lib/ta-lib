@@ -132,8 +132,8 @@ export class MidpriceStream {
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inHigh;
     pkVal1 = inLow;
-    tmpHigh = pkVal0;
-    tmpLow = pkVal1;
+    tmpHigh = inHigh;
+    tmpLow = inLow;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -213,8 +213,8 @@ function midpriceStepImpl(sp: MidpriceStream, inHigh: number, inLow: number): vo
   let tmpHigh = 0;
   sp.x_inHigh[sp.today & sp.xMask] = inHigh;
   sp.x_inLow[sp.today & sp.xMask] = inLow;
-  tmpHigh = sp.x_inHigh[sp.today & sp.xMask];
-  tmpLow = sp.x_inLow[sp.today & sp.xMask];
+  tmpHigh = inHigh;
+  tmpLow = inLow;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;
     sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];

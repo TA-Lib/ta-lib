@@ -281,7 +281,7 @@ function betaStepImpl(sp: BetaStream, inReal0: number, inReal1: number): void {
   let y = 0;
   sp.x_inReal0[sp.i & sp.xMask] = inReal0;
   sp.x_inReal1[sp.i & sp.xMask] = inReal1;
-  tmp_real = sp.x_inReal0[sp.i & sp.xMask];
+  tmp_real = inReal0;
   if (sp.last_price_x !== 0.0) {
     x = (tmp_real - sp.last_price_x) / sp.last_price_x - sp.shift_x;
   } else {

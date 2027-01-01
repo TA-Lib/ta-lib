@@ -308,7 +308,7 @@ function kurtosisStepImpl(sp: KurtosisStream, inReal: number): void {
   let kurt = 0;
   let windowStart = 0;
   sp.x_inReal[sp.i & sp.xMask] = inReal;
-  dev = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
+  dev = inReal - sp.shift;
   dev2 = dev * dev;
   sp.total1 += dev;
   sp.total2 += dev2;

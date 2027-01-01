@@ -653,7 +653,7 @@ public partial class Core
          double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
-         tmpHigh = pkVal0;
+         tmpHigh = inReal;
          tmpLow = tmpHigh;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = sp.trailingIdx;
@@ -721,7 +721,7 @@ public partial class Core
       double tmpLow;
       double tmpHigh;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
-      tmpHigh = sp.x_inReal[sp.today & sp.xMask];
+      tmpHigh = inReal;
       tmpLow = tmpHigh;
       if( sp.highestIdx < sp.trailingIdx ) {
          sp.highestIdx = sp.trailingIdx;

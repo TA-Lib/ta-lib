@@ -362,7 +362,6 @@ type STOCHStream struct {
 	xMask          int32
 	x_inHigh       []float64
 	x_inLow        []float64
-	x_inClose      []float64
 	cur_outSlowK   float64
 	cur_outSlowD   float64
 	sub0           *MAStream
@@ -414,8 +413,7 @@ func (sp *STOCHStream) Update(inHigh, inLow, inClose float64) (float64, float64,
 	var x_inHigh []float64
 	sp.x_inHigh[sp.today&sp.xMask] = inHigh
 	sp.x_inLow[sp.today&sp.xMask] = inLow
-	sp.x_inClose[sp.today&sp.xMask] = inClose
-	tmp = sp.x_inLow[sp.today&sp.xMask]
+	tmp = inLow
 	if sp.lowestIdx < sp.trailingIdx {
 		sp.lowestIdx = sp.trailingIdx
 		sp.lowest = sp.x_inLow[sp.lowestIdx&sp.xMask]
@@ -446,7 +444,7 @@ func (sp *STOCHStream) Update(inHigh, inLow, inClose float64) (float64, float64,
 		sp.lowestIdx = sp.today
 		sp.lowest = tmp
 	}
-	tmp = sp.x_inHigh[sp.today&sp.xMask]
+	tmp = inHigh
 	if sp.highestIdx < sp.trailingIdx {
 		sp.highestIdx = sp.trailingIdx
 		sp.highest = sp.x_inHigh[sp.highestIdx&sp.xMask]
@@ -478,7 +476,7 @@ func (sp *STOCHStream) Update(inHigh, inLow, inClose float64) (float64, float64,
 		sp.highest = tmp
 	}
 	if !isZeroScaled(sp.highest-sp.lowest, math.Abs(sp.highest)+math.Abs(sp.lowest)) {
-		cur_tempBuffer = float64((sp.x_inClose[sp.today&sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0)
+		cur_tempBuffer = float64((inClose - sp.lowest) / (sp.highest - sp.lowest) * 100.0)
 	} else {
 		cur_tempBuffer = 50.0
 	}
@@ -522,12 +520,10 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
-	var pkVal2 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
 	pkVal1 = inLow
-	pkVal2 = inClose
-	tmp = pkVal1
+	tmp = inLow
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
 		var _T0 float64
@@ -563,7 +559,7 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 	} else if tmp <= lowest {
 		lowest = tmp
 	}
-	tmp = pkVal0
+	tmp = inHigh
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx
 		var _T1 float64
@@ -600,7 +596,7 @@ func (sp *STOCHStream) Peek(inHigh, inLow, inClose float64) (float64, float64, e
 		highest = tmp
 	}
 	if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
-		cur_tempBuffer = float64((pkVal2 - lowest) / (highest - lowest) * 100.0)
+		cur_tempBuffer = float64((inClose - lowest) / (highest - lowest) * 100.0)
 	} else {
 		cur_tempBuffer = 50.0
 	}
@@ -628,7 +624,6 @@ func (sp *STOCHStream) Clone() *STOCHStream {
 	cl := *sp
 	cl.x_inHigh = append(sp.x_inHigh[:0:0], sp.x_inHigh...)
 	cl.x_inLow = append(sp.x_inLow[:0:0], sp.x_inLow...)
-	cl.x_inClose = append(sp.x_inClose[:0:0], sp.x_inClose...)
 	cl.sub0 = sp.sub0.Clone()
 	cl.sub1 = sp.sub1.Clone()
 	return &cl
@@ -823,11 +818,9 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 	}
 	capX_inHigh := make([]float64, physX)
 	capX_inLow := make([]float64, physX)
-	capX_inClose := make([]float64, physX)
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inHigh[fillJ&(physX-1)] = inHigh[fillJ]
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
-		capX_inClose[fillJ&(physX-1)] = inClose[fillJ]
 	}
 	sp.lowest = lowest
 	sp.highest = highest
@@ -839,7 +832,6 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 	sp.xMask = physX - 1
 	sp.x_inHigh = capX_inHigh
 	sp.x_inLow = capX_inLow
-	sp.x_inClose = capX_inClose
 	sp.sub0 = sub0
 	sp.sub1 = sub1
 	sp.cur_outSlowK = sc_outSlowK[*outNBElement-1]

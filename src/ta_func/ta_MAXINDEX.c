@@ -250,7 +250,7 @@ static void TA_MAXINDEX_StepImpl( struct TA_MAXINDEX_Stream *sp, double inReal, 
    double tmp;
 
    sp->x_inReal[sp->today & sp->xMask] = inReal;
-   tmp = sp->x_inReal[sp->today & sp->xMask];
+   tmp = inReal;
    if( sp->highestIdx < sp->trailingIdx )
    {
       sp->highestIdx = sp->trailingIdx;
@@ -492,7 +492,7 @@ TA_LIB_API TA_RetCode TA_MAXINDEX_Peek( const TA_MAXINDEX_Stream *stream, double
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal;
-   tmp = pkVal0;
+   tmp = inReal;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;

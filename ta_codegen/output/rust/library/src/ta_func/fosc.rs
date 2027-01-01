@@ -462,7 +462,7 @@ impl Core {
         fit = fmadd!(sp.slopeScale, (sp.optInTimePeriod as f64) * sp.SumXY - sp.SumX * sp.SumY, sp.SumY / (sp.optInTimePeriod as f64));
         sp.trailingValue = sp.x_inReal[(sp.trailingIdx & sp.xMask) as usize];
         sp.trailingIdx += 1;
-        closeValue = sp.x_inReal[(sp.today & sp.xMask) as usize];
+        closeValue = inReal;
         if closeValue != 0.0 {
             *outReal = 100.0 * (closeValue - fit) / closeValue;
         } else {
@@ -855,7 +855,7 @@ impl FoscStream {
                 }
             }
             fit = fmadd!(sp.slopeScale, (sp.optInTimePeriod as f64) * SumXY - sp.SumX * SumY, SumY / (sp.optInTimePeriod as f64));
-            closeValue = pkVal0;
+            closeValue = inReal;
             if closeValue != 0.0 {
                 *outReal = 100.0 * (closeValue - fit) / closeValue;
             } else {

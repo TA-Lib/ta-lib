@@ -6726,13 +6726,18 @@ fn build_extrema(
         .filter(|v| **v != trailing_var)
         .cloned()
         .collect();
-    // The ring must cover every input array the loop reads.
+    // The ring covers every input array the loop reads at another bar than the
+    // current one, which the step takes as its argument. Once the body has moved
+    // the cursor, a read at it is no longer the current bar's.
     let mut used: BTreeSet<String> = BTreeSet::new();
+    let mut moved = false;
     for st in steady_stmts {
+        moved = moved || assigned_in(std::slice::from_ref(st)).contains(cursor);
         walk_stmt_exprs(st, &mut |e| {
             walk_expr(e, &mut |x| {
-                if let Expr::ArrayAccess(n2, _) = x {
-                    if bar_inputs.iter().any(|a| a == n2) {
+                if let Expr::ArrayAccess(n2, idx) = x {
+                    let current = !moved && matches!(idx.as_ref(), Expr::Var(v) if v == cursor);
+                    if !current && bar_inputs.iter().any(|a| a == n2) {
                         used.insert(n2.clone());
                     }
                 }
@@ -8664,6 +8669,33 @@ fn writes_array(stmts: &[Statement], array: &str) -> bool {
     hit
 }
 
+/// Under the extrema automaton, a read of the cursor's own slot reads the bar
+/// the prologue stored there, until the body moves the cursor: it becomes that
+/// bar's scalar. Through the ring it waits on the store, and in C it reloads
+/// after any `double` store in between, which may alias the slot.
+fn forward_current_bar(stmts: Vec<Statement>, model: &StreamModel, names: &dyn NameMap) -> Vec<Statement> {
+    let Some(ex) = model.extrema() else { return stmts };
+    let cursor = names.state(&model.cursor);
+    let slot = names.extrema_slot(Expr::Var(cursor.clone()));
+    let reads: Vec<(Expr, Expr)> = ex
+        .arrays
+        .iter()
+        .map(|a| (Expr::ArrayAccess(names.extrema_buf(a), Box::new(slot.clone())), Expr::Var(names.bar(a))))
+        .collect();
+    let forward = |e: Expr| reads.iter().find(|(r, _)| exprs_equal(r, &e)).map_or(e, |(_, bar)| bar.clone());
+    let mut live = true;
+    let mut out = Vec::with_capacity(stmts.len());
+    for st in stmts {
+        live = live && !assigned_in(std::slice::from_ref(&st)).contains(&cursor);
+        if live {
+            out.extend(rewrite_stmts(std::slice::from_ref(&st), &forward, &Some));
+        } else {
+            out.push(st);
+        }
+    }
+    out
+}
+
 /// Build the transition statements: the steady-loop body with
 /// - `in[cursor]`            -> the bar parameter,
 /// - `in[cursor-k]`          -> the lag state field,
@@ -8731,7 +8763,7 @@ pub fn build_transition(model: &StreamModel, names: &dyn NameMap) -> Result<Vec<
         }
     }
 
-    let mut out = rewritten;
+    let mut out = forward_current_bar(rewritten, model, names);
     if let Some(m) = &model.merged {
         // Where the output is the field itself, the step already stored it.
         let (field, sink) = (Expr::Var(names.state(&m.field())), names.output(&m.output));
@@ -9634,6 +9666,9 @@ fn rewrite_expr_for_transition(
         Expr::ArrayAccess(n, idx)
             if model.extrema().is_some() && model.bar_inputs.contains(&n) =>
         {
+            if model.extrema().is_some_and(|ex| !ex.arrays.contains(&n)) {
+                return Expr::Var(names.bar(&n));
+            }
             // Absolute-index automaton: every input read maps to the ring
             // slot of its absolute position (the index expression's vars
             // were already state-mapped bottom-up).
