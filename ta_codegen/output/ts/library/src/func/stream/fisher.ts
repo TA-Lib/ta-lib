@@ -108,11 +108,11 @@ export class FisherStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return fisherUpdateEvent(this, high, low, out);
     }
-    this.left = left - 1;
     if (out === undefined) {
       out = new FisherOut();
     }
     fisherStepImpl(this, high, low, out);
+    this.left = left - 1;
     return out;
   }
 

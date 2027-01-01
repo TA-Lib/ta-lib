@@ -118,11 +118,11 @@ export class MacdvStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return macdvUpdateEvent(this, high, low, close, out);
     }
-    this.left = left - 1;
     if (out === undefined) {
       out = new MacdvOut();
     }
     macdvStepImpl(this, high, low, close, out);
+    this.left = left - 1;
     return out;
   }
 

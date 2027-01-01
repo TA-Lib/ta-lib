@@ -109796,14 +109796,13 @@ class Core {
              diffM = prevLow - price;
              /* Minus Delta */
              prevLow = price;
-             /* A move counts only above 0 and above the other one. */
              up = (diffP > 0.0) ? diffP : 0.0;
              down = (diffM > 0.0) ? diffM : 0.0;
              minusDM1 = (diffM > up) ? diffM : 0.0;
              plusDM1 = (diffP > down) ? diffP : 0.0;
              prevMinusDM += minusDM1;
              prevPlusDM += plusDM1;
-             /* The true range of a bar, from its span with the previous close. */
+             /* The value of ta_true_range for a bar whose high is not below its low. */
              top = (prevClose > prevHigh) ? prevClose : prevHigh;
              bottom = (prevClose < prevLow) ? prevClose : prevLow;
              tempReal = top - bottom;
@@ -110724,14 +110723,13 @@ class Core {
              diffM = prevLow - price;
              /* Minus Delta */
              prevLow = price;
-             /* A move counts only above 0 and above the other one. */
              up = (diffP > 0.0) ? diffP : 0.0;
              down = (diffM > 0.0) ? diffM : 0.0;
              minusDM1 = (diffM > up) ? diffM : 0.0;
              plusDM1 = (diffP > down) ? diffP : 0.0;
              prevMinusDM += minusDM1;
              prevPlusDM += plusDM1;
-             /* The true range of a bar, from its span with the previous close. */
+             /* The value of ta_true_range for a bar whose high is not below its low. */
              top = (prevClose > prevHigh) ? prevClose : prevHigh;
              bottom = (prevClose < prevLow) ? prevClose : prevLow;
              tempReal = top - bottom;
@@ -279925,7 +279923,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "f808cf36463f49c4";
+    static final String SPLICED_GENCODE_DIGEST = "5fdd66fb7ff467c8";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

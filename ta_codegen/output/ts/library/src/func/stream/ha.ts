@@ -94,11 +94,11 @@ export class HaStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return haUpdateEvent(this, open, high, low, close, out);
     }
-    this.left = left - 1;
     if (out === undefined) {
       out = new HaOut();
     }
     haStepImpl(this, open, high, low, close, out);
+    this.left = left - 1;
     return out;
   }
 

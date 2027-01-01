@@ -112,11 +112,11 @@ export class KvoStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close) || !isNumber(volume)) {
       return kvoUpdateEvent(this, high, low, close, volume, out);
     }
-    this.left = left - 1;
     if (out === undefined) {
       out = new KvoOut();
     }
     kvoStepImpl(this, high, low, close, volume, out);
+    this.left = left - 1;
     return out;
   }
 

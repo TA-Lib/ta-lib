@@ -92,7 +92,6 @@ TA_RetCode dmi(int startIdx, int endIdx,
       diffM    = prevLow-price;   /* Minus Delta */
       prevLow  = price;
 
-      /* A move counts only above 0 and above the other one. */
       up       = (diffP > 0.0) ? diffP : 0.0;
       down     = (diffM > 0.0) ? diffM : 0.0;
       minusDM1 = (diffM > up) ? diffM : 0.0;
@@ -100,7 +99,7 @@ TA_RetCode dmi(int startIdx, int endIdx,
       prevMinusDM += minusDM1;
       prevPlusDM  += plusDM1;
 
-      /* The true range of a bar, from its span with the previous close. */
+      /* The value of ta_true_range for a bar whose high is not below its low. */
       top      = (prevClose > prevHigh) ? prevClose : prevHigh;
       bottom   = (prevClose < prevLow) ? prevClose : prevLow;
       tempReal = top - bottom;

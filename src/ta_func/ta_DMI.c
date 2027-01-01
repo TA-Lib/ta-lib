@@ -547,14 +547,13 @@ TA_LIB_API TA_RetCode TA_DMI( int    startIdx,
       diffM = prevLow - price;
       /* Minus Delta */
       prevLow = price;
-      /* A move counts only above 0 and above the other one. */
       up = (diffP > 0.0) ? diffP : 0.0;
       down = (diffM > 0.0) ? diffM : 0.0;
       minusDM1 = TA_KEEP_IF_GT(diffM, up, diffM);
       plusDM1 = TA_KEEP_IF_GT(diffP, down, diffP);
       prevMinusDM += minusDM1;
       prevPlusDM += plusDM1;
-      /* The true range of a bar, from its span with the previous close. */
+      /* The value of ta_true_range for a bar whose high is not below its low. */
       top = (prevClose > prevHigh) ? prevClose : prevHigh;
       bottom = (prevClose < prevLow) ? prevClose : prevLow;
       tempReal = top - bottom;
@@ -1095,14 +1094,13 @@ static TA_OPEN_INLINE TA_RetCode TA_DMI_OpenBody( struct TA_DMI_Stream **stream,
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         /* A move counts only above 0 and above the other one. */
          up = (diffP > 0.0) ? diffP : 0.0;
          down = (diffM > 0.0) ? diffM : 0.0;
          minusDM1 = TA_KEEP_IF_GT(diffM, up, diffM);
          plusDM1 = TA_KEEP_IF_GT(diffP, down, diffP);
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         /* The true range of a bar, from its span with the previous close. */
+         /* The value of ta_true_range for a bar whose high is not below its low. */
          top = (prevClose > prevHigh) ? prevClose : prevHigh;
          bottom = (prevClose < prevLow) ? prevClose : prevLow;
          tempReal = top - bottom;

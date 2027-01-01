@@ -121,11 +121,11 @@ export class GatorStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return gatorUpdateEvent(this, high, low, out);
     }
-    this.left = left - 1;
     if (out === undefined) {
       out = new GatorOut();
     }
     gatorStepImpl(this, high, low, out);
+    this.left = left - 1;
     return out;
   }
 

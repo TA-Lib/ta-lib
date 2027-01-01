@@ -196,14 +196,13 @@ public partial class Core
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         /* A move counts only above 0 and above the other one. */
          up = MaxGt(diffP, 0.0);
          down = MaxGt(diffM, 0.0);
          minusDM1 = KeepIfGt(diffM, up, diffM);
          plusDM1 = KeepIfGt(diffP, down, diffP);
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         /* The true range of a bar, from its span with the previous close. */
+         /* The value of ta_true_range for a bar whose high is not below its low. */
          top = MaxGt(prevClose, prevHigh);
          bottom = MinLt(prevClose, prevLow);
          tempReal = top - bottom;
@@ -1177,14 +1176,13 @@ public partial class Core
          diffM = prevLow - price;
          /* Minus Delta */
          prevLow = price;
-         /* A move counts only above 0 and above the other one. */
          up = MaxGt(diffP, 0.0);
          down = MaxGt(diffM, 0.0);
          minusDM1 = KeepIfGt(diffM, up, diffM);
          plusDM1 = KeepIfGt(diffP, down, diffP);
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         /* The true range of a bar, from its span with the previous close. */
+         /* The value of ta_true_range for a bar whose high is not below its low. */
          top = MaxGt(prevClose, prevHigh);
          bottom = MinLt(prevClose, prevLow);
          tempReal = top - bottom;

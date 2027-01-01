@@ -98,11 +98,11 @@ export class MinmaxindexStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return minmaxindexUpdateEvent(this, real, out);
     }
-    this.left = left - 1;
     if (out === undefined) {
       out = new MinmaxindexOut();
     }
     minmaxindexStepImpl(this, real, out);
+    this.left = left - 1;
     return out;
   }
 

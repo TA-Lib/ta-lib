@@ -106,11 +106,11 @@ export class KstextStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return kstextUpdateEvent(this, real, out);
     }
-    this.left = left - 1;
     if (out === undefined) {
       out = new KstextOut();
     }
     kstextStepImpl(this, real, out);
+    this.left = left - 1;
     return out;
   }
 

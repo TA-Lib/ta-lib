@@ -538,14 +538,13 @@ impl Core {
                 diffM = prevLow - price;
                 // Minus Delta
                 prevLow = price;
-                // A move counts only above 0 and above the other one.
                 up = if diffP > 0.0 { diffP } else { 0.0 };
                 down = if diffM > 0.0 { diffM } else { 0.0 };
                 minusDM1 = if diffM > up { diffM } else { 0.0 };
                 plusDM1 = if diffP > down { diffP } else { 0.0 };
                 prevMinusDM += minusDM1;
                 prevPlusDM += plusDM1;
-                // The true range of a bar, from its span with the previous close.
+                // The value of ta_true_range for a bar whose high is not below its low.
                 top = if prevClose > prevHigh { prevClose } else { prevHigh };
                 bottom = if prevClose < prevLow { prevClose } else { prevLow };
                 tempReal = top - bottom;
@@ -886,14 +885,13 @@ impl Core {
                 diffM = prevLow - price;
                 // Minus Delta
                 prevLow = price;
-                // A move counts only above 0 and above the other one.
                 up = if diffP > 0.0 { diffP } else { 0.0 };
                 down = if diffM > 0.0 { diffM } else { 0.0 };
                 minusDM1 = if diffM > up { diffM } else { 0.0 };
                 plusDM1 = if diffP > down { diffP } else { 0.0 };
                 prevMinusDM += minusDM1;
                 prevPlusDM += plusDM1;
-                // The true range of a bar, from its span with the previous close.
+                // The value of ta_true_range for a bar whose high is not below its low.
                 top = if prevClose > prevHigh { prevClose } else { prevHigh };
                 bottom = if prevClose < prevLow { prevClose } else { prevLow };
                 tempReal = top - bottom;
@@ -1395,14 +1393,13 @@ impl Core {
             diffM = prevLow - price;
             // Minus Delta
             prevLow = price;
-            // A move counts only above 0 and above the other one.
             up = if diffP > 0.0 { diffP } else { 0.0 };
             down = if diffM > 0.0 { diffM } else { 0.0 };
             minusDM1 = if diffM > up { diffM } else { 0.0 };
             plusDM1 = if diffP > down { diffP } else { 0.0 };
             prevMinusDM += minusDM1;
             prevPlusDM += plusDM1;
-            // The true range of a bar, from its span with the previous close.
+            // The value of ta_true_range for a bar whose high is not below its low.
             top = if prevClose > prevHigh { prevClose } else { prevHigh };
             bottom = if prevClose < prevLow { prevClose } else { prevLow };
             tempReal = top - bottom;

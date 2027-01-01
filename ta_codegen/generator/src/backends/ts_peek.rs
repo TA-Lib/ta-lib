@@ -1723,12 +1723,26 @@ pub fn shorten_steps(text: &str) -> String {
     out + rest
 }
 
+fn statements(toks: Vec<String>) -> Vec<S> {
+    let mut reader = Reader { toks, at: 0 };
+    let mut list = Vec::new();
+    while reader.at < reader.toks.len() {
+        reader.stmt(&mut list);
+    }
+    list
+}
+
+/// A loop that declares its counter, which the reader has no form for.
+fn declares_in_loop_head(toks: &[String]) -> bool {
+    toks.windows(3).any(|t| t[0] == "for" && t[2] == "let")
+}
+
 fn step_body(signature: &str, body: &str) -> Option<String> {
     if !signature.starts_with("function ") {
         return None;
     }
     let toks = tokens(body);
-    if toks.windows(3).any(|t| t[0] == "for" && t[2] == "let") {
+    if declares_in_loop_head(&toks) {
         return None;
     }
     // Held across that many loops, the values cost more than the loads they
@@ -1892,10 +1906,11 @@ fn merge_clamps(list: &mut Vec<S>) {
     }
 }
 
-/// Whether `e` may be `-0` by itself: it is computed from a name of `bare`, or negates one.
+/// Whether `e` may be `-0` by itself: it is computed from a name of `bare` or an element,
+/// which may hold a price, or negates something.
 fn is_bare(e: &E, bare: &HashSet<String>) -> bool {
     let mut hit = false;
-    each(e, &mut |x| hit |= matches!(x, E::Un(op, _) if op == "-") || matches!(x, E::Name(n) if bare.contains(n)));
+    each(e, &mut |x| hit |= matches!(x, E::Index(..)) || matches!(x, E::Un(op, _) if op == "-") || matches!(x, E::Name(n) if bare.contains(n)));
     hit
 }
 
@@ -2186,14 +2201,10 @@ fn sink_filled(text: &str) -> Option<String> {
     let open = at + text[at..].find(" {\n")? + 3;
     let close = open + text[open..].find("\n}\n")? + 1;
     let toks = tokens(&text[open..close]);
-    if toks.iter().any(|t| t == "out") {
+    if declares_in_loop_head(&toks) || toks.iter().any(|t| t == "out") {
         return None;
     }
-    let mut reader = Reader { toks, at: 0 };
-    let mut list = Vec::new();
-    while reader.at < reader.toks.len() {
-        reader.stmt(&mut list);
-    }
+    let mut list = statements(toks);
     let answers: Vec<String> = pairs.iter().map(|(_, field)| format!("sp.{field}")).collect();
     let mut answer = Reader { toks: tokens(&format!("{ANSWER}({});", answers.join(", "))), at: 0 };
     answer.stmt(&mut list);
@@ -2211,7 +2222,7 @@ fn sink_filled(text: &str) -> Option<String> {
     let signature = text[at..open].replacen("): void {", &format!(", out: {class}): void {{"), 1);
 
     let mut edits = [
-        (from, end, format!("    {count};\n{}    return out;\n", made("this", "    "))),
+        (from, end, format!("{}    {count};\n    return out;\n", made("this", "    "))),
         (stepped, counted + tail.len(), format!("{}{}  return out;\n}}\n", made("sp", "  "), &text[after..counted])),
         (at, close, format!("{signature}{body}")),
     ];
@@ -2224,7 +2235,8 @@ fn sink_filled(text: &str) -> Option<String> {
 }
 
 /// `text`, a stream section, with the step `update` and `step` call written inside
-/// each, where it has no loop and the whole stays well under what V8 inlines.
+/// each, where it has no loop and the whole stays well under what V8 inlines, or filling
+/// the sink of [`sink_filled`].
 #[must_use]
 pub fn fold_step(text: &str) -> String {
     if AS_RENDERED.get() {
@@ -2265,11 +2277,7 @@ fn folded(text: &str, name: &str) -> Option<String> {
     if params.len() != args.len() || toks.iter().any(|t| matches!(t.as_str(), "while" | "for" | "do" | "return" | "throw") || args.contains(&t.as_str())) {
         return None;
     }
-    let mut reader = Reader { toks, at: 0 };
-    let mut list = Vec::new();
-    while reader.at < reader.toks.len() {
-        reader.stmt(&mut list);
-    }
+    let mut list = statements(toks);
     let bars = params.iter().zip(&args).map(|(p, a)| ((*p).to_string(), (*a).to_string())).collect();
     each_expr_mut(&mut list, &mut |e| rename(e, &bars));
     let ended = |mut list: Vec<S>, by: &str| {
@@ -2672,12 +2680,13 @@ mod tests {
             ("d > 0.0 ? d : 0.0", "m + inReal"),
             // Another value than 0, and a test that is not on the move.
             ("d > 0.0 ? d : 1.0", sum),
-            ("inReal > 0.0 ? d : 0.0", sum),
+            ("inReal > 0.0 ? d : 0.0", "sp.a * sp.b + m + d * d"),
             ("d >= 0.0 ? d : 0.0", sum),
         ] {
             assert!(!out(choice, answer).contains("* +("), "{choice}, {answer}");
         }
         assert!(!step("a b", "  const d = inReal - inLow;\n  const m = d > 0.0 ? d : 0.0;\n  sp.a = sp.a * sp.b + m;\n  xCold0(sp);\n").contains("* +("), "a cold block may read what it is in");
+        assert!(!out("d > 0.0 ? d : 0.0", "sp.ring[sp.b] + m").contains("* +("), "an element may be `-0`");
     }
 
     #[test]
@@ -2718,10 +2727,10 @@ mod tests {
         };
         let step = "  const s = sp.s + inReal;\n  sp.s = s;\n  sp.cur_a = s;\n  sp.cur_b = s * 2.0;\n";
         let out = super::fold_step(&text(step, ""));
-        assert!(out.contains("  this.left = left - 1;\n    if (out === undefined) {\n      out = new XOut();\n    }\n    xStepImpl(this, real, out);\n    return out;\n"), "{out}");
+        assert!(out.contains("    if (out === undefined) {\n      out = new XOut();\n    }\n    xStepImpl(this, real, out);\n    this.left = left - 1;\n    return out;\n"), "{out}");
         assert!(out.contains("  xStepImpl(sp, real, out);\n  sp.left--;\n  return out;\n}"), "{out}");
         assert!(out.contains("function xStepImpl(sp: X, inReal: number, out: XOut): void {") && out.contains("  sp.cur_b = cur_b;\n  out.a = s;\n  out.b = cur_b;\n}"), "{out}");
-        for kept in [text(step, "\nfunction xOther(sp: X): void {\n  xStepImpl(sp, 1.0);\n}\n"), text("  sp.cur_a = inReal;\n  xOther(sp);\n  sp.cur_b = inReal;\n", ""), text("  const out = inReal;\n  sp.cur_a = out;\n  sp.cur_b = out;\n", "")] {
+        for kept in [text(step, "\nfunction xOther(sp: X): void {\n  xStepImpl(sp, 1.0);\n}\n"), text("  sp.cur_a = inReal;\n  xOther(sp);\n  sp.cur_b = inReal;\n", ""), text("  const out = inReal;\n  sp.cur_a = out;\n  sp.cur_b = out;\n", ""), text(step, "").replace("  return out;\n}\n\nfunction xStep", "  sp.more = 1;\n  return out;\n}\n\nfunction xStep"), text("  for (let i = 0; i < 3; i++) {\n    sp.s += inReal;\n  }\n  sp.cur_a = inReal;\n  sp.cur_b = inReal;\n", "")] {
             assert_eq!(super::fold_step(&kept), kept);
         }
     }

@@ -105,11 +105,11 @@ export class DmiStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return dmiUpdateEvent(this, high, low, close, out);
     }
-    this.left = left - 1;
     if (out === undefined) {
       out = new DmiOut();
     }
     dmiStepImpl(this, high, low, close, out);
+    this.left = left - 1;
     return out;
   }
 
@@ -384,14 +384,13 @@ function dmiOpenImpl(
     diffM = prevLow - price;
     /* Minus Delta */
     prevLow = price;
-    /* A move counts only above 0 and above the other one. */
     up = (diffP > 0.0) ? diffP : 0.0;
     down = (diffM > 0.0) ? diffM : 0.0;
     minusDM1 = (diffM > up) ? diffM : 0.0;
     plusDM1 = (diffP > down) ? diffP : 0.0;
     prevMinusDM += minusDM1;
     prevPlusDM += plusDM1;
-    /* The true range of a bar, from its span with the previous close. */
+    /* The value of ta_true_range for a bar whose high is not below its low. */
     top = (prevClose > prevHigh) ? prevClose : prevHigh;
     bottom = (prevClose < prevLow) ? prevClose : prevLow;
     tempReal = top - bottom;

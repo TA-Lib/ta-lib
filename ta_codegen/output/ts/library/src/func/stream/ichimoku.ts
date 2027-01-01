@@ -98,11 +98,11 @@ export class IchimokuStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return ichimokuUpdateEvent(this, high, low, out);
     }
-    this.left = left - 1;
     if (out === undefined) {
       out = new IchimokuOut();
     }
     ichimokuStepImpl(this, high, low, out);
+    this.left = left - 1;
     return out;
   }
 

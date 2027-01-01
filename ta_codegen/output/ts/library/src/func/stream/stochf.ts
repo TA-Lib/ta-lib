@@ -110,11 +110,11 @@ export class StochfStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return stochfUpdateEvent(this, high, low, close, out);
     }
-    this.left = left - 1;
     if (out === undefined) {
       out = new StochfOut();
     }
     stochfStepImpl(this, high, low, close, out);
+    this.left = left - 1;
     return out;
   }
 
