@@ -918,11 +918,13 @@ struct PlusDiStreamState {
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct PlusDiStreamState {
+    invPeriod: f64,
+    _gap0: u64,
+    prevClose: f64,
+    _gap1: u64,
     optInTimePeriod: i32,
     prevHigh: f64,
     prevLow: f64,
-    prevClose: f64,
-    invPeriod: f64,
     prevPlusDM: f64,
     prevTR: f64,
     cur_outReal: f64,
@@ -1221,6 +1223,10 @@ impl Core {
                 _pad3: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad4: 0,
+                #[cfg(not(target_arch = "aarch64"))]
+                _gap0: 0,
+                #[cfg(not(target_arch = "aarch64"))]
+                _gap1: 0,
             };
             Ok(PlusDiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
@@ -1498,6 +1504,10 @@ impl Core {
                 _pad3: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad4: 0,
+                #[cfg(not(target_arch = "aarch64"))]
+                _gap0: 0,
+                #[cfg(not(target_arch = "aarch64"))]
+                _gap1: 0,
             };
             Ok(PlusDiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }

@@ -807,16 +807,17 @@ struct WavetrendStreamState {
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct WavetrendStreamState {
-    optInSignalPeriod: i32,
     k1: f64,
     beta1: f64,
     k2: f64,
     beta2: f64,
     devScale: f64,
+    prevAp: f64,
+    _gap0: u64,
+    optInSignalPeriod: i32,
     wt1Sum: f64,
     esa: f64,
     d: f64,
-    prevAp: f64,
     prevEsa: f64,
     sumSignal: f64,
     wtBuffer_Idx: u32,
@@ -1334,6 +1335,8 @@ impl Core {
             cur_outWT1: outWT1[(*outNBElement - 1) * outStride],
             cur_outWT2: outWT2[(*outNBElement - 1) * outStride],
             cb_wtBuffer: wtBuffer.into_boxed_slice(),
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap0: 0,
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

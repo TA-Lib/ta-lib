@@ -164,6 +164,8 @@ pub struct StepAccess {
     /// Each field a store of another field's next value reads beside its previous
     /// one, by the ordinal of the first such store.
     pub recurrence: BTreeMap<String, usize>,
+    /// The fields that multiply two stored fields or more in one transition.
+    pub shared_factor: BTreeSet<String>,
 }
 
 /// [`StepAccess`] over the transitions of `models` (both modes of a
@@ -234,6 +236,24 @@ pub fn step_access(func: &FuncDef, models: &[&StreamModel]) -> StepAccess {
     for m in models {
         let transition = streaming::build_transition(m, &Names).unwrap_or_else(|e| panic!("streaming transition: {e}"));
         scan(&transition, &mut acc);
+        let mut totals: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for st in &transition {
+            streaming::walk_stmt_exprs(st, &mut |e| {
+                streaming::walk_expr(e, &mut |x| {
+                    if let Expr::BinOp(l, BinOp::Mul, r) = x {
+                        if let (Expr::Var(l), Expr::Var(r)) = (l.as_ref(), r.as_ref()) {
+                            for (factor, total) in [(l, r), (r, l)] {
+                                if let (Some(factor), Some(total)) = (field(factor), field(total)) {
+                                    totals.entry(factor).or_default().insert(total);
+                                }
+                            }
+                        }
+                    }
+                });
+            });
+        }
+        let stored = &acc.stored;
+        acc.shared_factor.extend(totals.into_iter().filter(|(_, t)| t.iter().filter(|n| stored.contains(*n)).count() > 1).map(|(f, _)| f));
     }
     acc
 }

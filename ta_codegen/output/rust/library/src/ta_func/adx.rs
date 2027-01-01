@@ -976,10 +976,12 @@ struct AdxStreamState {
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct AdxStreamState {
+    invPeriod: f64,
+    _gap0: u64,
+    prevClose: f64,
+    _gap1: u64,
     prevHigh: f64,
     prevLow: f64,
-    invPeriod: f64,
-    prevClose: f64,
     prevMinusDM: f64,
     prevPlusDM: f64,
     prevTR: f64,
@@ -1438,6 +1440,10 @@ impl Core {
             prevTR,
             prevADX,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap0: 0,
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap1: 0,
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
