@@ -12,7 +12,7 @@ This documentation is built from the main branch and can be ahead of the newest 
 
 - **Six native libraries, one definition.** C is the reference. Rust, Java, C#, TypeScript and Go are ports, not bindings, and do not need TA-Lib's C library (no FFI, JNI, P/Invoke or native addon to reach it). The TypeScript package is WebAssembly-accelerated, with automatic TypeScript fallback: its engine is built from the Rust port and gives the same results, loads by itself in Node.js and after `await ready()` in a browser, serves the batch calls of `ta-lib` and `ta-lib/abstract`, and is never loaded by `ta-lib/js` or `ta-lib/js/abstract` ([TypeScript](https://ta-lib.org/api/typescript/index.md#wasm)). All six are generated from [one definition per function](https://ta-lib.org/contribute/index.md), so names convert by a [fixed rule](https://ta-lib.org/spec/index.md#names) and a batch call takes its arguments in [the same order](https://ta-lib.org/spec/inputs-outputs/index.md#rp5) in every language, except that TypeScript takes the inputs, then one options object ([rJ2](https://ta-lib.org/spec/index.md#rj2)). Open source under the BSD license, in use since 2001. Each API page, [Rust](https://ta-lib.org/api/rust/index.md), [Java](https://ta-lib.org/api/java/index.md), [C#](https://ta-lib.org/api/csharp/index.md), [TypeScript](https://ta-lib.org/api/typescript/index.md) and [Go](https://ta-lib.org/api/go/index.md), says whether its package is published and how to add it; for C, the [C install page](https://ta-lib.org/install/c/index.md).
 - **Official packages.** Built from [TA-Lib/ta-lib](https://github.com/TA-Lib/ta-lib): `ta-lib` on npm (TypeScript and JavaScript, `npm install ta-lib`), `ta-lib` on crates.io (Rust), `TA-Lib` on NuGet (C#), `io.github.ta-lib:ta-lib` on Maven Central (Java) and the Go module `ta-lib.github.io/go`. The Python wrapper is `TA-Lib` on PyPI, from [ta-lib-python](https://github.com/TA-Lib/ta-lib-python).
-- **The same values in every language.** On one machine, the same call gives bit-identical results in C, Rust, Java, C#, TypeScript and Go, except where it evaluates a transcendental function such as `exp` or `log`: there TA-Lib targets a difference below 1e-9 ([determinism](https://ta-lib.org/spec/versions/index.md#determinism)). Across machines, [compare with a tolerance](https://ta-lib.org/spec/versions/index.md#tolerance).
+- **The same values in every language.** On one machine, the same call gives bit-identical results in C, Rust, Java, C#, TypeScript and Go, except where it evaluates a transcendental function such as `exp` or `log`: there TA-Lib targets a difference below 1e-9. TypeScript can also differ in the last digits, because JavaScript has no fused multiply-add ([determinism](https://ta-lib.org/spec/versions/index.md#determinism)). Across machines, [compare with a tolerance](https://ta-lib.org/spec/versions/index.md#tolerance).
 - **A page per function.** `https://ta-lib.org/functions/<name>.md`, with the name in lowercase (e.g. [RSI](https://ta-lib.org/functions/rsi.md)), gives its inputs, outputs, parameters (type, default, accepted values), numerical stability and flags; the [function index](https://ta-lib.org/functions/index.md) groups them.
 - **Fast batch calls.** A batch call runs tight loops over the series: on modern AMD, Intel and Apple processors, most functions take under 10 nanoseconds per bar at their default parameters, in each of C, Rust, Java and C#, and the slowest, such as HT_SINE, a few hundred.
 - **Batch: defined values only.** A call computes the inclusive, zero-based `startIdx` to `endIdx` range and writes only the bars where the function is defined, from the start of the output buffer: `out[0]` is input bar `outBegIdx`, and `outNBElement` values follow in [C](https://ta-lib.org/api/index.md); Rust, Java, C# and Go return the same pair as an `OutRange`, and TypeScript returns `begIdx` with the values. Too little data is a success with an empty range ([batch rules](https://ta-lib.org/spec/inputs-outputs/index.md)).
@@ -1696,9 +1696,9 @@ This is deliberate rather than an oversight, and the same is true of the other l
 url: 'https://ta-lib.org/api/typescript/index.md'
 description: >-
   ta-lib for TypeScript and JavaScript: a native port compiled to standard ES
-  modules, with no native addon, indicators as functions over typed arrays,
-  bit-identical to the reference C library apart from last-bit rounding in the
-  math library. WebAssembly-accelerated, with automatic TypeScript fallback.
+  modules, with no native addon, indicators as functions over typed arrays, with
+  the values of the reference C library to within last-digit rounding.
+  WebAssembly-accelerated, with automatic TypeScript fallback.
 ---
 # TypeScript Core API
 
@@ -1734,7 +1734,7 @@ description: >-
 
 ## 1.0 Introduction {#intro}
 
-The TypeScript library is a native port of TA-Lib: TypeScript compiled to standard ES modules, with no native addon and no dependencies. WebAssembly-accelerated, with automatic TypeScript fallback ([2.1](#wasm)). Every indicator is a function exported by the `ta-lib` package. It reads its series from arrays you pass in, returns its results in typed arrays, and is **bit-identical** to the reference C library over the same inputs, with one exception beyond TA-Lib's control: where a calculation calls a transcendental math function (such as `exp`, `log`, `sin` or `atan`), the JavaScript engine's `Math` functions can round the result differently from the C library in the last bit ([rD1](/spec/versions/#rd1)).
+The TypeScript library is a native port of TA-Lib: TypeScript compiled to standard ES modules, with no native addon and no dependencies. WebAssembly-accelerated, with automatic TypeScript fallback ([2.1](#wasm)). Every indicator is a function exported by the `ta-lib` package. It reads its series from arrays you pass in, returns its results in typed arrays, and can differ from the reference C library only in the last digits, for two reasons: JavaScript has no fused multiply-add ([rJ7](/spec/#rj7)), and its `Math` functions (such as `exp`, `log`, `sin` or `atan`) can round differently ([rD1](/spec/versions/#rd1)).
 
 The **Core API** provides:
 
@@ -1771,7 +1771,7 @@ const { engine, reason } = await ready();   // 'wasm' once loaded, or 'js' and t
 
 `ready()` never rejects. A loaded engine still runs only the calls its routing sends it, so `'wasm'` does not mean a given call ran there.
 
-The engine needs WebAssembly relaxed SIMD with a fused multiply-add. Where that is missing, or a Content-Security-Policy forbids compiling WebAssembly (`'wasm-unsafe-eval'` in `script-src` allows it), the package runs its TypeScript code with the same values; under such a policy, a page that calls `ready()` also gets the browser's CSP violation report. A bundler that splits code fetches the engine's bytes only when `ready()` is called; one that does not puts them in the main bundle. `ta-lib/js` and `ta-lib/js/abstract` are the same APIs without `ready`, with WebAssembly never loaded, for a page with a strict Content-Security-Policy or a bundle-size budget. A build for the `workerd`, `edge-light` or `react-native` export condition resolves `ta-lib`, `ta-lib/abstract` and each `ta-lib/batch/<function>` to entries with no engine, where every call runs in TypeScript and `ready()` resolves to `'js'` with reason `'unavailable'`. `getRuntimeInfo('wasm.engine')` from `ta-lib/abstract` is 1 once the engine is loaded and 0 otherwise, and `'wasm.reason'` says why ([run-time information](/spec/abstract/#runtime-info)).
+The engine needs WebAssembly SIMD. Where that is missing, or a Content-Security-Policy forbids compiling WebAssembly (`'wasm-unsafe-eval'` in `script-src` allows it), the package runs its TypeScript code with the same values; under such a policy, a page that calls `ready()` also gets the browser's CSP violation report. A bundler that splits code fetches the engine's bytes only when `ready()` is called; one that does not puts them in the main bundle. `ta-lib/js` and `ta-lib/js/abstract` are the same APIs without `ready`, with WebAssembly never loaded, for a page with a strict Content-Security-Policy or a bundle-size budget. A build for the `workerd`, `edge-light` or `react-native` export condition resolves `ta-lib`, `ta-lib/abstract` and each `ta-lib/batch/<function>` to entries with no engine, where every call runs in TypeScript and `ready()` resolves to `'js'` with reason `'unavailable'`. `getRuntimeInfo('wasm.engine')` from `ta-lib/abstract` is 1 once the engine is loaded and 0 otherwise, and `'wasm.reason'` says why ([run-time information](/spec/abstract/#runtime-info)).
 
 A stream is a TypeScript object, of one class in every entry ([Streaming API](/api/typescript/stream/)).
 
@@ -1997,6 +1997,26 @@ const provisional = s.peek(formingClose); // state left unchanged
 ```
 
 `open` returns the stream directly; its `value()` starts at the last history bar's value. After a successful `open`, what `update` and `peek` reject is invalid input such as NaN or ±Inf; `update` also rejects a bar past `Core.INDEX_MAX`, the last index the batch API addresses. A rejection changes nothing at all: no state, no value, and no range. To count a rejected bar rather than re-feed it, call `advance()`; `value()` then answers the value(s) at the last bar the stream counted (see [Utility Calls](#utility-calls)).
+
+A feed that starts without history collects it first, then streams:
+
+```ts
+import { smaLookback, smaOpen, type SmaStream } from 'ta-lib';
+
+const options = { timePeriod: 30 };
+const warmup: number[] = [];
+let stream: SmaStream | null = null;
+
+function onClosed(close: number): number | undefined {
+  if (stream !== null) return stream.update(close);
+  warmup.push(close);
+  if (warmup.length <= smaLookback(options)) return undefined;   // not enough history yet
+  stream = smaOpen(warmup, options);
+  return stream.value();
+}
+```
+
+Test `stream !== null` there rather than `if (stream)`: it is cheaper, and shows on the shortest updates.
 
 ## Rules
 
@@ -4161,6 +4181,7 @@ Where the TypeScript API departs from a rule. Each amended rule links here.
 | <a id="rj4"></a>**rJ4** | Amends [lookback calls](/spec/lookback/#calls), [rL2](/spec/lookback/#rl2) and [rL11](/spec/lookback/#rl11). The lookback and display-shift calls take the batch call's options object; the batch call's keys they do not use are ignored. Options that are not a plain object or hold a key the function does not have, or a `core` that is not a `Core`, throw `TALibError` `'TA_BAD_PARAM'`; a rejected parameter still returns the call's invalid constant. |
 | <a id="rj5"></a>**rJ5** | Amends [display shift](/spec/lookback/#display-shift). The display-shift call takes the output index first, then the options object. |
 | <a id="rj6"></a>**rJ6** | Amends [slots](/spec/abstract/#provides). A metadata row carries each input's and parameter's typed-call key and each output's result key ([rJ1](/spec/#rj1); `values` for a single output) beside C's name, and `setOptInput` takes a parameter's key as well as its position. |
+| <a id="rj7"></a>**rJ7** | Amends [rD1](/spec/versions/#rd1). JavaScript has no fused multiply-add (FMA), and emulating it is slow, so the `ta-lib` npm package uses ordinary arithmetic. Its values can differ from the other languages in the last digits ([rD2](/spec/versions/#rd2)). Batch calls, streams and the WebAssembly engine still give bit-identical values to each other, as [rH1](/spec/streaming/#rh1) states. |
 
 ---
 
@@ -4867,15 +4888,15 @@ The Abstract API returns codes of its own: [Abstract API and Metadata](/spec/abs
 url: 'https://ta-lib.org/spec/versions/index.md'
 description: >-
   On one machine the same call gives bit-identical results in C, Rust, Java, C#,
-  TypeScript and Go, except where it evaluates a transcendental math function:
-  the equivalent calls, the flags a C build from source must keep, and what a
-  release keeps and may add.
+  TypeScript and Go, except where it evaluates a transcendental math function
+  or, in TypeScript, replaces a fused multiply-add: the equivalent calls, the
+  flags a C build from source must keep, and what a release keeps and may add.
 ---
 # Versions and Determinism
 
 *Part of TA-Lib's [specification](/spec/), a reference for AI-agent-driven integration.*
 
-The rules for when [the same call](/spec/versions/#determinism) gives the same bits, and for what a release keeps and may add. On one machine, a result validated in one language holds bit for bit in the others, except for a transcendental call ([rD1](/spec/versions/#rd1)).
+The rules for when [the same call](/spec/versions/#determinism) gives the same bits, and for what a release keeps and may add. On one machine, a result validated in one language holds bit for bit in the others, except for a transcendental call ([rD1](/spec/versions/#rd1)) and, in TypeScript, some last digits ([rJ7](/spec/#rj7)).
 
 ## The caller must {#caller}
 
@@ -4896,9 +4917,9 @@ The rules for when [the same call](/spec/versions/#determinism) gives the same b
 
 In this spec, **bit-identical** means the same return code, the same output range, and every output element with the same bits, a NaN matching any NaN. **The same call** means the same function, input values, `startIdx` and `endIdx`, optional parameters and settings.
 
-<a id="rd1"></a>**rD1** On one machine, the same call gives bit-identical results in C, Rust, Java, C#, TypeScript and Go. The exception is a call that evaluates a [transcendental function](/spec/versions/#transcendental).
+<a id="rd1"></a>**rD1** On one machine, the same call gives bit-identical results in C, Rust, Java, C#, TypeScript and Go. The exception is a call that evaluates a [transcendental function](/spec/versions/#transcendental). TypeScript Caveat: [rJ7](/spec/#rj7).
 
-<a id="rd2"></a>**rD2** Where rD1 or [rH1](/spec/streaming/#rh1) lets two results differ, TA-Lib targets a difference below 1e-9, and 1e-11 between TypeScript and C: absolute for a value below 1 in magnitude, relative above it. CI verifies it across a wide range of series. It is not a promise for every input: a degenerate one, such as a flat series, can exceed it.
+<a id="rd2"></a>**rD2** Where rD1 or [rH1](/spec/streaming/#rh1) lets two results differ, TA-Lib targets a difference below 1e-9, and 1e-10 between TypeScript and C: absolute for a value below 1 in magnitude, relative above it. CI verifies it across a wide range of series. It is not a promise for every input: a degenerate one, such as a flat series, can exceed it.
 
 <a id="rd3"></a>**rD3** A difference caused by the unstable period falls outside rD2's target: values a function computes for the same bar from [different starts](/spec/lookback/#start) can differ by far more than 1e-9. Handling the [unstable period](/api/unstable-period/) is the caller's choice and responsibility, and TA-Lib provides a solution: numerical [Auto-Stabilization](/api/unstable-period/#auto), whose counts and limits are [specified](/spec/auto-stabilization/).
 
@@ -5562,7 +5583,7 @@ TA-Lib generates all of its per-function code from a single source of truth. One
 
 From these three files, the `ta_codegen` generator produces everything the project ships: the C library, native Rust, Java, .NET, TypeScript and Go implementations, streaming variants, the test servers, benchmarks, and this website's function page. You never write Rust, Java, C#, TypeScript or Go by hand, and you never edit generated files.
 
-Every backend is then verified by `ta_regtest`, which drives all languages through JSON-RPC servers and cross-checks their outputs against the C reference, bit-for-bit in the strictest gates.
+Every backend is then verified by `ta_regtest`, which drives all languages through JSON-RPC servers and cross-checks their outputs against the C reference, bit-for-bit wherever the language allows it.
 
 ## Development setup
 
@@ -5591,7 +5612,7 @@ scripts/build.py servers    # build the generator + the per-language test server
 2. **Write the three input files** in `ta_codegen/input/<name>/`. Start by copying a similar shipped function; `ta_codegen/input/cmf/` is a small, recent example. Input files carry no license header (the generator injects the BSD-3-Clause notice into every generated file), but the `.c` opens with a contributor and change-history block: add your initials there, and a one-line MMDDYY entry describing your change. The file-format references are in the repository: [`docs/ta_codegen_input_yaml.md`](https://github.com/TA-Lib/ta-lib/blob/dev/docs/ta_codegen_input_yaml.md), [`ta_codegen_input_code.md`](https://github.com/TA-Lib/ta-lib/blob/dev/docs/ta_codegen_input_code.md) and [`ta_codegen_input_doc.md`](https://github.com/TA-Lib/ta-lib/blob/dev/docs/ta_codegen_input_doc.md). When in doubt, read your checkout's copy; it tracks the generator you are running.
 3. **Generate** all backends: `scripts/build.py generate`, then `scripts/build.py refdata` (writes the function page's reference CSV and, from it, the chart), then `scripts/build.py servers` to rebuild the language servers from the regenerated sources.
 4. **Verify**: run `scripts/regtest.py`, the full pipeline. Its `ta_regtest --codegen` step diffs every language server against the C library, a brand-new function like any other: that proves the languages agree, and the next step proves the values. `--no-perftest` skips the benchmarks a correctness change does not need.
-5. **Prove the values.** A new function needs a regression test with golden values from an independent source: a published reference implementation or worked examples from the literature. Document the source, its version and the tolerance at the test call site; against a double-precision oracle ~1e-12 relative is typical, and anything looser needs a written justification. See `src/tools/ta_regtest/ta_test_func/test_composite1.c` for a composite and `test_marketfi.c` for a standalone file, and register the test in four places: a prototype in `ta_test_func.h`, a `DO_TEST` entry in `ta_regtest.c` whose tag names every function the group covers, and the file added to both `CMakeLists.txt` and `src/tools/ta_regtest/Makefile.am` (`scripts/build.py check-source-lists` verifies the two agree and that the group has its `DO_TEST` entry). While iterating, `cd bin && ./ta_regtest --codegen --function=<NAME>` re-runs just your group; each call it routes through `server_verify` is also cross-checked bitwise against every language server.
+5. **Prove the values.** A new function needs a regression test with golden values from an independent source: a published reference implementation or worked examples from the literature. Document the source, its version and the tolerance at the test call site; against a double-precision oracle ~1e-12 relative is typical, and anything looser needs a written justification. See `src/tools/ta_regtest/ta_test_func/test_composite1.c` for a composite and `test_marketfi.c` for a standalone file, and register the test in four places: a prototype in `ta_test_func.h`, a `DO_TEST` entry in `ta_regtest.c` whose tag names every function the group covers, and the file added to both `CMakeLists.txt` and `src/tools/ta_regtest/Makefile.am` (`scripts/build.py check-source-lists` verifies the two agree and that the group has its `DO_TEST` entry). While iterating, `cd bin && ./ta_regtest --codegen --function=<NAME>` re-runs just your group; each call it routes through `server_verify` is also cross-checked against every language server.
 6. **Record the new API.** Run `scripts/sync.py` and commit what it changes: `ABI.manifest` gains your function's C symbols and `include/ta_common.h` a new sources digest. The pull-request gate rejects a stale manifest (`python3 scripts/abi.py check`); `regen-check` does not run that check.
 7. **Check the diff.** After regenerating, `git diff` should touch only files belonging to your function. Unrelated churn in other generated files means something is wrong.
 8. **Open a pull request** against the `dev` branch, citing the spec issue and the verification source.
