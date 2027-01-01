@@ -25,9 +25,9 @@ and exits 1, when it refuses. The table is written with --write, not by
 redirecting stdout into that file, which the shell empties before it is read.
 
 A host routes a measured bar count when WASM's upper quartile is at most
-(1 - margin) times TypeScript's lower quartile on it. A count wins when every
-host routes it, is a loss when on some host WASM's median exceeds (1 + flat)
-times TypeScript's, and is otherwise mixed when some host routes it, else even.
+(1 - margin) times TypeScript's lower quartile on it. A count is a loss when on
+some host WASM's median exceeds (1 + flat) times TypeScript's; otherwise it wins
+when some host routes it, else it is even.
 The entry is the interval of consecutive counts without a loss that starts at
 a win, holds more wins than even counts, and ends at the largest count or at a
 win with at least 2 wins in it; of these, the one with the most wins, then the
@@ -36,7 +36,8 @@ count, when it ends at the largest count, else `F: [LO, HI]`; none, no entry.
 Quartiles, because then a row routes only when the two arms' middle halves stay
 apart by the margin; the margin, because a host the table was not timed on
 differs by more than the noise, and a function routed at parity buys nothing
-and risks a loss.
+and risks a loss. Some host and not every one, because a noisy host's quartiles
+rarely stay apart, and it would keep out calls that gain on all of them.
 
 The table in the tree is the previous one, unless --fresh. A function keeps
 its previous entry P over the rule's entry E when P's first count, and a
@@ -160,9 +161,9 @@ def classify(func, hosts, margin, flat, test=routes):
     """(sizes, win, loss, even): `func`'s measured bar counts, ascending, and a flag per count for each class."""
     sizes = sorted(hosts[0]["funcs"][func])
     cells = [[h["funcs"][func][s] for h in hosts] for s in sizes]
-    win = [all(test(c, margin) for c in row) for row in cells]
     loss = [not all(is_flat(c, flat) for c in row) for row in cells]
-    even = [not w and not l and not any(test(c, margin) for c in row) for w, l, row in zip(win, loss, cells)]
+    win = [not l and any(test(c, margin) for c in row) for l, row in zip(loss, cells)]
+    even = [not w and not l for w, l in zip(win, loss)]
     return sizes, win, loss, even
 
 
@@ -594,11 +595,6 @@ def self_test():
          three(_curve("Z", [0.5, 0.5, 1.03, 1.03], sizes5[:4])), "batch:\n  Z: [100, 1000]\n"),
         ("three wins then two even to the largest: open",
          three(_curve("Z", [0.5, 0.5, 0.5, 1.03, 1.03], sizes5)), "batch:\n  Z: 100\n"),
-        ("a mixed size counts for neither side: open from the first win",
-         [_curve("M2", [0.5, 0.5, 0.5, 0.5, 1.03, 1.03, 1.03], sizes10[:7]),
-          _curve("M2", [1.03, 1.03, 0.5, 0.5, 0.5, 0.5, 0.5], sizes10[:7]),
-          _curve("M2", [1.03, 1.03, 0.5, 0.5, 0.5, 0.5, 0.5], sizes10[:7])], "batch:\n  M2: 4\n",
-         None, 3, 0.10, None, ("M2                   table: from 4; host1: from 1, host2: from 4, host3: from 4",)),
         ("win win even loss: the range of the two wins",
          three(_curve("E", [0.5, 0.5, 1.03, 1.2], sizes5[:4])), "batch:\n  E: [100, 1000]\n"),
         ("win even even win loss: wins do not outnumber even sizes, left out",
@@ -628,9 +624,12 @@ def self_test():
         ("a host decision that is a range is reported as one",
          [_curve("V", [0.5, 0.5, 1.2]), _curve("V", [1.2, 1.2, 1.2]), _curve("V", [1.2, 1.2, 1.2])], "batch: {}\n",
          None, 3, 0.10, None, ("table: not routed; host1: 100 to 1000, host2: not routed",)),
-        ("one host at parity in the middle: mixed, so the entry stays open from the smallest size",
-         [_curve("D", [0.5, 0.5, 0.5]), _curve("D", [0.5, 0.5, 0.5]), _curve("D", [0.5, 0.95, 0.5])],
+        ("one host routes and another is 5% slower: a win",
+         [_curve("D", [0.5, 0.5, 0.5]), _curve("D", [1.0, 1.0, 1.0]), _curve("D", [1.05, 1.05, 1.05])],
          "batch:\n  D: 100\n"),
+        ("one host routes and another is a hair over 5% slower: a loss",
+         [_curve("D", [0.5, 0.5, 0.5]), _curve("D", [1.0, 1.0, 1.0]), _curve("D", [1.0501, 1.0501, 1.0501])],
+         "batch: {}\n"),
         ("one host slower in the middle raises the threshold",
          [_curve("D2", [0.5, 0.5, 0.5]), _curve("D2", [0.5, 0.5, 0.5]), _curve("D2", [0.5, 1.2, 0.5])],
          "batch:\n  D2: 10000\n"),
@@ -647,12 +646,12 @@ def self_test():
          three(_curve("M", [0.8] * 3, iqr=11.0) + _curve("N", [0.8] * 3, iqr=12.0)), "batch:\n  M: 100\n"),
         ("TypeScript's noise alone blocks a row",
          three([_row("O", 100, 100.0, 80.0, iqr=0.0, js_iqr=24.0)]), "batch: {}\n"),
-        ("a noisy row at the smallest size raises the threshold past it",
-         [quiet, quiet, noisy_low], "batch:\n  K: 1000\n"),
-        ("a noisy row in the middle that wins on medians is mixed: the entry stays open",
+        ("a noisy row at the smallest size that wins on medians does not raise the threshold",
+         [quiet, quiet, noisy_low], "batch:\n  K: 100\n"),
+        ("a noisy row in the middle that wins on medians: the entry stays open",
          [quiet, quiet, noisy_mid], "batch:\n  K: 100\n"),
         ("a quiet host is unaffected by another host's noise",
-         [quiet, quiet, noisy_low], "batch:\n  K: 1000\n", None, 3, 0.10, None,
+         [quiet, quiet, noisy_low], "batch:\n  K: 100\n", None, 3, 0.10, None,
          ("host1                0 row(s), 0 function(s)", "host2                0 row(s), 0 function(s)",
           "host3                1 row(s), 1 function(s)")),
         ("median IQR over sweeps outvotes one noisy sweep",
