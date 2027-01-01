@@ -522,14 +522,14 @@ public partial class Core
    /// </remarks>
    public sealed class UsfStream
    {
-      internal double hp1;
-      internal double c1;
-      internal double c3;
       internal double x2;
-      internal double cur_outReal;
+      internal double c3;
       internal double x1;
       internal double c2;
       internal double hp2;
+      internal double cur_outReal;
+      internal double c1;
+      internal double hp1;
       /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
          period of 1: Update's fast path tests this alone. */
       internal int left;

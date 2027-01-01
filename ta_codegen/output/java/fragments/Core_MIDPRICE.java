@@ -909,8 +909,8 @@
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
-         tmpHigh = pkVal0;
-         tmpLow = pkVal1;
+         tmpHigh = inHigh;
+         tmpLow = inLow;
          if( highestIdx < sp.trailingIdx ) {
             highest = Core.midpricePeekArmHighest(sp, inHigh, inLow);
          } else if( tmpHigh >= highest ) {
@@ -960,7 +960,7 @@
       double pkVal0;
       pkSlot0 = sp.today & sp.xMask;
       pkVal0 = inHigh;
-      tmpHigh = pkVal0;
+      tmpHigh = inHigh;
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
       i = highestIdx;
@@ -990,7 +990,7 @@
       double pkVal1;
       pkSlot0 = sp.today & sp.xMask;
       pkVal1 = inLow;
-      tmpLow = pkVal1;
+      tmpLow = inLow;
       lowestIdx = sp.trailingIdx;
       lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
       i = lowestIdx;
@@ -1015,8 +1015,8 @@
       double tmpHigh;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
-      tmpHigh = sp.x_inHigh[sp.today & sp.xMask];
-      tmpLow = sp.x_inLow[sp.today & sp.xMask];
+      tmpHigh = inHigh;
+      tmpLow = inLow;
       if( sp.highestIdx < sp.trailingIdx ) {
          sp.highestIdx = sp.trailingIdx;
          sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];

@@ -432,19 +432,20 @@ impl Core {
         let mut sum: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
         let mut w: usize = 0_usize;
-        sp.win_j_inReal[sp.winPos_j as usize] = inReal;
+        sp.win_j_inReal[(sp.winPos_j as usize) + (sp.winCap_j as usize)] = inReal;
         sum = 0.0;
         w = 0;
         // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
         j = sp.lookbackTotal as usize;
         loop {
-            sum += sp.cb_weights[w] * sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize];
+            sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j as usize) + (sp.winCap_j as usize) - j];
             w += 1;
             if j == 0 { break; }
             j -= 1;
         }
         *outReal = sum;
         sp.cur_outReal = *outReal;
+        sp.win_j_inReal[sp.winPos_j as usize] = inReal;
         sp.winPos_j = ((sp.winPos_j as usize) + 1) as u32;
         if (sp.winPos_j as usize) >= (sp.winCap_j as usize) {
             sp.winPos_j = 0;
@@ -613,8 +614,8 @@ impl Core {
         if cap_j < 1 || cap_j > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        let mut win_j_inReal: Vec<f64> = vec![0.0_f64; cap_j as usize];
-        win_j_inReal.copy_from_slice(&inReal[historyLen - cap_j as usize..]);
+        let mut win_j_inReal: Vec<f64> = vec![0.0_f64; 2 * cap_j as usize];
+        win_j_inReal[..cap_j as usize].copy_from_slice(&inReal[historyLen - cap_j as usize..]);
         let cbSize_weights: usize = maxIdx_weights + 1;
         if cbSize_weights > historyLen + 1 {
             return Err(RetCode::InternalError);
@@ -807,14 +808,14 @@ impl AlmaStream {
                 *outReal = inReal;
                 return Ok(*outReal);
             }
-            pkSlot0 = sp.winPos_j as usize;
+            pkSlot0 = ((sp.winPos_j as usize) + (sp.winCap_j as usize)) as usize;
             pkVal0 = inReal;
             sum = 0.0;
             w = 0;
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
             j = sp.lookbackTotal as usize;
             loop {
-                sum += sp.cb_weights[w] * (if ((if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if (sp.winPos_j as usize) + (sp.winCap_j as usize) - j >= (sp.winCap_j as usize) { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j - (sp.winCap_j as usize) } else { (sp.winPos_j as usize) + (sp.winCap_j as usize) - j }) as usize] } else { pkVal0 });
+                sum += sp.cb_weights[w] * (if (((sp.winPos_j as usize) + (sp.winCap_j as usize) - j) as usize) != pkSlot0 { sp.win_j_inReal[(sp.winPos_j as usize) + (sp.winCap_j as usize) - j] } else { pkVal0 });
                 w += 1;
                 if j == 0 { break; }
                 j -= 1;

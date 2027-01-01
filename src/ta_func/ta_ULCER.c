@@ -442,13 +442,13 @@ static void TA_ULCER_StepImpl( struct TA_ULCER_Stream *sp, double inReal, double
    double sumSq;
    int i;
 
-   sp->win_i_inReal[sp->winPos_i] = inReal;
+   sp->win_i_inReal[sp->winPos_i + sp->winCap_i] = inReal;
    peak = 0.0;
    scale = 0.0;
    sumSq = 0.0;
    for( i = sp->optInTimePeriod; i-- != 0;  )
    {
-      value = sp->win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
+      value = sp->win_i_inReal[sp->winPos_i + sp->winCap_i - i];
       if( i == sp->optInTimePeriod - 1 || value > peak )
       {
          peak = value;
@@ -463,6 +463,7 @@ static void TA_ULCER_StepImpl( struct TA_ULCER_Stream *sp, double inReal, double
    }
    *outReal= sqrt(sumSq / sp->optInTimePeriod);
    sp->cur_outReal = *outReal;
+   sp->win_i_inReal[sp->winPos_i] = inReal;
    sp->winPos_i = sp->winPos_i + 1;
    if( sp->winPos_i >= sp->winCap_i )
    {
@@ -538,9 +539,10 @@ static TA_OPEN_INLINE TA_RetCode TA_ULCER_OpenBody( struct TA_ULCER_Stream **str
       sp->optInTimePeriod = optInTimePeriod;
       sp->winCap_i = (int)(optInTimePeriod);
       if( sp->winCap_i < 1 || sp->winCap_i > historyLen ) { TA_ULCER_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(556); }
-      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inReal ) { TA_ULCER_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inReal, inReal + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inReal + sp->winCap_i, sp->win_i_inReal, sizeof(double) * (size_t)sp->winCap_i );
       sp->winPos_i = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -648,20 +650,18 @@ TA_LIB_API TA_RetCode TA_ULCER_Peek( const TA_ULCER_Stream *stream, double inRea
    double sumSq;
    int i;
    double *win_i_inReal;
-   int pkSlot0 = -1;
    double pkVal0 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    win_i_inReal = sp->win_i_inReal;
-   pkSlot0 = sp->winPos_i;
    pkVal0 = inReal;
    peak = 0.0;
    scale = 0.0;
    sumSq = 0.0;
    for( i = sp->optInTimePeriod; i-- != 0;  )
    {
-      value = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0;
+      value = (i != 0) ? win_i_inReal[sp->winPos_i + sp->winCap_i - i] : pkVal0;
       if( i == sp->optInTimePeriod - 1 || value > peak )
       {
          peak = value;
@@ -720,7 +720,7 @@ TA_LIB_API TA_RetCode TA_ULCER_Clone( const TA_ULCER_Stream *stream, TA_ULCER_St
    *sp = *stream;
    sp->win_i_inReal = NULL;
    if( stream->win_i_inReal )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inReal ) { TA_ULCER_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inReal, stream->win_i_inReal, sizeof(double) * copyN ); }

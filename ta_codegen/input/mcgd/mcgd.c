@@ -67,9 +67,9 @@ TA_RetCode mcgd(int startIdx, int endIdx,
    outIdx = 1;
    outReal[0] = prevMD;
 
-   nbMCGD = (endIdx - startIdx)+1;
+   nbMCGD = endIdx - startIdx;
 
-   while( --nbMCGD != 0 )
+   while( nbMCGD != 0 )
    {
       tempReal = inReal[today];
       ratio  = tempReal / prevMD;
@@ -78,6 +78,7 @@ TA_RetCode mcgd(int startIdx, int endIdx,
          prevMD = tempMD;
       outReal[outIdx++] = prevMD;
       today++;
+      nbMCGD--;
    }
 
    *outBegIdx    = startIdx;

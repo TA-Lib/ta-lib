@@ -806,9 +806,9 @@ static void TA_CHOP_StepImpl( struct TA_CHOP_Stream *sp, double inHigh, double i
    double trueHigh;
    double trueLow;
 
-   sp->win_i_inHigh[sp->winPos_i] = inHigh;
-   sp->win_i_inLow[sp->winPos_i] = inLow;
-   sp->win_i_inClose[sp->winPos_i] = inClose;
+   sp->win_i_inHigh[sp->winPos_i + sp->winCap_i] = inHigh;
+   sp->win_i_inLow[sp->winPos_i + sp->winCap_i] = inLow;
+   sp->win_i_inClose[sp->winPos_i + sp->winCap_i] = inClose;
    /* Re-summed oldest to newest every bar, never a running total: a
     * running total leaves a residue on a window of zero true ranges, which
     * the exact guard below would then read as a trend.
@@ -821,8 +821,8 @@ static void TA_CHOP_StepImpl( struct TA_CHOP_Stream *sp, double inHigh, double i
    {
       if( i < sp->optInTimePeriod )
       {
-         tempHT = sp->win_i_inHigh[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
-         tempLT = sp->win_i_inLow[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
+         tempHT = sp->win_i_inHigh[sp->winPos_i + sp->winCap_i - i];
+         tempLT = sp->win_i_inLow[sp->winPos_i + sp->winCap_i - i];
          trueHigh = tempHT;
          if( prevClose > trueHigh )
          {
@@ -843,7 +843,7 @@ static void TA_CHOP_StepImpl( struct TA_CHOP_Stream *sp, double inHigh, double i
             lowest = tempLT;
          }
       }
-      prevClose = sp->win_i_inClose[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
+      prevClose = sp->win_i_inClose[sp->winPos_i + sp->winCap_i - i];
    }
    /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
     * a NaN box, or a NaN sum over a non-empty box, must reach the log
@@ -859,6 +859,9 @@ static void TA_CHOP_StepImpl( struct TA_CHOP_Stream *sp, double inHigh, double i
       *outReal= 100.0 * (log10(sumTR / (highest - lowest)) / sp->logPeriod);
    }
    sp->cur_outReal = *outReal;
+   sp->win_i_inHigh[sp->winPos_i] = inHigh;
+   sp->win_i_inLow[sp->winPos_i] = inLow;
+   sp->win_i_inClose[sp->winPos_i] = inClose;
    sp->winPos_i = sp->winPos_i + 1;
    if( sp->winPos_i >= sp->winCap_i )
    {
@@ -967,15 +970,18 @@ static TA_OPEN_INLINE TA_RetCode TA_CHOP_OpenBody( struct TA_CHOP_Stream **strea
       sp->logPeriod = logPeriod;
       sp->winCap_i = (int)(optInTimePeriod + 1);
       if( sp->winCap_i < 1 || sp->winCap_i > historyLen ) { TA_CHOP_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(456); }
-      sp->win_i_inHigh = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inHigh = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inHigh ) { TA_CHOP_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inHigh, inHigh + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
-      sp->win_i_inLow = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inHigh + sp->winCap_i, sp->win_i_inHigh, sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inLow = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inLow ) { TA_CHOP_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inLow, inLow + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
-      sp->win_i_inClose = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inLow + sp->winCap_i, sp->win_i_inLow, sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inClose = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inClose ) { TA_CHOP_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inClose, inClose + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inClose + sp->winCap_i, sp->win_i_inClose, sizeof(double) * (size_t)sp->winCap_i );
       sp->winPos_i = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -1088,7 +1094,6 @@ TA_LIB_API TA_RetCode TA_CHOP_Peek( const TA_CHOP_Stream *stream, double inHigh,
    double *win_i_inClose;
    double *win_i_inHigh;
    double *win_i_inLow;
-   int pkSlot0 = -1;
    double pkVal0 = 0.0;
    double pkVal1 = 0.0;
    double pkVal2 = 0.0;
@@ -1098,7 +1103,6 @@ TA_LIB_API TA_RetCode TA_CHOP_Peek( const TA_CHOP_Stream *stream, double inHigh,
    win_i_inClose = sp->win_i_inClose;
    win_i_inHigh = sp->win_i_inHigh;
    win_i_inLow = sp->win_i_inLow;
-   pkSlot0 = sp->winPos_i;
    pkVal0 = inHigh;
    pkVal1 = inLow;
    pkVal2 = inClose;
@@ -1114,8 +1118,8 @@ TA_LIB_API TA_RetCode TA_CHOP_Peek( const TA_CHOP_Stream *stream, double inHigh,
    {
       if( i < sp->optInTimePeriod )
       {
-         tempHT = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inHigh[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0;
-         tempLT = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inLow[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal1;
+         tempHT = (i != 0) ? win_i_inHigh[sp->winPos_i + sp->winCap_i - i] : pkVal0;
+         tempLT = (i != 0) ? win_i_inLow[sp->winPos_i + sp->winCap_i - i] : pkVal1;
          trueHigh = tempHT;
          if( prevClose > trueHigh )
          {
@@ -1136,7 +1140,7 @@ TA_LIB_API TA_RetCode TA_CHOP_Peek( const TA_CHOP_Stream *stream, double inHigh,
             lowest = tempLT;
          }
       }
-      prevClose = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inClose[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal2;
+      prevClose = (i != 0) ? win_i_inClose[sp->winPos_i + sp->winCap_i - i] : pkVal2;
    }
    /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
     * a NaN box, or a NaN sum over a non-empty box, must reach the log
@@ -1198,17 +1202,17 @@ TA_LIB_API TA_RetCode TA_CHOP_Clone( const TA_CHOP_Stream *stream, TA_CHOP_Strea
    sp->win_i_inLow = NULL;
    sp->win_i_inClose = NULL;
    if( stream->win_i_inHigh )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inHigh = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inHigh ) { TA_CHOP_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inHigh, stream->win_i_inHigh, sizeof(double) * copyN ); }
    if( stream->win_i_inLow )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inLow = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inLow ) { TA_CHOP_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inLow, stream->win_i_inLow, sizeof(double) * copyN ); }
    if( stream->win_i_inClose )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inClose = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inClose ) { TA_CHOP_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inClose, stream->win_i_inClose, sizeof(double) * copyN ); }

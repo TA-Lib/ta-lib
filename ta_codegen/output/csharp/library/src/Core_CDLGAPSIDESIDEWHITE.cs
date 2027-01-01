@@ -64,6 +64,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlgapsidesidewhiteImpl( int startIdx,
                                              int endIdx,
                                              ReadOnlySpan<double> inOpen,
@@ -230,6 +231,7 @@ public partial class Core
          return RetCode.Success ;
       }
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlgapsidesidewhiteImpl( int startIdx,
                                              int endIdx,
                                              ReadOnlySpan<float> inOpen,
@@ -543,14 +545,14 @@ public partial class Core
    /// </remarks>
    public sealed class CdlgapsidesidewhiteStream
    {
-      internal double NearPeriodTotal;
-      internal double EqualPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag1_inHigh;
       internal double lag1_inLow;
       internal double lag1_inClose;
       internal double lag2_inClose;
+      internal double cs_Equal_factor;
+      internal double cs_Near_factor;
       internal int ringPos_EqualTrailingIdx;
       internal int ringCap_EqualTrailingIdx;
       internal int ringLag_EqualTrailingIdx;
@@ -561,10 +563,10 @@ public partial class Core
       internal double[] ring_NearTrailingIdx_derived = [];
       internal int cs_Equal_rangeType;
       internal int cs_Equal_avgPeriod;
-      internal double cs_Equal_factor;
+      internal double NearPeriodTotal;
       internal int cs_Near_rangeType;
       internal int cs_Near_avgPeriod;
-      internal double cs_Near_factor;
+      internal double EqualPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

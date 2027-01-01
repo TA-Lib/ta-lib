@@ -393,3 +393,55 @@ fn a_csharp_lookback_that_reads_candle_settings_stays_out_of_line() {
     }
     assert!(pinned >= 55, "expected the candlestick lookbacks, saw {pinned}");
 }
+
+/// A C# batch body that needs helpers inlined in a loop is compiled on its own:
+/// inlined into a small hot caller it spends RyuJIT's inlining budget, and the
+/// picks in the loop become calls (ATR four times slower, DX twice).
+#[test]
+fn a_csharp_batch_body_that_needs_its_helpers_inlined_stays_out_of_line() {
+    if common::sweep_filtered() {
+        return;
+    }
+    let attr = "   [MethodImpl(MethodImplOptions.NoInlining)]";
+    let helpers = ["MaxGt(", "MinLt(", "KeepIf", "ZeroIf", "MaskL", "ShiftUp(", "ShiftDown("];
+    let indent = |l: &str| l.len() - l.trim_start().len();
+    let registry = common::make_registry();
+    let (mut pinned, mut free) = (0usize, 0usize);
+    for name in common::discover_indicators() {
+        let (func, enums) = load_indicator(&name);
+        let s = backends::csharp::generate(&func, &enums, registry, common::make_helpers());
+        let lines: Vec<&str> = s.lines().collect();
+        for at in (0..lines.len()).filter(|&k| lines[k].starts_with("   internal RetCode ")) {
+            let end = lines[at..].iter().position(|l| *l == "   }").map_or(lines.len(), |k| at + k);
+            let copies_a_warmup = ["ssf", "usf", "zlema"].contains(&name.as_str());
+            let mut needs = false;
+            let mut outer: Option<usize> = None;
+            for l in &lines[at..end] {
+                needs |= (l.contains(".Slice(") && !copies_a_warmup) || l.contains("Vector<double>");
+                match outer {
+                    Some(depth) if indent(l) <= depth && l.trim_start().starts_with('}') => outer = None,
+                    Some(_) => needs |= helpers.iter().any(|h| l.contains(h)),
+                    None if ["while( ", "for( ", "do {"].iter().any(|n| l.trim_start().starts_with(n)) => outer = Some(indent(l)),
+                    None => {}
+                }
+            }
+            assert_eq!(lines[at - 1] == attr, needs, "{name}: {}", lines[at]);
+            pinned += usize::from(needs);
+            free += usize::from(!needs);
+        }
+    }
+    assert!(pinned >= 300 && free >= 100, "pinned {pinned}, free {free}");
+}
+
+/// A loop that hands a carried value on by a plain copy runs as written, whether
+/// the copy is from another carried value or from the output just computed. A
+/// recurrence without one, or a copy of an input alone, runs over slices.
+#[test]
+fn a_csharp_delay_line_keeps_its_indexed_loop() {
+    for (name, sliced) in [("ssf", false), ("usf", false), ("uniosc", false), ("swak_gauss", false), ("swak_hp", false), ("lrsi", false), ("trix", true), ("rsi", true), ("obv", true)] {
+        let (func, enums) = load_indicator(name);
+        let s = backends::csharp::generate(&func, &enums, common::make_registry(), common::make_helpers());
+        let main_loop = ["today", "i"].iter().any(|at| s.contains(&format!("inReal.Slice({at}, _wn)")));
+        assert_eq!(main_loop, sliced, "{name}");
+    }
+}

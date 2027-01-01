@@ -25,6 +25,7 @@
  *  010802 MF    Template creation.
  *  052603 MF    Adapt code to compile with .NET Managed C++
  *  091326 MF,CC #411 Wilder step without a divide or a branch.
+ *  123026 MF,CC Wilder decay in two steps, on a shorter dependency chain.
  */
 
 // Import types from parent module
@@ -45,10 +46,8 @@ macro_rules! lanes_pass {
         let inLow = $x[1][$bar];
         let inLow_1 = $x[1][$bar - 1];
         let v5 = sub(inLow_1, inLow);
-        let v13 = sub(prevMinusDM, mul(prevMinusDM, $k[0]));
-        let v14 = add(v13, keep(less(all(0.0), sub(v5, sub(inHigh, inHigh_1))), v5));
-        let v16 = larger(v13, v14);
-        ([v16], v16)
+        let v15 = add(mul(prevMinusDM, $k[0]), keep(less(all(0.0), v5), keep(less(all(0.0), sub(v5, sub(inHigh, inHigh_1))), v5)));
+        ([v15], v15)
     }};
 }
 
@@ -182,13 +181,15 @@ impl Core {
         let mut outIdx: usize = 0_usize;
         let mut prevHigh: f64 = 0.0_f64;
         let mut prevLow: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
-        let mut invPeriod: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
         let mut prevMinusDM: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
+        let mut heldMinusDM: f64 = 0.0_f64;
         lookbackTotal = self.minus_dm_lookback(optInTimePeriod).unwrap_or(usize::MAX);
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -212,12 +213,12 @@ impl Core {
                 let _w1 = &inLow[today + 1..][.._wn];
                 let _w2 = &mut outReal[outIdx..][.._wn];
                 for _wk in 0.._wn {
-                    tempReal = _w0[_wk];
-                    diffP = tempReal - prevHigh;
-                    prevHigh = tempReal;
-                    tempReal = _w1[_wk];
-                    diffM = prevLow - tempReal;
-                    prevLow = tempReal;
+                    price = _w0[_wk];
+                    diffP = price - prevHigh;
+                    prevHigh = price;
+                    price = _w1[_wk];
+                    diffM = prevLow - price;
+                    prevLow = price;
                     minusDM1 = if diffM > 0.0 { diffM } else { 0.0 };
                     minusDM1 = if diffP < diffM { minusDM1 } else { 0.0 };
                     _w2[_wk] = minusDM1;
@@ -227,7 +228,7 @@ impl Core {
             *outNBElement = outIdx;
             return RetCode::Success;
         }
-        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         *outBegIdx = startIdx;
         prevMinusDM = 0.0;
         today = startIdx - lookbackTotal;
@@ -240,16 +241,16 @@ impl Core {
             let _w1 = &inLow[today + 1..][.._wn];
             for _wk in 0.._wn {
                 today += 1;
-                tempReal = _w0[_wk];
-                diffP = tempReal - prevHigh;
-                prevHigh = tempReal;
-                tempReal = _w1[_wk];
-                diffM = prevLow - tempReal;
-                prevLow = tempReal;
+                price = _w0[_wk];
+                diffP = price - prevHigh;
+                prevHigh = price;
+                price = _w1[_wk];
+                diffM = prevLow - price;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
-                tempReal = prevMinusDM + minusDM1;
-                prevMinusDM = if prevMinusDM > tempReal { prevMinusDM } else { tempReal };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                prevMinusDM += minusDM1;
             }
         }
         i = lookbackTotal - ((optInTimePeriod - 1) as usize);
@@ -259,17 +260,17 @@ impl Core {
             let _w1 = &inLow[today + 1..][.._wn];
             for _wk in 0.._wn {
                 today += 1;
-                tempReal = _w0[_wk];
-                diffP = tempReal - prevHigh;
-                prevHigh = tempReal;
-                tempReal = _w1[_wk];
-                diffM = prevLow - tempReal;
-                prevLow = tempReal;
+                price = _w0[_wk];
+                diffP = price - prevHigh;
+                prevHigh = price;
+                price = _w1[_wk];
+                diffM = prevLow - price;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
-                tempReal = prevMinusDM - prevMinusDM * invPeriod;
-                prevMinusDM = tempReal + minusDM1;
-                prevMinusDM = if tempReal > prevMinusDM { tempReal } else { prevMinusDM };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                heldMinusDM = prevMinusDM * kept;
+                prevMinusDM = heldMinusDM + minusDM1;
             }
         }
         outReal[0] = prevMinusDM;
@@ -284,7 +285,7 @@ impl Core {
                 inputs: [&inHigh[today + 1..], &inLow[today + 1..]],
                 before: [[prevHigh, 0.0, 0.0, 0.0], [prevLow, 0.0, 0.0, 0.0]],
                 carried: [prevMinusDM],
-                fixed: [invPeriod],
+                fixed: [kept],
                 out: &mut outReal[outIdx..],
             }
             .run(|c, k, x| lanes_block(c, k, x));
@@ -349,13 +350,15 @@ impl Core {
         let mut outIdx: usize = 0_usize;
         let mut prevHigh: f64 = 0.0_f64;
         let mut prevLow: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
-        let mut invPeriod: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
         let mut prevMinusDM: f64 = 0.0_f64;
         let mut diffP: f64 = 0.0_f64;
         let mut diffM: f64 = 0.0_f64;
         let mut minusDM1: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
+        let mut heldMinusDM: f64 = 0.0_f64;
         //
         // The DM1 (one period) is base on the largest part of
         // today's range that is outside of yesterdays range.
@@ -450,14 +453,14 @@ impl Core {
                 let _w1 = &inLow[today + 1..][.._wn];
                 let _w2 = &mut outReal[outIdx..][.._wn];
                 for _wk in 0.._wn {
-                    tempReal = _w0[_wk];
-                    diffP = tempReal - prevHigh;
+                    price = _w0[_wk];
+                    diffP = price - prevHigh;
                     // Plus Delta
-                    prevHigh = tempReal;
-                    tempReal = _w1[_wk];
-                    diffM = prevLow - tempReal;
+                    prevHigh = price;
+                    price = _w1[_wk];
+                    diffM = prevLow - price;
                     // Minus Delta
-                    prevLow = tempReal;
+                    prevLow = price;
                     minusDM1 = if diffM > 0.0 { diffM } else { 0.0 };
                     minusDM1 = if diffP < diffM { minusDM1 } else { 0.0 };
                     _w2[_wk] = minusDM1;
@@ -467,7 +470,7 @@ impl Core {
             *outNBElement = outIdx;
             return RetCode::Success;
         }
-        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         // Process the initial DM
         *outBegIdx = startIdx;
         prevMinusDM = 0.0;
@@ -481,21 +484,18 @@ impl Core {
             let _w1 = &inLow[today + 1..][.._wn];
             for _wk in 0.._wn {
                 today += 1;
-                tempReal = _w0[_wk];
-                diffP = tempReal - prevHigh;
+                price = _w0[_wk];
+                diffP = price - prevHigh;
                 // Plus Delta
-                prevHigh = tempReal;
-                tempReal = _w1[_wk];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = _w1[_wk];
+                diffM = prevLow - price;
                 // Minus Delta
-                prevLow = tempReal;
-                // -DM1 = diffM when diffP < diffM and diffM > 0: the select takes the
-                // first test and the max the second, as a non-positive delta cannot raise
-                // the sum. gcc keeps a branch if a select, not the max, ends the step.
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
-                tempReal = prevMinusDM + minusDM1;
-                prevMinusDM = if prevMinusDM > tempReal { prevMinusDM } else { tempReal };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                prevMinusDM += minusDM1;
             }
         }
         // Process subsequent DM
@@ -507,19 +507,19 @@ impl Core {
             let _w1 = &inLow[today + 1..][.._wn];
             for _wk in 0.._wn {
                 today += 1;
-                tempReal = _w0[_wk];
-                diffP = tempReal - prevHigh;
+                price = _w0[_wk];
+                diffP = price - prevHigh;
                 // Plus Delta
-                prevHigh = tempReal;
-                tempReal = _w1[_wk];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = _w1[_wk];
+                diffM = prevLow - price;
                 // Minus Delta
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
-                tempReal = prevMinusDM - prevMinusDM * invPeriod;
-                prevMinusDM = tempReal + minusDM1;
-                prevMinusDM = if tempReal > prevMinusDM { tempReal } else { prevMinusDM };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                heldMinusDM = prevMinusDM * kept;
+                prevMinusDM = heldMinusDM + minusDM1;
             }
         }
         // Now start to write the output in
@@ -532,19 +532,19 @@ impl Core {
             let _w1 = &inLow[today + 1..][.._wn];
             let _w2 = &mut outReal[outIdx..][.._wn];
             for _wk in 0.._wn {
-                tempReal = _w0[_wk];
-                diffP = tempReal - prevHigh;
+                price = _w0[_wk];
+                diffP = price - prevHigh;
                 // Plus Delta
-                prevHigh = tempReal;
-                tempReal = _w1[_wk];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = _w1[_wk];
+                diffM = prevLow - price;
                 // Minus Delta
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
-                tempReal = prevMinusDM - prevMinusDM * invPeriod;
-                prevMinusDM = tempReal + minusDM1;
-                prevMinusDM = if tempReal > prevMinusDM { tempReal } else { prevMinusDM };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                heldMinusDM = prevMinusDM * kept;
+                prevMinusDM = heldMinusDM + minusDM1;
                 _w2[_wk] = prevMinusDM;
                 outIdx += 1;
             }
@@ -690,14 +690,13 @@ pub struct MinusDmStream {
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct MinusDmStreamState {
-    invPeriod: f64,
-    optInTimePeriod: i32,
     prevHigh: f64,
-    _pad0: u64,
     prevLow: f64,
-    _pad1: u64,
+    optInTimePeriod: i32,
+    kept: f64,
+    _pad0: u64,
     prevMinusDM: f64,
-    _pad2: u64,
+    _pad1: u64,
     cur_outReal: f64,
 }
 
@@ -707,7 +706,7 @@ struct MinusDmStreamState {
     optInTimePeriod: i32,
     prevHigh: f64,
     prevLow: f64,
-    invPeriod: f64,
+    kept: f64,
     prevMinusDM: f64,
     cur_outReal: f64,
 }
@@ -717,40 +716,42 @@ impl Core {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         if sp.optInTimePeriod <= 1 {
-            let mut tempReal: f64 = 0.0_f64;
+            let mut price: f64 = 0.0_f64;
             let mut diffP: f64 = 0.0_f64;
             let mut diffM: f64 = 0.0_f64;
             let mut minusDM1: f64 = 0.0_f64;
-            tempReal = inHigh;
-            diffP = tempReal - sp.prevHigh;
+            price = inHigh;
+            diffP = price - sp.prevHigh;
             // Plus Delta
-            sp.prevHigh = tempReal;
-            tempReal = inLow;
-            diffM = sp.prevLow - tempReal;
+            sp.prevHigh = price;
+            price = inLow;
+            diffM = sp.prevLow - price;
             // Minus Delta
-            sp.prevLow = tempReal;
+            sp.prevLow = price;
             minusDM1 = if diffM > 0.0 { diffM } else { 0.0 };
             minusDM1 = if diffP < diffM { minusDM1 } else { 0.0 };
             *outReal = minusDM1;
             sp.cur_outReal = *outReal;
         } else {
+            let mut price: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
             let mut diffP: f64 = 0.0_f64;
             let mut diffM: f64 = 0.0_f64;
             let mut minusDM1: f64 = 0.0_f64;
-            tempReal = inHigh;
-            diffP = tempReal - sp.prevHigh;
+            let mut heldMinusDM: f64 = 0.0_f64;
+            price = inHigh;
+            diffP = price - sp.prevHigh;
             // Plus Delta
-            sp.prevHigh = tempReal;
-            tempReal = inLow;
-            diffM = sp.prevLow - tempReal;
+            sp.prevHigh = price;
+            price = inLow;
+            diffM = sp.prevLow - price;
             // Minus Delta
-            sp.prevLow = tempReal;
+            sp.prevLow = price;
             tempReal = diffM - diffP;
             minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
-            tempReal = sp.prevMinusDM - sp.prevMinusDM * sp.invPeriod;
-            sp.prevMinusDM = tempReal + minusDM1;
-            sp.prevMinusDM = if tempReal > sp.prevMinusDM { tempReal } else { sp.prevMinusDM };
+            minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+            heldMinusDM = sp.prevMinusDM * sp.kept;
+            sp.prevMinusDM = heldMinusDM + minusDM1;
             *outReal = sp.prevMinusDM;
             sp.cur_outReal = *outReal;
         }
@@ -787,8 +788,8 @@ impl Core {
             let mut outIdx: usize = 0_usize;
             let mut prevHigh: f64 = 0.0_f64;
             let mut prevLow: f64 = 0.0_f64;
-            let mut tempReal: f64 = 0.0_f64;
-            let invPeriod: f64 = 0.0_f64;
+            let mut price: f64 = 0.0_f64;
+            let kept: f64 = 0.0_f64;
             let prevMinusDM: f64 = 0.0_f64;
             let mut diffP: f64 = 0.0_f64;
             let mut diffM: f64 = 0.0_f64;
@@ -880,14 +881,14 @@ impl Core {
             prevLow = inLow[today];
             while today < endIdx {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 // Plus Delta
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 // Minus Delta
-                prevLow = tempReal;
+                prevLow = price;
                 minusDM1 = if diffM > 0.0 { diffM } else { 0.0 };
                 minusDM1 = if diffP < diffM { minusDM1 } else { 0.0 };
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = minusDM1;
@@ -899,15 +900,13 @@ impl Core {
                 optInTimePeriod,
                 prevHigh,
                 prevLow,
-                invPeriod,
+                kept,
                 prevMinusDM,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad1: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad2: 0,
             };
             Ok(MinusDmStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         } else {
@@ -916,13 +915,15 @@ impl Core {
             let mut outIdx: usize = 0_usize;
             let mut prevHigh: f64 = 0.0_f64;
             let mut prevLow: f64 = 0.0_f64;
+            let mut price: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
-            let mut invPeriod: f64 = 0.0_f64;
+            let mut kept: f64 = 0.0_f64;
             let mut prevMinusDM: f64 = 0.0_f64;
             let mut diffP: f64 = 0.0_f64;
             let mut diffM: f64 = 0.0_f64;
             let mut minusDM1: f64 = 0.0_f64;
             let mut i: usize = 0_usize;
+            let mut heldMinusDM: f64 = 0.0_f64;
             //
             // The DM1 (one period) is base on the largest part of
             // today's range that is outside of yesterdays range.
@@ -1001,7 +1002,7 @@ impl Core {
             // Indicate where the next output should be put
             // in the outReal.
             // Trap the case where no smoothing is needed.
-            invPeriod = 1.0 / (optInTimePeriod as f64);
+            kept = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
             // Process the initial DM
             *outBegIdx = startIdx;
             prevMinusDM = 0.0;
@@ -1011,40 +1012,37 @@ impl Core {
             i = (optInTimePeriod - 1) as usize;
             while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 // Plus Delta
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 // Minus Delta
-                prevLow = tempReal;
-                // -DM1 = diffM when diffP < diffM and diffM > 0: the select takes the
-                // first test and the max the second, as a non-positive delta cannot raise
-                // the sum. gcc keeps a branch if a select, not the max, ends the step.
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
-                tempReal = prevMinusDM + minusDM1;
-                prevMinusDM = if prevMinusDM > tempReal { prevMinusDM } else { tempReal };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                prevMinusDM += minusDM1;
             }
             // Process subsequent DM
             // Skip the unstable period.
             i = lookbackTotal - ((optInTimePeriod - 1) as usize);
             while { let _v = i; i = i.wrapping_sub(1); _v } != 0 {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 // Plus Delta
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 // Minus Delta
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
-                tempReal = prevMinusDM - prevMinusDM * invPeriod;
-                prevMinusDM = tempReal + minusDM1;
-                prevMinusDM = if tempReal > prevMinusDM { tempReal } else { prevMinusDM };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                heldMinusDM = prevMinusDM * kept;
+                prevMinusDM = heldMinusDM + minusDM1;
             }
             // Now start to write the output in
             // the caller provided outReal.
@@ -1052,19 +1050,19 @@ impl Core {
             outIdx = 1;
             while today < endIdx {
                 today += 1;
-                tempReal = inHigh[today];
-                diffP = tempReal - prevHigh;
+                price = inHigh[today];
+                diffP = price - prevHigh;
                 // Plus Delta
-                prevHigh = tempReal;
-                tempReal = inLow[today];
-                diffM = prevLow - tempReal;
+                prevHigh = price;
+                price = inLow[today];
+                diffM = prevLow - price;
                 // Minus Delta
-                prevLow = tempReal;
+                prevLow = price;
                 tempReal = diffM - diffP;
                 minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
-                tempReal = prevMinusDM - prevMinusDM * invPeriod;
-                prevMinusDM = tempReal + minusDM1;
-                prevMinusDM = if tempReal > prevMinusDM { tempReal } else { prevMinusDM };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                heldMinusDM = prevMinusDM * kept;
+                prevMinusDM = heldMinusDM + minusDM1;
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevMinusDM;
             }
             *outNBElement = outIdx;
@@ -1074,15 +1072,13 @@ impl Core {
                 optInTimePeriod,
                 prevHigh,
                 prevLow,
-                invPeriod,
+                kept,
                 prevMinusDM,
                 cur_outReal: outReal[(*outNBElement - 1) * outStride],
                 #[cfg(target_arch = "aarch64")]
                 _pad0: 0,
                 #[cfg(target_arch = "aarch64")]
                 _pad1: 0,
-                #[cfg(target_arch = "aarch64")]
-                _pad2: 0,
             };
             Ok(MinusDmStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
         }
@@ -1255,40 +1251,42 @@ impl MinusDmStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             if sp.optInTimePeriod <= 1 {
-                let mut tempReal: f64 = 0.0_f64;
+                let mut price: f64 = 0.0_f64;
                 let mut diffP: f64 = 0.0_f64;
                 let mut diffM: f64 = 0.0_f64;
                 let mut minusDM1: f64 = 0.0_f64;
                 let prevHigh = sp.prevHigh;
                 let prevLow = sp.prevLow;
-                tempReal = inHigh;
-                diffP = tempReal - prevHigh;
+                price = inHigh;
+                diffP = price - prevHigh;
                 // Plus Delta
-                tempReal = inLow;
-                diffM = prevLow - tempReal;
+                price = inLow;
+                diffM = prevLow - price;
                 // Minus Delta
                 minusDM1 = if diffM > 0.0 { diffM } else { 0.0 };
                 minusDM1 = if diffP < diffM { minusDM1 } else { 0.0 };
                 *outReal = minusDM1;
             } else {
+                let mut price: f64 = 0.0_f64;
                 let mut tempReal: f64 = 0.0_f64;
                 let mut diffP: f64 = 0.0_f64;
                 let mut diffM: f64 = 0.0_f64;
                 let mut minusDM1: f64 = 0.0_f64;
+                let mut heldMinusDM: f64 = 0.0_f64;
                 let prevHigh = sp.prevHigh;
                 let prevLow = sp.prevLow;
                 let mut prevMinusDM = sp.prevMinusDM;
-                tempReal = inHigh;
-                diffP = tempReal - prevHigh;
+                price = inHigh;
+                diffP = price - prevHigh;
                 // Plus Delta
-                tempReal = inLow;
-                diffM = prevLow - tempReal;
+                price = inLow;
+                diffM = prevLow - price;
                 // Minus Delta
                 tempReal = diffM - diffP;
                 minusDM1 = if tempReal > 0.0 { diffM } else { 0.0 };
-                tempReal = prevMinusDM - prevMinusDM * sp.invPeriod;
-                prevMinusDM = tempReal + minusDM1;
-                prevMinusDM = if tempReal > prevMinusDM { tempReal } else { prevMinusDM };
+                minusDM1 = if diffM > 0.0 { minusDM1 } else { 0.0 };
+                heldMinusDM = prevMinusDM * sp.kept;
+                prevMinusDM = heldMinusDM + minusDM1;
                 *outReal = prevMinusDM;
             }
         }

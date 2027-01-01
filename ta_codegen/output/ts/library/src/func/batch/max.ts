@@ -104,8 +104,8 @@ export function maxImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    sufHighest = max_sufHighest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    sufHighest = max_sufHighest_slot ?? new Float64Array(256);
     max_sufHighest_slot = null;
   } else {
     sufHighest = new Float64Array(optInTimePeriod);
@@ -116,8 +116,8 @@ export function maxImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    preHighest = max_preHighest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    preHighest = max_preHighest_slot ?? new Float64Array(256);
     max_preHighest_slot = null;
   } else {
     preHighest = new Float64Array(optInTimePeriod);
@@ -186,10 +186,10 @@ export function maxImpl(
       blockStart = blockStart + optInTimePeriod;
     }
   }
-  if (sufHighest.length === 30) {
+  if (sufHighest.length === 256) {
     max_sufHighest_slot = sufHighest;
   }
-  if (preHighest.length === 30) {
+  if (preHighest.length === 256) {
     max_preHighest_slot = preHighest;
   }
   /* Keep the outBegIdx relative to the

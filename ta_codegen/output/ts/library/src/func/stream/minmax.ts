@@ -144,7 +144,7 @@ export class MinmaxStream {
     let pkVal0 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inReal;
-    tmpHigh = pkVal0;
+    tmpHigh = inReal;
     tmpLow = tmpHigh;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
@@ -259,7 +259,7 @@ function minmaxStepImpl(sp: MinmaxStream, inReal: number): void {
   let tmpHigh = 0;
   let tmpLow = 0;
   sp.x_inReal[sp.today & sp.xMask] = inReal;
-  tmpHigh = sp.x_inReal[sp.today & sp.xMask];
+  tmpHigh = inReal;
   tmpLow = tmpHigh;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;

@@ -99,8 +99,8 @@ export function hvImpl(
   if (nbKept < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (nbKept <= 64) {
-    retRing = hv_retRing_slot ?? new Float64Array(64);
+  if (nbKept <= 256) {
+    retRing = hv_retRing_slot ?? new Float64Array(256);
     hv_retRing_slot = null;
   } else {
     retRing = new Float64Array(nbKept);
@@ -218,7 +218,7 @@ export function hvImpl(
     }
     i += 1;
   } while (i <= endIdx);
-  if (retRing.length === 64) {
+  if (retRing.length === 256) {
     hv_retRing_slot = retRing;
   }
   outNBElement.value = outIdx;

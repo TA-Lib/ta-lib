@@ -967,10 +967,9 @@ public partial class Core
    /// </remarks>
    public sealed class CdlhikkakemodStream
    {
-      internal double NearPeriodTotal;
+      internal double patternHigh;
       internal int patternResult;
       internal int patternCount;
-      internal double patternHigh;
       internal double patternLow;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
@@ -982,13 +981,14 @@ public partial class Core
       internal double lag3_inLow;
       internal double lag1_inClose;
       internal double lag2_inClose;
+      internal double cs_Near_factor;
       internal int ringPos_NearTrailingIdx;
       internal int ringCap_NearTrailingIdx;
       internal int ringLag_NearTrailingIdx;
       internal double[] ring_NearTrailingIdx_derived = [];
       internal int cs_Near_rangeType;
       internal int cs_Near_avgPeriod;
-      internal double cs_Near_factor;
+      internal double NearPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

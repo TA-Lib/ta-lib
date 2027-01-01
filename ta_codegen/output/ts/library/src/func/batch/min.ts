@@ -103,8 +103,8 @@ export function minImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    sufLowest = min_sufLowest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    sufLowest = min_sufLowest_slot ?? new Float64Array(256);
     min_sufLowest_slot = null;
   } else {
     sufLowest = new Float64Array(optInTimePeriod);
@@ -115,8 +115,8 @@ export function minImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    preLowest = min_preLowest_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    preLowest = min_preLowest_slot ?? new Float64Array(256);
     min_preLowest_slot = null;
   } else {
     preLowest = new Float64Array(optInTimePeriod);
@@ -185,10 +185,10 @@ export function minImpl(
       blockStart = blockStart + optInTimePeriod;
     }
   }
-  if (sufLowest.length === 30) {
+  if (sufLowest.length === 256) {
     min_sufLowest_slot = sufLowest;
   }
-  if (preLowest.length === 30) {
+  if (preLowest.length === 256) {
     min_preLowest_slot = preLowest;
   }
   /* Keep the outBegIdx relative to the

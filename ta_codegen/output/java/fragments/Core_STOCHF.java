@@ -28,7 +28,11 @@
  *               range that the guard still called "not flat".
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
+ *  122926 MF,CC Block-scan the batch Fast-K window extremes, as STOCH does; the
+ *               stream and the batch of the languages it slows keep stochf_ALT1.
  */
+
+/* Using stochf_ALT1 for TA_ALT={BATCH,JAVA} */
 
    /**
     * Number of leading input bars {@link Core#stochf} consumes before it can
@@ -157,36 +161,6 @@
          return RetCode.BAD_PARAM ;
       }
       i = 0;
-      /* With stochastic, there is a total of 4 different lines that
-       * are defined: FASTK, FASTD, SLOWK and SLOWD.
-       *
-       * The D is the signal line usually drawn over its
-       * corresponding K function.
-       *
-       *                    (Today's Close - LowestLow)
-       *  FASTK(Kperiod) =  --------------------------- * 100
-       *                     (HighestHigh - LowestLow)
-       *
-       *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-       *
-       *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-       *
-       *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-       *
-       * The HighestHigh and LowestLow are the extreme values among the
-       * last 'Kperiod'.
-       *
-       * SLOWK and FASTD are equivalent when using the same period.
-       *
-       * The following shows how these four lines are made available in TA-LIB:
-       *
-       *  TA_STOCH  : Returns the SLOWK and SLOWD
-       *  TA_STOCHF : Returns the FASTK and FASTD
-       *
-       * The TA_STOCH function correspond to the more widely implemented version
-       * found in many software/charting package. The TA_STOCHF is more rarely
-       * used because its higher volatility cause often whipsaws.
-       */
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
@@ -646,6 +620,8 @@
    }
 /**** Streaming API *****/
 
+/* Using stochf_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live STOCHF stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#stochf} over the same series.
@@ -671,7 +647,6 @@
       private int xMask;
       private double[] x_inHigh;
       private double[] x_inLow;
-      private double[] x_inClose;
       private double cur_outFastK;
       private double cur_outFastD;
       private MaStream sub0;
@@ -725,7 +700,6 @@
          this.xMask = other.xMask;
          this.x_inHigh = other.x_inHigh.clone();
          this.x_inLow = other.x_inLow.clone();
-         this.x_inClose = other.x_inClose.clone();
          this.cur_outFastK = other.cur_outFastK;
          this.cur_outFastD = other.cur_outFastD;
          this.sub0 = new MaStream(other.sub0);
@@ -787,20 +761,18 @@
          int pkSlot0;
          double pkVal0;
          double pkVal1;
-         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
-         pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = pkVal1;
+         tmp = inLow;
          if( lowestIdx < sp.trailingIdx ) {
             lowest = Core.stochfPeekArmLowest(sp, inHigh, inLow, inClose);
          } else if( tmp <= lowest ) {
             lowest = tmp;
          }
          /* Set the highest high */
-         tmp = pkVal0;
+         tmp = inHigh;
          if( highestIdx < sp.trailingIdx ) {
             highest = Core.stochfPeekArmHighest(sp, inHigh, inLow, inClose);
          } else if( tmp >= highest ) {
@@ -817,7 +789,7 @@
           * [0,100] noise (issue #107 / STOCHRSI).
           */
          if( !(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest))) ) {
-            cur_tempBuffer = (pkVal2 - lowest) / (highest - lowest) * 100.0;
+            cur_tempBuffer = (inClose - lowest) / (highest - lowest) * 100.0;
          } else {
             cur_tempBuffer = 50.0;
          }
@@ -888,7 +860,7 @@
       double pkVal1;
       pkSlot0 = sp.today & sp.xMask;
       pkVal1 = inLow;
-      tmp = pkVal1;
+      tmp = inLow;
       lowestIdx = sp.trailingIdx;
       lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
       i = lowestIdx;
@@ -919,7 +891,7 @@
       double pkVal0;
       pkSlot0 = sp.today & sp.xMask;
       pkVal0 = inHigh;
-      tmp = pkVal0;
+      tmp = inHigh;
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
       i = highestIdx;
@@ -945,9 +917,8 @@
       double cur_outFastD = 0.0;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
-      sp.x_inClose[sp.today & sp.xMask] = inClose;
       /* Set the lowest low */
-      tmp = sp.x_inLow[sp.today & sp.xMask];
+      tmp = inLow;
       if( sp.lowestIdx < sp.trailingIdx ) {
          sp.lowestIdx = sp.trailingIdx;
          sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -964,7 +935,7 @@
          sp.lowest = tmp;
       }
       /* Set the highest high */
-      tmp = sp.x_inHigh[sp.today & sp.xMask];
+      tmp = inHigh;
       if( sp.highestIdx < sp.trailingIdx ) {
          sp.highestIdx = sp.trailingIdx;
          sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -991,7 +962,7 @@
        * [0,100] noise (issue #107 / STOCHRSI).
        */
       if( !(Math.abs(sp.highest - sp.lowest) <= 0.00000000000001 * (Math.abs(sp.highest) + Math.abs(sp.lowest))) ) {
-         cur_tempBuffer = (sp.x_inClose[sp.today & sp.xMask] - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
+         cur_tempBuffer = (inClose - sp.lowest) / (sp.highest - sp.lowest) * 100.0;
       } else {
          cur_tempBuffer = 50.0;
       }
@@ -1052,36 +1023,6 @@
       double[] sc_outFastK = outStride == 1 ? outFastK : new double[historyLen];
       double[] sc_outFastD = outStride == 1 ? outFastD : new double[historyLen];
       i = 0;
-      /* With stochastic, there is a total of 4 different lines that
-       * are defined: FASTK, FASTD, SLOWK and SLOWD.
-       *
-       * The D is the signal line usually drawn over its
-       * corresponding K function.
-       *
-       *                    (Today's Close - LowestLow)
-       *  FASTK(Kperiod) =  --------------------------- * 100
-       *                     (HighestHigh - LowestLow)
-       *
-       *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-       *
-       *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-       *
-       *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-       *
-       * The HighestHigh and LowestLow are the extreme values among the
-       * last 'Kperiod'.
-       *
-       * SLOWK and FASTD are equivalent when using the same period.
-       *
-       * The following shows how these four lines are made available in TA-LIB:
-       *
-       *  TA_STOCH  : Returns the SLOWK and SLOWD
-       *  TA_STOCHF : Returns the FASTK and FASTD
-       *
-       * The TA_STOCH function correspond to the more widely implemented version
-       * found in many software/charting package. The TA_STOCHF is more rarely
-       * used because its higher volatility cause often whipsaws.
-       */
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
@@ -1244,11 +1185,9 @@
       }
       double[] capX_inHigh = new double[physX];
       double[] capX_inLow = new double[physX];
-      double[] capX_inClose = new double[physX];
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-         capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
       sp.lowest = lowest;
       sp.highest = highest;
@@ -1260,7 +1199,6 @@
       sp.xMask = physX - 1;
       sp.x_inHigh = capX_inHigh;
       sp.x_inLow = capX_inLow;
-      sp.x_inClose = capX_inClose;
       sp.sub0 = sub0;
       sp.cur_outFastK = sc_outFastK[outNBElement.value - 1];
       sp.cur_outFastD = sc_outFastD[outNBElement.value - 1];

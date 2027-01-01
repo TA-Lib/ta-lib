@@ -99,6 +99,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode WavetrendImpl( int startIdx,
                                    int endIdx,
                                    ReadOnlySpan<double> inHigh,
@@ -394,29 +395,37 @@ public partial class Core
       outIdx = 1;
       if( optInSignalPeriod == 1 ) {
          /* sma.c's copy at period 1. */
-         while( today <= endIdx ) {
-            ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-            esa = Math.FusedMultiplyAdd(beta1, esa, k1 * ap);
-            num = ap - esa;
-            if( ap == prevAp && esa == prevEsa ) {
-               num = 0.0;
+         if( today <= endIdx ) {
+            int _wn = endIdx - today + 1;
+            var _w1 = inHigh.Slice(today, _wn);
+            var _w2 = inLow.Slice(today, _w1.Length);
+            var _w0 = inClose.Slice(today, _w1.Length);
+            var _w3 = outWT1.Slice(outIdx, _w1.Length);
+            var _w4 = outWT2.Slice(outIdx, _w1.Length);
+            for( int _wk = 0; _wk < _w1.Length; _wk++ ) {
+               ap = (_w1[_wk] + _w2[_wk] + _w0[_wk]) / 3.0;
+               esa = Math.FusedMultiplyAdd(beta1, esa, k1 * ap);
+               num = ap - esa;
+               if( ap == prevAp && esa == prevEsa ) {
+                  num = 0.0;
+               }
+               dev = Math.Abs(num);
+               d = Math.FusedMultiplyAdd(beta1, d, dev);
+               scaledDev = devScale * d;
+               if( scaledDev > 0.0 ) {
+                  ci = num / scaledDev;
+               } else {
+                  ci = 0.0;
+               }
+               wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+               wt1 = k2 * wt1Sum;
+               _w3[_wk] = wt1;
+               _w4[_wk] = wt1;
+               prevAp = ap;
+               prevEsa = esa;
             }
-            dev = Math.Abs(num);
-            d = Math.FusedMultiplyAdd(beta1, d, dev);
-            scaledDev = devScale * d;
-            if( scaledDev > 0.0 ) {
-               ci = num / scaledDev;
-            } else {
-               ci = 0.0;
-            }
-            wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
-            wt1 = k2 * wt1Sum;
-            outWT1[outIdx] = wt1;
-            outWT2[outIdx] = wt1;
-            outIdx = outIdx + 1;
-            prevAp = ap;
-            prevEsa = esa;
-            today = today + 1;
+            outIdx += _wn;
+            today += _wn;
          }
       } else {
          resumInterval = 4096;
@@ -522,6 +531,7 @@ public partial class Core
       outBegIdx = startIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode WavetrendImpl( int startIdx,
                                    int endIdx,
                                    ReadOnlySpan<float> inHigh,
@@ -748,29 +758,37 @@ public partial class Core
       outWT2[0] = sumSignal / (double)optInSignalPeriod;
       outIdx = 1;
       if( optInSignalPeriod == 1 ) {
-         while( today <= endIdx ) {
-            ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
-            esa = Math.FusedMultiplyAdd(beta1, esa, k1 * ap);
-            num = ap - esa;
-            if( ap == prevAp && esa == prevEsa ) {
-               num = 0.0;
+         if( today <= endIdx ) {
+            int _wn = endIdx - today + 1;
+            var _w1 = inHigh.Slice(today, _wn);
+            var _w2 = inLow.Slice(today, _w1.Length);
+            var _w0 = inClose.Slice(today, _w1.Length);
+            var _w3 = outWT1.Slice(outIdx, _w1.Length);
+            var _w4 = outWT2.Slice(outIdx, _w1.Length);
+            for( int _wk = 0; _wk < _w1.Length; _wk++ ) {
+               ap = ((double)_w1[_wk] + (double)_w2[_wk] + (double)_w0[_wk]) / 3.0;
+               esa = Math.FusedMultiplyAdd(beta1, esa, k1 * ap);
+               num = ap - esa;
+               if( ap == prevAp && esa == prevEsa ) {
+                  num = 0.0;
+               }
+               dev = Math.Abs(num);
+               d = Math.FusedMultiplyAdd(beta1, d, dev);
+               scaledDev = devScale * d;
+               if( scaledDev > 0.0 ) {
+                  ci = num / scaledDev;
+               } else {
+                  ci = 0.0;
+               }
+               wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
+               wt1 = k2 * wt1Sum;
+               _w3[_wk] = wt1;
+               _w4[_wk] = wt1;
+               prevAp = ap;
+               prevEsa = esa;
             }
-            dev = Math.Abs(num);
-            d = Math.FusedMultiplyAdd(beta1, d, dev);
-            scaledDev = devScale * d;
-            if( scaledDev > 0.0 ) {
-               ci = num / scaledDev;
-            } else {
-               ci = 0.0;
-            }
-            wt1Sum = Math.FusedMultiplyAdd(beta2, wt1Sum, ci);
-            wt1 = k2 * wt1Sum;
-            outWT1[outIdx] = wt1;
-            outWT2[outIdx] = wt1;
-            outIdx = outIdx + 1;
-            prevAp = ap;
-            prevEsa = esa;
-            today = today + 1;
+            outIdx += _wn;
+            today += _wn;
          }
       } else {
          resumInterval = 4096;
@@ -1128,6 +1146,7 @@ public partial class Core
    public sealed class WavetrendStream
    {
       internal int optInSignalPeriod;
+      internal double prevAp;
       internal double k1;
       internal double beta1;
       internal double k2;
@@ -1136,7 +1155,6 @@ public partial class Core
       internal double wt1Sum;
       internal double esa;
       internal double d;
-      internal double prevAp;
       internal double prevEsa;
       internal double sumSignal;
       internal int wtBuffer_Idx;

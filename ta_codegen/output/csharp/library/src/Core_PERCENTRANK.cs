@@ -491,16 +491,12 @@ public partial class Core
          int count;
          double current;
          double cur_outReal;
-         int pkSlot0;
          double pkVal0;
-         int pkIdx0;
-         pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          current = inReal;
          count = 0;
          for( i = sp.optInTimePeriod; i >= 1; i -= 1 ) {
-            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            count += (((pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0) < current) ? 1 : 0;
+            count += (((i != 0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0) < current) ? 1 : 0;
          }
          /* Divide, then scale. (count/N)*100 and 100*count/N are different
           * doubles and the reference implementations round the first way.
@@ -531,16 +527,17 @@ public partial class Core
       int i;
       int count;
       double current;
-      sp.win_i_inReal[sp.winPos_i] = inReal;
+      sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
       current = inReal;
       count = 0;
       for( i = sp.optInTimePeriod; i >= 1; i -= 1 ) {
-         count += (sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] < current) ? 1 : 0;
+         count += (sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] < current) ? 1 : 0;
       }
       /* Divide, then scale. (count/N)*100 and 100*count/N are different
        * doubles and the reference implementations round the first way.
        */
       sp.cur_outReal = (double)count / (double)sp.optInTimePeriod * 100.0;
+      sp.win_i_inReal[sp.winPos_i] = inReal;
       sp.winPos_i = sp.winPos_i + 1;
       if( sp.winPos_i >= sp.winCap_i ) {
          sp.winPos_i = 0;
@@ -604,7 +601,7 @@ public partial class Core
       if( cap_i < 1 || cap_i > historyLen ) {
          return RetCode.InternalError;
       }
-      double[] capWin_i_inReal = new double[cap_i];
+      double[] capWin_i_inReal = new double[2 * cap_i];
       inReal.Slice(historyLen - cap_i, cap_i).CopyTo(capWin_i_inReal);
       sp.optInTimePeriod = optInTimePeriod;
       sp.winPos_i = 0;

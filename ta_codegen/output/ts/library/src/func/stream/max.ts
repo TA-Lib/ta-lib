@@ -118,7 +118,7 @@ export class MaxStream {
     let pkVal0 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inReal;
-    tmp = pkVal0;
+    tmp = inReal;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
@@ -173,7 +173,7 @@ export class MaxStream {
 function maxStepImpl(sp: MaxStream, inReal: number): void {
   let tmp = 0;
   sp.x_inReal[sp.today & sp.xMask] = inReal;
-  tmp = sp.x_inReal[sp.today & sp.xMask];
+  tmp = inReal;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;
     sp.highest = sp.x_inReal[sp.highestIdx & sp.xMask];

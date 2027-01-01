@@ -404,16 +404,18 @@ static void TA_ALMA_StepImpl( struct TA_ALMA_Stream *sp, double inReal, double *
    int j;
    int w;
 
-   sp->win_j_inReal[sp->winPos_j] = inReal;
+   sp->win_j_inReal[sp->winPos_j + sp->winCap_j] = inReal;
    sum = 0.0;
    w = 0;
    for( j = sp->lookbackTotal; j >= 0; j -= 1 )
    {
-      sum += sp->cb_weights[w] * sp->win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j];
+      TA_SCALAR_LOOP();
+      sum += sp->cb_weights[w] * sp->win_j_inReal[sp->winPos_j + sp->winCap_j - j];
       w += 1;
    }
    *outReal= sum;
    sp->cur_outReal = *outReal;
+   sp->win_j_inReal[sp->winPos_j] = inReal;
    sp->winPos_j = sp->winPos_j + 1;
    if( sp->winPos_j >= sp->winCap_j )
    {
@@ -450,9 +452,9 @@ static TA_OPEN_INLINE TA_RetCode TA_ALMA_OpenBody( struct TA_ALMA_Stream **strea
       sp->optInOffset = optInOffset;
       sp->winCap_j = 1;
       if( sp->winCap_j < 1 || sp->winCap_j > historyLen ) { TA_ALMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(460); }
-      sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_j );
+      sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_j );
       if( !sp->win_j_inReal ) { TA_ALMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      sp->win_j_inReal[0] = 0.0;
+      sp->win_j_inReal[0] = sp->win_j_inReal[1] = 0.0;
       sp->winPos_j = 0;
       {
          int fillIdx;
@@ -567,9 +569,10 @@ static TA_OPEN_INLINE TA_RetCode TA_ALMA_OpenBody( struct TA_ALMA_Stream **strea
       sp->maxIdx_weights = maxIdx_weights;
       sp->winCap_j = (int)(lookbackTotal + 1);
       if( sp->winCap_j < 1 || sp->winCap_j > historyLen ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_ALMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(460); }
-      sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_j );
+      sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_j );
       if( !sp->win_j_inReal ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_ALMA_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_j_inReal, inReal + (historyLen - sp->winCap_j), sizeof(double) * (size_t)sp->winCap_j );
+      memcpy( sp->win_j_inReal + sp->winCap_j, sp->win_j_inReal, sizeof(double) * (size_t)sp->winCap_j );
       sp->winPos_j = 0;
       sp->cbSize_weights = maxIdx_weights + 1;
       if( sp->cbSize_weights < 1 || sp->cbSize_weights > historyLen + 1 ) { if( weights != &local_weights[0] ) { TA_Free( weights ); } TA_ALMA_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(461); }
@@ -702,7 +705,6 @@ TA_LIB_API TA_RetCode TA_ALMA_Peek( const TA_ALMA_Stream *stream, double inReal,
    int w;
    double *cb_weights;
    double *win_j_inReal;
-   int pkSlot0 = -1;
    double pkVal0 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -714,13 +716,12 @@ TA_LIB_API TA_RetCode TA_ALMA_Peek( const TA_ALMA_Stream *stream, double inReal,
       *outReal= inReal;
       return TA_SUCCESS;
    }
-   pkSlot0 = sp->winPos_j;
    pkVal0 = inReal;
    sum = 0.0;
    w = 0;
    for( j = sp->lookbackTotal; j >= 0; j -= 1 )
    {
-      sum += cb_weights[w] * ((((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0);
+      sum += cb_weights[w] * ((j != 0) ? win_j_inReal[sp->winPos_j + sp->winCap_j - j] : pkVal0);
       w += 1;
    }
    *outReal= sum;
@@ -821,7 +822,7 @@ TA_LIB_API TA_RetCode TA_ALMA_Clone( const TA_ALMA_Stream *stream, TA_ALMA_Strea
    sp->win_j_inReal = NULL;
    sp->cb_weights = NULL;
    if( stream->win_j_inReal )
-   { size_t copyN = (size_t)(sp->winCap_j);
+   { size_t copyN = (size_t)(2 * sp->winCap_j);
      sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_j_inReal ) { TA_ALMA_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_j_inReal, stream->win_j_inReal, sizeof(double) * copyN ); }

@@ -17,7 +17,8 @@
  *  122104 MF,CF Fix#1089506 for out-of-bound access to ep_temp.
  *  082726 MF,CC Answer a rejected minus_dm before reading ep_temp, not after:
  *               the read was of an uninitialised local.
- *
+ *  123126 MF,CC Read the first direction from the two bars instead of
+ *               calling minus_dm.
  */
 
 int sarext_lookback(double        optInStartValue,                                               double        optInOffsetOnReverse,                                               double        optInAccelerationInitLong,                                               double        optInAccelerationLong,                                               double        optInAccelerationMaxLong,                                               double        optInAccelerationInitShort,                                               double        optInAccelerationShort,                                               double        optInAccelerationMaxShort)
@@ -52,16 +53,12 @@ TA_RetCode sarext(int startIdx, int endIdx,
    int *outBegIdx, int *outNBElement,
    double outReal[])
 {
-   TA_RetCode retCode;
-
    int isLong; /* > 0 indicates long. == 0 indicates short */
    int todayIdx, outIdx;
 
-   int tempInt;
-
    double newHigh, newLow, prevHigh, prevLow;
    double afLong, afShort, ep, sar;
-   double ep_temp[1];
+   double diffP, diffM;
 
    /* This function is the same as TA_SAR, except that the caller has
     * greater control on the SAR dynamic and initial state.
@@ -164,22 +161,10 @@ TA_RetCode sarext(int startIdx, int endIdx,
 
    if(optInStartValue == 0) /* Default action */
    {
-      /* Identify if the initial direction is long or short.
-       * (ep is just used as a temp buffer here, the name
-       *  of the parameter is not significant).
-       */
-      retCode = minus_dm( startIdx, startIdx, inHigh, inLow, 1,
-         &tempInt, &tempInt,
-         ep_temp );
-
-      if( retCode != TA_SUCCESS )
-      {
-         *outBegIdx = 0;
-         *outNBElement = 0;
-         return retCode;
-      }
-
-      if( ep_temp[0] > 0 )
+      /* Identify if the initial direction is long or short. */
+      diffP = inHigh[startIdx]-inHigh[startIdx-1]; /* Plus Delta */
+      diffM = inLow[startIdx-1]-inLow[startIdx];   /* Minus Delta */
+      if( diffM > 0 && diffP < diffM )
          isLong = 0;
       else
          isLong = 1;

@@ -694,20 +694,20 @@ public partial class Core
    /// </remarks>
    public sealed class Cdl3starsinsouthStream
    {
-      internal double BodyLongPeriodTotal;
-      internal double BodyShortPeriodTotal;
-      internal double ShadowLongPeriodTotal;
-      internal double[] ShadowVeryShortPeriodTotal = [];
-      internal double ShadowVeryShortPeriodTotalRange1;
-      internal double ShadowVeryShortPeriodTotalTrailRange1;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag1_inHigh;
+      internal double[] ShadowVeryShortPeriodTotal = [];
       internal double lag2_inHigh;
       internal double lag1_inLow;
       internal double lag2_inLow;
       internal double lag1_inClose;
       internal double lag2_inClose;
+      internal double cs_BodyLong_factor;
+      internal double cs_BodyShort_factor;
+      internal double cs_ShadowLong_factor;
+      internal double cs_ShadowVeryShort_factor;
+      internal double BodyLongPeriodTotal;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal int ringLag_BodyLongTrailingIdx;
@@ -724,16 +724,16 @@ public partial class Core
       internal double[] ring_ShadowVeryShortTrailingIdx_derived = [];
       internal int cs_BodyLong_rangeType;
       internal int cs_BodyLong_avgPeriod;
-      internal double cs_BodyLong_factor;
+      internal double BodyShortPeriodTotal;
       internal int cs_BodyShort_rangeType;
       internal int cs_BodyShort_avgPeriod;
-      internal double cs_BodyShort_factor;
+      internal double ShadowLongPeriodTotal;
       internal int cs_ShadowLong_rangeType;
       internal int cs_ShadowLong_avgPeriod;
-      internal double cs_ShadowLong_factor;
+      internal double ShadowVeryShortPeriodTotalRange1;
       internal int cs_ShadowVeryShort_rangeType;
       internal int cs_ShadowVeryShort_avgPeriod;
-      internal double cs_ShadowVeryShort_factor;
+      internal double ShadowVeryShortPeriodTotalTrailRange1;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

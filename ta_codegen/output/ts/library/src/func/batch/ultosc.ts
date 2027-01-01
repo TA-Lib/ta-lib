@@ -166,8 +166,8 @@ export function ultoscImpl(
   if (optInTimePeriod3 < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod3 <= 32) {
-    term_closeMinusTrueLow = ultosc_term_closeMinusTrueLow_slot ?? new Float64Array(32);
+  if (optInTimePeriod3 <= 256) {
+    term_closeMinusTrueLow = ultosc_term_closeMinusTrueLow_slot ?? new Float64Array(256);
     ultosc_term_closeMinusTrueLow_slot = null;
   } else {
     term_closeMinusTrueLow = new Float64Array(optInTimePeriod3);
@@ -175,8 +175,8 @@ export function ultoscImpl(
   if (term_closeMinusTrueLow.length < optInTimePeriod3) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod3 <= 32) {
-    term_trueRange = ultosc_term_trueRange_slot ?? new Float64Array(32);
+  if (optInTimePeriod3 <= 256) {
+    term_trueRange = ultosc_term_trueRange_slot ?? new Float64Array(256);
     ultosc_term_trueRange_slot = null;
   } else {
     term_trueRange = new Float64Array(optInTimePeriod3);
@@ -418,7 +418,7 @@ export function ultoscImpl(
   /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
-  if (term_closeMinusTrueLow.length === 32) {
+  if (term_closeMinusTrueLow.length === 256) {
     ultosc_term_closeMinusTrueLow_slot = term_closeMinusTrueLow;
     ultosc_term_trueRange_slot = term_trueRange;
   }

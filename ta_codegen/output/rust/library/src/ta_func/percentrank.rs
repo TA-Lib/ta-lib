@@ -294,13 +294,13 @@ impl Core {
         let mut i: usize = 0_usize;
         let mut count: usize = 0_usize;
         let mut current: f64 = 0.0_f64;
-        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
+        sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inReal;
         current = inReal;
         count = 0;
         // for( i = sp.optInTimePeriod; i >= 1; i -= 1 )
         i = sp.optInTimePeriod as usize;
         loop {
-            if sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] < current {
+            if sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] < current {
                 count += 1;
             }
             if i == 1 { break; }
@@ -310,6 +310,7 @@ impl Core {
         // doubles and the reference implementations round the first way.
         *outReal = (count as f64) / (sp.optInTimePeriod as f64) * 100.0;
         sp.cur_outReal = *outReal;
+        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
         sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
         if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
@@ -382,8 +383,8 @@ impl Core {
         if cap_i < 1 || cap_i > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        let mut win_i_inReal: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inReal.copy_from_slice(&inReal[historyLen - cap_i as usize..]);
+        let mut win_i_inReal: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inReal[..cap_i as usize].copy_from_slice(&inReal[historyLen - cap_i as usize..]);
         let state = PercentrankStreamState {
             optInTimePeriod,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
@@ -555,14 +556,14 @@ impl PercentrankStream {
             let mut current: f64 = 0.0_f64;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            pkSlot0 = sp.winPos_i as usize;
+            pkSlot0 = ((sp.winPos_i as usize) + (sp.winCap_i as usize)) as usize;
             pkVal0 = inReal;
             current = inReal;
             count = 0;
             // for( i = sp.optInTimePeriod; i >= 1; i -= 1 )
             i = sp.optInTimePeriod as usize;
             loop {
-                if (if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 }) < current {
+                if (if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal0 }) < current {
                     count += 1;
                 }
                 if i == 1 { break; }

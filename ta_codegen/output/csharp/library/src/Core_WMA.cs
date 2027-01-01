@@ -93,6 +93,7 @@ public partial class Core
       trailingValueRef = trailingValue;
       return periodSum;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode WmaImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<double> inReal,
@@ -244,6 +245,7 @@ public partial class Core
       trailingValueRef = trailingValue;
       return periodSum;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode WmaImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<float> inReal,

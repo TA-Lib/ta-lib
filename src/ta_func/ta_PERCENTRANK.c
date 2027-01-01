@@ -206,18 +206,19 @@ static void TA_PERCENTRANK_StepImpl( struct TA_PERCENTRANK_Stream *sp, double in
    int count;
    double current;
 
-   sp->win_i_inReal[sp->winPos_i] = inReal;
+   sp->win_i_inReal[sp->winPos_i + sp->winCap_i] = inReal;
    current = inReal;
    count = 0;
    for( i = sp->optInTimePeriod; i >= 1; i -= 1 )
    {
-      count += (sp->win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] < current) ? 1 : 0;
+      count += (sp->win_i_inReal[sp->winPos_i + sp->winCap_i - i] < current) ? 1 : 0;
    }
    /* Divide, then scale. (count/N)*100 and 100*count/N are different
     * doubles and the reference implementations round the first way.
     */
    *outReal= (double)count / (double)sp->optInTimePeriod * 100.0;
    sp->cur_outReal = *outReal;
+   sp->win_i_inReal[sp->winPos_i] = inReal;
    sp->winPos_i = sp->winPos_i + 1;
    if( sp->winPos_i >= sp->winCap_i )
    {
@@ -281,9 +282,10 @@ static TA_OPEN_INLINE TA_RetCode TA_PERCENTRANK_OpenBody( struct TA_PERCENTRANK_
       sp->optInTimePeriod = optInTimePeriod;
       sp->winCap_i = (int)(optInTimePeriod + 1);
       if( sp->winCap_i < 1 || sp->winCap_i > historyLen ) { TA_PERCENTRANK_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(415); }
-      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inReal ) { TA_PERCENTRANK_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inReal, inReal + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inReal + sp->winCap_i, sp->win_i_inReal, sizeof(double) * (size_t)sp->winCap_i );
       sp->winPos_i = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -388,19 +390,17 @@ TA_LIB_API TA_RetCode TA_PERCENTRANK_Peek( const TA_PERCENTRANK_Stream *stream, 
    int count;
    double current;
    double *win_i_inReal;
-   int pkSlot0 = -1;
    double pkVal0 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    win_i_inReal = sp->win_i_inReal;
-   pkSlot0 = sp->winPos_i;
    pkVal0 = inReal;
    current = inReal;
    count = 0;
    for( i = sp->optInTimePeriod; i >= 1; i -= 1 )
    {
-      count += (((((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0) < current) ? 1 : 0;
+      count += (((i != 0) ? win_i_inReal[sp->winPos_i + sp->winCap_i - i] : pkVal0) < current) ? 1 : 0;
    }
    /* Divide, then scale. (count/N)*100 and 100*count/N are different
     * doubles and the reference implementations round the first way.
@@ -451,7 +451,7 @@ TA_LIB_API TA_RetCode TA_PERCENTRANK_Clone( const TA_PERCENTRANK_Stream *stream,
    *sp = *stream;
    sp->win_i_inReal = NULL;
    if( stream->win_i_inReal )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inReal ) { TA_PERCENTRANK_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inReal, stream->win_i_inReal, sizeof(double) * copyN ); }

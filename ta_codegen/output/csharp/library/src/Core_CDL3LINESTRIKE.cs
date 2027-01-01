@@ -64,6 +64,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode Cdl3linestrikeImpl( int startIdx,
                                         int endIdx,
                                         ReadOnlySpan<double> inOpen,
@@ -367,6 +368,7 @@ public partial class Core
          return RetCode.Success ;
       }
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode Cdl3linestrikeImpl( int startIdx,
                                         int endIdx,
                                         ReadOnlySpan<float> inOpen,
@@ -746,8 +748,6 @@ public partial class Core
    public sealed class Cdl3linestrikeStream
    {
       internal double[] NearPeriodTotal = [];
-      internal double NearPeriodTotalRange3;
-      internal double NearPeriodTotalTrailRange3;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag3_inOpen;
@@ -760,13 +760,15 @@ public partial class Core
       internal double lag1_inClose;
       internal double lag2_inClose;
       internal double lag3_inClose;
+      internal double cs_Near_factor;
+      internal double NearPeriodTotalRange3;
       internal int ringPos_NearTrailingIdx;
       internal int ringCap_NearTrailingIdx;
       internal int ringLag_NearTrailingIdx;
       internal double[] ring_NearTrailingIdx_derived = [];
       internal int cs_Near_rangeType;
       internal int cs_Near_avgPeriod;
-      internal double cs_Near_factor;
+      internal double NearPeriodTotalTrailRange3;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

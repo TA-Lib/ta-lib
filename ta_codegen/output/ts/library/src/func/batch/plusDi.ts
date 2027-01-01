@@ -28,6 +28,7 @@
  *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
  *               double (#633).
  *  121826 AD    A period of 1 returns a percentage too (#735).
+ *  123026 MF,CC Wilder decay in two steps, on a shorter dependency chain.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -38,6 +39,8 @@ import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, plusDiLookbackPositional, plusDiOptionsOf } from '../shared/plusDi.ts';
 import type { PlusDiOptions, PlusDiResult, plusDiLookback } from '../shared/plusDi.ts';
+
+/* Using plus_di_ALT1 for TA_ALT={ALL_API,TS} */
 
 /** @internal */
 export function plusDiImpl(
@@ -56,15 +59,17 @@ export function plusDiImpl(
   let lookbackTotal = 0;
   let outIdx = 0;
   let prevHigh = 0;
+  let kept = 0;
   let prevLow = 0;
   let prevClose = 0;
-  let invPeriod = 0;
   let prevPlusDM = 0;
   let prevTR = 0;
+  let price = 0;
   let tempReal = 0;
   let diffP = 0;
   let diffM = 0;
   let plusDM1 = 0;
+  let heldTR = 0;
   let i = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
@@ -166,8 +171,7 @@ export function plusDiImpl(
    * For a computer, rounding is unnecessary (and even problematic when inputs
    * are close to 1).
    *
-   * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-   * you can comment out the following #undef/#define and rebuild the library.
+   * TA-Lib does not do the rounding.
    */
   lookbackTotal = plusDiLookbackPositional(optInTimePeriod, core);
   /* Adjust startIdx to account for the lookback period. */
@@ -199,14 +203,14 @@ export function plusDiImpl(
     prevClose = inClose[today];
     while (today < endIdx) {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       if (diffP > 0 && diffP > diffM) {
         /* Case 1 and 3: +DM=diffP,-DM=0 */
         let _true_range_0 = 0;
@@ -234,12 +238,7 @@ export function plusDiImpl(
     outNBElement.value = outIdx;
     return RetCode.SUCCESS;
   }
-  /* The declaration order above sets invPeriod's place in the stream state,
-   * and that place is load-bearing: a layout that lets Update load it paired
-   * with a field the previous bar stored stalls every call. Re-measure Update
-   * in C and Rust before reordering those declarations.
-   */
-  invPeriod = 1.0 / optInTimePeriod;
+  kept = (optInTimePeriod - 1) / optInTimePeriod;
   /* Process the initial DM and TR */
   today = startIdx;
   outBegIdx.value = today;
@@ -252,18 +251,14 @@ export function plusDiImpl(
   i = optInTimePeriod - 1;
   while (i-- > 0) {
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
-    /* +DM1 = diffP when diffP > diffM and diffP > 0: the select takes the
-     * first test and the max the second, as a non-positive delta cannot raise
-     * the sum. gcc keeps a branch if a select, not the max, ends the step.
-     */
+    prevLow = price;
     tempReal = diffP - diffM;
     plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
     tempReal = prevPlusDM + plusDM1;
@@ -291,17 +286,17 @@ export function plusDiImpl(
   while (i-- !== 0) {
     /* Calculate the prevPlusDM */
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
+    prevLow = price;
     tempReal = diffP - diffM;
     plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-    tempReal = prevPlusDM - prevPlusDM * invPeriod;
+    tempReal = prevPlusDM * kept;
     prevPlusDM = tempReal + plusDM1;
     prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
     /* Calculate the prevTR */
@@ -317,7 +312,8 @@ export function plusDiImpl(
     }
     _true_range_2 = range_2;
     tempReal = _true_range_2;
-    prevTR = prevTR - prevTR * invPeriod + tempReal;
+    heldTR = prevTR * kept;
+    prevTR = heldTR + tempReal;
     prevClose = inClose[today];
   }
   /* Now start to write the output in
@@ -338,17 +334,17 @@ export function plusDiImpl(
   while (today < endIdx) {
     /* Calculate the prevPlusDM */
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
+    prevLow = price;
     tempReal = diffP - diffM;
     plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-    tempReal = prevPlusDM - prevPlusDM * invPeriod;
+    tempReal = prevPlusDM * kept;
     prevPlusDM = tempReal + plusDM1;
     prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
     /* Calculate the prevTR */
@@ -364,7 +360,8 @@ export function plusDiImpl(
     }
     _true_range_3 = range_3;
     tempReal = _true_range_3;
-    prevTR = prevTR - prevTR * invPeriod + tempReal;
+    heldTR = prevTR * kept;
+    prevTR = heldTR + tempReal;
     prevClose = inClose[today];
     /* Calculate the DI. The value is rounded (see Wilder book). */
     if (prevTR >= 2.2250738585072014e-308) {

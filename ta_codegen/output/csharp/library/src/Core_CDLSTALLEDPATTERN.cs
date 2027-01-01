@@ -738,12 +738,6 @@ public partial class Core
    {
       internal double[] BodyLongPeriodTotal = [];
       internal double[] NearPeriodTotal = [];
-      internal double BodyLongPeriodTotalRange2;
-      internal double BodyLongPeriodTotalTrailRange2;
-      internal double NearPeriodTotalRange2;
-      internal double NearPeriodTotalTrailRange2;
-      internal double BodyShortPeriodTotal;
-      internal double ShadowVeryShortPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag1_inHigh;
@@ -752,6 +746,12 @@ public partial class Core
       internal double lag2_inLow;
       internal double lag1_inClose;
       internal double lag2_inClose;
+      internal double cs_BodyLong_factor;
+      internal double cs_BodyShort_factor;
+      internal double cs_Near_factor;
+      internal double cs_ShadowVeryShort_factor;
+      internal double BodyLongPeriodTotalRange2;
+      internal double BodyLongPeriodTotalTrailRange2;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal int ringLag_BodyLongTrailingIdx;
@@ -769,16 +769,16 @@ public partial class Core
       internal double[] ring_ShadowVeryShortTrailingIdx_derived = [];
       internal int cs_BodyLong_rangeType;
       internal int cs_BodyLong_avgPeriod;
-      internal double cs_BodyLong_factor;
+      internal double NearPeriodTotalRange2;
       internal int cs_BodyShort_rangeType;
       internal int cs_BodyShort_avgPeriod;
-      internal double cs_BodyShort_factor;
+      internal double NearPeriodTotalTrailRange2;
       internal int cs_Near_rangeType;
       internal int cs_Near_avgPeriod;
-      internal double cs_Near_factor;
+      internal double BodyShortPeriodTotal;
       internal int cs_ShadowVeryShort_rangeType;
       internal int cs_ShadowVeryShort_avgPeriod;
-      internal double cs_ShadowVeryShort_factor;
+      internal double ShadowVeryShortPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

@@ -71,8 +71,7 @@ export function adxrImpl(
    * For a computer, rounding is unnecessary (and even problematic when inputs
    * are close to 1).
    *
-   * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-   * you can comment out the following #undef/#define and rebuild the library.
+   * TA-Lib does not do the rounding.
    */
   /* Move up the start index if there is not
    * enough initial data.
@@ -205,6 +204,8 @@ export function adxrPositional(
  * **Notes**
  * - Wilder's original integer rounding is not applied (unreliable when values are
  *   near 1).
+ * - `close` does not affect the output: see
+ *   [`ADX`](https://ta-lib.org/functions/adx).
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

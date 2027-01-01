@@ -63,6 +63,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode Cdl2crowsImpl( int startIdx,
                                    int endIdx,
                                    ReadOnlySpan<double> inOpen,
@@ -294,6 +295,7 @@ public partial class Core
          return RetCode.Success ;
       }
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode Cdl2crowsImpl( int startIdx,
                                    int endIdx,
                                    ReadOnlySpan<float> inOpen,
@@ -626,7 +628,6 @@ public partial class Core
    /// </remarks>
    public sealed class Cdl2crowsStream
    {
-      internal double BodyLongPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag1_inHigh;
@@ -635,12 +636,13 @@ public partial class Core
       internal double lag2_inLow;
       internal double lag1_inClose;
       internal double lag2_inClose;
+      internal double cs_BodyLong_factor;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal double[] ring_BodyLongTrailingIdx_derived = [];
       internal int cs_BodyLong_rangeType;
       internal int cs_BodyLong_avgPeriod;
-      internal double cs_BodyLong_factor;
+      internal double BodyLongPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

@@ -12,6 +12,8 @@ import type { plusDi } from '../batch/plusDi.ts';
 
 /**** Streaming API *****/
 
+/* Using plus_di_ALT1 for TA_ALT={ALL_API,TS} */
+
 /**
  * A live PLUS_DI stream: one value per closed bar, bit-identical to {@link plusDi}
  * over the same series. Open it with {@link plusDiOpen} or
@@ -30,7 +32,7 @@ export class PlusDiStream {
   /** @internal */
   prevClose: number = 0;
   /** @internal */
-  invPeriod: number = 0;
+  kept: number = 0;
   /** @internal */
   prevPlusDM: number = 0;
   /** @internal */
@@ -131,12 +133,10 @@ export class PlusDiStream {
       }
     } else {
       const prevClose = sp.prevClose;
-      const prevPlusDM = sp.prevPlusDM;
-      const prevTR = sp.prevTR;
       const diffP2 = high - sp.prevHigh;
-      const tempReal = prevPlusDM - prevPlusDM * sp.invPeriod;
-      const prevPlusDM2 = tempReal + (diffP2 - (sp.prevLow - low) > 0.0 ? diffP2 : 0.0);
-      const prevPlusDM3 = tempReal > prevPlusDM2 ? tempReal : prevPlusDM2;
+      const tempReal = sp.prevPlusDM * sp.kept;
+      const prevPlusDM = tempReal + (diffP2 - (sp.prevLow - low) > 0.0 ? diffP2 : 0.0);
+      const prevPlusDM2 = tempReal > prevPlusDM ? tempReal : prevPlusDM;
       let range_1 = high - low;
       const abs2 = Math.abs;
       const tmp_1 = abs2(high - prevClose);
@@ -147,9 +147,9 @@ export class PlusDiStream {
       if (tmp_1_2 > range_1) {
         range_1 = tmp_1_2;
       }
-      const prevTR2 = prevTR - prevTR * sp.invPeriod + range_1;
-      if (prevTR2 >= 2.2250738585072014e-308) {
-        cur_outReal = 100.0 * (prevPlusDM3 / prevTR2);
+      const prevTR = sp.prevTR * sp.kept + range_1;
+      if (prevTR >= 2.2250738585072014e-308) {
+        cur_outReal = 100.0 * (prevPlusDM2 / prevTR);
       }
     }
     return cur_outReal;
@@ -172,7 +172,7 @@ export class PlusDiStream {
     c.prevHigh = this.prevHigh;
     c.prevLow = this.prevLow;
     c.prevClose = this.prevClose;
-    c.invPeriod = this.invPeriod;
+    c.kept = this.kept;
     c.prevPlusDM = this.prevPlusDM;
     c.prevTR = this.prevTR;
     c.cur_outReal = this.cur_outReal;
@@ -184,17 +184,18 @@ export class PlusDiStream {
 
 function plusDiStepImpl(sp: PlusDiStream, inHigh: number, inLow: number, inClose: number): void {
   if (sp.optInTimePeriod <= 1) {
+    let price = 0;
     let tempReal = 0;
     let diffP = 0;
     let diffM = 0;
-    tempReal = inHigh;
-    diffP = tempReal - sp.prevHigh;
+    price = inHigh;
+    diffP = price - sp.prevHigh;
     /* Plus Delta */
-    sp.prevHigh = tempReal;
-    tempReal = inLow;
-    diffM = sp.prevLow - tempReal;
+    sp.prevHigh = price;
+    price = inLow;
+    diffM = sp.prevLow - price;
     /* Minus Delta */
-    sp.prevLow = tempReal;
+    sp.prevLow = price;
     if (diffP > 0 && diffP > diffM) {
       /* Case 1 and 3: +DM=diffP,-DM=0 */
       let _true_range_2 = 0;
@@ -219,22 +220,24 @@ function plusDiStepImpl(sp: PlusDiStream, inHigh: number, inLow: number, inClose
     }
     sp.prevClose = inClose;
   } else {
+    let price = 0;
     let tempReal = 0;
     let diffP = 0;
     let diffM = 0;
     let plusDM1 = 0;
+    let heldTR = 0;
     /* Calculate the prevPlusDM */
-    tempReal = inHigh;
-    diffP = tempReal - sp.prevHigh;
+    price = inHigh;
+    diffP = price - sp.prevHigh;
     /* Plus Delta */
-    sp.prevHigh = tempReal;
-    tempReal = inLow;
-    diffM = sp.prevLow - tempReal;
+    sp.prevHigh = price;
+    price = inLow;
+    diffM = sp.prevLow - price;
     /* Minus Delta */
-    sp.prevLow = tempReal;
+    sp.prevLow = price;
     tempReal = diffP - diffM;
     plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-    tempReal = sp.prevPlusDM - sp.prevPlusDM * sp.invPeriod;
+    tempReal = sp.prevPlusDM * sp.kept;
     sp.prevPlusDM = tempReal + plusDM1;
     sp.prevPlusDM = (tempReal > sp.prevPlusDM) ? tempReal : sp.prevPlusDM;
     /* Calculate the prevTR */
@@ -250,7 +253,8 @@ function plusDiStepImpl(sp: PlusDiStream, inHigh: number, inLow: number, inClose
     }
     _true_range_3 = range_3;
     tempReal = _true_range_3;
-    sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
+    heldTR = sp.prevTR * sp.kept;
+    sp.prevTR = heldTR + tempReal;
     sp.prevClose = inClose;
     /* Calculate the DI. The value is rounded (see Wilder book). */
     if (sp.prevTR >= 2.2250738585072014e-308) {
@@ -292,11 +296,12 @@ function plusDiOpenImpl(
     let lookbackTotal = 0;
     let outIdx = 0;
     let prevHigh = 0;
+    let kept = 0;
     let prevLow = 0;
     let prevClose = 0;
-    let invPeriod = 0;
     let prevPlusDM = 0;
     let prevTR = 0;
+    let price = 0;
     let tempReal = 0;
     let diffP = 0;
     let diffM = 0;
@@ -389,8 +394,7 @@ function plusDiOpenImpl(
      * For a computer, rounding is unnecessary (and even problematic when inputs
      * are close to 1).
      *
-     * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-     * you can comment out the following #undef/#define and rebuild the library.
+     * TA-Lib does not do the rounding.
      */
     lookbackTotal = plusDiLookbackPositional(optInTimePeriod, core);
     /* Adjust startIdx to account for the lookback period. */
@@ -421,14 +425,14 @@ function plusDiOpenImpl(
     prevClose = inClose[today];
     while (today < endIdx) {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       if (diffP > 0 && diffP > diffM) {
         /* Case 1 and 3: +DM=diffP,-DM=0 */
         let _true_range_4 = 0;
@@ -458,7 +462,7 @@ function plusDiOpenImpl(
     sp.prevHigh = prevHigh;
     sp.prevLow = prevLow;
     sp.prevClose = prevClose;
-    sp.invPeriod = invPeriod;
+    sp.kept = kept;
     sp.prevPlusDM = prevPlusDM;
     sp.prevTR = prevTR;
     sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -468,15 +472,17 @@ function plusDiOpenImpl(
     let lookbackTotal = 0;
     let outIdx = 0;
     let prevHigh = 0;
+    let kept = 0;
     let prevLow = 0;
     let prevClose = 0;
-    let invPeriod = 0;
     let prevPlusDM = 0;
     let prevTR = 0;
+    let price = 0;
     let tempReal = 0;
     let diffP = 0;
     let diffM = 0;
     let plusDM1 = 0;
+    let heldTR = 0;
     let i = 0;
     /*
      * The DM1 (one period) is base on the largest part of
@@ -567,8 +573,7 @@ function plusDiOpenImpl(
      * For a computer, rounding is unnecessary (and even problematic when inputs
      * are close to 1).
      *
-     * TA-Lib does not do the rounding. Still, if you want to reproduce Wilder's examples,
-     * you can comment out the following #undef/#define and rebuild the library.
+     * TA-Lib does not do the rounding.
      */
     lookbackTotal = plusDiLookbackPositional(optInTimePeriod, core);
     /* Adjust startIdx to account for the lookback period. */
@@ -586,12 +591,7 @@ function plusDiOpenImpl(
      */
     outIdx = 0;
     /* Trap the case where no smoothing is needed. */
-    /* The declaration order above sets invPeriod's place in the stream state,
-     * and that place is load-bearing: a layout that lets Update load it paired
-     * with a field the previous bar stored stalls every call. Re-measure Update
-     * in C and Rust before reordering those declarations.
-     */
-    invPeriod = 1.0 / optInTimePeriod;
+    kept = (optInTimePeriod - 1) / optInTimePeriod;
     /* Process the initial DM and TR */
     today = startIdx;
     outBegIdx.value = today;
@@ -604,18 +604,14 @@ function plusDiOpenImpl(
     i = optInTimePeriod - 1;
     while (i-- > 0) {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
-      /* +DM1 = diffP when diffP > diffM and diffP > 0: the select takes the
-       * first test and the max the second, as a non-positive delta cannot raise
-       * the sum. gcc keeps a branch if a select, not the max, ends the step.
-       */
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
       tempReal = prevPlusDM + plusDM1;
@@ -643,17 +639,17 @@ function plusDiOpenImpl(
     while (i-- !== 0) {
       /* Calculate the prevPlusDM */
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-      tempReal = prevPlusDM - prevPlusDM * invPeriod;
+      tempReal = prevPlusDM * kept;
       prevPlusDM = tempReal + plusDM1;
       prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
       /* Calculate the prevTR */
@@ -669,7 +665,8 @@ function plusDiOpenImpl(
       }
       _true_range_6 = range_6;
       tempReal = _true_range_6;
-      prevTR = prevTR - prevTR * invPeriod + tempReal;
+      heldTR = prevTR * kept;
+      prevTR = heldTR + tempReal;
       prevClose = inClose[today];
     }
     /* Now start to write the output in
@@ -690,17 +687,17 @@ function plusDiOpenImpl(
     while (today < endIdx) {
       /* Calculate the prevPlusDM */
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
-      tempReal = prevPlusDM - prevPlusDM * invPeriod;
+      tempReal = prevPlusDM * kept;
       prevPlusDM = tempReal + plusDM1;
       prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
       /* Calculate the prevTR */
@@ -716,7 +713,8 @@ function plusDiOpenImpl(
       }
       _true_range_7 = range_7;
       tempReal = _true_range_7;
-      prevTR = prevTR - prevTR * invPeriod + tempReal;
+      heldTR = prevTR * kept;
+      prevTR = heldTR + tempReal;
       prevClose = inClose[today];
       /* Calculate the DI. The value is rounded (see Wilder book). */
       if (prevTR >= 2.2250738585072014e-308) {
@@ -730,7 +728,7 @@ function plusDiOpenImpl(
     sp.prevHigh = prevHigh;
     sp.prevLow = prevLow;
     sp.prevClose = prevClose;
-    sp.invPeriod = invPeriod;
+    sp.kept = kept;
     sp.prevPlusDM = prevPlusDM;
     sp.prevTR = prevTR;
     sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

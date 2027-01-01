@@ -142,8 +142,8 @@ export function coppockImpl(
   if (ringSize < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (ringSize <= 50) {
-    sRing = coppock_sRing_slot ?? new Float64Array(50);
+  if (ringSize <= 256) {
+    sRing = coppock_sRing_slot ?? new Float64Array(256);
     coppock_sRing_slot = null;
   } else {
     sRing = new Float64Array(ringSize);
@@ -258,7 +258,7 @@ export function coppockImpl(
       outReal[outIdx++] = periodSum / divider;
     }
   }
-  if (sRing.length === 50) {
+  if (sRing.length === 256) {
     coppock_sRing_slot = sRing;
   }
   outBegIdx.value = startIdx;

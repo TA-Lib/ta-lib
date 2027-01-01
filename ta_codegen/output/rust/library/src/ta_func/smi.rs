@@ -29,6 +29,8 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  0 once the denominator decays below the smallest normal double
  *                (#633).
+ *  122926 MF,CC  Block-scan the batch window extremes past the warm-up, except
+ *                where smi_ALT1 keeps the rescan.
  */
 
 // Import types from parent module
@@ -207,6 +209,18 @@ impl Core {
             return RetCode::BadParam;
         }
         let mut startIdx = startIdx;
+        let mut local_sufHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufHighest: Vec<f64> = Vec::new();
+        let mut sufHighest: &mut [f64] = &mut [];
+        let mut local_preHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preHighest: Vec<f64> = Vec::new();
+        let mut preHighest: &mut [f64] = &mut [];
+        let mut local_sufLowest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufLowest: Vec<f64> = Vec::new();
+        let mut sufLowest: &mut [f64] = &mut [];
+        let mut local_preLowest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preLowest: Vec<f64> = Vec::new();
+        let mut preLowest: &mut [f64] = &mut [];
         let mut kSlow: f64 = 0.0_f64;
         let mut kFast: f64 = 0.0_f64;
         let mut kSignal: f64 = 0.0_f64;
@@ -242,9 +256,10 @@ impl Core {
         let mut nBar: usize = 0_usize;
         let mut nFast: usize = 0_usize;
         let mut nSignal: usize = 0_usize;
-        // Declared Num, Num, Den, Den: the stream state keeps this order, and with
-        // each stage's pair adjacent gcc 13 packs the steps two by two and then
-        // reads 16 bytes across two of its own stores, which cannot be forwarded.
+        let mut blockStart: usize = 0_usize;
+        let mut blockNext: usize = 0_usize;
+        let mut nAvail: usize = 0_usize;
+        let mut m: usize = 0_usize;
         lookbackTotal = self.smi_lookback(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod).unwrap_or(usize::MAX);
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -260,8 +275,8 @@ impl Core {
         *outBegIdx = startIdx;
         // Blau's pipeline in one pass. A composed form is not available: the
         // streaming producer model carries exactly one intermediate series
-        // (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-        // which must be smoothed separately before they are divided.
+        // and SMI has two, the numerator and the denominator, which must be smoothed
+        // separately before they are divided.
         //
         // Each of the three stages seeds the way ema.c does -- by default a simple
         // average of that stage's first 'period' inputs -- so the result
@@ -510,72 +525,133 @@ impl Core {
         outSMI[0] = smiValue;
         outSMISignal[0] = prevSignal;
         outIdx = 1;
-        // Stable zone. Every stage is a pure recursion from here on.
-        carry!(let emaSlowNum_c = emaSlowNum);
-        carry!(let emaSlowDen_c = emaSlowDen);
-        carry!(let emaFastNum_c = emaFastNum);
-        carry!(let emaFastDen_c = emaFastDen);
-        carry!(let prevSignal_c = prevSignal);
-        while today <= endIdx {
-            // Set the lowest low
-            tmp = inLow[today];
-            if lowestIdx < (trailingIdx as i32) {
-                lowestIdx = trailingIdx as i32;
-                lowest = inLow[lowestIdx as usize];
-                i = lowestIdx as usize;
-                while { i += 1; i } <= today {
-                    tmp = inLow[i];
-                    if tmp < lowest {
-                        lowestIdx = i as i32;
-                        lowest = tmp;
+        // Stable zone. Every stage is a pure recursion from here on, and the
+        // window extremes come from the Van Herk / Gil-Werman block scan: a fixed
+        // number of comparisons per bar at any period.
+        if today <= endIdx {
+            if optInTimePeriod < 1 { return RetCode::InternalError; }
+            if optInTimePeriod as usize <= 30usize {
+                sufHighest = &mut local_sufHighest[..optInTimePeriod as usize];
+            } else {
+                heap_sufHighest = vec![0.0_f64; (optInTimePeriod) as usize];
+                sufHighest = &mut heap_sufHighest;
+            }
+            if optInTimePeriod < 1 { return RetCode::InternalError; }
+            if optInTimePeriod as usize <= 30usize {
+                preHighest = &mut local_preHighest[..optInTimePeriod as usize];
+            } else {
+                heap_preHighest = vec![0.0_f64; (optInTimePeriod) as usize];
+                preHighest = &mut heap_preHighest;
+            }
+            if optInTimePeriod < 1 { return RetCode::InternalError; }
+            if optInTimePeriod as usize <= 30usize {
+                sufLowest = &mut local_sufLowest[..optInTimePeriod as usize];
+            } else {
+                heap_sufLowest = vec![0.0_f64; (optInTimePeriod) as usize];
+                sufLowest = &mut heap_sufLowest;
+            }
+            if optInTimePeriod < 1 { return RetCode::InternalError; }
+            if optInTimePeriod as usize <= 30usize {
+                preLowest = &mut local_preLowest[..optInTimePeriod as usize];
+            } else {
+                heap_preLowest = vec![0.0_f64; (optInTimePeriod) as usize];
+                preLowest = &mut heap_preLowest;
+            }
+            blockStart = today - ((optInTimePeriod - 1) as usize);
+            while today <= endIdx {
+                // Suffix extrema of the block [blockStart, today].
+                i = today;
+                highest = inHigh[i];
+                lowest = inLow[i];
+                sufHighest[(optInTimePeriod - 1) as usize] = highest;
+                sufLowest[(optInTimePeriod - 1) as usize] = lowest;
+                if i > blockStart {
+                    let _wn: usize = i - blockStart;
+                    let _w0 = &inHigh[i - _wn..][.._wn];
+                    let _w1 = &inLow[i - _wn..][.._wn];
+                    let _w2 = &mut sufHighest[i - _wn - blockStart..][.._wn];
+                    let _w3 = &mut sufLowest[i - _wn - blockStart..][.._wn];
+                    for _wk in (0.._wn).rev() {
+                        i -= 1;
+                        tmp = _w0[_wk];
+                        highest = c_max(tmp, highest);
+                        tmp = _w1[_wk];
+                        lowest = c_min(tmp, lowest);
+                        _w2[_wk] = highest;
+                        _w3[_wk] = lowest;
                     }
                 }
-            } else {
-                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
-                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
-            }
-            // Set the highest high
-            tmp = inHigh[today];
-            if highestIdx < (trailingIdx as i32) {
-                highestIdx = trailingIdx as i32;
-                highest = inHigh[highestIdx as usize];
-                i = highestIdx as usize;
-                while { i += 1; i } <= today {
-                    tmp = inHigh[i];
-                    if tmp > highest {
-                        highestIdx = i as i32;
-                        highest = tmp;
+                // Prefix extrema of the next block, stored one slot up: slot 0
+                // repeats the suffix so that bar 'today' runs the same combine.
+                blockNext = blockStart + (optInTimePeriod as usize);
+                nAvail = endIdx + 1 - blockNext;
+                if nAvail > ((optInTimePeriod - 1) as usize) {
+                    nAvail = (optInTimePeriod - 1) as usize;
+                }
+                preHighest[0] = sufHighest[0];
+                preLowest[0] = sufLowest[0];
+                if nAvail > 0 {
+                    i = 1;
+                    highest = inHigh[blockNext];
+                    lowest = inLow[blockNext];
+                    preHighest[1] = highest;
+                    preLowest[1] = lowest;
+                    if i < nAvail {
+                        let _wn: usize = nAvail - i;
+                        let _w0 = &inHigh[blockNext + i..][.._wn];
+                        let _w1 = &inLow[blockNext + i..][.._wn];
+                        let _w2 = &mut preHighest[i + 1..][.._wn];
+                        let _w3 = &mut preLowest[i + 1..][.._wn];
+                        for _wk in 0.._wn {
+                            tmp = _w0[_wk];
+                            highest = c_max(tmp, highest);
+                            tmp = _w1[_wk];
+                            lowest = c_min(tmp, lowest);
+                            _w2[_wk] = highest;
+                            _w3[_wk] = lowest;
+                            i += 1;
+                        }
                     }
                 }
-            } else {
-                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
-                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
+                m = 0;
+                carry!(let emaSlowNum_c = emaSlowNum);
+                carry!(let emaSlowDen_c = emaSlowDen);
+                carry!(let emaFastNum_c = emaFastNum);
+                carry!(let emaFastDen_c = emaFastDen);
+                carry!(let prevSignal_c = prevSignal);
+                while m <= nAvail {
+                    highest = sufHighest[m];
+                    highest = c_max(preHighest[m], highest);
+                    lowest = sufLowest[m];
+                    lowest = c_min(preLowest[m], lowest);
+                    den = highest - lowest;
+                    num = inClose[today + m] - (highest + lowest) * 0.5;
+                    emaSlowNum = fmadd!(betaSlow, emaSlowNum @ emaSlowNum_c, kSlow * num);
+                    emaSlowDen = fmadd!(betaSlow, emaSlowDen @ emaSlowDen_c, kSlow * den);
+                    emaFastNum = fmadd!(betaFast, emaFastNum @ emaFastNum_c, kFast * emaSlowNum);
+                    emaFastDen = fmadd!(betaFast, emaFastDen @ emaFastDen_c, kFast * emaSlowDen);
+                    // A denominator of zero means every range that reached it was zero, and
+                    // so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+                    // (#112) convention. The test is against the smallest normal double, not
+                    // a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+                    // oscillator for any instrument quoted below it (issue #253). Not
+                    // against 0 either: in a flat run both EMAs only decay, and on their
+                    // subnormal floor the quotient is rounding noise, up to +/-200.
+                    halfDen = 0.5 * emaFastDen;
+                    if halfDen >= 2.2250738585072014e-308 {
+                        smiValue = 100.0 * emaFastNum / halfDen;
+                    } else {
+                        smiValue = 0.0;
+                    }
+                    prevSignal = fmadd!(betaSignal, prevSignal @ prevSignal_c, kSignal * smiValue);
+                    outSMI[outIdx] = smiValue;
+                    outSMISignal[outIdx] = prevSignal;
+                    outIdx = outIdx + 1;
+                    m += 1;
+                }
+                blockStart = blockNext;
+                today = blockNext + (optInTimePeriod as usize) - 1;
             }
-            den = highest - lowest;
-            num = inClose[today] - (highest + lowest) * 0.5;
-            emaSlowNum = fmadd!(betaSlow, emaSlowNum @ emaSlowNum_c, kSlow * num);
-            emaSlowDen = fmadd!(betaSlow, emaSlowDen @ emaSlowDen_c, kSlow * den);
-            emaFastNum = fmadd!(betaFast, emaFastNum @ emaFastNum_c, kFast * emaSlowNum);
-            emaFastDen = fmadd!(betaFast, emaFastDen @ emaFastDen_c, kFast * emaSlowDen);
-            // A denominator of zero means every range that reached it was zero, and
-            // so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
-            // (#112) convention. The test is against the smallest normal double, not
-            // a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
-            // oscillator for any instrument quoted below it (issue #253). Not
-            // against 0 either: in a flat run both EMAs only decay, and on their
-            // subnormal floor the quotient is rounding noise, up to +/-200.
-            halfDen = 0.5 * emaFastDen;
-            if halfDen >= 2.2250738585072014e-308 {
-                smiValue = 100.0 * emaFastNum / halfDen;
-            } else {
-                smiValue = 0.0;
-            }
-            prevSignal = fmadd!(betaSignal, prevSignal @ prevSignal_c, kSignal * smiValue);
-            outSMI[outIdx] = smiValue;
-            outSMISignal[outIdx] = prevSignal;
-            outIdx = outIdx + 1;
-            trailingIdx = trailingIdx + 1;
-            today = today + 1;
         }
         *outNBElement = outIdx;
         return RetCode::Success;
@@ -736,6 +812,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using smi_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live SMI stream: one value per closed bar, bit-identical to [`Core::smi`]
 /// over the same series. Open with [`Core::smi_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -764,18 +842,18 @@ struct SmiStreamState {
     highest: f64,
     x_inLow: Box<[f64]>,
     lowest: f64,
-    x_inClose: Box<[f64]>,
-    emaSlowNum: f64,
     today: i32,
     xMask: i32,
-    emaFastNum: f64,
+    emaSlowNum: f64,
     trailingIdx: i32,
-    emaSlowDen: f64,
+    emaFastNum: f64,
     highestIdx: i32,
-    emaFastDen: f64,
+    emaSlowDen: f64,
     lowestIdx: i32,
-    prevSignal: f64,
+    emaFastDen: f64,
     i: i32,
+    prevSignal: f64,
+    _pad0: u64,
     cur_outSMI: f64,
     cur_outSMISignal: f64,
 }
@@ -804,7 +882,6 @@ struct SmiStreamState {
     xMask: i32,
     x_inHigh: Box<[f64]>,
     x_inLow: Box<[f64]>,
-    x_inClose: Box<[f64]>,
     cur_outSMI: f64,
     cur_outSMISignal: f64,
 }
@@ -822,9 +899,8 @@ impl Core {
         let mut smiValue: f64 = 0.0_f64;
         sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
         sp.x_inLow[(sp.today & sp.xMask) as usize] = inLow;
-        sp.x_inClose[(sp.today & sp.xMask) as usize] = inClose;
         // Set the lowest low
-        tmp = sp.x_inLow[(sp.today & sp.xMask) as usize];
+        tmp = inLow;
         if sp.lowestIdx < sp.trailingIdx {
             sp.lowestIdx = sp.trailingIdx;
             sp.lowest = sp.x_inLow[(sp.lowestIdx & sp.xMask) as usize];
@@ -841,7 +917,7 @@ impl Core {
             sp.lowest = tmp;
         }
         // Set the highest high
-        tmp = sp.x_inHigh[(sp.today & sp.xMask) as usize];
+        tmp = inHigh;
         if sp.highestIdx < sp.trailingIdx {
             sp.highestIdx = sp.trailingIdx;
             sp.highest = sp.x_inHigh[(sp.highestIdx & sp.xMask) as usize];
@@ -858,7 +934,7 @@ impl Core {
             sp.highest = tmp;
         }
         den = sp.highest - sp.lowest;
-        num = sp.x_inClose[(sp.today & sp.xMask) as usize] - (sp.highest + sp.lowest) * 0.5;
+        num = inClose - (sp.highest + sp.lowest) * 0.5;
         sp.emaSlowNum = fmadd!(sp.betaSlow, sp.emaSlowNum, sp.kSlow * num);
         sp.emaSlowDen = fmadd!(sp.betaSlow, sp.emaSlowDen, sp.kSlow * den);
         sp.emaFastNum = fmadd!(sp.betaFast, sp.emaFastNum, sp.kFast * sp.emaSlowNum);
@@ -993,8 +1069,8 @@ impl Core {
         *outBegIdx = startIdx;
         // Blau's pipeline in one pass. A composed form is not available: the
         // streaming producer model carries exactly one intermediate series
-        // (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-        // which must be smoothed separately before they are divided.
+        // and SMI has two, the numerator and the denominator, which must be smoothed
+        // separately before they are divided.
         //
         // Each of the three stages seeds the way ema.c does -- by default a simple
         // average of that stage's first 'period' inputs -- so the result
@@ -1323,13 +1399,11 @@ impl Core {
         }
         let mut x_inHigh: Vec<f64> = vec![0.0_f64; physX as usize];
         let mut x_inLow: Vec<f64> = vec![0.0_f64; physX as usize];
-        let mut x_inClose: Vec<f64> = vec![0.0_f64; physX as usize];
         {
             let mut fillJ: usize = historyLen - capX as usize;
             while fillJ < historyLen {
                 x_inHigh[fillJ & (physX as usize - 1)] = inHigh[fillJ];
                 x_inLow[fillJ & (physX as usize - 1)] = inLow[fillJ];
-                x_inClose[fillJ & (physX as usize - 1)] = inClose[fillJ];
                 fillJ += 1;
             }
         }
@@ -1357,7 +1431,8 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inHigh: x_inHigh.into_boxed_slice(),
             x_inLow: x_inLow.into_boxed_slice(),
-            x_inClose: x_inClose.into_boxed_slice(),
+            #[cfg(target_arch = "aarch64")]
+            _pad0: 0,
         };
         Ok(SmiStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
@@ -1562,13 +1637,11 @@ impl SmiStream {
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkVal2: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inHigh;
             pkVal1 = inLow;
-            pkVal2 = inClose;
             // Set the lowest low
-            tmp = pkVal1;
+            tmp = inLow;
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
@@ -1589,7 +1662,7 @@ impl SmiStream {
                 lowest = tmp;
             }
             // Set the highest high
-            tmp = pkVal0;
+            tmp = inHigh;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
@@ -1610,7 +1683,7 @@ impl SmiStream {
                 highest = tmp;
             }
             den = highest - lowest;
-            num = pkVal2 - (highest + lowest) * 0.5;
+            num = inClose - (highest + lowest) * 0.5;
             emaSlowNum = fmadd!(sp.betaSlow, emaSlowNum, sp.kSlow * num);
             emaSlowDen = fmadd!(sp.betaSlow, emaSlowDen, sp.kSlow * den);
             emaFastNum = fmadd!(sp.betaFast, emaFastNum, sp.kFast * emaSlowNum);

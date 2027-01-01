@@ -1804,7 +1804,8 @@ fn emit_capture_buffers(o: &mut String, model: &StreamModel, ctx: &TsCtx) {
         let _ = writeln!(o, "  const cap_{v} = {};", ctx.value_for(CType::Int32, &win.cap));
         let _ = writeln!(o, "  if (cap_{v} < 1 || cap_{v} > historyLen) {{\n    return RetCode.INTERNAL_ERROR;\n  }}");
         for arr in &win.arrays {
-            let _ = writeln!(o, "  const capWin_{v}_{arr} = {arr}.slice(historyLen - cap_{v}, historyLen);");
+            let _ = writeln!(o, "  const capWin_{v}_{arr} = new Float64Array({});", win.slots(&format!("cap_{v}")));
+            let _ = writeln!(o, "  capWin_{v}_{arr}.set({arr}.subarray(historyLen - cap_{v}, historyLen), 0);");
         }
     }
     if let Some(ex) = model.extrema() {

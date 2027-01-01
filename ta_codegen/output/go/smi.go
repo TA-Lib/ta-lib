@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using smi_ALT1 for TA_ALT={BATCH,GO}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -538,6 +540,8 @@ func (c *Core) SMI(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
 
+// Using smi_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
+
 // SMIStream is a live SMI over a growing series: [SMIStream.Update] takes each
 // new closed bar and returns the values [Core.SMI] computes at that bar over
 // the same series. Open one with [Core.SMIOpen] or [Core.SMIOpenAndFill].
@@ -565,7 +569,6 @@ type SMIStream struct {
 	xMask            int32
 	x_inHigh         []float64
 	x_inLow          []float64
-	x_inClose        []float64
 	cur_outSMI       float64
 	cur_outSMISignal float64
 	outRangeBegIdx   int32
@@ -617,8 +620,7 @@ func (sp *SMIStream) Update(inHigh, inLow, inClose float64) (float64, float64, e
 	var x_inHigh []float64
 	sp.x_inHigh[sp.today&sp.xMask] = inHigh
 	sp.x_inLow[sp.today&sp.xMask] = inLow
-	sp.x_inClose[sp.today&sp.xMask] = inClose
-	tmp = sp.x_inLow[sp.today&sp.xMask]
+	tmp = inLow
 	if sp.lowestIdx < sp.trailingIdx {
 		sp.lowestIdx = sp.trailingIdx
 		sp.lowest = sp.x_inLow[sp.lowestIdx&sp.xMask]
@@ -649,7 +651,7 @@ func (sp *SMIStream) Update(inHigh, inLow, inClose float64) (float64, float64, e
 		sp.lowestIdx = sp.today
 		sp.lowest = tmp
 	}
-	tmp = sp.x_inHigh[sp.today&sp.xMask]
+	tmp = inHigh
 	if sp.highestIdx < sp.trailingIdx {
 		sp.highestIdx = sp.trailingIdx
 		sp.highest = sp.x_inHigh[sp.highestIdx&sp.xMask]
@@ -681,7 +683,7 @@ func (sp *SMIStream) Update(inHigh, inLow, inClose float64) (float64, float64, e
 		sp.highest = tmp
 	}
 	den = sp.highest - sp.lowest
-	num = sp.x_inClose[sp.today&sp.xMask] - float64((sp.highest+sp.lowest)*0.5)
+	num = inClose - float64((sp.highest+sp.lowest)*0.5)
 	sp.emaSlowNum = math.FMA(sp.betaSlow, sp.emaSlowNum, float64(sp.kSlow*num))
 	sp.emaSlowDen = math.FMA(sp.betaSlow, sp.emaSlowDen, float64(sp.kSlow*den))
 	sp.emaFastNum = math.FMA(sp.betaFast, sp.emaFastNum, float64(sp.kFast*sp.emaSlowNum))
@@ -731,12 +733,10 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
-	var pkVal2 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
 	pkVal1 = inLow
-	pkVal2 = inClose
-	tmp = pkVal1
+	tmp = inLow
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
 		var _T0 float64
@@ -772,7 +772,7 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 	} else if tmp <= lowest {
 		lowest = tmp
 	}
-	tmp = pkVal0
+	tmp = inHigh
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx
 		var _T1 float64
@@ -809,7 +809,7 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 		highest = tmp
 	}
 	den = highest - lowest
-	num = pkVal2 - float64((highest+lowest)*0.5)
+	num = inClose - float64((highest+lowest)*0.5)
 	emaSlowNum = math.FMA(sp.betaSlow, emaSlowNum, float64(sp.kSlow*num))
 	emaSlowDen = math.FMA(sp.betaSlow, emaSlowDen, float64(sp.kSlow*den))
 	emaFastNum = math.FMA(sp.betaFast, emaFastNum, float64(sp.kFast*emaSlowNum))
@@ -838,7 +838,6 @@ func (sp *SMIStream) Clone() *SMIStream {
 	cl := *sp
 	cl.x_inHigh = append(sp.x_inHigh[:0:0], sp.x_inHigh...)
 	cl.x_inLow = append(sp.x_inLow[:0:0], sp.x_inLow...)
-	cl.x_inClose = append(sp.x_inClose[:0:0], sp.x_inClose...)
 	return &cl
 }
 
@@ -1213,11 +1212,9 @@ func (c *Core) smiOpenImpl(sp *SMIStream, inHigh, inLow, inClose []float64, star
 	}
 	capX_inHigh := make([]float64, physX)
 	capX_inLow := make([]float64, physX)
-	capX_inClose := make([]float64, physX)
 	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
 		capX_inHigh[fillJ&(physX-1)] = inHigh[fillJ]
 		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
-		capX_inClose[fillJ&(physX-1)] = inClose[fillJ]
 	}
 	sp.kSlow = kSlow
 	sp.kFast = kFast
@@ -1240,7 +1237,6 @@ func (c *Core) smiOpenImpl(sp *SMIStream, inHigh, inLow, inClose []float64, star
 	sp.xMask = physX - 1
 	sp.x_inHigh = capX_inHigh
 	sp.x_inLow = capX_inLow
-	sp.x_inClose = capX_inClose
 	sp.cur_outSMI = outSMI[(*outNBElement-1)*outStride]
 	sp.cur_outSMISignal = outSMISignal[(*outNBElement-1)*outStride]
 	return Success

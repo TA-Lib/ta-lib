@@ -233,7 +233,7 @@ function ctiStepImpl(sp: CtiStream, inReal: number): void {
   /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
    * leaves sumXY alone.
    */
-  x = sp.x_inReal[sp.today & sp.xMask] - sp.shift;
+  x = inReal - sp.shift;
   sp.sumX += x;
   sp.sumX2 += x * x;
   sp.peakX2 = (sp.sumX2 > sp.peakX2) ? sp.sumX2 : sp.peakX2;
@@ -276,7 +276,7 @@ function ctiStepImpl(sp: CtiStream, inReal: number): void {
      * squares that underflow.
      */
     if (sp.sumX2 - sp.sumX * sp.sumX * sp.invPeriod < 1e-6 * sp.sumX2) {
-      sp.shift = sp.x_inReal[sp.today & sp.xMask];
+      sp.shift = inReal;
       sp.sumXY = 0.0;
       sp.sumX2 = sp.sumXY;
       sp.sumX = sp.sumX2;

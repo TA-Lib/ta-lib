@@ -87,13 +87,14 @@ TA_RetCode rma(int startIdx, int endIdx,
    outReal[0] = prevRMA;
 
    /* Now do the number of requested RMA. */
-   nbRMA = (endIdx - startIdx)+1;
+   nbRMA = endIdx - startIdx;
 
-   while( --nbRMA != 0 )
+   while( nbRMA != 0 )
    {
       prevRMA = wAlpha * inReal[today] + wBeta * prevRMA;
       outReal[outIdx++] = prevRMA;
       today++;
+      nbRMA--;
    }
 
    *outBegIdx    = startIdx;

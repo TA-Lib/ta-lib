@@ -235,7 +235,7 @@ func (sp *MININDEXStream) Update(inReal float64) (int32, error) {
 	var xMask int32
 	var x_inReal []float64
 	sp.x_inReal[sp.today&sp.xMask] = inReal
-	tmp = sp.x_inReal[sp.today&sp.xMask]
+	tmp = inReal
 	if sp.lowestIdx < sp.trailingIdx {
 		sp.lowestIdx = sp.trailingIdx
 		sp.lowest = sp.x_inReal[sp.lowestIdx&sp.xMask]
@@ -290,7 +290,7 @@ func (sp *MININDEXStream) Peek(inReal float64) (int32, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
-	tmp = pkVal0
+	tmp = inReal
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
 		var _T0 float64

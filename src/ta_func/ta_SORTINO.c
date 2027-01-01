@@ -563,7 +563,7 @@ static void TA_SORTINO_StepImpl( struct TA_SORTINO_Stream *sp, double inReal, do
    int windowAbove;
 
    sp->x_inReal[sp->i & sp->xMask] = inReal;
-   price = sp->x_inReal[sp->i & sp->xMask];
+   price = inReal;
    ret = 0.0;
    if( sp->prevPrice != 0.0 )
    {
@@ -1079,7 +1079,7 @@ TA_LIB_API TA_RetCode TA_SORTINO_Peek( const TA_SORTINO_Stream *stream, double i
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->i & sp->xMask;
    pkVal0 = inReal;
-   price = pkVal0;
+   price = inReal;
    ret = 0.0;
    if( prevPrice != 0.0 )
    {

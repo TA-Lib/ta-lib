@@ -671,7 +671,8 @@ function hmaOpenImpl(
     if (cap_jFull < 1 || cap_jFull > historyLen) {
       return RetCode.INTERNAL_ERROR;
     }
-    const capWin_jFull_inReal = inReal.slice(historyLen - cap_jFull, historyLen);
+    const capWin_jFull_inReal = new Float64Array(cap_jFull);
+    capWin_jFull_inReal.set(inReal.subarray(historyLen - cap_jFull, historyLen), 0);
     sp.optInTimePeriod = optInTimePeriod;
     sp.dividerFull = dividerFull;
     sp.periodSubFull = periodSubFull;
@@ -987,12 +988,14 @@ function hmaOpenImpl(
     if (cap_jFull < 1 || cap_jFull > historyLen) {
       return RetCode.INTERNAL_ERROR;
     }
-    const capWin_jFull_inReal = inReal.slice(historyLen - cap_jFull, historyLen);
+    const capWin_jFull_inReal = new Float64Array(cap_jFull);
+    capWin_jFull_inReal.set(inReal.subarray(historyLen - cap_jFull, historyLen), 0);
     const cap_jHalf = lookbackHalf + 1;
     if (cap_jHalf < 1 || cap_jHalf > historyLen) {
       return RetCode.INTERNAL_ERROR;
     }
-    const capWin_jHalf_inReal = inReal.slice(historyLen - cap_jHalf, historyLen);
+    const capWin_jHalf_inReal = new Float64Array(cap_jHalf);
+    capWin_jHalf_inReal.set(inReal.subarray(historyLen - cap_jHalf, historyLen), 0);
     const capCb_dRing = maxIdx_dRing + 1;
     if (capCb_dRing > historyLen + 1) {
       return RetCode.INTERNAL_ERROR;

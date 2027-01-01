@@ -65,6 +65,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlhangingmanImpl( int startIdx,
                                        int endIdx,
                                        ReadOnlySpan<double> inOpen,
@@ -263,6 +264,7 @@ public partial class Core
          return RetCode.Success ;
       }
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlhangingmanImpl( int startIdx,
                                        int endIdx,
                                        ReadOnlySpan<float> inOpen,
@@ -618,14 +620,14 @@ public partial class Core
    /// </remarks>
    public sealed class CdlhangingmanStream
    {
-      internal double BodyPeriodTotal;
-      internal double ShadowLongPeriodTotal;
-      internal double ShadowVeryShortPeriodTotal;
-      internal double NearPeriodTotal;
       internal double lag1_inOpen;
       internal double lag1_inHigh;
       internal double lag1_inLow;
       internal double lag1_inClose;
+      internal double cs_BodyShort_factor;
+      internal double cs_Near_factor;
+      internal double cs_ShadowLong_factor;
+      internal double cs_ShadowVeryShort_factor;
       internal int ringPos_BodyTrailingIdx;
       internal int ringCap_BodyTrailingIdx;
       internal double[] ring_BodyTrailingIdx_derived = [];
@@ -640,16 +642,16 @@ public partial class Core
       internal double[] ring_ShadowVeryShortTrailingIdx_derived = [];
       internal int cs_BodyShort_rangeType;
       internal int cs_BodyShort_avgPeriod;
-      internal double cs_BodyShort_factor;
+      internal double BodyPeriodTotal;
       internal int cs_Near_rangeType;
       internal int cs_Near_avgPeriod;
-      internal double cs_Near_factor;
+      internal double ShadowLongPeriodTotal;
       internal int cs_ShadowLong_rangeType;
       internal int cs_ShadowLong_avgPeriod;
-      internal double cs_ShadowLong_factor;
+      internal double ShadowVeryShortPeriodTotal;
       internal int cs_ShadowVeryShort_rangeType;
       internal int cs_ShadowVeryShort_avgPeriod;
-      internal double cs_ShadowVeryShort_factor;
+      internal double NearPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

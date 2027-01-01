@@ -106,11 +106,12 @@ export function rmaImpl(
   outIdx = 1;
   outReal[0] = prevRMA;
   /* Now do the number of requested RMA. */
-  nbRMA = endIdx - startIdx + 1;
-  while (--nbRMA !== 0) {
+  nbRMA = endIdx - startIdx;
+  while (nbRMA !== 0) {
     prevRMA = fma(wBeta, prevRMA, wAlpha * inReal[today]);
     outReal[outIdx++] = prevRMA;
     today += 1;
+    nbRMA -= 1;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

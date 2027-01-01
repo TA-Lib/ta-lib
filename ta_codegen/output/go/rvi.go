@@ -544,7 +544,7 @@ func (sp *RVIStream) Update(inReal float64) (float64, error) {
 	var periodTotal2 float64
 	var shift float64
 	sp.x_inReal[sp.today&sp.xMask] = inReal
-	tempReal = sp.x_inReal[sp.today&sp.xMask] - sp.shift
+	tempReal = inReal - sp.shift
 	sp.periodTotal1 += tempReal
 	tempReal = float64(tempReal * tempReal)
 	sp.periodTotal2 += tempReal
@@ -593,7 +593,7 @@ func (sp *RVIStream) Update(inReal float64) (float64, error) {
 		meanValue1 = float64(sp.periodTotal1 * sp.invPeriod)
 		variance = float64(sp.periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
 		if variance < float64(1e-6*float64(sp.periodTotal2*sp.invPeriod)) {
-			sp.shift = sp.x_inReal[sp.today&sp.xMask]
+			sp.shift = inReal
 			sp.periodTotal1 = 0.0
 			sp.periodTotal2 = 0.0
 			j = sp.j
@@ -626,7 +626,7 @@ func (sp *RVIStream) Update(inReal float64) (float64, error) {
 		sp.periodTotal2 -= tempReal
 	}
 	sigma = math.Sqrt(variance)
-	delta = sp.x_inReal[sp.today&sp.xMask] - sp.x_inReal[(sp.today-1)&sp.xMask]
+	delta = inReal - sp.x_inReal[(sp.today-1)&sp.xMask]
 	upValue = selF(delta > 0.0, sigma, 0.0)
 	dnValue = selF(delta < 0.0, sigma, 0.0)
 	sp.prevUp = math.FMA(sp.wBeta, sp.prevUp, float64(sp.wAlpha*upValue))
@@ -675,7 +675,7 @@ func (sp *RVIStream) Peek(inReal float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
-	tempReal = pkVal0 - shift
+	tempReal = inReal - shift
 	periodTotal1 += tempReal
 	tempReal = float64(tempReal * tempReal)
 	periodTotal2 += tempReal
@@ -730,7 +730,7 @@ func (sp *RVIStream) Peek(inReal float64) (float64, error) {
 		meanValue1 = float64(periodTotal1 * sp.invPeriod)
 		variance = float64(periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
 		if variance < float64(1e-6*float64(periodTotal2*sp.invPeriod)) {
-			shift = pkVal0
+			shift = inReal
 			periodTotal1 = 0.0
 			periodTotal2 = 0.0
 			today = sp.today
@@ -772,7 +772,7 @@ func (sp *RVIStream) Peek(inReal float64) (float64, error) {
 	} else {
 		_T5 = pkVal0
 	}
-	delta = pkVal0 - _T5
+	delta = inReal - _T5
 	upValue = selF(delta > 0.0, sigma, 0.0)
 	dnValue = selF(delta < 0.0, sigma, 0.0)
 	prevUp = math.FMA(sp.wBeta, prevUp, float64(sp.wAlpha*upValue))

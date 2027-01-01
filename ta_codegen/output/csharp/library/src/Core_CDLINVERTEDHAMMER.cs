@@ -65,6 +65,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlinvertedhammerImpl( int startIdx,
                                            int endIdx,
                                            ReadOnlySpan<double> inOpen,
@@ -238,6 +239,7 @@ public partial class Core
          return RetCode.Success ;
       }
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlinvertedhammerImpl( int startIdx,
                                            int endIdx,
                                            ReadOnlySpan<float> inOpen,
@@ -566,11 +568,11 @@ public partial class Core
    /// </remarks>
    public sealed class CdlinvertedhammerStream
    {
-      internal double BodyPeriodTotal;
-      internal double ShadowLongPeriodTotal;
-      internal double ShadowVeryShortPeriodTotal;
       internal double lag1_inOpen;
       internal double lag1_inClose;
+      internal double cs_BodyShort_factor;
+      internal double cs_ShadowLong_factor;
+      internal double cs_ShadowVeryShort_factor;
       internal int ringPos_BodyTrailingIdx;
       internal int ringCap_BodyTrailingIdx;
       internal double[] ring_BodyTrailingIdx_derived = [];
@@ -582,13 +584,13 @@ public partial class Core
       internal double[] ring_ShadowVeryShortTrailingIdx_derived = [];
       internal int cs_BodyShort_rangeType;
       internal int cs_BodyShort_avgPeriod;
-      internal double cs_BodyShort_factor;
+      internal double BodyPeriodTotal;
       internal int cs_ShadowLong_rangeType;
       internal int cs_ShadowLong_avgPeriod;
-      internal double cs_ShadowLong_factor;
+      internal double ShadowLongPeriodTotal;
       internal int cs_ShadowVeryShort_rangeType;
       internal int cs_ShadowVeryShort_avgPeriod;
-      internal double cs_ShadowVeryShort_factor;
+      internal double ShadowVeryShortPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

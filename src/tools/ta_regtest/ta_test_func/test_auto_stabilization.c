@@ -790,8 +790,11 @@ static int awSkipSeries( const TA_FuncInfo *funcInfo, const AwVector *vec, int s
 static int awSkipCall( const TA_FuncInfo *funcInfo, const AwVector *vec, int autoCount )
 {
    const char *n = funcInfo->name;
-   /* FastK rests at 0 or 100: MAMA does not converge there, VIDYA's coefficient is 0. */
-   if( !strcmp(n,"STOCHRSI") && ( vec->hasMaType[1] || vec->hasMaType[2] ) ) return 1;
+   /* FastK rests at 0 or 100: MAMA does not converge there, VIDYA's coefficient is 0,
+    * and KAMA's efficiency ratio is that of the rounding noise.
+    */
+   if( !strcmp(n,"STOCHRSI") &&
+       ( vec->hasMaType[0] || vec->hasMaType[1] || vec->hasMaType[2] ) ) return 1;
    /* Its streak restarts a difference at the first reversal, whatever the warm-up. */
    if( !strcmp(n,"CRSI") && autoCount > 0 ) return 1;
    return 0;

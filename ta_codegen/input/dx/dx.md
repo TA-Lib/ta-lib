@@ -11,6 +11,7 @@ Seed +DM14, -DM14, TR14 as sums of the first (period-1) one-period values, then 
 ## Notes
 
 - Wilder's original integer rounding is not applied (it can be unreliable when values are near 1).
+- +DI and -DI divide by the same true range, which cancels in DX: `inClose` does not affect the output.
 - When +DI and -DI sum to zero the value is undefined; the previous bar's DX is carried forward instead (the first such bar outputs zero).
 
 ## Inputs

@@ -1286,7 +1286,7 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
    double smoothPeriod;
 
    smoothPeriod = sp->smoothPeriod;
-   sp->win_j_inReal[sp->winPos_j] = inReal;
+   sp->win_j_inReal[sp->winPos_j + sp->winCap_j] = inReal;
    adjustedPrevPeriod = fma(0.075, sp->period, 0.54);
    todayValue = inReal;
    sp->periodWMASub += todayValue;
@@ -1534,7 +1534,7 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
    tempReal = 0.0;
    for( j = 0; j < min(50,DCPeriodInt); j += 1 )
    {
-      tempReal += sp->win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j];
+      tempReal += sp->win_j_inReal[sp->winPos_j + sp->winCap_j - j];
    }
    if( DCPeriodInt > 0 )
    {
@@ -1584,6 +1584,7 @@ static TA_FMA_STEP_INLINE void TA_HT_TRENDMODE_StepImpl( struct TA_HT_TRENDMODE_
       ringPosL_trailingWMAIdx = 0;
    }
    sp->ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
+   sp->win_j_inReal[sp->winPos_j] = inReal;
    sp->winPos_j = sp->winPos_j + 1;
    if( sp->winPos_j >= sp->winCap_j )
    {
@@ -2221,9 +2222,10 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_TRENDMODE_OpenImpl( struct TA_HT_TREN
       sp->ringPos_trailingWMAIdx = 0;
       sp->winCap_j = (int)(50);
       if( sp->winCap_j < 1 || sp->winCap_j > historyLen ) { TA_HT_TRENDMODE_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(335); }
-      sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_j );
+      sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_j );
       if( !sp->win_j_inReal ) { TA_HT_TRENDMODE_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_j_inReal, inReal + (historyLen - sp->winCap_j), sizeof(double) * (size_t)sp->winCap_j );
+      memcpy( sp->win_j_inReal + sp->winCap_j, sp->win_j_inReal, sizeof(double) * (size_t)sp->winCap_j );
       sp->winPos_j = 0;
       sp->cbSize_smoothPrice = maxIdx_smoothPrice + 1;
       if( sp->cbSize_smoothPrice < 1 || sp->cbSize_smoothPrice > historyLen + 1 ) { TA_HT_TRENDMODE_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(336); }
@@ -2386,9 +2388,8 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
    double *cb_smoothPrice;
    double *ring_trailingWMAIdx_inReal;
    double *win_j_inReal;
-   int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkSlot1 = -1;
+   int pkSlot0 = -1;
    double pkVal1 = 0.0;
 
    if( !stream || !outInteger ) return TA_BAD_PARAM;
@@ -2434,7 +2435,6 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
    cb_smoothPrice = sp->cb_smoothPrice;
    ring_trailingWMAIdx_inReal = sp->ring_trailingWMAIdx_inReal;
    win_j_inReal = sp->win_j_inReal;
-   pkSlot0 = sp->winPos_j;
    pkVal0 = inReal;
    adjustedPrevPeriod = fma(0.075, period, 0.54);
    todayValue = inReal;
@@ -2447,7 +2447,7 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
    /* Remember the smoothedValue into the smoothPrice
     * circular buffer.
     */
-   pkSlot1 = sp->smoothPrice_Idx;
+   pkSlot0 = sp->smoothPrice_Idx;
    pkVal1 = smoothedValue;
    if( sp->streamParity == 0 )
    {
@@ -2594,7 +2594,7 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
    {
       for( i = 0; i < DCPeriodInt; i += 1 )
       {
-         tempReal2 = (idx != pkSlot1) ? cb_smoothPrice[idx] : pkVal1;
+         tempReal2 = (idx != pkSlot0) ? cb_smoothPrice[idx] : pkVal1;
          realPart += sp->rowSin[i] * tempReal2;
          imagPart += sp->rowCos[i] * tempReal2;
          if( idx == 0 )
@@ -2612,7 +2612,7 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
          tempReal = (double)i * sp->constDeg2RadBy360 / (double)DCPeriodInt;
          sinAngle = sin(tempReal);
          cosAngle = cos(tempReal);
-         tempReal2 = (idx != pkSlot1) ? cb_smoothPrice[idx] : pkVal1;
+         tempReal2 = (idx != pkSlot0) ? cb_smoothPrice[idx] : pkVal1;
          realPart += sinAngle * tempReal2;
          imagPart += cosAngle * tempReal2;
          if( idx == 0 )
@@ -2674,7 +2674,7 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream
    tempReal = 0.0;
    for( j = 0; j < min(50,DCPeriodInt); j += 1 )
    {
-      tempReal += (((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0;
+      tempReal += (j != 0) ? win_j_inReal[sp->winPos_j + sp->winCap_j - j] : pkVal0;
    }
    if( DCPeriodInt > 0 )
    {
@@ -2760,7 +2760,7 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Clone( const TA_HT_TRENDMODE_Stream *strea
      if( !sp->ring_trailingWMAIdx_inReal ) { TA_HT_TRENDMODE_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->ring_trailingWMAIdx_inReal, stream->ring_trailingWMAIdx_inReal, sizeof(double) * copyN ); }
    if( stream->win_j_inReal )
-   { size_t copyN = (size_t)(sp->winCap_j);
+   { size_t copyN = (size_t)(2 * sp->winCap_j);
      sp->win_j_inReal = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_j_inReal ) { TA_HT_TRENDMODE_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_j_inReal, stream->win_j_inReal, sizeof(double) * copyN ); }

@@ -1222,7 +1222,8 @@ function cgOpenImpl(
   if (cap_j < 1 || cap_j > historyLen) {
     return RetCode.INTERNAL_ERROR;
   }
-  const capWin_j_inReal = inReal.slice(historyLen - cap_j, historyLen);
+  const capWin_j_inReal = new Float64Array(cap_j);
+  capWin_j_inReal.set(inReal.subarray(historyLen - cap_j, historyLen), 0);
   sp.lookbackTotal = lookbackTotal;
   sp.limbs = limbs;
   sp.stickyBars = stickyBars;

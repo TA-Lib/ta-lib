@@ -790,10 +790,6 @@ public partial class Core
    public sealed class Cdl3blackcrowsStream
    {
       internal double[] ShadowVeryShortPeriodTotal = [];
-      internal double range1;
-      internal double range2;
-      internal double trailRange1;
-      internal double trailRange2;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag3_inOpen;
@@ -805,12 +801,16 @@ public partial class Core
       internal double lag1_inClose;
       internal double lag2_inClose;
       internal double lag3_inClose;
+      internal double cs_ShadowVeryShort_factor;
+      internal double range1;
+      internal double range2;
+      internal double trailRange1;
       internal int ringPos_ShadowVeryShortTrailingIdx;
       internal int ringCap_ShadowVeryShortTrailingIdx;
       internal double[] ring_ShadowVeryShortTrailingIdx_derived = [];
       internal int cs_ShadowVeryShort_rangeType;
       internal int cs_ShadowVeryShort_avgPeriod;
-      internal double cs_ShadowVeryShort_factor;
+      internal double trailRange2;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

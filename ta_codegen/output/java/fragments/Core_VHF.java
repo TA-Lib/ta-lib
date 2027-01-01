@@ -733,8 +733,7 @@
          double cur_outReal;
          int pkSlot0;
          double pkVal0;
-         int pkIdx0;
-         pkSlot0 = sp.winPos_i;
+         pkSlot0 = sp.winPos_i + sp.winCap_i;
          pkVal0 = inReal;
          /* The two windows are NOT co-terminal: the extrema span the
           * optInTimePeriod newest closes, while the optInTimePeriod changes reach
@@ -746,8 +745,7 @@
          prev = highest;
          sumChange = 0.0;
          for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
-            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            tempReal = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+            tempReal = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0;
             if( i < sp.optInTimePeriod ) {
                sumChange += Math.abs(tempReal - prev);
                if( tempReal > highest ) {
@@ -804,7 +802,7 @@
       double sumChange;
       double prev;
       double tempReal;
-      sp.win_i_inReal[sp.winPos_i] = inReal;
+      sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
       /* The two windows are NOT co-terminal: the extrema span the
        * optInTimePeriod newest closes, while the optInTimePeriod changes reach
        * one bar further back. That is what makes the lookback optInTimePeriod
@@ -815,7 +813,7 @@
       prev = highest;
       sumChange = 0.0;
       for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
-         tempReal = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+         tempReal = sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
          if( i < sp.optInTimePeriod ) {
             sumChange += Math.abs(tempReal - prev);
             if( tempReal > highest ) {
@@ -837,6 +835,7 @@
       } else {
          sp.cur_outReal = 0.0;
       }
+      sp.win_i_inReal[sp.winPos_i] = inReal;
       sp.winPos_i = sp.winPos_i + 1;
       if( sp.winPos_i >= sp.winCap_i ) {
          sp.winPos_i = 0;
@@ -923,7 +922,7 @@
       if( cap_i < 1 || cap_i > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
-      double[] capWin_i_inReal = new double[cap_i];
+      double[] capWin_i_inReal = new double[2 * cap_i];
       System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
       sp.optInTimePeriod = optInTimePeriod;
       sp.winPos_i = 0;

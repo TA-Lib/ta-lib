@@ -8,7 +8,7 @@ import { sarLookbackPositional, sarOptionsOf } from '../../func/shared/sar.ts';
 import type { SarOptions, SarResult } from '../../func/shared/sar.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/sar.ts';
 export * from '../../func/batch/sar.ts';
@@ -88,7 +88,7 @@ function sarWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   if (!optionalInt32(startIdx) || !optionalInt32(endIdx)) {
     return fellThrough('options');
   }
-  const core = o.core === undefined ? Core.DEFAULT : o.core;
+  const core = o.core;
   if (!engineCore(core)) {
     return fellThrough('core');
   }
@@ -109,12 +109,12 @@ function sarWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  const lo = (first > lookback ? first : lookback) - lookback;
   if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
-    return sarBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInAcceleration, optInMaximum, outReal, core);
+    return sarBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, optInAcceleration, optInMaximum, outReal);
   }
   if (!engineFor((last - lo + 1) * 16 + (last - first + 1) * 8)) {
     return null;
@@ -132,9 +132,6 @@ function sarWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
-    return null;
-  }
-  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;
@@ -157,7 +154,7 @@ function sarWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   return result;
 }
 
-function sarBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInAcceleration: number, optInMaximum: number, outReal: Float64Array<ArrayBuffer>, core: Core): SarResult | null {
+function sarBuffered(first: number, last: number, lo: number, lookback: number, n: number, inHighArg: ArrayLike<number>, inLowArg: ArrayLike<number>, optInAcceleration: number, optInMaximum: number, outReal: Float64Array<ArrayBuffer>): SarResult | null {
   const room = outputRoom(first, last, lookback, [inHighArg, inLowArg], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
@@ -170,7 +167,7 @@ function sarBuffered(first: number, last: number, lo: number, lookback: number, 
   if (inHigh === null || inHigh.length !== n || inLow === null || inLow.length !== n) {
     return fellThrough('input');
   }
-  const range = sarInto(first, last, lo, inHigh, inLow, optInAcceleration, optInMaximum, outReal, room, core);
+  const range = sarInto(first, last, lo, inHigh, inLow, optInAcceleration, optInMaximum, outReal, room);
   return range === null ? null : { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
 }
 
@@ -207,7 +204,7 @@ function sarPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (lookback < 0) {
     return fellThrough('parameter');
   }
-  const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
   if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
@@ -223,10 +220,10 @@ function sarPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (inHighF64 === null || inHighF64.length !== n || inLowF64 === null || inLowF64.length !== n) {
     return fellThrough('input');
   }
-  return sarInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInAcceleration, optInMaximum, outReal, room, core);
+  return sarInto(startIdx, endIdx, lo, inHighF64, inLowF64, optInAcceleration, optInMaximum, outReal, room);
 }
 
-function sarInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInAcceleration: number, optInMaximum: number, outReal: Float64Array, room: number, core: Core): OutRange | null {
+function sarInto(first: number, last: number, lo: number, inHigh: Float64Array, inLow: Float64Array, optInAcceleration: number, optInMaximum: number, outReal: Float64Array, room: number): OutRange | null {
   const outLen = last - first + 1;
   const len = last - lo + 1;
   const inStride = (len + 3) & ~3;
@@ -235,9 +232,6 @@ function sarInto(first: number, last: number, lo: number, inHigh: Float64Array, 
   const inLowBars = seriesBars(inLow, lo, len);
   const w = wasmFrame(inStride * 16 + outStride * 8);
   if (w === null) {
-    return null;
-  }
-  if (core !== w.core && !installCore(w, core)) {
     return null;
   }
   const at = w.base;

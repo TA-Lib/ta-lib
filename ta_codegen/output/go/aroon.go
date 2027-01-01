@@ -299,7 +299,7 @@ func (sp *AROONStream) Update(inHigh, inLow float64) (float64, float64, error) {
 	var x_inHigh []float64
 	sp.x_inHigh[sp.today&sp.xMask] = inHigh
 	sp.x_inLow[sp.today&sp.xMask] = inLow
-	tmp = sp.x_inLow[sp.today&sp.xMask]
+	tmp = inLow
 	if sp.lowestIdx < sp.trailingIdx {
 		sp.lowestIdx = sp.trailingIdx
 		sp.lowest = sp.x_inLow[sp.lowestIdx&sp.xMask]
@@ -330,7 +330,7 @@ func (sp *AROONStream) Update(inHigh, inLow float64) (float64, float64, error) {
 		sp.lowestIdx = sp.today
 		sp.lowest = tmp
 	}
-	tmp = sp.x_inHigh[sp.today&sp.xMask]
+	tmp = inHigh
 	if sp.highestIdx < sp.trailingIdx {
 		sp.highestIdx = sp.trailingIdx
 		sp.highest = sp.x_inHigh[sp.highestIdx&sp.xMask]
@@ -392,7 +392,7 @@ func (sp *AROONStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
 	pkVal1 = inLow
-	tmp = pkVal1
+	tmp = inLow
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
 		var _T0 float64
@@ -428,7 +428,7 @@ func (sp *AROONStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 	} else if tmp <= lowest {
 		lowestIdx = sp.today
 	}
-	tmp = pkVal0
+	tmp = inHigh
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx
 		var _T1 float64

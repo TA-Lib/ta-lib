@@ -561,9 +561,9 @@ public partial class Core
    /// </remarks>
    public sealed class RoofingStream
    {
-      internal double c0;
       internal double x1;
       internal double x2;
+      internal double c0;
       internal double hp1;
       internal double a1;
       internal double y1;

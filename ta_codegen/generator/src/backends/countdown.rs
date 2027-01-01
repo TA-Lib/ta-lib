@@ -15,6 +15,7 @@ use crate::backends::handle_trim;
 use crate::ir::{BinOp, Expr, Statement, VarType};
 use crate::streaming::{assigned_in, count_writes, StreamModel, StreamPlan};
 use regex::{Captures, Regex};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 /// A step's `older = newer; newer = v` where `newer` is also the output.
@@ -603,9 +604,9 @@ pub fn java_dispatch(text: &str, class: &str) -> String {
 }
 
 /// C#'s or Java's stream section `text` of the handle class `class`. `paired` is
-/// whether the step ends in a [`LagPair`].
+/// whether the step ends in a [`LagPair`], `lead` what [`part_loads`] takes.
 #[must_use]
-pub fn managed(text: &str, class: &str, lang: &Managed, paired: bool) -> String {
+pub fn managed(text: &str, class: &str, lang: &Managed, paired: bool, lead: &BTreeSet<String>) -> String {
     let Managed { max, min, field, update } = lang;
     let count = |t: &str, pattern: &str, to: &str, at_least: usize| swap(t, class, pattern, to, at_least);
     let o = handle_trim::without_core(text);
@@ -674,10 +675,10 @@ pub fn managed(text: &str, class: &str, lang: &Managed, paired: bool) -> String 
     // fills the header's gap with one, so a Java handle would grow instead.
     let mut wide: Vec<&str> = fields.iter().filter(|f| f.1 == "double").map(|f| f.0.as_str()).collect();
     let ints = 2 + fields.iter().filter(|f| f.1 == "int").count();
-    let (mut order, near) = part_loads(&wide, &step);
+    let (mut order, near) = part_loads(&wide, &step, lead);
     if *field == CSHARP.field {
         wide.push(kept);
-        let (parted, nearer) = part_loads(&wide, &step);
+        let (parted, nearer) = part_loads(&wide, &step, lead);
         if ints % 2 == 1 || (near >= HARD && nearer < HARD) {
             order = parted;
         }
@@ -901,8 +902,10 @@ const HARD: u32 = 100 * 64;
 /// the other from being neighbours, where it does both to either; with what is
 /// left of that. RyuJIT and C2 make one instruction of such a pair on ARM64.
 /// Apple's cores then hold the load until the store of the bar before has left
-/// for the cache, and so they do for a load of half a stored pair.
-fn part_loads(fields: &[&str], step: &str) -> (Vec<String>, u32) {
+/// for the cache, and so they do for a load of half a stored pair. RyuJIT brings
+/// stores together from further apart, so no `lead` field, known before the bar's
+/// arithmetic, is a neighbour of a stored field that is not, however far apart.
+fn part_loads(fields: &[&str], step: &str, lead: &BTreeSet<String>) -> (Vec<String>, u32) {
     let n = fields.len();
     assert!(n <= 16, "too many fields to order");
     // Every read counts: a compiler may load a field again after a store.
@@ -931,6 +934,9 @@ fn part_loads(fields: &[&str], step: &str) -> (Vec<String>, u32) {
         }
         if carried(a) || carried(b) {
             nearest = nearest.min(apart(&stores, a, b));
+        }
+        if written(a) && written(b) && lead.contains(fields[a]) != lead.contains(fields[b]) {
+            nearest = 1;
         }
         let near = match nearest {
             1 => HARD / 64,
@@ -1190,6 +1196,8 @@ fn go_struct(text: &str, stream: &str, lag: Option<&LagPair>, apart: &[String]) 
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::part_loads;
 
     /// A step that loads `a b c d` in turn and stores `b` and `c`.
@@ -1197,7 +1205,7 @@ mod tests {
 
     #[test]
     fn a_stored_field_is_no_neighbour_of_the_one_loaded_before_or_after_it() {
-        let (order, _) = part_loads(&["a", "b", "c", "d", "e"], STEP);
+        let (order, _) = part_loads(&["a", "b", "c", "d", "e"], STEP, &BTreeSet::new());
         let at = |f: &str| order.iter().position(|o| o == f).unwrap();
         for (x, y) in [("a", "b"), ("b", "c"), ("c", "d")] {
             assert!(at(x).abs_diff(at(y)) > 1, "{x} beside {y} in {order:?}");
@@ -1207,7 +1215,7 @@ mod tests {
 
     #[test]
     fn fields_the_step_stores_none_of_keep_their_order() {
-        assert_eq!(part_loads(&["x", "y", "z"], "sp.w = sp.x + sp.y + sp.z;").0, ["x", "y", "z"]);
-        assert!(part_loads(&[], STEP).0.is_empty());
+        assert_eq!(part_loads(&["x", "y", "z"], "sp.w = sp.x + sp.y + sp.z;", &BTreeSet::new()).0, ["x", "y", "z"]);
+        assert!(part_loads(&[], STEP, &BTreeSet::new()).0.is_empty());
     }
 }

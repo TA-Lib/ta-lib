@@ -258,9 +258,9 @@ impl Core {
         }
         outIdx = 1;
         outReal[0] = prevATR;
-        nbATR = endIdx - startIdx + 1;
-        if nbATR > 1 {
-            let bars = (nbATR - 1) as usize;
+        nbATR = endIdx - startIdx;
+        if nbATR != 0 {
+            let bars = nbATR as usize;
             let warm = warm(if optInTimePeriod > 1 { (44 * (2 * optInTimePeriod - 1) + 1) / 2 } else { 0 }, false);
             Lanes {
                 bars,
@@ -473,10 +473,10 @@ impl Core {
         outIdx = 1;
         outReal[0] = prevATR;
         // Now do the number of requested ATR.
-        nbATR = endIdx - startIdx + 1;
+        nbATR = endIdx - startIdx;
         carry!(let prevATR_c = prevATR);
-        if nbATR > 1 {
-            let _wn: usize = nbATR - 1;
+        if nbATR != 0 {
+            let _wn: usize = nbATR;
             let _w0 = &inClose[today - 1..][.._wn];
             let _w1 = &inHigh[today - 1 + 1..][.._wn];
             let _w2 = &inLow[today - 1 + 1..][.._wn];
@@ -495,23 +495,6 @@ impl Core {
                 prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
                 _w3[_wk] = prevATR;
                 outIdx += 1;
-            }
-        } else {
-            while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
-                // Find the greatest of the 3 values.
-                tempLT = inLow[today];
-                tempHT = inHigh[today];
-                tempCY = inClose[today - 1];
-                greatest = tempHT - tempLT;
-                // val1
-                val2 = (tempCY - tempHT).abs();
-                greatest = c_max(val2, greatest);
-                val3 = (tempCY - tempLT).abs();
-                greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
-                outReal[outIdx] = prevATR;
-                outIdx += 1;
-                today += 1;
             }
         }
         *outBegIdx = startIdx;
@@ -859,9 +842,9 @@ impl Core {
         outIdx = 1;
         outReal[0] = prevATR;
         // Now do the number of requested ATR.
-        nbATR = endIdx - startIdx + 1;
+        nbATR = endIdx - startIdx;
         carry!(let prevATR_c = prevATR);
-        while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
+        while nbATR != 0 {
             // Find the greatest of the 3 values.
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -875,6 +858,7 @@ impl Core {
             prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevATR;
             today += 1;
+            nbATR -= 1;
         }
         *outBegIdx = startIdx;
         *outNBElement = outIdx;

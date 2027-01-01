@@ -130,6 +130,7 @@ pub(crate) fn eager_call(name: &str) -> bool {
     MathFn::from_name(name).is_some()
         || name == SELECT_OTHER
         || super::eager_select::is_pseudo_call(name)
+        || super::select_rule::is_accrual_pick(name)
         || matches!(
             SpecialBuiltin::from_name(name),
             Some(
@@ -613,10 +614,41 @@ fn eager(e: &Expr, pre: &mut Vec<Statement>, post: &mut Vec<Statement>) -> Expr 
     }
 }
 
+/// Whether a pass hands a carried value on by a plain copy: from another one
+/// still holding the pass before's (`.. y2 ..; y2 = y1; y1 = y;`, a delay line),
+/// or from the value it has just computed out of it (`y = a*y1 + ..; y1 = y;`).
+/// RyuJIT runs such a loop level or slower over slices. `stored` is as for
+/// [`carries_scalar`].
+pub(crate) fn shifts_carried(pass: &[Statement], stored: &std::collections::BTreeSet<String>) -> bool {
+    use std::collections::{BTreeMap, BTreeSet};
+    // `defined`: what each scalar the pass has stored so far was computed from.
+    let (mut read, mut defined) = (BTreeSet::new(), BTreeMap::<String, BTreeSet<String>>::new());
+    pass.iter().any(|s| {
+        let mut names = BTreeSet::new();
+        let mut reads = |top: &Expr| {
+            crate::streaming::walk_expr(top, &mut |e| {
+                if let Expr::Var(n) = e {
+                    names.insert(n.clone());
+                }
+            });
+        };
+        match s {
+            Statement::Assign { target: Expr::Var(_), value, .. } => reads(value),
+            _ => crate::streaming::walk_stmt_exprs(s, &mut reads),
+        }
+        read.extend(names.iter().cloned());
+        let Statement::Assign { target: Expr::Var(t), value, .. } = s else { return false };
+        let carried = |n: &String| stored.contains(n) && !defined.contains_key(n);
+        let shift = carried(t)
+            && read.contains(t)
+            && matches!(value, Expr::Var(v) if carried(v) || defined.get(v).is_some_and(|from| from.contains(t)));
+        defined.insert(t.clone(), names);
+        shift
+    })
+}
+
 /// Whether a pass reads a scalar before it stores it, so that one pass feeds
-/// the next: a running sum or a recurrence. Such a loop is paced by that
-/// chain rather than by its checks, and the C# and TS renderers keep it as written. `stored` holds
-/// every name the pass stores other than by a step; the steps in `steps` may
+/// the next: a running sum or a recurrence. `stored` holds every name the pass stores other than by a step; the steps in `steps` may
 /// carry. Anything but an assignment or a branch counts as carrying.
 pub(crate) fn carries_scalar(pass: &[Statement], stored: &std::collections::BTreeSet<String>, steps: &BTreeMap<String, i64>) -> bool {
     use std::collections::BTreeSet;

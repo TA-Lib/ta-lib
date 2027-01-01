@@ -396,7 +396,7 @@ static TA_FMA_STEP_INLINE void TA_FOSC_StepImpl( struct TA_FOSC_Stream *sp, doub
    fit = fma(sp->slopeScale, sp->optInTimePeriod * sp->SumXY - sp->SumX * sp->SumY, sp->SumY / TA_INT_TO_REAL(sp->optInTimePeriod));
    sp->trailingValue = sp->x_inReal[sp->trailingIdx & sp->xMask];
    sp->trailingIdx += 1;
-   closeValue = sp->x_inReal[sp->today & sp->xMask];
+   closeValue = inReal;
    if( closeValue != 0.0 )
    {
       *outReal= 100.0 * (closeValue - fit) / closeValue;
@@ -722,7 +722,7 @@ TA_LIB_API TA_RetCode TA_FOSC_Peek( const TA_FOSC_Stream *stream, double inReal,
    fit = fma(sp->slopeScale, sp->optInTimePeriod * SumXY - sp->SumX * SumY, SumY / TA_INT_TO_REAL(sp->optInTimePeriod));
    trailingValue = ((trailingIdx & sp->xMask) != pkSlot0) ? x_inReal[trailingIdx & sp->xMask] : pkVal0;
    trailingIdx += 1;
-   closeValue = pkVal0;
+   closeValue = inReal;
    if( closeValue != 0.0 )
    {
       *outReal= 100.0 * (closeValue - fit) / closeValue;

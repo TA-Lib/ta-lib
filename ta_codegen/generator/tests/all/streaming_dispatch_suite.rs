@@ -607,8 +607,7 @@ fn test_c_minus_dm_dual_mode_stream_section() {
     );
     // Wilder smoothing lives in mode B only; the degenerate arm writes raw DM1.
     assert!(
-        c.contains("tempReal = sp->prevMinusDM - sp->prevMinusDM * sp->invPeriod")
-            && c.contains("sp->prevMinusDM = tempReal + minusDM1"),
+        c.contains("heldMinusDM = sp->prevMinusDM * sp->kept") && c.contains("sp->prevMinusDM = heldMinusDM + minusDM1"),
         "Wilder recurrence in mode B"
     );
     // OpenInternal selects the arm on the bare predicate (param is a local there).
@@ -888,8 +887,9 @@ fn c_stream_constant_double_is_separated_from_stepped_state() {
         (lines[at - 1].to_string(), lines[at + 1].to_string())
     };
     for (name, field, before, after) in [
-        ("cmo", "double invPeriod;", true, true),
-        ("rsi", "double invPeriod;", false, true),
+        ("cmo", "double kept;", true, false),
+        ("rsi", "double kept;", true, false),
+        ("dosc", "double kept;", true, true),
         ("dema", "double prevEMA2;", false, true),
     ] {
         let (prev, next) = neighbours(name, field);
@@ -1552,7 +1552,7 @@ fn test_c_ht_trendline_raw_price_window() {
     assert!(!s.contains("cb_smoothPrice"), "no smoothPrice circbuf (removed, issue #88)");
     let step = s.split("TA_HT_TRENDLINE_StepImpl").nth(1).unwrap();
     let step = &step[..step.find("TA_HT_TRENDLINE_OpenImpl").unwrap_or(step.len())];
-    assert!(step.contains("sp->win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ?"), "de-modulo window read of bar today-i");
+    assert!(step.contains("sp->win_i_inReal[sp->winPos_i + sp->winCap_i - i]"), "straight window read of bar today-i");
     assert!(step.contains("i < min(50,DCPeriodInt)"), "stops after the first DCPeriodInt bars");
     assert!(step.contains("*outReal= tempReal2;"), "unconditional trendline output");
 }
@@ -1569,7 +1569,7 @@ fn test_c_ht_trendmode_full_union() {
     let step = &step[..step.find("TA_HT_TRENDMODE_OpenImpl").unwrap_or(step.len())];
     assert!(step.contains("*outInteger="), "integer trend-mode output, unconditional");
     assert!(step.contains("sp->cb_smoothPrice[idx]"), "circbuf DC-phase read");
-    assert!(step.contains("sp->win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ?"), "de-modulo window trendline read");
+    assert!(step.contains("sp->win_j_inReal[sp->winPos_j + sp->winCap_j - j]"), "straight window trendline read");
     assert!(!step.contains("startIdx") && !step.contains("% 2"), "no cursor leak in the step");
 }
 

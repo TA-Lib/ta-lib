@@ -486,7 +486,6 @@ struct WillrStreamState {
     highest: f64,
     x_inLow: Box<[f64]>,
     cur_outReal: f64,
-    x_inClose: Box<[f64]>,
     trailingIdx: i32,
     lowestIdx: i32,
     highestIdx: i32,
@@ -508,7 +507,6 @@ struct WillrStreamState {
     xMask: i32,
     x_inHigh: Box<[f64]>,
     x_inLow: Box<[f64]>,
-    x_inClose: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -520,9 +518,8 @@ impl Core {
         let mut tempReal: f64 = 0.0_f64;
         sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
         sp.x_inLow[(sp.today & sp.xMask) as usize] = inLow;
-        sp.x_inClose[(sp.today & sp.xMask) as usize] = inClose;
         // Set the lowest low
-        tmp = sp.x_inLow[(sp.today & sp.xMask) as usize];
+        tmp = inLow;
         if sp.lowestIdx < sp.trailingIdx {
             sp.lowestIdx = sp.trailingIdx;
             sp.lowest = sp.x_inLow[(sp.lowestIdx & sp.xMask) as usize];
@@ -539,7 +536,7 @@ impl Core {
             sp.lowest = tmp;
         }
         // Set the highest high
-        tmp = sp.x_inHigh[(sp.today & sp.xMask) as usize];
+        tmp = inHigh;
         if sp.highestIdx < sp.trailingIdx {
             sp.highestIdx = sp.trailingIdx;
             sp.highest = sp.x_inHigh[(sp.highestIdx & sp.xMask) as usize];
@@ -557,7 +554,7 @@ impl Core {
         }
         // Same rule, band and clamp as the block scan above.
         if !((sp.highest - sp.lowest).abs() <= 1e-14 * (sp.highest.abs() + sp.lowest.abs())) {
-            tempReal = (sp.highest - sp.x_inClose[(sp.today & sp.xMask) as usize]) / (sp.highest - sp.lowest) * -100.0;
+            tempReal = (sp.highest - inClose) / (sp.highest - sp.lowest) * -100.0;
             if tempReal > 0.0 {
                 tempReal = 0.0;
             } else if tempReal < -100.0 {
@@ -716,13 +713,11 @@ impl Core {
         }
         let mut x_inHigh: Vec<f64> = vec![0.0_f64; physX as usize];
         let mut x_inLow: Vec<f64> = vec![0.0_f64; physX as usize];
-        let mut x_inClose: Vec<f64> = vec![0.0_f64; physX as usize];
         {
             let mut fillJ: usize = historyLen - capX as usize;
             while fillJ < historyLen {
                 x_inHigh[fillJ & (physX as usize - 1)] = inHigh[fillJ];
                 x_inLow[fillJ & (physX as usize - 1)] = inLow[fillJ];
-                x_inClose[fillJ & (physX as usize - 1)] = inClose[fillJ];
                 fillJ += 1;
             }
         }
@@ -738,7 +733,6 @@ impl Core {
             xMask: (physX - 1) as i32,
             x_inHigh: x_inHigh.into_boxed_slice(),
             x_inLow: x_inLow.into_boxed_slice(),
-            x_inClose: x_inClose.into_boxed_slice(),
         };
         Ok(WillrStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
@@ -924,13 +918,11 @@ impl WillrStream {
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkVal2: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inHigh;
             pkVal1 = inLow;
-            pkVal2 = inClose;
             // Set the lowest low
-            tmp = pkVal1;
+            tmp = inLow;
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
@@ -951,7 +943,7 @@ impl WillrStream {
                 lowest = tmp;
             }
             // Set the highest high
-            tmp = pkVal0;
+            tmp = inHigh;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
@@ -973,7 +965,7 @@ impl WillrStream {
             }
             // Same rule, band and clamp as the block scan above.
             if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
-                tempReal = (highest - pkVal2) / (highest - lowest) * -100.0;
+                tempReal = (highest - inClose) / (highest - lowest) * -100.0;
                 if tempReal > 0.0 {
                     tempReal = 0.0;
                 } else if tempReal < -100.0 {

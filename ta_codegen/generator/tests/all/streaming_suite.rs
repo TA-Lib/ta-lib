@@ -1227,7 +1227,7 @@ fn stoch_derives_composed_plan() {
 
 #[test]
 fn stochf_derives_composed_plan() {
-    let f = load("stochf");
+    let f = load("stochf").resolved_for(ir::Lang::C).into_owned();
     assert!(f.streaming, "stochf.yaml must carry the stream flag");
     let plan = streaming::validate_streamable(&f, lookup()).expect("STOCHF derives a plan");
     let streaming::StreamPlan::Composed(cp) = plan else {
@@ -4219,7 +4219,7 @@ fn source_variant(name: &str, from: &str, to: &str) -> FuncDef {
 fn an_ema_variation_arm_is_proved_under_each_setting() {
     let first_bar = "TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED";
     // SMI's window cursor and start are set in each arm.
-    assert!(streaming::validate_streamable(&load("smi"), lookup()).is_ok());
+    assert!(streaming::validate_streamable(&load("smi").resolved_for(ir::Lang::C), lookup()).is_ok());
     let joined = source_variant("smi", first_bar, "optInTimePeriod > 50");
     let Err(err) = streaming::validate_streamable(&joined, lookup()) else { panic!("a joined walk proved SMI") };
     assert!(err.to_string().contains("not proved to stay at or after"), "{err}");
@@ -4255,13 +4255,10 @@ fn a_delay_plan_the_ema_variation_moves_is_refused() {
 }
 
 #[test]
-fn peek_hoists_a_wrapped_ring_index_once_and_only_for_the_jits() {
-    // FRACTAL's peek reads its high and low rings at one wrapped slot. The JIT
-    // backends hoist that index into one temp shared by both loads (computing
-    // it twice cost V8 and C2 the hoist's gain); gcc and LLVM merge the copies
-    // themselves, and a hoist there only moved their layout.
+fn peek_hoists_a_wrapped_window_index_only_for_the_jits() {
+    // V8 and C2 compute an index named twice two times; gcc and LLVM merge them.
     use ta_codegen_lib::backends;
-    let (func, enums) = crate::common::load_indicator("fractal");
+    let (func, enums) = crate::common::load_indicator("ulcer_roll");
     let registry = crate::common::make_registry();
     let helpers = crate::common::make_helpers();
     let hoists = |src: &str| src.lines().filter(|l| l.trim_start().starts_with("pkIdx")).count();
@@ -4269,14 +4266,73 @@ fn peek_hoists_a_wrapped_ring_index_once_and_only_for_the_jits() {
         ("java", backends::java_stream::generate(&func, &enums, registry, helpers)),
         ("csharp", backends::csharp_stream::generate(&func, &enums, registry, helpers)),
     ] {
-        assert_eq!(hoists(&src), 1, "{lang}: one shared index assignment for both ring loads");
-        assert!(!src.contains("pkIdx1"), "{lang}: the low ring reuses the high ring's index");
+        assert_eq!(hoists(&src), 1, "{lang}: one index assignment for the window's load");
     }
     for (lang, src) in [
         ("c", backends::c_stream::generate(&func, &enums, registry, helpers)),
         ("rust", backends::rust_stream::generate(&func, &enums, registry, helpers)),
     ] {
         assert!(!src.contains("pkIdx"), "{lang}: an AOT backend keeps the index inline");
+    }
+}
+
+/// A window rescanned on every bar holds each bar twice, in every language. One
+/// rescanned only when an extreme leaves pays for the second store and never
+/// earns it back. Its peek takes the pending bar at offset 0 of that same load.
+#[test]
+fn a_window_rescanned_on_every_bar_is_allocated_twice_its_size() {
+    use ta_codegen_lib::backends;
+    let registry = crate::common::make_registry();
+    let helpers = crate::common::make_helpers();
+    let mut twice = Vec::new();
+    let pick = regex::Regex::new(r"\((\w+) != 0\) \? [^\[\]]*\[([^\]]*)\] : pkVal").unwrap();
+    for name in crate::common::discover_indicators().into_iter().filter(|n| !n.starts_with("synth")) {
+        let (func, enums) = crate::common::load_indicator(&name);
+        let c = backends::c_stream::generate(&func, &enums, registry, helpers);
+        if !c.contains(" * 2 * (size_t)sp->winCap_") {
+            continue;
+        }
+        for (lang, src, size) in [
+            ("rust", backends::rust_stream::generate(&func, &enums, registry, helpers), "; 2 * cap_"),
+            ("java", backends::java_stream::generate(&func, &enums, registry, helpers), "[2 * cap_"),
+            ("csharp", backends::csharp_stream::generate(&func, &enums, registry, helpers), "[2 * cap_"),
+            ("go", backends::go::generate(&func, &enums, registry, helpers), ", 2*cap_"),
+            ("ts", backends::ts::generate(&func, &enums, registry, helpers), "(2 * cap_"),
+        ] {
+            assert!(src.contains(size), "{name}: {lang} does not allocate `{size}`");
+        }
+        let cs = backends::csharp_stream::generate(&func, &enums, registry, helpers);
+        for (lang, src) in [("c", &c), ("csharp", &cs)] {
+            let picks: Vec<_> = pick.captures_iter(src).collect();
+            assert!(!picks.is_empty(), "{name}: {lang} picks no bar by its offset");
+            for p in picks {
+                assert!(p[2].ends_with(&format!(" - {}", &p[1])), "{name}: {lang} tests another offset than it loads: {}", &p[0]);
+            }
+        }
+        twice.push(name);
+    }
+    twice.sort();
+    let mut want: Vec<&str> = [
+        "alma", "avgdev", "chop", "choptr", "fractal", "ht_trendline", "ht_trendmode", "imi", "maxdd", "percentrank", "ulcer", "vhf",
+    ]
+    .into_iter()
+    .filter(|n| crate::common::swept(n))
+    .collect();
+    want.sort_unstable();
+    assert_eq!(twice, want);
+}
+
+/// Unguarded, gcc -O3 loads two bars at once, one of them just stored, and an
+/// update of ALMA, AVGDEV or IMI waits for that store.
+#[test]
+fn c_keeps_only_a_counted_real_sum_over_a_fresh_window_scalar() {
+    use ta_codegen_lib::backends;
+    let registry = crate::common::make_registry();
+    let helpers = crate::common::make_helpers();
+    for (name, guards) in [("alma", 1), ("avgdev", 2), ("imi", 1), ("percentrank", 0), ("ht_trendline", 0), ("wma", 0)] {
+        let (func, enums) = crate::common::load_indicator(name);
+        let src = backends::c_stream::generate(&func, &enums, registry, helpers);
+        assert_eq!(src.matches("TA_SCALAR_LOOP()").count(), guards, "{name}");
     }
 }
 

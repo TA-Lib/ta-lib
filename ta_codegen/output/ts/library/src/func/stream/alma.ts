@@ -115,18 +115,16 @@ export class AlmaStream {
     let cur_outReal = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkIdx0 = 0;
     if (sp.optInTimePeriod === 1) {
       cur_outReal = inReal;
       return cur_outReal;
     }
-    pkSlot0 = sp.winPos_j;
+    pkSlot0 = sp.winPos_j + sp.winCap_j;
     pkVal0 = inReal;
     sum = 0.0;
     w = 0;
     for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-      pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-      sum += sp.cb_weights[w] * ((pkIdx0 !== pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0);
+      sum += sp.cb_weights[w] * ((sp.winPos_j + sp.winCap_j - j !== pkSlot0) ? sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j] : pkVal0);
       w += 1;
     }
     cur_outReal = sum;
@@ -176,14 +174,15 @@ function almaFastStepImpl(sp: AlmaStream, inReal: number): void {
   let sum = 0;
   let j = 0;
   let w = 0;
-  sp.win_j_inReal[sp.winPos_j] = inReal;
+  sp.win_j_inReal[sp.winPos_j + sp.winCap_j] = inReal;
   sum = 0.0;
   w = 0;
   for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-    sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+    sum += sp.cb_weights[w] * sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j];
     w += 1;
   }
   sp.cur_outReal = sum;
+  sp.win_j_inReal[sp.winPos_j] = inReal;
   sp.winPos_j = sp.winPos_j + 1;
   if (sp.winPos_j >= sp.winCap_j) {
     sp.winPos_j = 0;
@@ -198,14 +197,15 @@ function almaStepImpl(sp: AlmaStream, inReal: number): void {
     sp.cur_outReal = inReal;
     return;
   }
-  sp.win_j_inReal[sp.winPos_j] = inReal;
+  sp.win_j_inReal[sp.winPos_j + sp.winCap_j] = inReal;
   sum = 0.0;
   w = 0;
   for (j = sp.lookbackTotal; j >= 0; j -= 1) {
-    sum += sp.cb_weights[w] * sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+    sum += sp.cb_weights[w] * sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j];
     w += 1;
   }
   sp.cur_outReal = sum;
+  sp.win_j_inReal[sp.winPos_j] = inReal;
   sp.winPos_j = sp.winPos_j + 1;
   if (sp.winPos_j >= sp.winCap_j) {
     sp.winPos_j = 0;
@@ -342,7 +342,8 @@ function almaOpenImpl(
   if (cap_j < 1 || cap_j > historyLen) {
     return RetCode.INTERNAL_ERROR;
   }
-  const capWin_j_inReal = inReal.slice(historyLen - cap_j, historyLen);
+  const capWin_j_inReal = new Float64Array(2 * cap_j);
+  capWin_j_inReal.set(inReal.subarray(historyLen - cap_j, historyLen), 0);
   const capCb_weights = maxIdx_weights + 1;
   if (capCb_weights > historyLen + 1) {
     return RetCode.INTERNAL_ERROR;

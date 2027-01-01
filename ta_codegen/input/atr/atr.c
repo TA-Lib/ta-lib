@@ -160,9 +160,9 @@ TA_RetCode atr(int startIdx, int endIdx,
    outReal[0] = prevATR;
 
    /* Now do the number of requested ATR. */
-   nbATR = (endIdx - startIdx)+1;
+   nbATR = endIdx - startIdx;
 
-   while( --nbATR != 0 )
+   while( nbATR != 0 )
    {
       /* Find the greatest of the 3 values. */
       tempLT = inLow[today];
@@ -181,6 +181,7 @@ TA_RetCode atr(int startIdx, int endIdx,
       prevATR = wAlpha * greatest + wBeta * prevATR;
       outReal[outIdx++] = prevATR;
       today++;
+      nbATR--;
    }
 
    *outBegIdx    = startIdx;

@@ -1542,7 +1542,7 @@ fn emit_state_struct_decl(
         let _ = writeln!(o, "#[cfg(not({AARCH64}))]");
     }
     let _ = writeln!(o, "{head} {sp_ty} {{");
-    for (name, rty, _) in fields.iter().filter(|f| !split.is_buffer(&f.0)) {
+    for (name, rty) in &split.other_order() {
         decl(o, name, rty);
     }
     let _ = writeln!(o, "}}\n");
@@ -1594,6 +1594,11 @@ pub(super) fn is_real(rty: &str) -> bool {
 /// A member [`aarch64_layout`] adds to keep two reals apart; nothing reads it.
 pub(super) fn is_pad(name: &str, rty: &str) -> bool {
     rty == "u64" && name.strip_prefix("_pad").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// A member [`StateSplit::other_order`] adds; nothing reads it.
+pub(super) fn is_gap(name: &str) -> bool {
+    name.strip_prefix("_gap").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// The members of an aarch64 `#[repr(C)]` state declaration: the reals of
@@ -1778,6 +1783,38 @@ impl StateSplit {
         (groups.iter().filter(|g| !g.is_empty()).count() > 1).then(|| aarch64_layout(&groups, &rest, &|n| self.access.stored.contains(n), &[]))
     }
 
+    /// The members of the declaration for the other targets: declaration order,
+    /// except where the state holds copies of the last bar and a constant that
+    /// multiplies two values. LLVM loads that constant for both lanes as 16 bytes,
+    /// and two copies side by side as one pair, while the bar before stored each
+    /// alone: a load over such a store waits for it. So the constants go first,
+    /// then each copy, with a [`is_gap`] member wherever a stored real would
+    /// follow; the running totals keep their order, as they are stored in the
+    /// pairs they are loaded in.
+    fn other_order(&self) -> Vec<(String, String)> {
+        let constant = |(n, t): &(String, String)| is_real(t) && self.role(n, t) == RealRole::Constant;
+        let shared = |m: &(String, String)| constant(m) && self.access.shared_factor.contains(&m.0);
+        if self.lead.is_empty() || !self.members.iter().any(shared) {
+            return self.members.clone();
+        }
+        let mut gaps = 0;
+        let mut gap = || {
+            gaps += 1;
+            (format!("_gap{}", gaps - 1), "u64".to_string())
+        };
+        let (mut out, rest): (Vec<_>, Vec<_>) = self.members.iter().cloned().partition(constant);
+        let (lead, rest): (Vec<_>, Vec<_>) = rest.into_iter().partition(|(n, _)| self.lead.contains(n));
+        if out.last().is_some_and(shared) {
+            out.push(gap());
+        }
+        for copy in lead {
+            out.push(copy);
+            out.push(gap());
+        }
+        out.extend(rest);
+        out
+    }
+
     fn is_split(&self) -> bool {
         !self.bufs.is_empty()
     }
@@ -1867,6 +1904,10 @@ impl StateSplit {
         }
         for (name, _) in self.aarch64_order(func).iter().flatten().filter(|(n, t)| is_pad(n, t)) {
             let _ = writeln!(s, "{inner}#[cfg({AARCH64})]\n{inner}{name}: 0,");
+        }
+        let cfg = if self.aarch64_order(func).is_some() { format!("{inner}#[cfg(not({AARCH64}))]\n") } else { String::new() };
+        for (name, _) in self.other_order().iter().filter(|(n, _)| is_gap(n)) {
+            let _ = writeln!(s, "{cfg}{inner}{name}: 0,");
         }
         if self.is_split() {
             let _ = writeln!(s, "{pad}    }},");
@@ -3607,11 +3648,12 @@ fn emit_capture(
         for arr in &win.arrays {
             let _ = writeln!(
                 o,
-                "        let mut win_{v}_{arr}: Vec<f64> = vec![0.0_f64; cap_{v} as usize];"
+                "        let mut win_{v}_{arr}: Vec<f64> = vec![0.0_f64; {}];",
+                win.slots(&format!("cap_{v} as usize"))
             );
             let _ = writeln!(
                 o,
-                "        win_{v}_{arr}.copy_from_slice(&{arr}[historyLen - cap_{v} as usize..]);"
+                "        win_{v}_{arr}[..cap_{v} as usize].copy_from_slice(&{arr}[historyLen - cap_{v} as usize..]);"
             );
         }
     }

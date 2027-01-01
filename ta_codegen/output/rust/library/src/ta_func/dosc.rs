@@ -32,6 +32,7 @@
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
+ *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
  */
 
 // Import types from parent module
@@ -199,11 +200,12 @@ impl Core {
         let mut beta1: f64 = 0.0_f64;
         let mut k2: f64 = 0.0_f64;
         let mut beta2: f64 = 0.0_f64;
-        let mut invPeriod: f64 = 0.0_f64;
         let mut prevGain: f64 = 0.0_f64;
         let mut prevLoss: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
         let mut prevValue: f64 = 0.0_f64;
         let mut gainDelta: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
         let mut rsiValue: f64 = 0.0_f64;
@@ -231,6 +233,8 @@ impl Core {
         let mut t1: f64 = 0.0_f64;
         let mut t2: f64 = 0.0_f64;
         let mut t3: f64 = 0.0_f64;
+        let mut heldGain: f64 = 0.0_f64;
+        let mut heldLoss: f64 = 0.0_f64;
         let mut local_dsBuffer: [f64; 32] = [0.0_f64; 32];
         let mut heap_dsBuffer: Vec<f64> = Vec::new();
         let mut dsBuffer: &mut [f64] = &mut [];
@@ -303,7 +307,7 @@ impl Core {
         sum2 = 0.0;
         sumSignal = 0.0;
         nRsi = 0;
-        invPeriod = settled!(1.0 / (optInTimePeriod as f64));
+        kept = settled!(((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64));
         today = startIdx - lookbackTotal;
         rsiBar = today + (optInTimePeriod as usize);
         prevValue = inReal[today];
@@ -315,18 +319,16 @@ impl Core {
             let _wn: usize = i;
             let _w0 = &inReal[today..][.._wn];
             for _wk in 0.._wn {
-                tempValue1 = _w0[_wk];
+                price = _w0[_wk];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
+                tempValue2 = price - prevValue;
+                prevValue = price;
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
                 prevGain += gainDelta;
                 prevLoss += gainDelta - tempValue2;
                 i -= 1;
             }
         }
-        prevLoss *= invPeriod;
-        prevGain *= invPeriod;
         tempValue1 = prevGain + prevLoss;
         if tempValue1 >= 2.2250738585072014e-308 {
             rsiValue = 100.0 * (prevGain / tempValue1);
@@ -364,17 +366,15 @@ impl Core {
                     }
                 }
                 nRsi = nRsi + 1;
-                tempValue1 = inReal[today];
+                price = inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (optInTimePeriod - 1) as f64;
-                prevGain *= (optInTimePeriod - 1) as f64;
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if tempValue1 >= 2.2250738585072014e-308 {
                     rsiValue = 100.0 * (prevGain / tempValue1);
@@ -422,17 +422,15 @@ impl Core {
                     }
                 }
                 nRsi = nRsi + 1;
-                tempValue1 = inReal[today];
+                price = inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (optInTimePeriod - 1) as f64;
-                prevGain *= (optInTimePeriod - 1) as f64;
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if tempValue1 >= 2.2250738585072014e-308 {
                     rsiValue = 100.0 * (prevGain / tempValue1);
@@ -472,17 +470,15 @@ impl Core {
                 let _w0 = &inReal[today..][.._wn];
                 let _w1 = &mut outReal[outIdx..][.._wn];
                 for _wk in 0.._wn {
-                    tempValue1 = _w0[_wk];
+                    price = _w0[_wk];
                     today = today + 1;
-                    tempValue2 = tempValue1 - prevValue;
-                    prevValue = tempValue1;
-                    prevLoss *= (optInTimePeriod - 1) as f64;
-                    prevGain *= (optInTimePeriod - 1) as f64;
+                    tempValue2 = price - prevValue;
+                    prevValue = price;
+                    heldLoss = prevLoss * kept;
+                    heldGain = prevGain * kept;
                     gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-                    prevGain += gainDelta;
-                    prevLoss += gainDelta - tempValue2;
-                    prevLoss *= invPeriod;
-                    prevGain *= invPeriod;
+                    prevGain = heldGain + gainDelta;
+                    prevLoss = heldLoss + (gainDelta - tempValue2);
                     tempValue1 = prevGain + prevLoss;
                     if tempValue1 >= 2.2250738585072014e-308 {
                         rsiValue = 100.0 * (prevGain / tempValue1);
@@ -720,20 +716,19 @@ pub struct DoscStream {
 #[repr(C)]
 #[derive(Debug, Clone)]
 struct DoscStreamState {
+    prevValue: f64,
+    cb_dsBuffer: Box<[f64]>,
     k1: f64,
     beta1: f64,
     k2: f64,
     beta2: f64,
-    invPeriod: f64,
-    cb_dsBuffer: Box<[f64]>,
-    prevGain: f64,
+    kept: f64,
     optInSignalPeriod: i32,
     dsBuffer_Idx: u32,
-    prevLoss: f64,
+    prevGain: f64,
     resumIntervalMask: u32,
     advancedCount: u32,
-    prevValue: f64,
-    optInTimePeriod: i32,
+    prevLoss: f64,
     maxIdx_dsBuffer: u32,
     ema1: f64,
     _pad0: u64,
@@ -749,16 +744,17 @@ struct DoscStreamState {
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
 struct DoscStreamState {
-    optInTimePeriod: i32,
-    optInSignalPeriod: i32,
     k1: f64,
     beta1: f64,
     k2: f64,
     beta2: f64,
-    invPeriod: f64,
+    kept: f64,
+    _gap0: u64,
+    prevValue: f64,
+    _gap1: u64,
+    optInSignalPeriod: i32,
     prevGain: f64,
     prevLoss: f64,
-    prevValue: f64,
     ema1: f64,
     ema2: f64,
     sumSignal: f64,
@@ -849,20 +845,21 @@ impl Core {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
         let mut gainDelta: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
         let mut rsiValue: f64 = 0.0_f64;
         let mut signalSum: f64 = 0.0_f64;
-        tempValue1 = inReal;
-        tempValue2 = tempValue1 - sp.prevValue;
-        sp.prevValue = tempValue1;
-        sp.prevLoss *= (sp.optInTimePeriod - 1) as f64;
-        sp.prevGain *= (sp.optInTimePeriod - 1) as f64;
+        let mut heldGain: f64 = 0.0_f64;
+        let mut heldLoss: f64 = 0.0_f64;
+        price = inReal;
+        tempValue2 = price - sp.prevValue;
+        sp.prevValue = price;
+        heldLoss = sp.prevLoss * sp.kept;
+        heldGain = sp.prevGain * sp.kept;
         gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-        sp.prevGain += gainDelta;
-        sp.prevLoss += gainDelta - tempValue2;
-        sp.prevLoss *= sp.invPeriod;
-        sp.prevGain *= sp.invPeriod;
+        sp.prevGain = heldGain + gainDelta;
+        sp.prevLoss = heldLoss + (gainDelta - tempValue2);
         tempValue1 = sp.prevGain + sp.prevLoss;
         if tempValue1 >= 2.2250738585072014e-308 {
             rsiValue = 100.0 * (sp.prevGain / tempValue1);
@@ -942,11 +939,12 @@ impl Core {
         let mut beta1: f64 = 0.0_f64;
         let mut k2: f64 = 0.0_f64;
         let mut beta2: f64 = 0.0_f64;
-        let mut invPeriod: f64 = 0.0_f64;
         let mut prevGain: f64 = 0.0_f64;
         let mut prevLoss: f64 = 0.0_f64;
+        let mut kept: f64 = 0.0_f64;
         let mut prevValue: f64 = 0.0_f64;
         let mut gainDelta: f64 = 0.0_f64;
+        let mut price: f64 = 0.0_f64;
         let mut tempValue1: f64 = 0.0_f64;
         let mut tempValue2: f64 = 0.0_f64;
         let mut rsiValue: f64 = 0.0_f64;
@@ -975,6 +973,8 @@ impl Core {
         let mut t1: f64 = 0.0_f64;
         let mut t2: f64 = 0.0_f64;
         let mut t3: f64 = 0.0_f64;
+        let mut heldGain: f64 = 0.0_f64;
+        let mut heldLoss: f64 = 0.0_f64;
         let mut dsBuffer: Vec<f64> = Vec::new();
         let mut dsBuffer_Idx: usize = 0;
         let mut maxIdx_dsBuffer: usize = 31;
@@ -1013,7 +1013,7 @@ impl Core {
         sum2 = 0.0;
         sumSignal = 0.0;
         nRsi = 0;
-        invPeriod = 1.0 / (optInTimePeriod as f64);
+        kept = ((optInTimePeriod - 1) as f64) / (optInTimePeriod as f64);
         today = startIdx - lookbackTotal;
         rsiBar = today + (optInTimePeriod as usize);
         prevValue = inReal[today];
@@ -1023,17 +1023,15 @@ impl Core {
         // for( i = (optInTimePeriod) as usize; i > 0; i -= 1 )
         i = optInTimePeriod as usize;
         while i > 0 {
-            tempValue1 = inReal[today];
+            price = inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
+            tempValue2 = price - prevValue;
+            prevValue = price;
             gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
             prevGain += gainDelta;
             prevLoss += gainDelta - tempValue2;
             i -= 1;
         }
-        prevLoss *= invPeriod;
-        prevGain *= invPeriod;
         tempValue1 = prevGain + prevLoss;
         if tempValue1 >= 2.2250738585072014e-308 {
             rsiValue = 100.0 * (prevGain / tempValue1);
@@ -1069,17 +1067,15 @@ impl Core {
                     }
                 }
                 nRsi = nRsi + 1;
-                tempValue1 = inReal[today];
+                price = inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (optInTimePeriod - 1) as f64;
-                prevGain *= (optInTimePeriod - 1) as f64;
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if tempValue1 >= 2.2250738585072014e-308 {
                     rsiValue = 100.0 * (prevGain / tempValue1);
@@ -1123,17 +1119,15 @@ impl Core {
                     }
                 }
                 nRsi = nRsi + 1;
-                tempValue1 = inReal[today];
+                price = inReal[today];
                 today = today + 1;
-                tempValue2 = tempValue1 - prevValue;
-                prevValue = tempValue1;
-                prevLoss *= (optInTimePeriod - 1) as f64;
-                prevGain *= (optInTimePeriod - 1) as f64;
+                tempValue2 = price - prevValue;
+                prevValue = price;
+                heldLoss = prevLoss * kept;
+                heldGain = prevGain * kept;
                 gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-                prevGain += gainDelta;
-                prevLoss += gainDelta - tempValue2;
-                prevLoss *= invPeriod;
-                prevGain *= invPeriod;
+                prevGain = heldGain + gainDelta;
+                prevLoss = heldLoss + (gainDelta - tempValue2);
                 tempValue1 = prevGain + prevLoss;
                 if tempValue1 >= 2.2250738585072014e-308 {
                     rsiValue = 100.0 * (prevGain / tempValue1);
@@ -1227,17 +1221,15 @@ impl Core {
                 }
                 sumSignal = t0 + t1 + (t2 + t3);
             }
-            tempValue1 = inReal[today];
+            price = inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (optInTimePeriod - 1) as f64;
-            prevGain *= (optInTimePeriod - 1) as f64;
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if tempValue1 >= 2.2250738585072014e-308 {
                 rsiValue = 100.0 * (prevGain / tempValue1);
@@ -1264,15 +1256,14 @@ impl Core {
             return Err(RetCode::InternalError);
         }
         let state = DoscStreamState {
-            optInTimePeriod,
             optInSignalPeriod,
             k1,
             beta1,
             k2,
             beta2,
-            invPeriod,
             prevGain,
             prevLoss,
+            kept,
             prevValue,
             ema1,
             ema2,
@@ -1284,6 +1275,10 @@ impl Core {
             advancedCount: 0,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
             cb_dsBuffer: dsBuffer.into_boxed_slice(),
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap0: 0,
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap1: 0,
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
@@ -1458,25 +1453,26 @@ impl DoscStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut gainDelta: f64 = 0.0_f64;
+            let mut price: f64 = 0.0_f64;
             let mut tempValue1: f64 = 0.0_f64;
             let mut tempValue2: f64 = 0.0_f64;
             let mut rsiValue: f64 = 0.0_f64;
             let mut signalSum: f64 = 0.0_f64;
+            let mut heldGain: f64 = 0.0_f64;
+            let mut heldLoss: f64 = 0.0_f64;
             let mut ema1 = sp.ema1;
             let mut ema2 = sp.ema2;
             let mut prevGain = sp.prevGain;
             let mut prevLoss = sp.prevLoss;
             let prevValue = sp.prevValue;
             let sumSignal = sp.sumSignal;
-            tempValue1 = inReal;
-            tempValue2 = tempValue1 - prevValue;
-            prevLoss *= (sp.optInTimePeriod - 1) as f64;
-            prevGain *= (sp.optInTimePeriod - 1) as f64;
+            price = inReal;
+            tempValue2 = price - prevValue;
+            heldLoss = prevLoss * sp.kept;
+            heldGain = prevGain * sp.kept;
             gainDelta = if tempValue2 > 0.0 { tempValue2 } else { 0.0 };
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= sp.invPeriod;
-            prevGain *= sp.invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if tempValue1 >= 2.2250738585072014e-308 {
                 rsiValue = 100.0 * (prevGain / tempValue1);

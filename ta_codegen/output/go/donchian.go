@@ -307,8 +307,8 @@ func (sp *DONCHIANStream) Update(inHigh, inLow float64) (float64, float64, float
 	var x_inLow []float64
 	sp.x_inHigh[sp.today&sp.xMask] = inHigh
 	sp.x_inLow[sp.today&sp.xMask] = inLow
-	tmpHigh = sp.x_inHigh[sp.today&sp.xMask]
-	tmpLow = sp.x_inLow[sp.today&sp.xMask]
+	tmpHigh = inHigh
+	tmpLow = inLow
 	if sp.highestIdx < sp.trailingIdx {
 		sp.highestIdx = sp.trailingIdx
 		sp.highest = sp.x_inHigh[sp.highestIdx&sp.xMask]
@@ -403,8 +403,8 @@ func (sp *DONCHIANStream) Peek(inHigh, inLow float64) (float64, float64, float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
 	pkVal1 = inLow
-	tmpHigh = pkVal0
-	tmpLow = pkVal1
+	tmpHigh = inHigh
+	tmpLow = inLow
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx
 		var _T0 float64

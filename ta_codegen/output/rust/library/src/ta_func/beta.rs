@@ -34,6 +34,7 @@
  *  082326 MF,CC Fix #253. Test the base price of a return exactly instead of
  *               against the fixed TA_IS_ZERO band, which collapsed beta to
  *               zero for any instrument quoted small enough to fall under it.
+ *  123026 MF,CC Keep the window's returns in a ring: one divide per return.
  */
 
 // Import types from parent module
@@ -123,28 +124,30 @@ impl Core {
         let mut S_y: f64 = 0.0_f64;
         let mut last_price_x: f64 = 0.0_f64;
         let mut last_price_y: f64 = 0.0_f64;
-        let mut trailing_last_price_x: f64 = 0.0_f64;
-        let mut trailing_last_price_y: f64 = 0.0_f64;
         let mut tmp_real: f64 = 0.0_f64;
         let mut shift_x: f64 = 0.0_f64;
         let mut shift_y: f64 = 0.0_f64;
         let mut denom: f64 = 0.0_f64;
         let mut denom_scale: f64 = 0.0_f64;
-        let mut prev_x: f64 = 0.0_f64;
         let mut leaving_xx: f64 = 0.0_f64;
         let mut leaving_yy: f64 = 0.0_f64;
         let mut S_yy: f64 = 0.0_f64;
-        let mut prev_y: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
-        let mut windowStart: usize = 0_usize;
+        let mut k: usize = 0_usize;
         let mut barsSinceReseed: usize = 0_usize;
         let mut x: f64 = 0.0_f64;
         let mut y: f64 = 0.0_f64;
         let mut n: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
-        let mut trailingIdx: usize = 0_usize;
         let mut nbInitialElementNeeded: usize = 0_usize;
+        let mut local_ret_x: [f64; 60] = [0.0_f64; 60];
+        let mut heap_ret_x: Vec<f64> = Vec::new();
+        let mut ret_x: &mut [f64] = &mut [];
+        let mut local_ret_y: [f64; 60] = [0.0_f64; 60];
+        let mut heap_ret_y: Vec<f64> = Vec::new();
+        let mut ret_y: &mut [f64] = &mut [];
+        let mut ret_Idx: usize = 0;
         S_xx = 0.0;
         S_xy = 0.0;
         S_x = 0.0;
@@ -154,30 +157,27 @@ impl Core {
         shift_y = 0.0;
         denom = 0.0;
         denom_scale = 0.0;
-        prev_x = 0.0;
         leaving_xx = 0.0;
         leaving_yy = 0.0;
         S_yy = 0.0;
-        prev_y = 0.0;
         // sum of x * x
         // sum of x * y
         // sum of x
         // sum of y
         // the last price read from inReal0
         // the last price read from inReal1
-        // same as last_price_x except used to remove elements from the trailing summation
-        // same as last_price_y except used to remove elements from the trailing summation
         // temporary variable
         // origin the x returns are measured against
         // origin the y returns are measured against
         // n*S_xx - S_x*S_x, the regression denominator
         // n*S_xx, the scale denom is extracted from
-        // price walked forward when rebuilding the window
         // squared x deviation the previous bar removed
         // squared y deviation the previous bar removed
         // sum of y * y, carried ONLY for the outlier trigger
         // the 'x' value, which is the last change between values in inReal0
         // the 'y' value, which is the last change between values in inReal1
+        // The returns in the window: a divide each, and every bar reads one again
+        // when it leaves.
         // DESCRIPTION OF ALGORITHM:
         //   The Beta 'algorithm' is a measure of a stocks volatility vs from index. The index prices
         //   are given in inReal0 and the stock prices are given in inReal1. The size of these vectors
@@ -206,11 +206,20 @@ impl Core {
         let inReal0 = &inReal0[..=endIdx];
         let inReal1 = &inReal1[..=endIdx];
         // Consume first input.
-        trailingIdx = startIdx - nbInitialElementNeeded;
-        trailing_last_price_x = inReal0[trailingIdx];
-        last_price_x = trailing_last_price_x;
-        trailing_last_price_y = inReal1[trailingIdx];
-        last_price_y = trailing_last_price_y;
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 60usize {
+            ret_x = &mut local_ret_x[..optInTimePeriod as usize];
+            ret_y = &mut local_ret_y[..optInTimePeriod as usize];
+        } else {
+            heap_ret_x = vec![0.0_f64; (optInTimePeriod) as usize];
+            ret_x = &mut heap_ret_x;
+            heap_ret_y = vec![0.0_f64; (optInTimePeriod) as usize];
+            ret_y = &mut heap_ret_y;
+        }
+        ret_Idx = 0;
+        i = startIdx - nbInitialElementNeeded;
+        last_price_x = inReal0[i];
+        last_price_y = inReal1[i];
         // Measure the returns against a shift near the window, as TA_VAR does for
         // its values (#118) and TA_CORREL for its prices (#242).
         //
@@ -225,7 +234,7 @@ impl Core {
         // Anchor on the window's first return here; every later re-anchor uses the
         // window mean, which is better centred but costs a pass this one cannot
         // afford before the sums exist.
-        i = { trailingIdx += 1; trailingIdx };
+        i += 1;
         // A return needs a non-zero base price and nothing more: the test is exact,
         // not the fixed TA_IS_ZERO band it used to be. A price carries the quote
         // unit, so that band declared every bar of a small-quoted instrument
@@ -242,20 +251,28 @@ impl Core {
             cold_arm();
         }
         while i < startIdx {
+            x = 0.0;
             tmp_real = inReal0[i];
             if last_price_x != 0.0 {
-                x = (tmp_real - last_price_x) / last_price_x - shift_x;
+                x = (tmp_real - last_price_x) / last_price_x;
             } else {
-                x = -shift_x;
+                cold_arm();
             }
             last_price_x = tmp_real;
+            ret_x[ret_Idx] = x;
+            x -= shift_x;
+            y = 0.0;
             tmp_real = inReal1[{ let _v = i; i += 1; _v }];
             if last_price_y != 0.0 {
-                y = (tmp_real - last_price_y) / last_price_y - shift_y;
+                y = (tmp_real - last_price_y) / last_price_y;
             } else {
-                y = -shift_y;
+                cold_arm();
             }
             last_price_y = tmp_real;
+            ret_y[ret_Idx] = y;
+            y -= shift_y;
+            ret_Idx += 1;
+            if ret_Idx >= ret_x.len() { ret_Idx = 0; }
             S_xx += x * x;
             S_yy += y * y;
             S_xy += x * y;
@@ -267,20 +284,28 @@ impl Core {
         n = optInTimePeriod as f64;
         barsSinceReseed = (32 * optInTimePeriod) as usize;
         loop {
+            x = 0.0;
             tmp_real = inReal0[i];
             if last_price_x != 0.0 {
-                x = (tmp_real - last_price_x) / last_price_x - shift_x;
+                x = (tmp_real - last_price_x) / last_price_x;
             } else {
-                x = -shift_x;
+                cold_arm();
             }
             last_price_x = tmp_real;
+            ret_x[ret_Idx] = x;
+            x -= shift_x;
+            y = 0.0;
             tmp_real = inReal1[{ let _v = i; i += 1; _v }];
             if last_price_y != 0.0 {
-                y = (tmp_real - last_price_y) / last_price_y - shift_y;
+                y = (tmp_real - last_price_y) / last_price_y;
             } else {
-                y = -shift_y;
+                cold_arm();
             }
             last_price_y = tmp_real;
+            ret_y[ret_Idx] = y;
+            y -= shift_y;
+            ret_Idx += 1;
+            if ret_Idx >= ret_x.len() { ret_Idx = 0; }
             S_xx += x * x;
             S_yy += y * y;
             S_xy += x * y;
@@ -328,70 +353,45 @@ impl Core {
             // an order or two below the value-scale case. At 1e6 a 1e5 tick slips
             // through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
             // Pinned by test_beta_outlier_transit.
-            //
-            // Reading the window here is safe when outReal aliases an input: the
-            // outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-            // startIdx-optInTimePeriod+outIdx, which is >= outIdx.
             barsSinceReseed -= 1;
             if denom < 0.000001 * denom_scale || leaving_xx > 1000.0 * S_xx || leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0 {
                 barsSinceReseed = (32 * optInTimePeriod) as usize;
-                windowStart = trailingIdx;
-                // Walk the window forward from the price the trailing cursor already
-                // carries. A return needs its predecessor, and reading inReal[j-1]
-                // would reach one slot BEFORE the window -- which the batch can do and
-                // a streaming ring sized for the window cannot. trailing_last_price_*
-                // IS that predecessor, so carrying it forward keeps every read inside
-                // [trailingIdx, i-1] and the two paths stay identical.
-                prev_x = trailing_last_price_x;
-                prev_y = trailing_last_price_y;
                 tmp_real = 0.0;
                 shift_y = 0.0;
-                // for( j = windowStart; j < i; j += 1 )
-                j = windowStart;
-                while j < i {
-                    if prev_x != 0.0 {
-                        tmp_real += (inReal0[j] - prev_x) / prev_x;
-                    } else {
-                        cold_arm();
+                k = ret_Idx;
+                // for( j = 0; j < ((optInTimePeriod) as usize); j += 1 )
+                j = 0;
+                while j < (optInTimePeriod as usize) {
+                    tmp_real += ret_x[k];
+                    shift_y += ret_y[k];
+                    k += 1;
+                    if k >= (optInTimePeriod as usize) {
+                        k = 0;
                     }
-                    prev_x = inReal0[j];
-                    if prev_y != 0.0 {
-                        shift_y += (inReal1[j] - prev_y) / prev_y;
-                    } else {
-                        cold_arm();
-                    }
-                    prev_y = inReal1[j];
                     j += 1;
                 }
                 shift_x = tmp_real / n;
                 shift_y = shift_y / n;
-                prev_x = trailing_last_price_x;
-                prev_y = trailing_last_price_y;
                 S_xx = 0.0;
                 S_yy = 0.0;
                 S_xy = 0.0;
                 S_x = 0.0;
                 S_y = 0.0;
-                // for( j = windowStart; j < i; j += 1 )
-                j = windowStart;
-                while j < i {
-                    if prev_x != 0.0 {
-                        x = (inReal0[j] - prev_x) / prev_x - shift_x;
-                    } else {
-                        x = -shift_x;
-                    }
-                    prev_x = inReal0[j];
-                    if prev_y != 0.0 {
-                        y = (inReal1[j] - prev_y) / prev_y - shift_y;
-                    } else {
-                        y = -shift_y;
-                    }
-                    prev_y = inReal1[j];
+                k = ret_Idx;
+                // for( j = 0; j < ((optInTimePeriod) as usize); j += 1 )
+                j = 0;
+                while j < (optInTimePeriod as usize) {
+                    x = ret_x[k] - shift_x;
+                    y = ret_y[k] - shift_y;
                     S_xx += x * x;
                     S_yy += y * y;
                     S_xy += x * y;
                     S_x += x;
                     S_y += y;
+                    k += 1;
+                    if k >= (optInTimePeriod as usize) {
+                        k = 0;
+                    }
                     j += 1;
                 }
                 denom_scale = n * S_xx;
@@ -407,23 +407,8 @@ impl Core {
                     denom = 0.0;
                 }
             }
-            // Always read the trailing before writing the output because the input and output
-            // buffer can be the same.
-            tmp_real = inReal0[trailingIdx];
-            if trailing_last_price_x != 0.0 {
-                x = (tmp_real - trailing_last_price_x) / trailing_last_price_x - shift_x;
-            } else {
-                x = -shift_x;
-            }
-            trailing_last_price_x = tmp_real;
-            tmp_real = inReal1[trailingIdx];
-            trailingIdx += 1;
-            if trailing_last_price_y != 0.0 {
-                y = (tmp_real - trailing_last_price_y) / trailing_last_price_y - shift_y;
-            } else {
-                y = -shift_y;
-            }
-            trailing_last_price_y = tmp_real;
+            x = ret_x[ret_Idx] - shift_x;
+            y = ret_y[ret_Idx] - shift_y;
             // Write the output.
             //
             // The denominator is tested against ITS OWN scale, not a fixed band: it
@@ -438,7 +423,7 @@ impl Core {
                 outReal[outIdx] = 0.0;
                 outIdx += 1;
             }
-            // Remove the calculation starting with the trailingIdx.
+            // Remove the return that leaves the window.
             leaving_xx = x * x;
             leaving_yy = y * y;
             S_xx -= x * x;
@@ -587,24 +572,20 @@ pub struct BetaStream {
 #[derive(Debug, Clone)]
 struct BetaStreamState {
     n: f64,
-    x_inReal0: Box<[f64]>,
+    cb_ret_x: Box<[f64]>,
     S_xx: f64,
-    x_inReal1: Box<[f64]>,
+    cb_ret_y: Box<[f64]>,
     S_xy: f64,
-    i: i32,
-    xMask: i32,
+    ret_Idx: u32,
+    maxIdx_ret: u32,
     S_x: f64,
     optInTimePeriod: i32,
-    trailingIdx: i32,
-    S_y: f64,
     barsSinceReseed: u32,
-    last_price_x: f64,
-    j: i32,
-    last_price_y: f64,
+    S_y: f64,
     _pad0: u64,
-    trailing_last_price_x: f64,
+    last_price_x: f64,
     _pad1: u64,
-    trailing_last_price_y: f64,
+    last_price_y: f64,
     _pad2: u64,
     shift_x: f64,
     _pad3: u64,
@@ -629,8 +610,6 @@ struct BetaStreamState {
     S_y: f64,
     last_price_x: f64,
     last_price_y: f64,
-    trailing_last_price_x: f64,
-    trailing_last_price_y: f64,
     shift_x: f64,
     shift_y: f64,
     leaving_xx: f64,
@@ -638,12 +617,10 @@ struct BetaStreamState {
     S_yy: f64,
     barsSinceReseed: u32,
     n: f64,
-    trailingIdx: i32,
-    j: i32,
-    i: i32,
-    xMask: i32,
-    x_inReal0: Box<[f64]>,
-    x_inReal1: Box<[f64]>,
+    ret_Idx: u32,
+    maxIdx_ret: u32,
+    cb_ret_x: Box<[f64]>,
+    cb_ret_y: Box<[f64]>,
     cur_outReal: f64,
 }
 
@@ -654,27 +631,34 @@ impl Core {
         let mut tmp_real: f64 = 0.0_f64;
         let mut denom: f64 = 0.0_f64;
         let mut denom_scale: f64 = 0.0_f64;
-        let mut prev_x: f64 = 0.0_f64;
-        let mut prev_y: f64 = 0.0_f64;
-        let mut windowStart: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut k: usize = 0_usize;
         let mut x: f64 = 0.0_f64;
         let mut y: f64 = 0.0_f64;
-        sp.x_inReal0[(sp.i & sp.xMask) as usize] = inReal0;
-        sp.x_inReal1[(sp.i & sp.xMask) as usize] = inReal1;
-        tmp_real = sp.x_inReal0[(sp.i & sp.xMask) as usize];
+        x = 0.0;
+        tmp_real = inReal0;
         if sp.last_price_x != 0.0 {
-            x = (tmp_real - sp.last_price_x) / sp.last_price_x - sp.shift_x;
+            x = (tmp_real - sp.last_price_x) / sp.last_price_x;
         } else {
-            x = -sp.shift_x;
+            cold_arm();
         }
         sp.last_price_x = tmp_real;
-        tmp_real = sp.x_inReal1[((({ let _v = sp.i; sp.i += 1; _v }) as i32) & sp.xMask) as usize];
+        sp.cb_ret_x[sp.ret_Idx as usize] = x;
+        x -= sp.shift_x;
+        y = 0.0;
+        tmp_real = inReal1;
         if sp.last_price_y != 0.0 {
-            y = (tmp_real - sp.last_price_y) / sp.last_price_y - sp.shift_y;
+            y = (tmp_real - sp.last_price_y) / sp.last_price_y;
         } else {
-            y = -sp.shift_y;
+            cold_arm();
         }
         sp.last_price_y = tmp_real;
+        sp.cb_ret_y[sp.ret_Idx as usize] = y;
+        y -= sp.shift_y;
+        sp.ret_Idx = ((sp.ret_Idx as usize) + 1) as u32;
+        if (sp.ret_Idx as usize) > (sp.maxIdx_ret as usize) {
+            sp.ret_Idx = 0;
+        }
         sp.S_xx += x * x;
         sp.S_yy += y * y;
         sp.S_xy += x * y;
@@ -722,71 +706,46 @@ impl Core {
         // an order or two below the value-scale case. At 1e6 a 1e5 tick slips
         // through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
         // Pinned by test_beta_outlier_transit.
-        //
-        // Reading the window here is safe when outReal aliases an input: the
-        // outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-        // startIdx-optInTimePeriod+outIdx, which is >= outIdx.
         sp.barsSinceReseed -= 1;
         if denom < 0.000001 * denom_scale || sp.leaving_xx > 1000.0 * sp.S_xx || sp.leaving_yy > 1000.0 * sp.S_yy || (sp.barsSinceReseed as usize) <= 0 {
             sp.barsSinceReseed = ((32 * sp.optInTimePeriod) as usize) as u32;
-            windowStart = sp.trailingIdx as usize;
-            // Walk the window forward from the price the trailing cursor already
-            // carries. A return needs its predecessor, and reading inReal[j-1]
-            // would reach one slot BEFORE the window -- which the batch can do and
-            // a streaming ring sized for the window cannot. trailing_last_price_*
-            // IS that predecessor, so carrying it forward keeps every read inside
-            // [trailingIdx, i-1] and the two paths stay identical.
-            prev_x = sp.trailing_last_price_x;
-            prev_y = sp.trailing_last_price_y;
             tmp_real = 0.0;
             sp.shift_y = 0.0;
-            // for( sp.j = (windowStart) as i32; sp.j < sp.i; sp.j += 1 )
-            sp.j = windowStart as i32;
-            while sp.j < sp.i {
-                if prev_x != 0.0 {
-                    tmp_real += (sp.x_inReal0[(sp.j & sp.xMask) as usize] - prev_x) / prev_x;
-                } else {
-                    cold_arm();
+            k = sp.ret_Idx as usize;
+            // for( j = 0; j < ((sp.optInTimePeriod) as usize); j += 1 )
+            j = 0;
+            while j < (sp.optInTimePeriod as usize) {
+                tmp_real += sp.cb_ret_x[k];
+                sp.shift_y += sp.cb_ret_y[k];
+                k += 1;
+                if k >= (sp.optInTimePeriod as usize) {
+                    k = 0;
                 }
-                prev_x = sp.x_inReal0[(sp.j & sp.xMask) as usize];
-                if prev_y != 0.0 {
-                    sp.shift_y += (sp.x_inReal1[(sp.j & sp.xMask) as usize] - prev_y) / prev_y;
-                } else {
-                    cold_arm();
-                }
-                prev_y = sp.x_inReal1[(sp.j & sp.xMask) as usize];
-                sp.j += 1;
+                j += 1;
             }
             sp.shift_x = tmp_real / sp.n;
             sp.shift_y = sp.shift_y / sp.n;
-            prev_x = sp.trailing_last_price_x;
-            prev_y = sp.trailing_last_price_y;
             sp.S_xx = 0.0;
             sp.S_yy = 0.0;
             sp.S_xy = 0.0;
             sp.S_x = 0.0;
             sp.S_y = 0.0;
-            // for( sp.j = (windowStart) as i32; sp.j < sp.i; sp.j += 1 )
-            sp.j = windowStart as i32;
-            while sp.j < sp.i {
-                if prev_x != 0.0 {
-                    x = (sp.x_inReal0[(sp.j & sp.xMask) as usize] - prev_x) / prev_x - sp.shift_x;
-                } else {
-                    x = -sp.shift_x;
-                }
-                prev_x = sp.x_inReal0[(sp.j & sp.xMask) as usize];
-                if prev_y != 0.0 {
-                    y = (sp.x_inReal1[(sp.j & sp.xMask) as usize] - prev_y) / prev_y - sp.shift_y;
-                } else {
-                    y = -sp.shift_y;
-                }
-                prev_y = sp.x_inReal1[(sp.j & sp.xMask) as usize];
+            k = sp.ret_Idx as usize;
+            // for( j = 0; j < ((sp.optInTimePeriod) as usize); j += 1 )
+            j = 0;
+            while j < (sp.optInTimePeriod as usize) {
+                x = sp.cb_ret_x[k] - sp.shift_x;
+                y = sp.cb_ret_y[k] - sp.shift_y;
                 sp.S_xx += x * x;
                 sp.S_yy += y * y;
                 sp.S_xy += x * y;
                 sp.S_x += x;
                 sp.S_y += y;
-                sp.j += 1;
+                k += 1;
+                if k >= (sp.optInTimePeriod as usize) {
+                    k = 0;
+                }
+                j += 1;
             }
             denom_scale = sp.n * sp.S_xx;
             denom = denom_scale - sp.S_x * sp.S_x;
@@ -801,23 +760,8 @@ impl Core {
                 denom = 0.0;
             }
         }
-        // Always read the trailing before writing the output because the input and output
-        // buffer can be the same.
-        tmp_real = sp.x_inReal0[(sp.trailingIdx & sp.xMask) as usize];
-        if sp.trailing_last_price_x != 0.0 {
-            x = (tmp_real - sp.trailing_last_price_x) / sp.trailing_last_price_x - sp.shift_x;
-        } else {
-            x = -sp.shift_x;
-        }
-        sp.trailing_last_price_x = tmp_real;
-        tmp_real = sp.x_inReal1[(sp.trailingIdx & sp.xMask) as usize];
-        sp.trailingIdx += 1;
-        if sp.trailing_last_price_y != 0.0 {
-            y = (tmp_real - sp.trailing_last_price_y) / sp.trailing_last_price_y - sp.shift_y;
-        } else {
-            y = -sp.shift_y;
-        }
-        sp.trailing_last_price_y = tmp_real;
+        x = sp.cb_ret_x[sp.ret_Idx as usize] - sp.shift_x;
+        y = sp.cb_ret_y[sp.ret_Idx as usize] - sp.shift_y;
         // Write the output.
         //
         // The denominator is tested against ITS OWN scale, not a fixed band: it
@@ -830,7 +774,7 @@ impl Core {
         } else {
             *outReal = 0.0;
         }
-        // Remove the calculation starting with the trailingIdx.
+        // Remove the return that leaves the window.
         sp.leaving_xx = x * x;
         sp.leaving_yy = y * y;
         sp.S_xx -= x * x;
@@ -872,28 +816,27 @@ impl Core {
         let mut S_y: f64 = 0.0_f64;
         let mut last_price_x: f64 = 0.0_f64;
         let mut last_price_y: f64 = 0.0_f64;
-        let mut trailing_last_price_x: f64 = 0.0_f64;
-        let mut trailing_last_price_y: f64 = 0.0_f64;
         let mut tmp_real: f64 = 0.0_f64;
         let mut shift_x: f64 = 0.0_f64;
         let mut shift_y: f64 = 0.0_f64;
         let mut denom: f64 = 0.0_f64;
         let mut denom_scale: f64 = 0.0_f64;
-        let mut prev_x: f64 = 0.0_f64;
         let mut leaving_xx: f64 = 0.0_f64;
         let mut leaving_yy: f64 = 0.0_f64;
         let mut S_yy: f64 = 0.0_f64;
-        let mut prev_y: f64 = 0.0_f64;
         let mut j: usize = 0_usize;
-        let mut windowStart: usize = 0_usize;
+        let mut k: usize = 0_usize;
         let mut barsSinceReseed: usize = 0_usize;
         let mut x: f64 = 0.0_f64;
         let mut y: f64 = 0.0_f64;
         let mut n: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
-        let mut trailingIdx: usize = 0_usize;
         let mut nbInitialElementNeeded: usize = 0_usize;
+        let mut ret_x: Vec<f64> = Vec::new();
+        let mut ret_y: Vec<f64> = Vec::new();
+        let mut ret_Idx: usize = 0;
+        let mut maxIdx_ret: usize = 59;
         S_xx = 0.0;
         S_xy = 0.0;
         S_x = 0.0;
@@ -903,30 +846,27 @@ impl Core {
         shift_y = 0.0;
         denom = 0.0;
         denom_scale = 0.0;
-        prev_x = 0.0;
         leaving_xx = 0.0;
         leaving_yy = 0.0;
         S_yy = 0.0;
-        prev_y = 0.0;
         // sum of x * x
         // sum of x * y
         // sum of x
         // sum of y
         // the last price read from inReal0
         // the last price read from inReal1
-        // same as last_price_x except used to remove elements from the trailing summation
-        // same as last_price_y except used to remove elements from the trailing summation
         // temporary variable
         // origin the x returns are measured against
         // origin the y returns are measured against
         // n*S_xx - S_x*S_x, the regression denominator
         // n*S_xx, the scale denom is extracted from
-        // price walked forward when rebuilding the window
         // squared x deviation the previous bar removed
         // squared y deviation the previous bar removed
         // sum of y * y, carried ONLY for the outlier trigger
         // the 'x' value, which is the last change between values in inReal0
         // the 'y' value, which is the last change between values in inReal1
+        // The returns in the window: a divide each, and every bar reads one again
+        // when it leaves.
         // DESCRIPTION OF ALGORITHM:
         //   The Beta 'algorithm' is a measure of a stocks volatility vs from index. The index prices
         //   are given in inReal0 and the stock prices are given in inReal1. The size of these vectors
@@ -953,11 +893,14 @@ impl Core {
             return Err(RetCode::InsufficientHistory);
         }
         // Consume first input.
-        trailingIdx = startIdx - nbInitialElementNeeded;
-        trailing_last_price_x = inReal0[trailingIdx];
-        last_price_x = trailing_last_price_x;
-        trailing_last_price_y = inReal1[trailingIdx];
-        last_price_y = trailing_last_price_y;
+        if optInTimePeriod < 1 { return Err(RetCode::InternalError); }
+        ret_x = vec![0.0_f64; (optInTimePeriod) as usize];
+        ret_y = vec![0.0_f64; (optInTimePeriod) as usize];
+        maxIdx_ret = (optInTimePeriod as usize) - 1;
+        ret_Idx = 0;
+        i = startIdx - nbInitialElementNeeded;
+        last_price_x = inReal0[i];
+        last_price_y = inReal1[i];
         // Measure the returns against a shift near the window, as TA_VAR does for
         // its values (#118) and TA_CORREL for its prices (#242).
         //
@@ -972,7 +915,7 @@ impl Core {
         // Anchor on the window's first return here; every later re-anchor uses the
         // window mean, which is better centred but costs a pass this one cannot
         // afford before the sums exist.
-        i = { trailingIdx += 1; trailingIdx };
+        i += 1;
         // A return needs a non-zero base price and nothing more: the test is exact,
         // not the fixed TA_IS_ZERO band it used to be. A price carries the quote
         // unit, so that band declared every bar of a small-quoted instrument
@@ -989,20 +932,28 @@ impl Core {
             cold_arm();
         }
         while i < startIdx {
+            x = 0.0;
             tmp_real = inReal0[i];
             if last_price_x != 0.0 {
-                x = (tmp_real - last_price_x) / last_price_x - shift_x;
+                x = (tmp_real - last_price_x) / last_price_x;
             } else {
-                x = -shift_x;
+                cold_arm();
             }
             last_price_x = tmp_real;
+            ret_x[ret_Idx] = x;
+            x -= shift_x;
+            y = 0.0;
             tmp_real = inReal1[{ let _v = i; i += 1; _v }];
             if last_price_y != 0.0 {
-                y = (tmp_real - last_price_y) / last_price_y - shift_y;
+                y = (tmp_real - last_price_y) / last_price_y;
             } else {
-                y = -shift_y;
+                cold_arm();
             }
             last_price_y = tmp_real;
+            ret_y[ret_Idx] = y;
+            y -= shift_y;
+            ret_Idx += 1;
+            if ret_Idx > maxIdx_ret { ret_Idx = 0; }
             S_xx += x * x;
             S_yy += y * y;
             S_xy += x * y;
@@ -1014,20 +965,28 @@ impl Core {
         n = optInTimePeriod as f64;
         barsSinceReseed = (32 * optInTimePeriod) as usize;
         loop {
+            x = 0.0;
             tmp_real = inReal0[i];
             if last_price_x != 0.0 {
-                x = (tmp_real - last_price_x) / last_price_x - shift_x;
+                x = (tmp_real - last_price_x) / last_price_x;
             } else {
-                x = -shift_x;
+                cold_arm();
             }
             last_price_x = tmp_real;
+            ret_x[ret_Idx] = x;
+            x -= shift_x;
+            y = 0.0;
             tmp_real = inReal1[{ let _v = i; i += 1; _v }];
             if last_price_y != 0.0 {
-                y = (tmp_real - last_price_y) / last_price_y - shift_y;
+                y = (tmp_real - last_price_y) / last_price_y;
             } else {
-                y = -shift_y;
+                cold_arm();
             }
             last_price_y = tmp_real;
+            ret_y[ret_Idx] = y;
+            y -= shift_y;
+            ret_Idx += 1;
+            if ret_Idx > maxIdx_ret { ret_Idx = 0; }
             S_xx += x * x;
             S_yy += y * y;
             S_xy += x * y;
@@ -1075,70 +1034,45 @@ impl Core {
             // an order or two below the value-scale case. At 1e6 a 1e5 tick slips
             // through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
             // Pinned by test_beta_outlier_transit.
-            //
-            // Reading the window here is safe when outReal aliases an input: the
-            // outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-            // startIdx-optInTimePeriod+outIdx, which is >= outIdx.
             barsSinceReseed -= 1;
             if denom < 0.000001 * denom_scale || leaving_xx > 1000.0 * S_xx || leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0 {
                 barsSinceReseed = (32 * optInTimePeriod) as usize;
-                windowStart = trailingIdx;
-                // Walk the window forward from the price the trailing cursor already
-                // carries. A return needs its predecessor, and reading inReal[j-1]
-                // would reach one slot BEFORE the window -- which the batch can do and
-                // a streaming ring sized for the window cannot. trailing_last_price_*
-                // IS that predecessor, so carrying it forward keeps every read inside
-                // [trailingIdx, i-1] and the two paths stay identical.
-                prev_x = trailing_last_price_x;
-                prev_y = trailing_last_price_y;
                 tmp_real = 0.0;
                 shift_y = 0.0;
-                // for( j = windowStart; j < i; j += 1 )
-                j = windowStart;
-                while j < i {
-                    if prev_x != 0.0 {
-                        tmp_real += (inReal0[j] - prev_x) / prev_x;
-                    } else {
-                        cold_arm();
+                k = ret_Idx;
+                // for( j = 0; j < ((optInTimePeriod) as usize); j += 1 )
+                j = 0;
+                while j < (optInTimePeriod as usize) {
+                    tmp_real += ret_x[k];
+                    shift_y += ret_y[k];
+                    k += 1;
+                    if k >= (optInTimePeriod as usize) {
+                        k = 0;
                     }
-                    prev_x = inReal0[j];
-                    if prev_y != 0.0 {
-                        shift_y += (inReal1[j] - prev_y) / prev_y;
-                    } else {
-                        cold_arm();
-                    }
-                    prev_y = inReal1[j];
                     j += 1;
                 }
                 shift_x = tmp_real / n;
                 shift_y = shift_y / n;
-                prev_x = trailing_last_price_x;
-                prev_y = trailing_last_price_y;
                 S_xx = 0.0;
                 S_yy = 0.0;
                 S_xy = 0.0;
                 S_x = 0.0;
                 S_y = 0.0;
-                // for( j = windowStart; j < i; j += 1 )
-                j = windowStart;
-                while j < i {
-                    if prev_x != 0.0 {
-                        x = (inReal0[j] - prev_x) / prev_x - shift_x;
-                    } else {
-                        x = -shift_x;
-                    }
-                    prev_x = inReal0[j];
-                    if prev_y != 0.0 {
-                        y = (inReal1[j] - prev_y) / prev_y - shift_y;
-                    } else {
-                        y = -shift_y;
-                    }
-                    prev_y = inReal1[j];
+                k = ret_Idx;
+                // for( j = 0; j < ((optInTimePeriod) as usize); j += 1 )
+                j = 0;
+                while j < (optInTimePeriod as usize) {
+                    x = ret_x[k] - shift_x;
+                    y = ret_y[k] - shift_y;
                     S_xx += x * x;
                     S_yy += y * y;
                     S_xy += x * y;
                     S_x += x;
                     S_y += y;
+                    k += 1;
+                    if k >= (optInTimePeriod as usize) {
+                        k = 0;
+                    }
                     j += 1;
                 }
                 denom_scale = n * S_xx;
@@ -1154,23 +1088,8 @@ impl Core {
                     denom = 0.0;
                 }
             }
-            // Always read the trailing before writing the output because the input and output
-            // buffer can be the same.
-            tmp_real = inReal0[trailingIdx];
-            if trailing_last_price_x != 0.0 {
-                x = (tmp_real - trailing_last_price_x) / trailing_last_price_x - shift_x;
-            } else {
-                x = -shift_x;
-            }
-            trailing_last_price_x = tmp_real;
-            tmp_real = inReal1[trailingIdx];
-            trailingIdx += 1;
-            if trailing_last_price_y != 0.0 {
-                y = (tmp_real - trailing_last_price_y) / trailing_last_price_y - shift_y;
-            } else {
-                y = -shift_y;
-            }
-            trailing_last_price_y = tmp_real;
+            x = ret_x[ret_Idx] - shift_x;
+            y = ret_y[ret_Idx] - shift_y;
             // Write the output.
             //
             // The denominator is tested against ITS OWN scale, not a fixed band: it
@@ -1183,7 +1102,7 @@ impl Core {
             } else {
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 0.0;
             }
-            // Remove the calculation starting with the trailingIdx.
+            // Remove the return that leaves the window.
             leaving_xx = x * x;
             leaving_yy = y * y;
             S_xx -= x * x;
@@ -1198,23 +1117,9 @@ impl Core {
         *outBegIdx = startIdx;
 
         // Capture the live batch state into the handle.
-        let capX: i64 = (i as i64) - (trailingIdx as i64) + 1;
-        if capX < 1 || capX > historyLen as i64 {
+        let cbSize_ret: usize = maxIdx_ret + 1;
+        if cbSize_ret > historyLen + 1 {
             return Err(RetCode::InternalError);
-        }
-        let mut physX: i64 = 1;
-        while physX < capX {
-            physX <<= 1;
-        }
-        let mut x_inReal0: Vec<f64> = vec![0.0_f64; physX as usize];
-        let mut x_inReal1: Vec<f64> = vec![0.0_f64; physX as usize];
-        {
-            let mut fillJ: usize = historyLen - capX as usize;
-            while fillJ < historyLen {
-                x_inReal0[fillJ & (physX as usize - 1)] = inReal0[fillJ];
-                x_inReal1[fillJ & (physX as usize - 1)] = inReal1[fillJ];
-                fillJ += 1;
-            }
         }
         let state = BetaStreamState {
             optInTimePeriod,
@@ -1224,8 +1129,6 @@ impl Core {
             S_y,
             last_price_x,
             last_price_y,
-            trailing_last_price_x,
-            trailing_last_price_y,
             shift_x,
             shift_y,
             leaving_xx,
@@ -1233,13 +1136,11 @@ impl Core {
             S_yy,
             barsSinceReseed: barsSinceReseed as u32,
             n,
-            trailingIdx: trailingIdx as i32,
-            j: j as i32,
-            i: i as i32,
+            ret_Idx: ret_Idx as u32,
+            maxIdx_ret: maxIdx_ret as u32,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            xMask: (physX - 1) as i32,
-            x_inReal0: x_inReal0.into_boxed_slice(),
-            x_inReal1: x_inReal1.into_boxed_slice(),
+            cb_ret_x: ret_x.into_boxed_slice(),
+            cb_ret_y: ret_y.into_boxed_slice(),
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]
@@ -1428,9 +1329,8 @@ impl BetaStream {
             let mut tmp_real: f64 = 0.0_f64;
             let mut denom: f64 = 0.0_f64;
             let mut denom_scale: f64 = 0.0_f64;
-            let mut prev_x: f64 = 0.0_f64;
-            let mut prev_y: f64 = 0.0_f64;
-            let mut windowStart: usize = 0_usize;
+            let mut j: usize = 0_usize;
+            let mut k: usize = 0_usize;
             let mut x: f64 = 0.0_f64;
             let mut y: f64 = 0.0_f64;
             let mut S_x = sp.S_x;
@@ -1439,34 +1339,38 @@ impl BetaStream {
             let mut S_y = sp.S_y;
             let mut S_yy = sp.S_yy;
             let mut barsSinceReseed = sp.barsSinceReseed as usize;
-            let mut i = sp.i;
-            let mut j = sp.j;
             let last_price_x = sp.last_price_x;
             let last_price_y = sp.last_price_y;
+            let mut ret_Idx = sp.ret_Idx as usize;
             let mut shift_x = sp.shift_x;
             let mut shift_y = sp.shift_y;
-            let trailingIdx = sp.trailingIdx;
-            let trailing_last_price_x = sp.trailing_last_price_x;
-            let trailing_last_price_y = sp.trailing_last_price_y;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
+            let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkIdx0: usize = 0;
-            pkSlot0 = (i & sp.xMask) as usize;
-            pkVal0 = inReal0;
-            pkVal1 = inReal1;
-            tmp_real = pkVal0;
+            x = 0.0;
+            tmp_real = inReal0;
             if last_price_x != 0.0 {
-                x = (tmp_real - last_price_x) / last_price_x - shift_x;
+                x = (tmp_real - last_price_x) / last_price_x;
             } else {
-                x = -shift_x;
+                cold_arm();
             }
-            pkIdx0 = ((({ let _v = i; i += 1; _v }) as i32) & sp.xMask) as usize;
-            tmp_real = if pkIdx0 != pkSlot0 { sp.x_inReal1[pkIdx0 as usize] } else { pkVal1 };
+            pkSlot0 = ret_Idx as usize;
+            pkVal0 = x;
+            x -= shift_x;
+            y = 0.0;
+            tmp_real = inReal1;
             if last_price_y != 0.0 {
-                y = (tmp_real - last_price_y) / last_price_y - shift_y;
+                y = (tmp_real - last_price_y) / last_price_y;
             } else {
-                y = -shift_y;
+                cold_arm();
+            }
+            pkSlot1 = ret_Idx as usize;
+            pkVal1 = y;
+            y -= shift_y;
+            ret_Idx = ret_Idx + 1;
+            if ret_Idx > (sp.maxIdx_ret as usize) {
+                ret_Idx = 0;
             }
             S_xx += x * x;
             S_yy += y * y;
@@ -1515,67 +1419,42 @@ impl BetaStream {
             // an order or two below the value-scale case. At 1e6 a 1e5 tick slips
             // through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
             // Pinned by test_beta_outlier_transit.
-            //
-            // Reading the window here is safe when outReal aliases an input: the
-            // outputs written so far occupy [0, outIdx-1] while windowStart-1 is
-            // startIdx-optInTimePeriod+outIdx, which is >= outIdx.
             barsSinceReseed -= 1;
             if denom < 0.000001 * denom_scale || sp.leaving_xx > 1000.0 * S_xx || sp.leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0 {
-                windowStart = trailingIdx as usize;
-                // Walk the window forward from the price the trailing cursor already
-                // carries. A return needs its predecessor, and reading inReal[j-1]
-                // would reach one slot BEFORE the window -- which the batch can do and
-                // a streaming ring sized for the window cannot. trailing_last_price_*
-                // IS that predecessor, so carrying it forward keeps every read inside
-                // [trailingIdx, i-1] and the two paths stay identical.
-                prev_x = trailing_last_price_x;
-                prev_y = trailing_last_price_y;
                 tmp_real = 0.0;
                 shift_y = 0.0;
-                // for( j = (windowStart) as i32; j < i; j += 1 )
-                j = windowStart as i32;
-                while j < i {
-                    if prev_x != 0.0 {
-                        tmp_real += ((if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(j & sp.xMask) as usize] } else { pkVal0 }) - prev_x) / prev_x;
-                    } else {
-                        cold_arm();
+                k = ret_Idx;
+                // for( j = 0; j < ((sp.optInTimePeriod) as usize); j += 1 )
+                j = 0;
+                while j < (sp.optInTimePeriod as usize) {
+                    tmp_real += if (k as usize) != pkSlot0 { sp.cb_ret_x[k] } else { pkVal0 };
+                    shift_y += if (k as usize) != pkSlot1 { sp.cb_ret_y[k] } else { pkVal1 };
+                    k += 1;
+                    if k >= (sp.optInTimePeriod as usize) {
+                        k = 0;
                     }
-                    prev_x = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(j & sp.xMask) as usize] } else { pkVal0 };
-                    if prev_y != 0.0 {
-                        shift_y += ((if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 }) - prev_y) / prev_y;
-                    } else {
-                        cold_arm();
-                    }
-                    prev_y = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 };
                     j += 1;
                 }
                 shift_x = tmp_real / sp.n;
                 shift_y = shift_y / sp.n;
-                prev_x = trailing_last_price_x;
-                prev_y = trailing_last_price_y;
                 S_xx = 0.0;
                 S_xy = 0.0;
                 S_x = 0.0;
                 S_y = 0.0;
-                // for( j = (windowStart) as i32; j < i; j += 1 )
-                j = windowStart as i32;
-                while j < i {
-                    if prev_x != 0.0 {
-                        x = ((if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(j & sp.xMask) as usize] } else { pkVal0 }) - prev_x) / prev_x - shift_x;
-                    } else {
-                        x = -shift_x;
-                    }
-                    prev_x = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(j & sp.xMask) as usize] } else { pkVal0 };
-                    if prev_y != 0.0 {
-                        y = ((if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 }) - prev_y) / prev_y - shift_y;
-                    } else {
-                        y = -shift_y;
-                    }
-                    prev_y = if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 };
+                k = ret_Idx;
+                // for( j = 0; j < ((sp.optInTimePeriod) as usize); j += 1 )
+                j = 0;
+                while j < (sp.optInTimePeriod as usize) {
+                    x = (if (k as usize) != pkSlot0 { sp.cb_ret_x[k] } else { pkVal0 }) - shift_x;
+                    y = (if (k as usize) != pkSlot1 { sp.cb_ret_y[k] } else { pkVal1 }) - shift_y;
                     S_xx += x * x;
                     S_xy += x * y;
                     S_x += x;
                     S_y += y;
+                    k += 1;
+                    if k >= (sp.optInTimePeriod as usize) {
+                        k = 0;
+                    }
                     j += 1;
                 }
                 denom_scale = sp.n * S_xx;
@@ -1591,8 +1470,6 @@ impl BetaStream {
                     denom = 0.0;
                 }
             }
-            // Always read the trailing before writing the output because the input and output
-            // buffer can be the same.
             // Write the output.
             //
             // The denominator is tested against ITS OWN scale, not a fixed band: it

@@ -34,6 +34,7 @@
  *  121426 MF,CC  Fix #690. TA_SMA's new running-sum order.
  *  121726 MF,CC  TA_SMA's periodic re-sum (#690).
  *  122026 MF,CC  Stream divides a local copy of the signal total (#690).
+ *  123026 MF,CC Plain Wilder sums, decayed in two steps: the 1/period cancels.
  */
 
 TA_LIB_API int TA_DOSC_Lookback( int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod )
@@ -86,11 +87,12 @@ TA_LIB_API TA_RetCode TA_DOSC( int    startIdx,
    double beta1;
    double k2;
    double beta2;
-   double invPeriod;
    double prevGain;
    double prevLoss;
+   double kept;
    double prevValue;
    double gainDelta;
+   double price;
    double tempValue1;
    double tempValue2;
    double rsiValue;
@@ -118,6 +120,8 @@ TA_LIB_API TA_RetCode TA_DOSC( int    startIdx,
    double t1;
    double t2;
    double t3;
+   double heldGain;
+   double heldLoss;
    double local_dsBuffer[32];
    double *dsBuffer = &local_dsBuffer[0];
    int dsBuffer_Idx;
@@ -232,7 +236,7 @@ TA_LIB_API TA_RetCode TA_DOSC( int    startIdx,
    sum2 = 0.0;
    sumSignal = 0.0;
    nRsi = 0;
-   invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
    today = startIdx - lookbackTotal;
    rsiBar = today + optInTimePeriod;
    prevValue = inReal[today];
@@ -241,16 +245,14 @@ TA_LIB_API TA_RetCode TA_DOSC( int    startIdx,
    today = today + 1;
    for( i = optInTimePeriod; i > 0; i -= 1 )
    {
-      tempValue1 = inReal[today];
+      price = inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
-      prevValue = tempValue1;
+      tempValue2 = price - prevValue;
+      prevValue = price;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
       prevGain += gainDelta;
       prevLoss += gainDelta - tempValue2;
    }
-   prevLoss *= invPeriod;
-   prevGain *= invPeriod;
    tempValue1 = prevGain + prevLoss;
    if( tempValue1 >= 2.2250738585072014e-308 )
    {
@@ -296,17 +298,15 @@ TA_LIB_API TA_RetCode TA_DOSC( int    startIdx,
             }
          }
          nRsi = nRsi + 1;
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
+         tempValue2 = price - prevValue;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain + prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
          {
@@ -364,17 +364,15 @@ TA_LIB_API TA_RetCode TA_DOSC( int    startIdx,
             }
          }
          nRsi = nRsi + 1;
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
+         tempValue2 = price - prevValue;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain + prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
          {
@@ -415,17 +413,15 @@ TA_LIB_API TA_RetCode TA_DOSC( int    startIdx,
       }
       while( today <= runEndIdx )
       {
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
+         tempValue2 = price - prevValue;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain + prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
          {
@@ -537,11 +533,12 @@ TA_RetCode TA_S_DOSC( int    startIdx,
    double beta1;
    double k2;
    double beta2;
-   double invPeriod;
    double prevGain;
    double prevLoss;
+   double kept;
    double prevValue;
    double gainDelta;
+   double price;
    double tempValue1;
    double tempValue2;
    double rsiValue;
@@ -569,6 +566,8 @@ TA_RetCode TA_S_DOSC( int    startIdx,
    double t1;
    double t2;
    double t3;
+   double heldGain;
+   double heldLoss;
    double local_dsBuffer[32];
    double *dsBuffer = &local_dsBuffer[0];
    int dsBuffer_Idx;
@@ -650,7 +649,7 @@ TA_RetCode TA_S_DOSC( int    startIdx,
    sum2 = 0.0;
    sumSignal = 0.0;
    nRsi = 0;
-   invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
    today = startIdx - lookbackTotal;
    rsiBar = today + optInTimePeriod;
    prevValue = (double)inReal[today];
@@ -659,16 +658,14 @@ TA_RetCode TA_S_DOSC( int    startIdx,
    today = today + 1;
    for( i = optInTimePeriod; i > 0; i -= 1 )
    {
-      tempValue1 = (double)inReal[today];
+      price = (double)inReal[today];
       today = today + 1;
-      tempValue2 = tempValue1 - prevValue;
-      prevValue = tempValue1;
+      tempValue2 = price - prevValue;
+      prevValue = price;
       gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
       prevGain += gainDelta;
       prevLoss += gainDelta - tempValue2;
    }
-   prevLoss *= invPeriod;
-   prevGain *= invPeriod;
    tempValue1 = prevGain + prevLoss;
    if( tempValue1 >= 2.2250738585072014e-308 )
    {
@@ -711,17 +708,15 @@ TA_RetCode TA_S_DOSC( int    startIdx,
             }
          }
          nRsi = nRsi + 1;
-         tempValue1 = (double)inReal[today];
+         price = (double)inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
+         tempValue2 = price - prevValue;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain + prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
          {
@@ -774,17 +769,15 @@ TA_RetCode TA_S_DOSC( int    startIdx,
             }
          }
          nRsi = nRsi + 1;
-         tempValue1 = (double)inReal[today];
+         price = (double)inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
+         tempValue2 = price - prevValue;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain + prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
          {
@@ -819,17 +812,15 @@ TA_RetCode TA_S_DOSC( int    startIdx,
       }
       while( today <= runEndIdx )
       {
-         tempValue1 = (double)inReal[today];
+         price = (double)inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
+         tempValue2 = price - prevValue;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain + prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
          {
@@ -927,6 +918,7 @@ TA_RetCode TA_S_DOSC( int    startIdx,
 /* Using dosc_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_DOSC_Stream {
+   double prevValue;
    /* The bars this handle has an output for (see TA_DOSC_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
@@ -940,11 +932,12 @@ struct TA_DOSC_Stream {
    double beta1;
    double k2;
    double beta2;
-   double invPeriod;
    double pad_0;
    double prevGain;
    double prevLoss;
-   double prevValue;
+   double pad_1;
+   double kept;
+   double pad_2;
    double ema1;
    double ema2;
    double sumSignal;
@@ -1061,23 +1054,24 @@ static TA_COLD void TA_DOSC_RunEvents( struct TA_DOSC_Stream *sp )
 static TA_FMA_STEP_INLINE void TA_DOSC_StepImpl( struct TA_DOSC_Stream *sp, double inReal, double *outReal )
 {
    double gainDelta;
+   double price;
    double tempValue1;
    double tempValue2;
    double rsiValue;
    double signalSum;
+   double heldGain;
+   double heldLoss;
    double ema2;
 
    ema2 = sp->ema2;
-   tempValue1 = inReal;
-   tempValue2 = tempValue1 - sp->prevValue;
-   sp->prevValue = tempValue1;
-   sp->prevLoss *= TA_INT_TO_REAL(sp->optInTimePeriod - 1);
-   sp->prevGain *= TA_INT_TO_REAL(sp->optInTimePeriod - 1);
+   price = inReal;
+   tempValue2 = price - sp->prevValue;
+   sp->prevValue = price;
+   heldLoss = sp->prevLoss * sp->kept;
+   heldGain = sp->prevGain * sp->kept;
    gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-   sp->prevGain += gainDelta;
-   sp->prevLoss += gainDelta - tempValue2;
-   sp->prevLoss *= sp->invPeriod;
-   sp->prevGain *= sp->invPeriod;
+   sp->prevGain = heldGain + gainDelta;
+   sp->prevLoss = heldLoss + (gainDelta - tempValue2);
    tempValue1 = sp->prevGain + sp->prevLoss;
    if( tempValue1 >= 2.2250738585072014e-308 )
    {
@@ -1145,11 +1139,12 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DOSC_OpenImpl( struct TA_DOSC_Stream **s
       double beta1 = 0.0;
       double k2 = 0.0;
       double beta2 = 0.0;
-      double invPeriod = 0.0;
       double prevGain = 0.0;
       double prevLoss = 0.0;
+      double kept = 0.0;
       double prevValue = 0.0;
       double gainDelta;
+      double price;
       double tempValue1;
       double tempValue2;
       double rsiValue;
@@ -1178,6 +1173,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DOSC_OpenImpl( struct TA_DOSC_Stream **s
       double t1;
       double t2;
       double t3;
+      double heldGain;
+      double heldLoss;
       lookbackTotal = TA_DOSC_Lookback(optInTimePeriod,optInFirstPeriod,optInSecondPeriod,optInSignalPeriod);
       if( startIdx < lookbackTotal )
       {
@@ -1226,7 +1223,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DOSC_OpenImpl( struct TA_DOSC_Stream **s
       sum2 = 0.0;
       sumSignal = 0.0;
       nRsi = 0;
-      invPeriod = 1.0 / (double)optInTimePeriod;
+      kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
       today = startIdx - lookbackTotal;
       rsiBar = today + optInTimePeriod;
       prevValue = inReal[today];
@@ -1235,16 +1232,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DOSC_OpenImpl( struct TA_DOSC_Stream **s
       today = today + 1;
       for( i = optInTimePeriod; i > 0; i -= 1 )
       {
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
+         tempValue2 = price - prevValue;
+         prevValue = price;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
          prevGain += gainDelta;
          prevLoss += gainDelta - tempValue2;
       }
-      prevLoss *= invPeriod;
-      prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
       if( tempValue1 >= 2.2250738585072014e-308 )
       {
@@ -1287,17 +1282,15 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DOSC_OpenImpl( struct TA_DOSC_Stream **s
                }
             }
             nRsi = nRsi + 1;
-            tempValue1 = inReal[today];
+            price = inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if( tempValue1 >= 2.2250738585072014e-308 )
             {
@@ -1350,17 +1343,15 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DOSC_OpenImpl( struct TA_DOSC_Stream **s
                }
             }
             nRsi = nRsi + 1;
-            tempValue1 = inReal[today];
+            price = inReal[today];
             today = today + 1;
-            tempValue2 = tempValue1 - prevValue;
-            prevValue = tempValue1;
-            prevLoss *= (double)(optInTimePeriod - 1);
-            prevGain *= (double)(optInTimePeriod - 1);
+            tempValue2 = price - prevValue;
+            prevValue = price;
+            heldLoss = prevLoss * kept;
+            heldGain = prevGain * kept;
             gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-            prevGain += gainDelta;
-            prevLoss += gainDelta - tempValue2;
-            prevLoss *= invPeriod;
-            prevGain *= invPeriod;
+            prevGain = heldGain + gainDelta;
+            prevLoss = heldLoss + (gainDelta - tempValue2);
             tempValue1 = prevGain + prevLoss;
             if( tempValue1 >= 2.2250738585072014e-308 )
             {
@@ -1457,17 +1448,15 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DOSC_OpenImpl( struct TA_DOSC_Stream **s
             }
             sumSignal = t0 + t1 + (t2 + t3);
          }
-         tempValue1 = inReal[today];
+         price = inReal[today];
          today = today + 1;
-         tempValue2 = tempValue1 - prevValue;
-         prevValue = tempValue1;
-         prevLoss *= (double)(optInTimePeriod - 1);
-         prevGain *= (double)(optInTimePeriod - 1);
+         tempValue2 = price - prevValue;
+         prevValue = price;
+         heldLoss = prevLoss * kept;
+         heldGain = prevGain * kept;
          gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-         prevGain += gainDelta;
-         prevLoss += gainDelta - tempValue2;
-         prevLoss *= invPeriod;
-         prevGain *= invPeriod;
+         prevGain = heldGain + gainDelta;
+         prevLoss = heldLoss + (gainDelta - tempValue2);
          tempValue1 = prevGain + prevLoss;
          if( tempValue1 >= 2.2250738585072014e-308 )
          {
@@ -1502,9 +1491,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_DOSC_OpenImpl( struct TA_DOSC_Stream **s
       sp->beta1 = beta1;
       sp->k2 = k2;
       sp->beta2 = beta2;
-      sp->invPeriod = invPeriod;
       sp->prevGain = prevGain;
       sp->prevLoss = prevLoss;
+      sp->kept = kept;
       sp->prevValue = prevValue;
       sp->ema1 = ema1;
       sp->ema2 = ema2;
@@ -1624,10 +1613,13 @@ TA_LIB_API TA_RetCode TA_DOSC_Peek( const TA_DOSC_Stream *stream, double inReal,
 {
    const struct TA_DOSC_Stream *sp = stream;
    double gainDelta;
+   double price;
    double tempValue1;
    double tempValue2;
    double rsiValue;
    double signalSum;
+   double heldGain;
+   double heldLoss;
    double ema1;
    double ema2;
    double prevGain;
@@ -1643,16 +1635,14 @@ TA_LIB_API TA_RetCode TA_DOSC_Peek( const TA_DOSC_Stream *stream, double inReal,
    prevLoss = sp->prevLoss;
    prevValue = sp->prevValue;
    sumSignal = sp->sumSignal;
-   tempValue1 = inReal;
-   tempValue2 = tempValue1 - prevValue;
-   prevValue = tempValue1;
-   prevLoss *= TA_INT_TO_REAL(sp->optInTimePeriod - 1);
-   prevGain *= TA_INT_TO_REAL(sp->optInTimePeriod - 1);
+   price = inReal;
+   tempValue2 = price - prevValue;
+   prevValue = price;
+   heldLoss = prevLoss * sp->kept;
+   heldGain = prevGain * sp->kept;
    gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-   prevGain += gainDelta;
-   prevLoss += gainDelta - tempValue2;
-   prevLoss *= sp->invPeriod;
-   prevGain *= sp->invPeriod;
+   prevGain = heldGain + gainDelta;
+   prevLoss = heldLoss + (gainDelta - tempValue2);
    tempValue1 = prevGain + prevLoss;
    if( tempValue1 >= 2.2250738585072014e-308 )
    {

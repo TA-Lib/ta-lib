@@ -125,7 +125,7 @@ export class MidpointStream {
     let pkVal0 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inReal;
-    tmpHigh = pkVal0;
+    tmpHigh = inReal;
     tmpLow = tmpHigh;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
@@ -204,7 +204,7 @@ function midpointStepImpl(sp: MidpointStream, inReal: number): void {
   let tmpLow = 0;
   let tmpHigh = 0;
   sp.x_inReal[sp.today & sp.xMask] = inReal;
-  tmpHigh = sp.x_inReal[sp.today & sp.xMask];
+  tmpHigh = inReal;
   tmpLow = tmpHigh;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;

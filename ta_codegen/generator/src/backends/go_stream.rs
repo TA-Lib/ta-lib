@@ -132,6 +132,9 @@ fn cur_list(func: &FuncDef, prefix: &str) -> String {
 macro_rules! names_through {
     ($t:ty, $output:expr, $tape:expr) => {
         impl streaming::NameMap for $t {
+            fn tests_slot_offset(&self) -> bool {
+                true
+            }
             fn state(&self, name: &str) -> String {
                 format!("sp.{name}")
             }
@@ -2254,7 +2257,7 @@ fn emit_capture_buffers(b: &mut B, model: &StreamModel, ctx: &Ctx) {
         for arr in &win.arrays {
             let buf = format!("capWin_{v}_{arr}");
             let from = bin(name_g("historyLen"), GOp::Sub, name_g(&format!("cap_{v}")));
-            b.line(format!("{buf} := make([]float64, cap_{v})"));
+            b.line(format!("{buf} := make([]float64, {})", win.slots(&format!("cap_{v}")).replace(" * ", "*")));
             b.line(GExpr::call("copy", vec![name_g(&buf), GExpr::slice(name_g(&go_ident(arr)), Some(from), Some(name_g("historyLen")))]).render());
         }
     }

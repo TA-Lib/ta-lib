@@ -12,7 +12,7 @@
 //! it recognises and keeps anything else.
 
 use super::int_order::outside_loops;
-use super::rust_stream::{aarch64_layout, is_pad, is_real, AARCH64};
+use super::rust_stream::{aarch64_layout, is_gap, is_pad, is_real, AARCH64};
 
 const ASSIGN_OPS: &[&str] = &["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="];
 
@@ -810,7 +810,8 @@ fn relayout(lines: &mut Vec<String>, all_groups: &[(String, Vec<Vec<String>>)]) 
     for (head, groups) in all_groups {
         let at = |cfg: &str| *decl_under(lines, cfg).iter().find(|&&k| lines[k] == *head).unwrap_or_else(|| panic!("one declaration of `{head}`"));
         let (arm, other) = (at(&arm_cfg), at(&other_cfg));
-        let kept = decl_members(lines, other);
+        let mut kept = decl_members(lines, other);
+        kept.retain(|(_, n, _)| !is_gap(n));
         let close = arm + 1 + lines[arm + 1..].iter().position(|l| l == "}").unwrap_or(0);
         let pads = |members: &[(String, String)]| -> Vec<String> { members.iter().filter(|(n, t)| is_pad(n, t)).map(|(n, _)| n.clone()).collect() };
         let was: Vec<(String, String)> = decl_members(lines, arm).into_iter().map(|(_, n, t)| (n, t)).collect();

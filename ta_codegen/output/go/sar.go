@@ -33,7 +33,8 @@ func (c *Core) sarImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInAcc
 	var af float64
 	var ep float64
 	var sar float64
-	var ep_temp [1]float64
+	var diffP float64
+	var diffM float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -63,11 +64,9 @@ func (c *Core) sarImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInAcc
 		optInAcceleration = optInMaximum
 		af = optInAcceleration
 	}
-	_, _E0 := c.MINUS_DM(int(startIdx), int(startIdx), inHigh, inLow, 1, ep_temp[:])
-	if _E0 != nil {
-		return _E0.(RetCode)
-	}
-	if ep_temp[0] > 0.0 {
+	diffP = inHigh[startIdx] - inHigh[startIdx-1]
+	diffM = inLow[startIdx-1] - inLow[startIdx]
+	if diffM > 0.0 && diffP < diffM {
 		isLong = 0
 	} else {
 		isLong = 1
@@ -86,14 +85,14 @@ func (c *Core) sarImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInAcc
 	}
 	newLow = inLow[todayIdx]
 	newHigh = inHigh[todayIdx]
-	if _n1 := int(endIdx) - int(todayIdx) + 1; _n1 > 0 {
-		_r3 := inLow[todayIdx:][:_n1]
-		_r4 := inHigh[todayIdx:][:_n1]
-		for _k2 := range _r3 {
+	if _n0 := int(endIdx) - int(todayIdx) + 1; _n0 > 0 {
+		_r2 := inLow[todayIdx:][:_n0]
+		_r3 := inHigh[todayIdx:][:_n0]
+		for _k1 := range _r2 {
 			prevLow = newLow
 			prevHigh = newHigh
-			newLow = _r3[_k2]
-			newHigh = _r4[_k2]
+			newLow = _r2[_k1]
+			newHigh = _r3[_k1]
 			if isLong == 1 {
 				if newLow <= sar {
 					isLong = 0
@@ -497,7 +496,8 @@ func (c *Core) sarOpenImpl(sp *SARStream, inHigh, inLow []float64, startIdx int3
 	var af float64
 	var ep float64
 	var sar float64
-	var ep_temp [1]float64
+	var diffP float64
+	var diffM float64
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -534,11 +534,9 @@ func (c *Core) sarOpenImpl(sp *SARStream, inHigh, inLow []float64, startIdx int3
 		optInAcceleration = optInMaximum
 		af = optInAcceleration
 	}
-	_, _E0 := c.MINUS_DM(int(startIdx), int(startIdx), inHigh, inLow, 1, ep_temp[:])
-	if _E0 != nil {
-		return _E0.(RetCode)
-	}
-	if ep_temp[0] > 0.0 {
+	diffP = inHigh[startIdx] - inHigh[startIdx-1]
+	diffM = inLow[startIdx-1] - inLow[startIdx]
+	if diffM > 0.0 && diffP < diffM {
 		isLong = 0
 	} else {
 		isLong = 1

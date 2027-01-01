@@ -191,9 +191,9 @@ TA_RetCode natr(int startIdx, int endIdx,
       outReal[0] = 0.0;
 
    /* Now do the number of requested NATR. */
-   nbATR = (endIdx - startIdx)+1;
+   nbATR = endIdx - startIdx;
 
-   while( --nbATR != 0 )
+   while( nbATR != 0 )
    {
       /* Find the greatest of the 3 values. */
       tempLT = inLow[today];
@@ -217,6 +217,7 @@ TA_RetCode natr(int startIdx, int endIdx,
          outReal[outIdx] = 0.0;
       outIdx++;
       today++;
+      nbATR--;
    }
 
    *outBegIdx    = startIdx;

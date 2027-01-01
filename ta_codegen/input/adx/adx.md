@@ -11,6 +11,7 @@ Wilder's Average Directional Movement Index, a smoothed measure of trend strengt
 ## Notes
 
 - Wilder's original integer rounding is not applied.
+- +DI and -DI divide by the same true range, which cancels in DX: `inClose` does not affect the output.
 
 ## Inputs
 

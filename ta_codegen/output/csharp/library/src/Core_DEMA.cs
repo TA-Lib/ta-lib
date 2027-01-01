@@ -77,6 +77,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode DemaImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<double> inReal,
@@ -206,8 +207,13 @@ public partial class Core
       if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA1 = inReal[0];
          today = 1;
-         while( today <= startIdx - lookbackEMA ) {
-            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         if( today <= startIdx - lookbackEMA ) {
+            int _wn = startIdx - lookbackEMA - today + 1;
+            var _w0 = inReal.Slice(today, _wn);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * _w0[_wk]);
+            }
+            today += _wn;
          }
          prevEMA2 = prevEMA1;
       } else {
@@ -224,8 +230,13 @@ public partial class Core
          /* Advance EMA1 alone through its unstable period, up to
           * the bar where EMA2 seeding begins.
           */
-         while( today <= startIdx - lookbackEMA ) {
-            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
+         if( today <= startIdx - lookbackEMA ) {
+            int _wn = startIdx - lookbackEMA - today + 1;
+            var _w0 = inReal.Slice(today, _wn);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * _w0[_wk]);
+            }
+            today += _wn;
          }
          /* Seed EMA2 with a simple average of the first 'period'
           * EMA1 values, accumulated as EMA1 produces them.
@@ -242,19 +253,31 @@ public partial class Core
       /* Advance both EMA in lockstep through the unstable period
        * of EMA2, up to the first output bar.
        */
-      while( today <= startIdx ) {
-         prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * _w0[_wk]);
+            prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         }
+         today += _wn;
       }
       /* Stable zone: keep advancing both EMA in lockstep and
        * write the DEMA into the output.
        */
       outReal[0] = 2.0 * prevEMA1 - prevEMA2;
       outIdx = 1;
-      while( today <= endIdx ) {
-         prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
-         prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         outReal[outIdx++] = 2.0 * prevEMA1 - prevEMA2;
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w1 = outReal.Slice(outIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * _w0[_wk]);
+            prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            _w1[_wk] = 2.0 * prevEMA1 - prevEMA2;
+         }
+         outIdx += _wn;
+         today += _wn;
       }
       /* Succeed. Indicate where the output starts relative to
        * the caller input.
@@ -263,6 +286,7 @@ public partial class Core
       outNBElement = outIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode DemaImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<float> inReal,
@@ -339,8 +363,13 @@ public partial class Core
       if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA1 = (double)inReal[0];
          today = 1;
-         while( today <= startIdx - lookbackEMA ) {
-            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         if( today <= startIdx - lookbackEMA ) {
+            int _wn = startIdx - lookbackEMA - today + 1;
+            var _w0 = inReal.Slice(today, _wn);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * (double)_w0[_wk]);
+            }
+            today += _wn;
          }
          prevEMA2 = prevEMA1;
       } else {
@@ -351,8 +380,13 @@ public partial class Core
             tempReal += (double)inReal[today++];
          }
          prevEMA1 = tempReal / optInTimePeriod;
-         while( today <= startIdx - lookbackEMA ) {
-            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
+         if( today <= startIdx - lookbackEMA ) {
+            int _wn = startIdx - lookbackEMA - today + 1;
+            var _w0 = inReal.Slice(today, _wn);
+            for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+               prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * (double)_w0[_wk]);
+            }
+            today += _wn;
          }
          tempReal = 0.0;
          tempReal += prevEMA1;
@@ -363,16 +397,28 @@ public partial class Core
          }
          prevEMA2 = tempReal / optInTimePeriod;
       }
-      while( today <= startIdx ) {
-         prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-         prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * (double)_w0[_wk]);
+            prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+         }
+         today += _wn;
       }
       outReal[0] = 2.0 * prevEMA1 - prevEMA2;
       outIdx = 1;
-      while( today <= endIdx ) {
-         prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
-         prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
-         outReal[outIdx++] = 2.0 * prevEMA1 - prevEMA2;
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w1 = outReal.Slice(outIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * (double)_w0[_wk]);
+            prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
+            _w1[_wk] = 2.0 * prevEMA1 - prevEMA2;
+         }
+         outIdx += _wn;
+         today += _wn;
       }
       outBegIdx = startIdx;
       outNBElement = outIdx;

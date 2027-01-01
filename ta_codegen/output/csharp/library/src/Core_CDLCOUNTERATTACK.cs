@@ -569,14 +569,14 @@ public partial class Core
    /// </remarks>
    public sealed class CdlcounterattackStream
    {
-      internal double EqualPeriodTotal;
-      internal double[] BodyLongPeriodTotal = [];
-      internal double BodyLongPeriodTotalRange1;
-      internal double BodyLongPeriodTotalTrailRange1;
       internal double lag1_inOpen;
+      internal double[] BodyLongPeriodTotal = [];
       internal double lag1_inHigh;
       internal double lag1_inLow;
       internal double lag1_inClose;
+      internal double cs_BodyLong_factor;
+      internal double cs_Equal_factor;
+      internal double EqualPeriodTotal;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal double[] ring_BodyLongTrailingIdx_derived = [];
@@ -586,10 +586,10 @@ public partial class Core
       internal double[] ring_EqualTrailingIdx_derived = [];
       internal int cs_BodyLong_rangeType;
       internal int cs_BodyLong_avgPeriod;
-      internal double cs_BodyLong_factor;
+      internal double BodyLongPeriodTotalRange1;
       internal int cs_Equal_rangeType;
       internal int cs_Equal_avgPeriod;
-      internal double cs_Equal_factor;
+      internal double BodyLongPeriodTotalTrailRange1;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

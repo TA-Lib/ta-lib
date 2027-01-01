@@ -265,8 +265,8 @@ function donchianStepImpl(sp: DonchianStream, inHigh: number, inLow: number): vo
   let tmpHigh = 0;
   sp.x_inHigh[sp.today & sp.xMask] = inHigh;
   sp.x_inLow[sp.today & sp.xMask] = inLow;
-  tmpHigh = sp.x_inHigh[sp.today & sp.xMask];
-  tmpLow = sp.x_inLow[sp.today & sp.xMask];
+  tmpHigh = inHigh;
+  tmpLow = inLow;
   if (sp.highestIdx < sp.trailingIdx) {
     sp.highestIdx = sp.trailingIdx;
     sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];

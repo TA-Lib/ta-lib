@@ -551,7 +551,7 @@ impl Core {
         // (H+L)/2, so both extremes come from that same series. STOCH's shape,
         // with the midpoint recomputed on the rare rescan rather than held in a
         // buffer the caller would have to own.
-        price = (sp.x_inHigh[(sp.today & sp.xMask) as usize] + sp.x_inLow[(sp.today & sp.xMask) as usize]) / 2.0;
+        price = (inHigh + inLow) / 2.0;
         if sp.highestIdx < sp.trailingIdx {
             sp.highestIdx = sp.trailingIdx;
             tempHigh = sp.x_inHigh[(sp.highestIdx & sp.xMask) as usize];
@@ -1050,7 +1050,7 @@ impl FisherStream {
             // (H+L)/2, so both extremes come from that same series. STOCH's shape,
             // with the midpoint recomputed on the rare rescan rather than held in a
             // buffer the caller would have to own.
-            price = (pkVal0 + pkVal1) / 2.0;
+            price = (inHigh + inLow) / 2.0;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 tempHigh = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };

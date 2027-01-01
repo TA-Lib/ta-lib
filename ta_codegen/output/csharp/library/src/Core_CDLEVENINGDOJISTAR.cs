@@ -79,6 +79,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdleveningdojistarImpl( int startIdx,
                                             int endIdx,
                                             ReadOnlySpan<double> inOpen,
@@ -270,6 +271,7 @@ public partial class Core
          return RetCode.Success ;
       }
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdleveningdojistarImpl( int startIdx,
                                             int endIdx,
                                             ReadOnlySpan<float> inOpen,
@@ -618,10 +620,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdleveningdojistarStream
    {
-      internal double optInPenetration;
-      internal double BodyDojiPeriodTotal;
-      internal double BodyLongPeriodTotal;
-      internal double BodyShortPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag1_inHigh;
@@ -630,6 +628,10 @@ public partial class Core
       internal double lag2_inLow;
       internal double lag1_inClose;
       internal double lag2_inClose;
+      internal double optInPenetration;
+      internal double BodyDojiPeriodTotal;
+      internal double BodyLongPeriodTotal;
+      internal double BodyShortPeriodTotal;
       internal int ringPos_BodyDojiTrailingIdx;
       internal int ringCap_BodyDojiTrailingIdx;
       internal double[] ring_BodyDojiTrailingIdx_derived = [];

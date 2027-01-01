@@ -495,7 +495,7 @@ pub fn generate(
     }
 
     if leaves {
-        return handle_trim::java_doubles(&countdown::managed(&o, &stream_class_name(func), &countdown::JAVA, countdown::lag_pair_of(&plan).is_some()));
+        return handle_trim::java_doubles(&countdown::managed(&o, &stream_class_name(func), &countdown::JAVA, countdown::lag_pair_of(&plan).is_some(), &BTreeSet::new()));
     }
     let o = match &plan {
         StreamPlan::Dispatch(_) => countdown::java_dispatch(&o, &stream_class_name(func)),
@@ -2926,7 +2926,7 @@ fn emit_capture(
         let _ = writeln!(o, "         return RetCode.INTERNAL_ERROR;");
         let _ = writeln!(o, "      }}");
         for arr in &win.arrays {
-            let _ = writeln!(o, "      double[] capWin_{v}_{arr} = new double[cap_{v}];");
+            let _ = writeln!(o, "      double[] capWin_{v}_{arr} = new double[{}];", win.slots(&format!("cap_{v}")));
             let _ = writeln!(
                 o,
                 "      System.arraycopy({arr}, historyLen - cap_{v}, capWin_{v}_{arr}, 0, cap_{v});"

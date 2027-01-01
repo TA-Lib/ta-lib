@@ -211,7 +211,7 @@ function varStepImpl(sp: VarStream, inReal: number): void {
   let variance = 0;
   sp.x_inReal[sp.i & sp.xMask] = inReal;
   /* Add the incoming value, measured against the shift. */
-  tempReal = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
+  tempReal = inReal - sp.shift;
   sp.periodTotal1 += tempReal;
   tempReal *= tempReal;
   sp.periodTotal2 += tempReal;
@@ -258,7 +258,7 @@ function varStepImpl(sp: VarStream, inReal: number): void {
      * is then at least 1/(2n) of the mean square it is extracted from.
      */
     if (variance < 1e-6 * (sp.periodTotal2 * sp.invPeriod)) {
-      sp.shift = sp.x_inReal[sp.i & sp.xMask];
+      sp.shift = inReal;
       sp.periodTotal1 = 0.0;
       sp.periodTotal2 = 0.0;
       for (sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1) {

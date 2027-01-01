@@ -746,7 +746,7 @@
          double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
-         tmp = pkVal0;
+         tmp = inReal;
          if( highestIdx < sp.trailingIdx ) {
             highest = Core.maxPeekArmHighest(sp, inReal);
          } else if( tmp >= highest ) {
@@ -791,7 +791,7 @@
       double pkVal0;
       pkSlot0 = sp.today & sp.xMask;
       pkVal0 = inReal;
-      tmp = pkVal0;
+      tmp = inReal;
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
       i = highestIdx;
@@ -814,7 +814,7 @@
    {
       double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
-      tmp = sp.x_inReal[sp.today & sp.xMask];
+      tmp = inReal;
       if( sp.highestIdx < sp.trailingIdx ) {
          sp.highestIdx = sp.trailingIdx;
          sp.highest = sp.x_inReal[sp.highestIdx & sp.xMask];

@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 618
+next: 628
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -47,7 +47,8 @@ sites:
   AROONOSC.circbuf.sufLowestIdx: 600
   AROONOSC.extrema: 189
   AVGDEV.wincap.i: 190
-  BETA.extrema: 191
+  BETA.cbsize.ret: 627
+  BETA.circbuf.ret: 626
   CCI.cbsize.circBuffer: 193
   CCI.circbuf.circBuffer: 192
   CCI.circbuf.work: 616
@@ -368,6 +369,10 @@ sites:
   SKEW.extrema: 503
   SMA.ringcap.trailingIdx: 383
   SMA.winring.j: 578
+  SMI.circbuf.preHighest: 619
+  SMI.circbuf.preLowest: 621
+  SMI.circbuf.sufHighest: 618
+  SMI.circbuf.sufLowest: 620
   SMI.extrema: 384
   SORTINO.extrema: 517
   SQZMOM.lagzero.inClose.1.map0.r0: 544
@@ -394,6 +399,10 @@ sites:
   STOCH.circbuf.sufHighest: 567
   STOCH.circbuf.sufLowest: 569
   STOCH.extrema: 385
+  STOCHF.circbuf.preHighest: 623
+  STOCHF.circbuf.preLowest: 625
+  STOCHF.circbuf.sufHighest: 622
+  STOCHF.circbuf.sufLowest: 624
   STOCHF.extrema: 386
   SUM.ringcap.trailingIdx: 387
   TRIMA.dualmode: 390

@@ -422,13 +422,13 @@ struct LinearregSlopeStreamState {
     Divisor: f64,
     x_inReal: Box<[f64]>,
     SumXY: f64,
-    today: i32,
+    optInTimePeriod: i32,
     xMask: i32,
     SumY: f64,
-    optInTimePeriod: i32,
-    trailingIdx: i32,
-    trailingValue: f64,
     lookbackTotal: u32,
+    today: i32,
+    trailingValue: f64,
+    trailingIdx: i32,
     barsSinceReseed: u32,
     sumAbs: f64,
     j: i32,
@@ -466,8 +466,8 @@ impl Core {
         sp.x_inReal[(sp.today & sp.xMask) as usize] = inReal;
         weightedTrailing = (sp.optInTimePeriod as f64) * sp.trailingValue;
         sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
-        sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[(sp.today & sp.xMask) as usize];
-        sp.sumAbs = sp.sumAbs - sp.trailingValue.abs() + sp.x_inReal[(sp.today & sp.xMask) as usize].abs();
+        sp.SumY = sp.SumY - sp.trailingValue + inReal;
+        sp.sumAbs = sp.sumAbs - sp.trailingValue.abs() + inReal.abs();
         // Re-anchor: rebuild both sums from the window itself. #103 left them as
         // running totals that are never rebuilt, so each bar's rounding joins a
         // residue no later bar can subtract -- unbounded in the length of the
@@ -948,8 +948,8 @@ impl LinearregSlopeStream {
             pkVal0 = inReal;
             weightedTrailing = (sp.optInTimePeriod as f64) * trailingValue;
             SumXY = SumXY + SumY - weightedTrailing;
-            SumY = SumY - trailingValue + pkVal0;
-            sumAbs = sumAbs - trailingValue.abs() + pkVal0.abs();
+            SumY = SumY - trailingValue + inReal;
+            sumAbs = sumAbs - trailingValue.abs() + inReal.abs();
             // Re-anchor: rebuild both sums from the window itself. #103 left them as
             // running totals that are never rebuilt, so each bar's rounding joins a
             // residue no later bar can subtract -- unbounded in the length of the

@@ -572,10 +572,10 @@ impl Core {
         sp.x_inReal0[(sp.today & sp.xMask) as usize] = inReal0;
         sp.x_inReal1[(sp.today & sp.xMask) as usize] = inReal1;
         // Add the incoming value, measured against the shift.
-        x = sp.x_inReal0[(sp.today & sp.xMask) as usize] - sp.shiftX;
+        x = inReal0 - sp.shiftX;
         sp.sumX += x;
         sp.sumX2 += x * x;
-        y = sp.x_inReal1[(sp.today & sp.xMask) as usize] - sp.shiftY;
+        y = inReal1 - sp.shiftY;
         sp.sumXY += x * y;
         sp.sumY += y;
         sp.sumY2 += y * y;
@@ -648,10 +648,10 @@ impl Core {
             // redone.
             if ssX < 0.000001 * sp.sumX2 || ssY < 0.000001 * sp.sumY2 {
                 if ssX < 0.000001 * sp.sumX2 {
-                    sp.shiftX = sp.x_inReal0[(sp.today & sp.xMask) as usize];
+                    sp.shiftX = inReal0;
                 }
                 if ssY < 0.000001 * sp.sumY2 {
-                    sp.shiftY = sp.x_inReal1[(sp.today & sp.xMask) as usize];
+                    sp.shiftY = inReal1;
                 }
                 sp.sumY2 = 0.0;
                 sp.sumX2 = sp.sumY2;
@@ -1265,10 +1265,10 @@ impl CorrelStream {
             pkVal0 = inReal0;
             pkVal1 = inReal1;
             // Add the incoming value, measured against the shift.
-            x = pkVal0 - shiftX;
+            x = inReal0 - shiftX;
             sumX += x;
             sumX2 += x * x;
-            y = pkVal1 - shiftY;
+            y = inReal1 - shiftY;
             sumXY += x * y;
             sumY += y;
             sumY2 += y * y;
@@ -1340,10 +1340,10 @@ impl CorrelStream {
                 // redone.
                 if ssX < 0.000001 * sumX2 || ssY < 0.000001 * sumY2 {
                     if ssX < 0.000001 * sumX2 {
-                        shiftX = pkVal0;
+                        shiftX = inReal0;
                     }
                     if ssY < 0.000001 * sumY2 {
-                        shiftY = pkVal1;
+                        shiftY = inReal1;
                     }
                     sumY2 = 0.0;
                     sumX2 = sumY2;

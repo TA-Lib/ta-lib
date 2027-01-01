@@ -26,28 +26,29 @@ func (c *Core) betaImpl(startIdx, endIdx int32, inReal0, inReal1 []float64, optI
 	var S_y float64
 	var last_price_x float64
 	var last_price_y float64
-	var trailing_last_price_x float64
-	var trailing_last_price_y float64
 	var tmp_real float64
 	var shift_x float64
 	var shift_y float64
 	var denom float64
 	var denom_scale float64
-	var prev_x float64
 	var leaving_xx float64
 	var leaving_yy float64
 	var S_yy float64
-	var prev_y float64
 	var j int32
-	var windowStart int32
+	var k int32
 	var barsSinceReseed int32
 	var x float64
 	var y float64
 	var n float64
 	var i int32
 	var outIdx int32
-	var trailingIdx int32
 	var nbInitialElementNeeded int32
+	var ret_x []float64
+	var local_ret_x [60]float64
+	var ret_y []float64
+	var local_ret_y [60]float64
+	var ret_Idx int32
+	var maxIdx_ret int32
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -65,18 +66,14 @@ func (c *Core) betaImpl(startIdx, endIdx int32, inReal0, inReal1 []float64, optI
 	S_y = 0.0
 	last_price_x = 0.0
 	last_price_y = 0.0
-	trailing_last_price_x = 0.0
-	trailing_last_price_y = 0.0
 	tmp_real = 0.0
 	shift_x = 0.0
 	shift_y = 0.0
 	denom = 0.0
 	denom_scale = 0.0
-	prev_x = 0.0
 	leaving_xx = 0.0
 	leaving_yy = 0.0
 	S_yy = 0.0
-	prev_y = 0.0
 	n = 0.0
 	nbInitialElementNeeded = optInTimePeriod
 	if startIdx < nbInitialElementNeeded {
@@ -87,13 +84,25 @@ func (c *Core) betaImpl(startIdx, endIdx int32, inReal0, inReal1 []float64, optI
 		*outNBElement = 0
 		return Success
 	}
-	trailingIdx = startIdx - nbInitialElementNeeded
-	trailing_last_price_x = inReal0[trailingIdx]
-	last_price_x = trailing_last_price_x
-	trailing_last_price_y = inReal1[trailingIdx]
-	last_price_y = trailing_last_price_y
-	trailingIdx++
-	i = trailingIdx
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	if optInTimePeriod <= 60 {
+		ret_x = local_ret_x[:optInTimePeriod]
+	} else {
+		ret_x = make([]float64, optInTimePeriod)
+	}
+	if optInTimePeriod <= 60 {
+		ret_y = local_ret_y[:optInTimePeriod]
+	} else {
+		ret_y = make([]float64, optInTimePeriod)
+	}
+	maxIdx_ret = optInTimePeriod - 1
+	ret_Idx = 0
+	i = startIdx - nbInitialElementNeeded
+	last_price_x = inReal0[i]
+	last_price_y = inReal1[i]
+	i += 1
 	if last_price_x != 0.0 {
 		shift_x = (inReal0[i] - last_price_x) / last_price_x
 	}
@@ -104,20 +113,26 @@ func (c *Core) betaImpl(startIdx, endIdx int32, inReal0, inReal1 []float64, optI
 		_r2 := inReal0[i:][:_n0]
 		_r3 := inReal1[i:][:_n0]
 		for _k1 := range _r2 {
+			x = 0.0
 			tmp_real = _r2[_k1]
 			if last_price_x != 0.0 {
-				x = (tmp_real-last_price_x)/last_price_x - shift_x
-			} else {
-				x = -shift_x
+				x = (tmp_real - last_price_x) / last_price_x
 			}
 			last_price_x = tmp_real
+			ret_x[ret_Idx] = x
+			x -= shift_x
+			y = 0.0
 			tmp_real = _r3[_k1]
 			if last_price_y != 0.0 {
-				y = (tmp_real-last_price_y)/last_price_y - shift_y
-			} else {
-				y = -shift_y
+				y = (tmp_real - last_price_y) / last_price_y
 			}
 			last_price_y = tmp_real
+			ret_y[ret_Idx] = y
+			y -= shift_y
+			ret_Idx++
+			if ret_Idx > maxIdx_ret {
+				ret_Idx = 0
+			}
 			S_xx += float64(x * x)
 			S_yy += float64(y * y)
 			S_xy += float64(x * y)
@@ -130,21 +145,27 @@ func (c *Core) betaImpl(startIdx, endIdx int32, inReal0, inReal1 []float64, optI
 	n = float64(optInTimePeriod)
 	barsSinceReseed = 32 * optInTimePeriod
 	for {
+		x = 0.0
 		tmp_real = inReal0[i]
 		if last_price_x != 0.0 {
-			x = (tmp_real-last_price_x)/last_price_x - shift_x
-		} else {
-			x = -shift_x
+			x = (tmp_real - last_price_x) / last_price_x
 		}
 		last_price_x = tmp_real
+		ret_x[ret_Idx] = x
+		x -= shift_x
+		y = 0.0
 		tmp_real = inReal1[i]
 		i++
 		if last_price_y != 0.0 {
-			y = (tmp_real-last_price_y)/last_price_y - shift_y
-		} else {
-			y = -shift_y
+			y = (tmp_real - last_price_y) / last_price_y
 		}
 		last_price_y = tmp_real
+		ret_y[ret_Idx] = y
+		y -= shift_y
+		ret_Idx++
+		if ret_Idx > maxIdx_ret {
+			ret_Idx = 0
+		}
 		S_xx += float64(x * x)
 		S_yy += float64(y * y)
 		S_xy += float64(x * y)
@@ -155,48 +176,37 @@ func (c *Core) betaImpl(startIdx, endIdx int32, inReal0, inReal1 []float64, optI
 		barsSinceReseed -= 1
 		if denom < float64(1e-6*denom_scale) || leaving_xx > float64(1000.0*S_xx) || leaving_yy > float64(1000.0*S_yy) || barsSinceReseed <= 0 {
 			barsSinceReseed = 32 * optInTimePeriod
-			windowStart = trailingIdx
-			prev_x = trailing_last_price_x
-			prev_y = trailing_last_price_y
 			tmp_real = 0.0
 			shift_y = 0.0
-			for j = windowStart; j < i; j += 1 {
-				if prev_x != 0.0 {
-					tmp_real += (inReal0[j] - prev_x) / prev_x
+			k = ret_Idx
+			for j = 0; j < optInTimePeriod; j += 1 {
+				tmp_real += ret_x[k]
+				shift_y += ret_y[k]
+				k += 1
+				if k >= optInTimePeriod {
+					k = 0
 				}
-				prev_x = inReal0[j]
-				if prev_y != 0.0 {
-					shift_y += (inReal1[j] - prev_y) / prev_y
-				}
-				prev_y = inReal1[j]
 			}
 			shift_x = tmp_real / n
 			shift_y = shift_y / n
-			prev_x = trailing_last_price_x
-			prev_y = trailing_last_price_y
 			S_xx = 0.0
 			S_yy = 0.0
 			S_xy = 0.0
 			S_x = 0.0
 			S_y = 0.0
-			for j = windowStart; j < i; j += 1 {
-				if prev_x != 0.0 {
-					x = (inReal0[j]-prev_x)/prev_x - shift_x
-				} else {
-					x = -shift_x
-				}
-				prev_x = inReal0[j]
-				if prev_y != 0.0 {
-					y = (inReal1[j]-prev_y)/prev_y - shift_y
-				} else {
-					y = -shift_y
-				}
-				prev_y = inReal1[j]
+			k = ret_Idx
+			for j = 0; j < optInTimePeriod; j += 1 {
+				x = ret_x[k] - shift_x
+				y = ret_y[k] - shift_y
 				S_xx += float64(x * x)
 				S_yy += float64(y * y)
 				S_xy += float64(x * y)
 				S_x += x
 				S_y += y
+				k += 1
+				if k >= optInTimePeriod {
+					k = 0
+				}
 			}
 			denom_scale = float64(n * S_xx)
 			denom = denom_scale - float64(S_x*S_x)
@@ -204,21 +214,8 @@ func (c *Core) betaImpl(startIdx, endIdx int32, inReal0, inReal1 []float64, optI
 				denom = 0.0
 			}
 		}
-		tmp_real = inReal0[trailingIdx]
-		if trailing_last_price_x != 0.0 {
-			x = (tmp_real-trailing_last_price_x)/trailing_last_price_x - shift_x
-		} else {
-			x = -shift_x
-		}
-		trailing_last_price_x = tmp_real
-		tmp_real = inReal1[trailingIdx]
-		trailingIdx += 1
-		if trailing_last_price_y != 0.0 {
-			y = (tmp_real-trailing_last_price_y)/trailing_last_price_y - shift_y
-		} else {
-			y = -shift_y
-		}
-		trailing_last_price_y = tmp_real
+		x = ret_x[ret_Idx] - shift_x
+		y = ret_y[ret_Idx] - shift_y
 		if denom > float64(1e-14*denom_scale) {
 			outReal[outIdx] = (float64(n*S_xy) - float64(S_x*S_y)) / denom
 			outIdx++
@@ -355,31 +352,27 @@ func (c *Core) BETA(startIdx, endIdx int, inReal0, inReal1 []float64, optInTimeP
 //
 // A stream belongs to one goroutine; [BETAStream.Clone] forks it.
 type BETAStream struct {
-	S_xx                  float64
-	S_xy                  float64
-	S_x                   float64
-	S_y                   float64
-	last_price_x          float64
-	last_price_y          float64
-	trailing_last_price_x float64
-	trailing_last_price_y float64
-	shift_x               float64
-	shift_y               float64
-	leaving_xx            float64
-	leaving_yy            float64
-	S_yy                  float64
-	barsSinceReseed       int32
-	optInTimePeriod       int32
-	n                     float64
-	trailingIdx           int32
-	j                     int32
-	i                     int32
-	xMask                 int32
-	x_inReal0             []float64
-	x_inReal1             []float64
-	cur_outReal           float64
-	outRangeBegIdx        int32
-	outRangeCount         int32
+	S_xx            float64
+	S_xy            float64
+	S_x             float64
+	S_y             float64
+	last_price_x    float64
+	last_price_y    float64
+	shift_x         float64
+	shift_y         float64
+	leaving_xx      float64
+	leaving_yy      float64
+	S_yy            float64
+	barsSinceReseed int32
+	optInTimePeriod int32
+	n               float64
+	ret_Idx         int32
+	maxIdx_ret      int32
+	cb_ret_x        []float64
+	cb_ret_y        []float64
+	cur_outReal     float64
+	outRangeBegIdx  int32
+	outRangeCount   int32
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.BETA] reports
@@ -414,40 +407,40 @@ func (sp *BETAStream) Update(inReal0, inReal1 float64) (float64, error) {
 	var tmp_real float64
 	var denom float64
 	var denom_scale float64
-	var prev_x float64
-	var prev_y float64
-	var windowStart int32
+	var j int32
+	var k int32
 	var x float64
 	var y float64
-	var i int32
-	var j int32
+	var cb_ret_x []float64
+	var cb_ret_y []float64
+	var optInTimePeriod int32
 	var shift_y float64
-	var xMask int32
-	var x_inReal0 []float64
-	var x_inReal1 []float64
 	var S_x float64
 	var S_xx float64
 	var S_xy float64
 	var S_y float64
 	var S_yy float64
 	var shift_x float64
-	sp.x_inReal0[sp.i&sp.xMask] = inReal0
-	sp.x_inReal1[sp.i&sp.xMask] = inReal1
-	tmp_real = sp.x_inReal0[sp.i&sp.xMask]
+	x = 0.0
+	tmp_real = inReal0
 	if sp.last_price_x != 0.0 {
-		x = (tmp_real-sp.last_price_x)/sp.last_price_x - sp.shift_x
-	} else {
-		x = -sp.shift_x
+		x = (tmp_real - sp.last_price_x) / sp.last_price_x
 	}
 	sp.last_price_x = tmp_real
-	tmp_real = sp.x_inReal1[sp.i&sp.xMask]
-	sp.i++
+	sp.cb_ret_x[sp.ret_Idx] = x
+	x -= sp.shift_x
+	y = 0.0
+	tmp_real = inReal1
 	if sp.last_price_y != 0.0 {
-		y = (tmp_real-sp.last_price_y)/sp.last_price_y - sp.shift_y
-	} else {
-		y = -sp.shift_y
+		y = (tmp_real - sp.last_price_y) / sp.last_price_y
 	}
 	sp.last_price_y = tmp_real
+	sp.cb_ret_y[sp.ret_Idx] = y
+	y -= sp.shift_y
+	sp.ret_Idx = sp.ret_Idx + 1
+	if sp.ret_Idx > sp.maxIdx_ret {
+		sp.ret_Idx = 0
+	}
 	sp.S_xx += float64(x * x)
 	sp.S_yy += float64(y * y)
 	sp.S_xy += float64(x * y)
@@ -458,96 +451,66 @@ func (sp *BETAStream) Update(inReal0, inReal1 float64) (float64, error) {
 	sp.barsSinceReseed -= 1
 	if denom < float64(1e-6*denom_scale) || sp.leaving_xx > float64(1000.0*sp.S_xx) || sp.leaving_yy > float64(1000.0*sp.S_yy) || sp.barsSinceReseed <= 0 {
 		sp.barsSinceReseed = 32 * sp.optInTimePeriod
-		windowStart = sp.trailingIdx
-		prev_x = sp.trailing_last_price_x
-		prev_y = sp.trailing_last_price_y
 		tmp_real = 0.0
 		sp.shift_y = 0.0
-		i = sp.i
-		j = sp.j
+		k = sp.ret_Idx
+		cb_ret_x = sp.cb_ret_x
+		cb_ret_y = sp.cb_ret_y
+		optInTimePeriod = sp.optInTimePeriod
 		shift_y = sp.shift_y
-		xMask = sp.xMask
-		x_inReal0 = sp.x_inReal0
-		x_inReal1 = sp.x_inReal1
-		for j = windowStart; j < i; j += 1 {
-			if prev_x != 0.0 {
-				tmp_real += (x_inReal0[j&xMask] - prev_x) / prev_x
+		for j = 0; j < optInTimePeriod; j += 1 {
+			tmp_real += cb_ret_x[k]
+			shift_y += cb_ret_y[k]
+			k += 1
+			if k >= optInTimePeriod {
+				k = 0
 			}
-			prev_x = x_inReal0[j&xMask]
-			if prev_y != 0.0 {
-				shift_y += (x_inReal1[j&xMask] - prev_y) / prev_y
-			}
-			prev_y = x_inReal1[j&xMask]
 		}
-		sp.j = j
 		sp.shift_y = shift_y
 		sp.shift_x = tmp_real / sp.n
 		sp.shift_y = sp.shift_y / sp.n
-		prev_x = sp.trailing_last_price_x
-		prev_y = sp.trailing_last_price_y
 		sp.S_xx = 0.0
 		sp.S_yy = 0.0
 		sp.S_xy = 0.0
 		sp.S_x = 0.0
 		sp.S_y = 0.0
+		k = sp.ret_Idx
 		S_x = sp.S_x
 		S_xx = sp.S_xx
 		S_xy = sp.S_xy
 		S_y = sp.S_y
 		S_yy = sp.S_yy
-		i = sp.i
-		j = sp.j
+		cb_ret_x = sp.cb_ret_x
+		cb_ret_y = sp.cb_ret_y
+		optInTimePeriod = sp.optInTimePeriod
 		shift_x = sp.shift_x
 		shift_y = sp.shift_y
-		xMask = sp.xMask
-		x_inReal0 = sp.x_inReal0
-		x_inReal1 = sp.x_inReal1
-		for j = windowStart; j < i; j += 1 {
-			if prev_x != 0.0 {
-				x = (x_inReal0[j&xMask]-prev_x)/prev_x - shift_x
-			} else {
-				x = -shift_x
-			}
-			prev_x = x_inReal0[j&xMask]
-			if prev_y != 0.0 {
-				y = (x_inReal1[j&xMask]-prev_y)/prev_y - shift_y
-			} else {
-				y = -shift_y
-			}
-			prev_y = x_inReal1[j&xMask]
+		for j = 0; j < optInTimePeriod; j += 1 {
+			x = cb_ret_x[k] - shift_x
+			y = cb_ret_y[k] - shift_y
 			S_xx += float64(x * x)
 			S_yy += float64(y * y)
 			S_xy += float64(x * y)
 			S_x += x
 			S_y += y
+			k += 1
+			if k >= optInTimePeriod {
+				k = 0
+			}
 		}
 		sp.S_x = S_x
 		sp.S_xx = S_xx
 		sp.S_xy = S_xy
 		sp.S_y = S_y
 		sp.S_yy = S_yy
-		sp.j = j
 		denom_scale = float64(sp.n * sp.S_xx)
 		denom = denom_scale - float64(sp.S_x*sp.S_x)
 		if denom < 0.0 {
 			denom = 0.0
 		}
 	}
-	tmp_real = sp.x_inReal0[sp.trailingIdx&sp.xMask]
-	if sp.trailing_last_price_x != 0.0 {
-		x = (tmp_real-sp.trailing_last_price_x)/sp.trailing_last_price_x - sp.shift_x
-	} else {
-		x = -sp.shift_x
-	}
-	sp.trailing_last_price_x = tmp_real
-	tmp_real = sp.x_inReal1[sp.trailingIdx&sp.xMask]
-	sp.trailingIdx += 1
-	if sp.trailing_last_price_y != 0.0 {
-		y = (tmp_real-sp.trailing_last_price_y)/sp.trailing_last_price_y - sp.shift_y
-	} else {
-		y = -sp.shift_y
-	}
-	sp.trailing_last_price_y = tmp_real
+	x = sp.cb_ret_x[sp.ret_Idx] - sp.shift_x
+	y = sp.cb_ret_y[sp.ret_Idx] - sp.shift_y
 	if denom > float64(1e-14*denom_scale) {
 		sp.cur_outReal = (float64(sp.n*sp.S_xy) - float64(sp.S_x*sp.S_y)) / denom
 	} else {
@@ -574,14 +537,13 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	var tmp_real float64
 	var denom float64
 	var denom_scale float64
-	var prev_x float64
-	var prev_y float64
-	var windowStart int32
+	var j int32
+	var k int32
 	var x float64
 	var y float64
-	var xMask int32
-	var x_inReal0 []float64
-	var x_inReal1 []float64
+	var cb_ret_x []float64
+	var cb_ret_y []float64
+	var optInTimePeriod int32
 	S_x := sp.S_x
 	S_xx := sp.S_xx
 	S_xy := sp.S_xy
@@ -589,41 +551,34 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	S_yy := sp.S_yy
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
-	i := sp.i
-	var j int32
 	last_price_x := sp.last_price_x
 	last_price_y := sp.last_price_y
+	ret_Idx := sp.ret_Idx
 	shift_x := sp.shift_x
 	shift_y := sp.shift_y
-	trailingIdx := sp.trailingIdx
-	trailing_last_price_x := sp.trailing_last_price_x
-	trailing_last_price_y := sp.trailing_last_price_y
 	var pkSlot0 int32
 	var pkVal0 float64
+	var pkSlot1 int32
 	var pkVal1 float64
-	var pkIdx0 int32
-	pkSlot0 = i & sp.xMask
-	pkVal0 = inReal0
-	pkVal1 = inReal1
-	tmp_real = pkVal0
+	x = 0.0
+	tmp_real = inReal0
 	if last_price_x != 0.0 {
-		x = (tmp_real-last_price_x)/last_price_x - shift_x
-	} else {
-		x = -shift_x
+		x = (tmp_real - last_price_x) / last_price_x
 	}
-	pkIdx0 = i & sp.xMask
-	i++
-	var _T0 float64
-	if pkIdx0 != pkSlot0 {
-		_T0 = sp.x_inReal1[pkIdx0]
-	} else {
-		_T0 = pkVal1
-	}
-	tmp_real = _T0
+	pkSlot0 = ret_Idx
+	pkVal0 = x
+	x -= shift_x
+	y = 0.0
+	tmp_real = inReal1
 	if last_price_y != 0.0 {
-		y = (tmp_real-last_price_y)/last_price_y - shift_y
-	} else {
-		y = -shift_y
+		y = (tmp_real - last_price_y) / last_price_y
+	}
+	pkSlot1 = ret_Idx
+	pkVal1 = y
+	y -= shift_y
+	ret_Idx = ret_Idx + 1
+	if ret_Idx > sp.maxIdx_ret {
+		ret_Idx = 0
 	}
 	S_xx += float64(x * x)
 	S_yy += float64(y * y)
@@ -634,102 +589,67 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	denom = denom_scale - float64(S_x*S_x)
 	barsSinceReseed -= 1
 	if denom < float64(1e-6*denom_scale) || sp.leaving_xx > float64(1000.0*S_xx) || sp.leaving_yy > float64(1000.0*S_yy) || barsSinceReseed <= 0 {
-		windowStart = trailingIdx
-		prev_x = trailing_last_price_x
-		prev_y = trailing_last_price_y
 		tmp_real = 0.0
 		shift_y = 0.0
-		xMask = sp.xMask
-		x_inReal0 = sp.x_inReal0
-		x_inReal1 = sp.x_inReal1
-		for j = windowStart; j < i; j += 1 {
-			if prev_x != 0.0 {
-				var _T1 float64
-				if j&xMask != pkSlot0 {
-					_T1 = x_inReal0[j&xMask]
-				} else {
-					_T1 = pkVal0
-				}
-				tmp_real += (_T1 - prev_x) / prev_x
-			}
-			var _T2 float64
-			if j&xMask != pkSlot0 {
-				_T2 = x_inReal0[j&xMask]
+		k = ret_Idx
+		cb_ret_x = sp.cb_ret_x
+		cb_ret_y = sp.cb_ret_y
+		optInTimePeriod = sp.optInTimePeriod
+		for j = 0; j < optInTimePeriod; j += 1 {
+			var _T0 float64
+			if k != pkSlot0 {
+				_T0 = cb_ret_x[k]
 			} else {
-				_T2 = pkVal0
+				_T0 = pkVal0
 			}
-			prev_x = _T2
-			if prev_y != 0.0 {
-				var _T3 float64
-				if j&xMask != pkSlot0 {
-					_T3 = x_inReal1[j&xMask]
-				} else {
-					_T3 = pkVal1
-				}
-				shift_y += (_T3 - prev_y) / prev_y
-			}
-			var _T4 float64
-			if j&xMask != pkSlot0 {
-				_T4 = x_inReal1[j&xMask]
+			tmp_real += _T0
+			var _T1 float64
+			if k != pkSlot1 {
+				_T1 = cb_ret_y[k]
 			} else {
-				_T4 = pkVal1
+				_T1 = pkVal1
 			}
-			prev_y = _T4
+			shift_y += _T1
+			k += 1
+			if k >= optInTimePeriod {
+				k = 0
+			}
 		}
 		shift_x = tmp_real / sp.n
 		shift_y = shift_y / sp.n
-		prev_x = trailing_last_price_x
-		prev_y = trailing_last_price_y
 		S_xx = 0.0
 		S_yy = 0.0
 		S_xy = 0.0
 		S_x = 0.0
 		S_y = 0.0
-		xMask = sp.xMask
-		x_inReal0 = sp.x_inReal0
-		x_inReal1 = sp.x_inReal1
-		for j = windowStart; j < i; j += 1 {
-			if prev_x != 0.0 {
-				var _T5 float64
-				if j&xMask != pkSlot0 {
-					_T5 = x_inReal0[j&xMask]
-				} else {
-					_T5 = pkVal0
-				}
-				x = (_T5-prev_x)/prev_x - shift_x
+		k = ret_Idx
+		cb_ret_x = sp.cb_ret_x
+		cb_ret_y = sp.cb_ret_y
+		optInTimePeriod = sp.optInTimePeriod
+		for j = 0; j < optInTimePeriod; j += 1 {
+			var _T2 float64
+			if k != pkSlot0 {
+				_T2 = cb_ret_x[k]
 			} else {
-				x = -shift_x
+				_T2 = pkVal0
 			}
-			var _T6 float64
-			if j&xMask != pkSlot0 {
-				_T6 = x_inReal0[j&xMask]
+			x = _T2 - shift_x
+			var _T3 float64
+			if k != pkSlot1 {
+				_T3 = cb_ret_y[k]
 			} else {
-				_T6 = pkVal0
+				_T3 = pkVal1
 			}
-			prev_x = _T6
-			if prev_y != 0.0 {
-				var _T7 float64
-				if j&xMask != pkSlot0 {
-					_T7 = x_inReal1[j&xMask]
-				} else {
-					_T7 = pkVal1
-				}
-				y = (_T7-prev_y)/prev_y - shift_y
-			} else {
-				y = -shift_y
-			}
-			var _T8 float64
-			if j&xMask != pkSlot0 {
-				_T8 = x_inReal1[j&xMask]
-			} else {
-				_T8 = pkVal1
-			}
-			prev_y = _T8
+			y = _T3 - shift_y
 			S_xx += float64(x * x)
 			S_yy += float64(y * y)
 			S_xy += float64(x * y)
 			S_x += x
 			S_y += y
+			k += 1
+			if k >= optInTimePeriod {
+				k = 0
+			}
 		}
 		denom_scale = float64(sp.n * S_xx)
 		denom = denom_scale - float64(S_x*S_x)
@@ -737,7 +657,6 @@ func (sp *BETAStream) Peek(inReal0, inReal1 float64) (float64, error) {
 			denom = 0.0
 		}
 	}
-	trailingIdx += 1
 	if denom > float64(1e-14*denom_scale) {
 		cur_outReal = (float64(sp.n*S_xy) - float64(S_x*S_y)) / denom
 	} else {
@@ -755,8 +674,8 @@ func (sp *BETAStream) Value() float64 {
 // evolve separately and share only the [Core].
 func (sp *BETAStream) Clone() *BETAStream {
 	cl := *sp
-	cl.x_inReal0 = append(sp.x_inReal0[:0:0], sp.x_inReal0...)
-	cl.x_inReal1 = append(sp.x_inReal1[:0:0], sp.x_inReal1...)
+	cl.cb_ret_x = append(sp.cb_ret_x[:0:0], sp.cb_ret_x...)
+	cl.cb_ret_y = append(sp.cb_ret_y[:0:0], sp.cb_ret_y...)
 	return &cl
 }
 
@@ -767,28 +686,27 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 	var S_y float64
 	var last_price_x float64
 	var last_price_y float64
-	var trailing_last_price_x float64
-	var trailing_last_price_y float64
 	var tmp_real float64
 	var shift_x float64
 	var shift_y float64
 	var denom float64
 	var denom_scale float64
-	var prev_x float64
 	var leaving_xx float64
 	var leaving_yy float64
 	var S_yy float64
-	var prev_y float64
 	var j int32
-	var windowStart int32
+	var k int32
 	var barsSinceReseed int32
 	var x float64
 	var y float64
 	var n float64
 	var i int32
 	var outIdx int32
-	var trailingIdx int32
 	var nbInitialElementNeeded int32
+	var ret_x []float64
+	var ret_y []float64
+	var ret_Idx int32
+	var maxIdx_ret int32
 	if len(inReal0) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -813,18 +731,14 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 	S_y = 0.0
 	last_price_x = 0.0
 	last_price_y = 0.0
-	trailing_last_price_x = 0.0
-	trailing_last_price_y = 0.0
 	tmp_real = 0.0
 	shift_x = 0.0
 	shift_y = 0.0
 	denom = 0.0
 	denom_scale = 0.0
-	prev_x = 0.0
 	leaving_xx = 0.0
 	leaving_yy = 0.0
 	S_yy = 0.0
-	prev_y = 0.0
 	n = 0.0
 	nbInitialElementNeeded = optInTimePeriod
 	if startIdx < nbInitialElementNeeded {
@@ -835,13 +749,17 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	trailingIdx = startIdx - nbInitialElementNeeded
-	trailing_last_price_x = inReal0[trailingIdx]
-	last_price_x = trailing_last_price_x
-	trailing_last_price_y = inReal1[trailingIdx]
-	last_price_y = trailing_last_price_y
-	trailingIdx++
-	i = trailingIdx
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	ret_x = make([]float64, optInTimePeriod)
+	ret_y = make([]float64, optInTimePeriod)
+	maxIdx_ret = optInTimePeriod - 1
+	ret_Idx = 0
+	i = startIdx - nbInitialElementNeeded
+	last_price_x = inReal0[i]
+	last_price_y = inReal1[i]
+	i += 1
 	if last_price_x != 0.0 {
 		shift_x = (inReal0[i] - last_price_x) / last_price_x
 	}
@@ -849,21 +767,27 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 		shift_y = (inReal1[i] - last_price_y) / last_price_y
 	}
 	for i < startIdx {
+		x = 0.0
 		tmp_real = inReal0[i]
 		if last_price_x != 0.0 {
-			x = (tmp_real-last_price_x)/last_price_x - shift_x
-		} else {
-			x = -shift_x
+			x = (tmp_real - last_price_x) / last_price_x
 		}
 		last_price_x = tmp_real
+		ret_x[ret_Idx] = x
+		x -= shift_x
+		y = 0.0
 		tmp_real = inReal1[i]
 		i++
 		if last_price_y != 0.0 {
-			y = (tmp_real-last_price_y)/last_price_y - shift_y
-		} else {
-			y = -shift_y
+			y = (tmp_real - last_price_y) / last_price_y
 		}
 		last_price_y = tmp_real
+		ret_y[ret_Idx] = y
+		y -= shift_y
+		ret_Idx++
+		if ret_Idx > maxIdx_ret {
+			ret_Idx = 0
+		}
 		S_xx += float64(x * x)
 		S_yy += float64(y * y)
 		S_xy += float64(x * y)
@@ -874,21 +798,27 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 	n = float64(optInTimePeriod)
 	barsSinceReseed = 32 * optInTimePeriod
 	for {
+		x = 0.0
 		tmp_real = inReal0[i]
 		if last_price_x != 0.0 {
-			x = (tmp_real-last_price_x)/last_price_x - shift_x
-		} else {
-			x = -shift_x
+			x = (tmp_real - last_price_x) / last_price_x
 		}
 		last_price_x = tmp_real
+		ret_x[ret_Idx] = x
+		x -= shift_x
+		y = 0.0
 		tmp_real = inReal1[i]
 		i++
 		if last_price_y != 0.0 {
-			y = (tmp_real-last_price_y)/last_price_y - shift_y
-		} else {
-			y = -shift_y
+			y = (tmp_real - last_price_y) / last_price_y
 		}
 		last_price_y = tmp_real
+		ret_y[ret_Idx] = y
+		y -= shift_y
+		ret_Idx++
+		if ret_Idx > maxIdx_ret {
+			ret_Idx = 0
+		}
 		S_xx += float64(x * x)
 		S_yy += float64(y * y)
 		S_xy += float64(x * y)
@@ -899,48 +829,37 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 		barsSinceReseed -= 1
 		if denom < float64(1e-6*denom_scale) || leaving_xx > float64(1000.0*S_xx) || leaving_yy > float64(1000.0*S_yy) || barsSinceReseed <= 0 {
 			barsSinceReseed = 32 * optInTimePeriod
-			windowStart = trailingIdx
-			prev_x = trailing_last_price_x
-			prev_y = trailing_last_price_y
 			tmp_real = 0.0
 			shift_y = 0.0
-			for j = windowStart; j < i; j += 1 {
-				if prev_x != 0.0 {
-					tmp_real += (inReal0[j] - prev_x) / prev_x
+			k = ret_Idx
+			for j = 0; j < optInTimePeriod; j += 1 {
+				tmp_real += ret_x[k]
+				shift_y += ret_y[k]
+				k += 1
+				if k >= optInTimePeriod {
+					k = 0
 				}
-				prev_x = inReal0[j]
-				if prev_y != 0.0 {
-					shift_y += (inReal1[j] - prev_y) / prev_y
-				}
-				prev_y = inReal1[j]
 			}
 			shift_x = tmp_real / n
 			shift_y = shift_y / n
-			prev_x = trailing_last_price_x
-			prev_y = trailing_last_price_y
 			S_xx = 0.0
 			S_yy = 0.0
 			S_xy = 0.0
 			S_x = 0.0
 			S_y = 0.0
-			for j = windowStart; j < i; j += 1 {
-				if prev_x != 0.0 {
-					x = (inReal0[j]-prev_x)/prev_x - shift_x
-				} else {
-					x = -shift_x
-				}
-				prev_x = inReal0[j]
-				if prev_y != 0.0 {
-					y = (inReal1[j]-prev_y)/prev_y - shift_y
-				} else {
-					y = -shift_y
-				}
-				prev_y = inReal1[j]
+			k = ret_Idx
+			for j = 0; j < optInTimePeriod; j += 1 {
+				x = ret_x[k] - shift_x
+				y = ret_y[k] - shift_y
 				S_xx += float64(x * x)
 				S_yy += float64(y * y)
 				S_xy += float64(x * y)
 				S_x += x
 				S_y += y
+				k += 1
+				if k >= optInTimePeriod {
+					k = 0
+				}
 			}
 			denom_scale = float64(n * S_xx)
 			denom = denom_scale - float64(S_x*S_x)
@@ -948,21 +867,8 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 				denom = 0.0
 			}
 		}
-		tmp_real = inReal0[trailingIdx]
-		if trailing_last_price_x != 0.0 {
-			x = (tmp_real-trailing_last_price_x)/trailing_last_price_x - shift_x
-		} else {
-			x = -shift_x
-		}
-		trailing_last_price_x = tmp_real
-		tmp_real = inReal1[trailingIdx]
-		trailingIdx += 1
-		if trailing_last_price_y != 0.0 {
-			y = (tmp_real-trailing_last_price_y)/trailing_last_price_y - shift_y
-		} else {
-			y = -shift_y
-		}
-		trailing_last_price_y = tmp_real
+		x = ret_x[ret_Idx] - shift_x
+		y = ret_y[ret_Idx] - shift_y
 		if denom > float64(1e-14*denom_scale) {
 			outReal[outIdx*outStride] = (float64(n*S_xy) - float64(S_x*S_y)) / denom
 			outIdx++
@@ -985,19 +891,9 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 	}
 	*outNBElement = outIdx
 	*outBegIdx = startIdx
-	capX := i - trailingIdx + 1
-	if capX < 1 || capX > historyLen {
+	capCb_ret := maxIdx_ret + 1
+	if capCb_ret > historyLen+1 {
 		return InternalError
-	}
-	physX := int32(1)
-	for physX < capX {
-		physX <<= 1
-	}
-	capX_inReal0 := make([]float64, physX)
-	capX_inReal1 := make([]float64, physX)
-	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
-		capX_inReal0[fillJ&(physX-1)] = inReal0[fillJ]
-		capX_inReal1[fillJ&(physX-1)] = inReal1[fillJ]
 	}
 	sp.optInTimePeriod = optInTimePeriod
 	sp.S_xx = S_xx
@@ -1006,8 +902,6 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 	sp.S_y = S_y
 	sp.last_price_x = last_price_x
 	sp.last_price_y = last_price_y
-	sp.trailing_last_price_x = trailing_last_price_x
-	sp.trailing_last_price_y = trailing_last_price_y
 	sp.shift_x = shift_x
 	sp.shift_y = shift_y
 	sp.leaving_xx = leaving_xx
@@ -1015,12 +909,10 @@ func (c *Core) betaOpenImpl(sp *BETAStream, inReal0, inReal1 []float64, startIdx
 	sp.S_yy = S_yy
 	sp.barsSinceReseed = barsSinceReseed
 	sp.n = n
-	sp.trailingIdx = trailingIdx
-	sp.j = j
-	sp.i = i
-	sp.xMask = physX - 1
-	sp.x_inReal0 = capX_inReal0
-	sp.x_inReal1 = capX_inReal1
+	sp.ret_Idx = ret_Idx
+	sp.maxIdx_ret = maxIdx_ret
+	sp.cb_ret_x = ret_x
+	sp.cb_ret_y = ret_y
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
 }

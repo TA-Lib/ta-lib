@@ -2339,7 +2339,7 @@ const ROWS: Row[] = [
   },
   {
     name: 'SAR', fn: 'sar', pos: 'sarPositional', lookback: 'sarLookback', stem: 'sar', args: (d) => [{ high: d.high, low: d.low }], legs: (d) => [d.high, d.low], outs: ['f'],
-    bufs: ['outReal'], frame: [16, 8], core: true,
+    bufs: ['outReal'], frame: [16, 8], core: false,
     params: [
       { key: 'acceleration', kind: 'real', dflt: 0.02, min: 0.0, max: 3e37, members: [] },
       { key: 'maximum', kind: 'real', dflt: 0.2, min: 0.0, max: 3e37, members: [] },
@@ -2351,7 +2351,7 @@ const ROWS: Row[] = [
   },
   {
     name: 'SAREXT', fn: 'sarext', pos: 'sarextPositional', lookback: 'sarextLookback', stem: 'sarext', args: (d) => [{ high: d.high, low: d.low }], legs: (d) => [d.high, d.low], outs: ['f'],
-    bufs: ['outReal'], frame: [16, 8], core: true,
+    bufs: ['outReal'], frame: [16, 8], core: false,
     params: [
       { key: 'startValue', kind: 'real', dflt: 0.0, min: -3e37, max: 3e37, members: [] },
       { key: 'offsetOnReverse', kind: 'real', dflt: 0.0, min: 0.0, max: 3e37, members: [] },
@@ -3367,10 +3367,10 @@ test('every routed function rejects a key that is not one of its option keys bef
 });
 
 /**
- * Where equal zeros of opposite sign tie, DONCHIAN's WASM and TypeScript bodies scan the window in a different
- * order, and SYNTH7, a gate fixture, picks on `>=`, for which LLVM's vector maximum returns the other zero.
+ * Where equal zeros of opposite sign tie, the WASM and TypeScript bodies of DONCHIAN and STOCHF scan the window in
+ * a different order, and SYNTH7, a gate fixture, picks on `>=`, for which LLVM's vector maximum returns the other zero.
  */
-const ZERO_SIGN_VARIES = ['DONCHIAN', 'SYNTH7'];
+const ZERO_SIGN_VARIES = ['DONCHIAN', 'STOCHF', 'SYNTH7'];
 
 test('ties and zeros of either sign give the bits of ta-lib/js', () => {
   const rnd = rng(20261228);

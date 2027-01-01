@@ -628,8 +628,8 @@
          pkVal0 = inReal;
          weightedTrailing = sp.optInTimePeriodReal * trailingValue;
          SumXY = SumXY + SumY - weightedTrailing;
-         SumY = SumY - trailingValue + pkVal0;
-         sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(pkVal0);
+         SumY = SumY - trailingValue + inReal;
+         sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs(inReal);
          /* Re-anchor: rebuild both sums from the window itself. #103 left them as
           * running totals that are never rebuilt, so each bar's rounding joins a
           * residue no later bar can subtract -- unbounded in the length of the
@@ -746,8 +746,8 @@
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       weightedTrailing = sp.optInTimePeriodReal * sp.trailingValue;
       sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
-      sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[sp.today & sp.xMask];
-      sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(sp.x_inReal[sp.today & sp.xMask]);
+      sp.SumY = sp.SumY - sp.trailingValue + inReal;
+      sp.sumAbs = sp.sumAbs - Math.abs(sp.trailingValue) + Math.abs(inReal);
       /* Re-anchor: rebuild both sums from the window itself. #103 left them as
        * running totals that are never rebuilt, so each bar's rounding joins a
        * residue no later bar can subtract -- unbounded in the length of the

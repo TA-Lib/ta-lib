@@ -16,7 +16,11 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  0 once the denominator decays below the smallest normal double
  *                (#633).
+ *  122926 MF,CC  Block-scan the batch window extremes past the warm-up, except
+ *                where smi_ALT1 keeps the rescan.
  */
+
+/* Using smi_ALT1 for TA_ALT={BATCH,JAVA} */
 
    /**
     * Number of leading input bars {@link Core#smi} consumes before it can
@@ -192,8 +196,8 @@
       outBegIdx.value = startIdx;
       /* Blau's pipeline in one pass. A composed form is not available: the
        * streaming producer model carries exactly one intermediate series
-       * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-       * which must be smoothed separately before they are divided.
+       * and SMI has two, the numerator and the denominator, which must be smoothed
+       * separately before they are divided.
        *
        * Each of the three stages seeds the way ema.c does -- by default a simple
        * average of that stage's first 'period' inputs -- so the result
@@ -1016,6 +1020,8 @@
    }
 /**** Streaming API *****/
 
+/* Using smi_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /**
     * A live SMI stream (unrelated to {@code java.util.stream}): one value per
     * closed bar, bit-identical to {@link Core#smi} over the same series.
@@ -1052,7 +1058,6 @@
       private int xMask;
       private double[] x_inHigh;
       private double[] x_inLow;
-      private double[] x_inClose;
       private double cur_outSMI;
       private double cur_outSMISignal;
       private int outRangeBegIdx;
@@ -1116,7 +1121,6 @@
          this.xMask = other.xMask;
          this.x_inHigh = other.x_inHigh.clone();
          this.x_inLow = other.x_inLow.clone();
-         this.x_inClose = other.x_inClose.clone();
          this.cur_outSMI = other.cur_outSMI;
          this.cur_outSMISignal = other.cur_outSMISignal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -1186,13 +1190,11 @@
          int pkSlot0;
          double pkVal0;
          double pkVal1;
-         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
-         pkVal2 = inClose;
          /* Set the lowest low */
-         tmp = pkVal1;
+         tmp = inLow;
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
             lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
@@ -1214,7 +1216,7 @@
             lowest = tmp;
          }
          /* Set the highest high */
-         tmp = pkVal0;
+         tmp = inHigh;
          if( highestIdx < sp.trailingIdx ) {
             highestIdx = sp.trailingIdx;
             highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -1236,7 +1238,7 @@
             highest = tmp;
          }
          den = highest - lowest;
-         num = pkVal2 - (highest + lowest) * 0.5;
+         num = inClose - (highest + lowest) * 0.5;
          emaSlowNum = Math.fma(sp.betaSlow, emaSlowNum, sp.kSlow * num);
          emaSlowDen = Math.fma(sp.betaSlow, emaSlowDen, sp.kSlow * den);
          emaFastNum = Math.fma(sp.betaFast, emaFastNum, sp.kFast * emaSlowNum);
@@ -1319,9 +1321,8 @@
       double smiValue;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
-      sp.x_inClose[sp.today & sp.xMask] = inClose;
       /* Set the lowest low */
-      tmp = sp.x_inLow[sp.today & sp.xMask];
+      tmp = inLow;
       if( sp.lowestIdx < sp.trailingIdx ) {
          sp.lowestIdx = sp.trailingIdx;
          sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
@@ -1338,7 +1339,7 @@
          sp.lowest = tmp;
       }
       /* Set the highest high */
-      tmp = sp.x_inHigh[sp.today & sp.xMask];
+      tmp = inHigh;
       if( sp.highestIdx < sp.trailingIdx ) {
          sp.highestIdx = sp.trailingIdx;
          sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
@@ -1355,7 +1356,7 @@
          sp.highest = tmp;
       }
       den = sp.highest - sp.lowest;
-      num = sp.x_inClose[sp.today & sp.xMask] - (sp.highest + sp.lowest) * 0.5;
+      num = inClose - (sp.highest + sp.lowest) * 0.5;
       sp.emaSlowNum = Math.fma(sp.betaSlow, sp.emaSlowNum, sp.kSlow * num);
       sp.emaSlowDen = Math.fma(sp.betaSlow, sp.emaSlowDen, sp.kSlow * den);
       sp.emaFastNum = Math.fma(sp.betaFast, sp.emaFastNum, sp.kFast * sp.emaSlowNum);
@@ -1466,8 +1467,8 @@
       outBegIdx.value = startIdx;
       /* Blau's pipeline in one pass. A composed form is not available: the
        * streaming producer model carries exactly one intermediate series
-       * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-       * which must be smoothed separately before they are divided.
+       * and SMI has two, the numerator and the denominator, which must be smoothed
+       * separately before they are divided.
        *
        * Each of the three stages seeds the way ema.c does -- by default a simple
        * average of that stage's first 'period' inputs -- so the result
@@ -1772,11 +1773,9 @@
       }
       double[] capX_inHigh = new double[physX];
       double[] capX_inLow = new double[physX];
-      double[] capX_inClose = new double[physX];
       for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
          capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
          capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-         capX_inClose[fillJ & (physX - 1)] = inClose[fillJ];
       }
       sp.kSlow = kSlow;
       sp.kFast = kFast;
@@ -1799,7 +1798,6 @@
       sp.xMask = physX - 1;
       sp.x_inHigh = capX_inHigh;
       sp.x_inLow = capX_inLow;
-      sp.x_inClose = capX_inClose;
       sp.cur_outSMI = outSMI[(outNBElement.value - 1) * outStride];
       sp.cur_outSMISignal = outSMISignal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

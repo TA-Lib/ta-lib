@@ -113,8 +113,8 @@ export function framaImpl(
   if (half < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (half <= 32) {
-    slot_sufHigh = frama_slot_sufHigh_slot ?? new Float64Array(32);
+  if (half <= 256) {
+    slot_sufHigh = frama_slot_sufHigh_slot ?? new Float64Array(256);
     frama_slot_sufHigh_slot = null;
   } else {
     slot_sufHigh = new Float64Array(half);
@@ -122,8 +122,8 @@ export function framaImpl(
   if (slot_sufHigh.length < half) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (half <= 32) {
-    slot_sufLow = frama_slot_sufLow_slot ?? new Float64Array(32);
+  if (half <= 256) {
+    slot_sufLow = frama_slot_sufLow_slot ?? new Float64Array(256);
     frama_slot_sufLow_slot = null;
   } else {
     slot_sufLow = new Float64Array(half);
@@ -131,8 +131,8 @@ export function framaImpl(
   if (slot_sufLow.length < half) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (half <= 32) {
-    slot_oldHigh = frama_slot_oldHigh_slot ?? new Float64Array(32);
+  if (half <= 256) {
+    slot_oldHigh = frama_slot_oldHigh_slot ?? new Float64Array(256);
     frama_slot_oldHigh_slot = null;
   } else {
     slot_oldHigh = new Float64Array(half);
@@ -140,8 +140,8 @@ export function framaImpl(
   if (slot_oldHigh.length < half) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (half <= 32) {
-    slot_oldLow = frama_slot_oldLow_slot ?? new Float64Array(32);
+  if (half <= 256) {
+    slot_oldLow = frama_slot_oldLow_slot ?? new Float64Array(256);
     frama_slot_oldLow_slot = null;
   } else {
     slot_oldLow = new Float64Array(half);
@@ -287,7 +287,7 @@ export function framaImpl(
     }
     today += 1;
   }
-  if (slot_sufHigh.length === 32) {
+  if (slot_sufHigh.length === 256) {
     frama_slot_sufHigh_slot = slot_sufHigh;
     frama_slot_sufLow_slot = slot_sufLow;
     frama_slot_oldHigh_slot = slot_oldHigh;

@@ -66,6 +66,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode Cdlrisefall3methodsImpl( int startIdx,
                                              int endIdx,
                                              ReadOnlySpan<double> inOpen,
@@ -207,6 +208,7 @@ public partial class Core
       outBegIdx = startIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode Cdlrisefall3methodsImpl( int startIdx,
                                              int endIdx,
                                              ReadOnlySpan<float> inOpen,
@@ -515,10 +517,6 @@ public partial class Core
    public sealed class Cdlrisefall3methodsStream
    {
       internal double[] BodyPeriodTotal = [];
-      internal double BodyPeriodTotalRange2;
-      internal double BodyPeriodTotalTrailRange2;
-      internal double BodyPeriodTotalRange3;
-      internal double BodyPeriodTotalTrailRange3;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag3_inOpen;
@@ -535,6 +533,10 @@ public partial class Core
       internal double lag2_inClose;
       internal double lag3_inClose;
       internal double lag4_inClose;
+      internal double cs_BodyLong_factor;
+      internal double cs_BodyShort_factor;
+      internal double BodyPeriodTotalRange2;
+      internal double BodyPeriodTotalTrailRange2;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal int ringLag_BodyLongTrailingIdx;
@@ -545,10 +547,10 @@ public partial class Core
       internal double[] ring_BodyShortTrailingIdx_derived = [];
       internal int cs_BodyLong_rangeType;
       internal int cs_BodyLong_avgPeriod;
-      internal double cs_BodyLong_factor;
+      internal double BodyPeriodTotalRange3;
       internal int cs_BodyShort_rangeType;
       internal int cs_BodyShort_avgPeriod;
-      internal double cs_BodyShort_factor;
+      internal double BodyPeriodTotalTrailRange3;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

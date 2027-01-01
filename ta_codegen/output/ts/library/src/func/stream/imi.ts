@@ -115,15 +115,13 @@ export class ImiStream {
     let pkSlot0 = -1;
     let pkVal0 = 0;
     let pkVal1 = 0;
-    let pkIdx0 = 0;
-    pkSlot0 = sp.winPos_i;
+    pkSlot0 = sp.winPos_i + sp.winCap_i;
     pkVal0 = inOpen;
     pkVal1 = inClose;
     upsum = 0.0;
     downsum = 0.0;
     for (i = sp.optInTimePeriod - 1; i >= 0; i -= 1) {
-      pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-      diff = ((pkIdx0 !== pkSlot0) ? sp.win_i_inClose[pkIdx0] : pkVal1) - ((pkIdx0 !== pkSlot0) ? sp.win_i_inOpen[pkIdx0] : pkVal0);
+      diff = ((sp.winPos_i + sp.winCap_i - i !== pkSlot0) ? sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] : pkVal1) - ((sp.winPos_i + sp.winCap_i - i !== pkSlot0) ? sp.win_i_inOpen[sp.winPos_i + sp.winCap_i - i] : pkVal0);
       /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
        * compiles a ternary to a branch and gcc an if/else; either mispredicts
        * on random data, though the if/else retires fewer instructions.
@@ -171,12 +169,12 @@ function imiStepImpl(sp: ImiStream, inOpen: number, inClose: number): void {
   let i = 0;
   let diff = 0;
   let up = 0;
-  sp.win_i_inOpen[sp.winPos_i] = inOpen;
-  sp.win_i_inClose[sp.winPos_i] = inClose;
+  sp.win_i_inOpen[sp.winPos_i + sp.winCap_i] = inOpen;
+  sp.win_i_inClose[sp.winPos_i + sp.winCap_i] = inClose;
   upsum = 0.0;
   downsum = 0.0;
   for (i = sp.optInTimePeriod - 1; i >= 0; i -= 1) {
-    diff = sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] - sp.win_i_inOpen[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+    diff = sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] - sp.win_i_inOpen[sp.winPos_i + sp.winCap_i - i];
     /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
      * compiles a ternary to a branch and gcc an if/else; either mispredicts
      * on random data, though the if/else retires fewer instructions.
@@ -190,6 +188,8 @@ function imiStepImpl(sp: ImiStream, inOpen: number, inClose: number): void {
    * oscillator, so no up/down bias returns its neutral center, 50.0.
    */
   sp.cur_outReal = (upsum + downsum === 0.0) ? 50.0 : 100.0 * (upsum / (upsum + downsum));
+  sp.win_i_inOpen[sp.winPos_i] = inOpen;
+  sp.win_i_inClose[sp.winPos_i] = inClose;
   sp.winPos_i = sp.winPos_i + 1;
   if (sp.winPos_i >= sp.winCap_i) {
     sp.winPos_i = 0;
@@ -267,8 +267,10 @@ function imiOpenImpl(
   if (cap_i < 1 || cap_i > historyLen) {
     return RetCode.INTERNAL_ERROR;
   }
-  const capWin_i_inOpen = inOpen.slice(historyLen - cap_i, historyLen);
-  const capWin_i_inClose = inClose.slice(historyLen - cap_i, historyLen);
+  const capWin_i_inOpen = new Float64Array(2 * cap_i);
+  capWin_i_inOpen.set(inOpen.subarray(historyLen - cap_i, historyLen), 0);
+  const capWin_i_inClose = new Float64Array(2 * cap_i);
+  capWin_i_inClose.set(inClose.subarray(historyLen - cap_i, historyLen), 0);
   sp.optInTimePeriod = optInTimePeriod;
   sp.winPos_i = 0;
   sp.winCap_i = cap_i;

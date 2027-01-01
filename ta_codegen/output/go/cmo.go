@@ -39,10 +39,13 @@ func (c *Core) cmoImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	var gainDelta float64
 	var prevGain float64
 	var prevLoss float64
-	var invPeriod float64
+	var kept float64
 	var prevValue float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
+	var heldGain float64
+	var heldLoss float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -64,7 +67,7 @@ func (c *Core) cmoImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		return Success
 	}
 	outIdx = 0
-	invPeriod = 1.0 / float64(optInTimePeriod)
+	kept = float64(optInTimePeriod-1) / float64(optInTimePeriod)
 	today = startIdx - lookbackTotal
 	prevValue = inReal[today]
 	prevGain = 0.0
@@ -74,17 +77,15 @@ func (c *Core) cmoImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	if _n0 := int(i); _n0 > 0 {
 		_r2 := inReal[today:][:_n0]
 		for _k1 := range _r2 {
-			tempValue1 = _r2[_k1]
-			tempValue2 = tempValue1 - prevValue
-			prevValue = tempValue1
+			price = _r2[_k1]
+			tempValue2 = price - prevValue
+			prevValue = price
 			gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
 			prevGain += gainDelta
 			prevLoss += gainDelta - tempValue2
 		}
 		today += int32(_n0)
 	}
-	prevLoss /= float64(optInTimePeriod)
-	prevGain /= float64(optInTimePeriod)
 	if today > startIdx {
 		tempValue1 = prevGain + prevLoss
 		if tempValue1 >= 2.2250738585072014e-308 {
@@ -98,12 +99,14 @@ func (c *Core) cmoImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		if _n3 := int(startIdx) - int(today); _n3 > 0 {
 			_r5 := inReal[today:][:_n3]
 			for _k4 := range _r5 {
-				tempValue1 = _r5[_k4]
-				tempValue2 = tempValue1 - prevValue
-				prevValue = tempValue1
+				price = _r5[_k4]
+				tempValue2 = price - prevValue
+				prevValue = price
 				gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-				prevGain += float64(gainDelta*invPeriod) - float64(prevGain*invPeriod)
-				prevLoss += float64((gainDelta-tempValue2)*invPeriod) - float64(prevLoss*invPeriod)
+				heldLoss = float64(prevLoss * kept)
+				heldGain = float64(prevGain * kept)
+				prevGain = heldGain + gainDelta
+				prevLoss = heldLoss + (gainDelta - tempValue2)
 			}
 			today += int32(_n3)
 		}
@@ -112,12 +115,14 @@ func (c *Core) cmoImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		_r8 := inReal[today:][:_n6]
 		_r9 := outReal[outIdx:][:_n6]
 		for _k7 := range _r8 {
-			tempValue1 = _r8[_k7]
-			tempValue2 = tempValue1 - prevValue
-			prevValue = tempValue1
+			price = _r8[_k7]
+			tempValue2 = price - prevValue
+			prevValue = price
 			gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-			prevGain += float64(gainDelta*invPeriod) - float64(prevGain*invPeriod)
-			prevLoss += float64((gainDelta-tempValue2)*invPeriod) - float64(prevLoss*invPeriod)
+			heldLoss = float64(prevLoss * kept)
+			heldGain = float64(prevGain * kept)
+			prevGain = heldGain + gainDelta
+			prevLoss = heldLoss + (gainDelta - tempValue2)
 			tempValue1 = prevGain + prevLoss
 			if tempValue1 >= 2.2250738585072014e-308 {
 				_r9[_k7] = float64(100.0 * ((prevGain - prevLoss) / tempValue1))
@@ -243,13 +248,13 @@ func (c *Core) CMO(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [CMOStream.Clone] forks it.
 type CMOStream struct {
-	prevGain       float64
-	prevLoss       float64
-	invPeriod      float64
 	prevValue      float64
-	cur_outReal    float64
 	outRangeBegIdx int32
 	outRangeCount  int32
+	prevGain       float64
+	prevLoss       float64
+	kept           float64
+	cur_outReal    float64
 }
 
 // OutRange returns the bars the stream has a value for, as [Core.CMO] reports
@@ -281,14 +286,19 @@ func (sp *CMOStream) Update(inReal float64) (float64, error) {
 	}
 	sp.outRangeCount++
 	var gainDelta float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
-	tempValue1 = inReal
-	tempValue2 = tempValue1 - sp.prevValue
-	sp.prevValue = tempValue1
+	var heldGain float64
+	var heldLoss float64
+	price = inReal
+	tempValue2 = price - sp.prevValue
+	sp.prevValue = price
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-	sp.prevGain += float64(gainDelta*sp.invPeriod) - float64(sp.prevGain*sp.invPeriod)
-	sp.prevLoss += float64((gainDelta-tempValue2)*sp.invPeriod) - float64(sp.prevLoss*sp.invPeriod)
+	heldLoss = float64(sp.prevLoss * sp.kept)
+	heldGain = float64(sp.prevGain * sp.kept)
+	sp.prevGain = heldGain + gainDelta
+	sp.prevLoss = heldLoss + (gainDelta - tempValue2)
 	tempValue1 = sp.prevGain + sp.prevLoss
 	if tempValue1 >= 2.2250738585072014e-308 {
 		sp.cur_outReal = float64(100.0 * ((sp.prevGain - sp.prevLoss) / tempValue1))
@@ -305,17 +315,22 @@ func (sp *CMOStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var gainDelta float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
+	var heldGain float64
+	var heldLoss float64
 	var cur_outReal float64
 	prevGain := sp.prevGain
 	prevLoss := sp.prevLoss
 	prevValue := sp.prevValue
-	tempValue1 = inReal
-	tempValue2 = tempValue1 - prevValue
+	price = inReal
+	tempValue2 = price - prevValue
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-	prevGain += float64(gainDelta*sp.invPeriod) - float64(prevGain*sp.invPeriod)
-	prevLoss += float64((gainDelta-tempValue2)*sp.invPeriod) - float64(prevLoss*sp.invPeriod)
+	heldLoss = float64(prevLoss * sp.kept)
+	heldGain = float64(prevGain * sp.kept)
+	prevGain = heldGain + gainDelta
+	prevLoss = heldLoss + (gainDelta - tempValue2)
 	tempValue1 = prevGain + prevLoss
 	if tempValue1 >= 2.2250738585072014e-308 {
 		cur_outReal = float64(100.0 * ((prevGain - prevLoss) / tempValue1))
@@ -345,10 +360,13 @@ func (c *Core) cmoOpenImpl(sp *CMOStream, inReal []float64, startIdx, optInTimeP
 	var gainDelta float64
 	var prevGain float64
 	var prevLoss float64
-	var invPeriod float64
+	var kept float64
 	var prevValue float64
+	var price float64
 	var tempValue1 float64
 	var tempValue2 float64
+	var heldGain float64
+	var heldLoss float64
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -374,23 +392,21 @@ func (c *Core) cmoOpenImpl(sp *CMOStream, inReal []float64, startIdx, optInTimeP
 		return InsufficientHistory
 	}
 	outIdx = 0
-	invPeriod = 1.0 / float64(optInTimePeriod)
+	kept = float64(optInTimePeriod-1) / float64(optInTimePeriod)
 	today = startIdx - lookbackTotal
 	prevValue = inReal[today]
 	prevGain = 0.0
 	prevLoss = 0.0
 	today += 1
 	for i = optInTimePeriod; i > 0; i -= 1 {
-		tempValue1 = inReal[today]
+		price = inReal[today]
 		today++
-		tempValue2 = tempValue1 - prevValue
-		prevValue = tempValue1
+		tempValue2 = price - prevValue
+		prevValue = price
 		gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
 		prevGain += gainDelta
 		prevLoss += gainDelta - tempValue2
 	}
-	prevLoss /= float64(optInTimePeriod)
-	prevGain /= float64(optInTimePeriod)
 	if today > startIdx {
 		tempValue1 = prevGain + prevLoss
 		if tempValue1 >= 2.2250738585072014e-308 {
@@ -402,23 +418,27 @@ func (c *Core) cmoOpenImpl(sp *CMOStream, inReal []float64, startIdx, optInTimeP
 		}
 	} else {
 		for today < startIdx {
-			tempValue1 = inReal[today]
-			tempValue2 = tempValue1 - prevValue
-			prevValue = tempValue1
+			price = inReal[today]
+			tempValue2 = price - prevValue
+			prevValue = price
 			gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-			prevGain += float64(gainDelta*invPeriod) - float64(prevGain*invPeriod)
-			prevLoss += float64((gainDelta-tempValue2)*invPeriod) - float64(prevLoss*invPeriod)
+			heldLoss = float64(prevLoss * kept)
+			heldGain = float64(prevGain * kept)
+			prevGain = heldGain + gainDelta
+			prevLoss = heldLoss + (gainDelta - tempValue2)
 			today += 1
 		}
 	}
 	for today <= endIdx {
-		tempValue1 = inReal[today]
+		price = inReal[today]
 		today++
-		tempValue2 = tempValue1 - prevValue
-		prevValue = tempValue1
+		tempValue2 = price - prevValue
+		prevValue = price
 		gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-		prevGain += float64(gainDelta*invPeriod) - float64(prevGain*invPeriod)
-		prevLoss += float64((gainDelta-tempValue2)*invPeriod) - float64(prevLoss*invPeriod)
+		heldLoss = float64(prevLoss * kept)
+		heldGain = float64(prevGain * kept)
+		prevGain = heldGain + gainDelta
+		prevLoss = heldLoss + (gainDelta - tempValue2)
 		tempValue1 = prevGain + prevLoss
 		if tempValue1 >= 2.2250738585072014e-308 {
 			outReal[outIdx*outStride] = float64(100.0 * ((prevGain - prevLoss) / tempValue1))
@@ -432,7 +452,7 @@ func (c *Core) cmoOpenImpl(sp *CMOStream, inReal []float64, startIdx, optInTimeP
 	*outNBElement = outIdx
 	sp.prevGain = prevGain
 	sp.prevLoss = prevLoss
-	sp.invPeriod = invPeriod
+	sp.kept = kept
 	sp.prevValue = prevValue
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

@@ -304,7 +304,7 @@ impl Core {
         let outInteger = &mut outInteger;
         let mut tmp: f64 = 0.0_f64;
         sp.x_inReal[(sp.today & sp.xMask) as usize] = inReal;
-        tmp = sp.x_inReal[(sp.today & sp.xMask) as usize];
+        tmp = inReal;
         if sp.highestIdx < sp.trailingIdx {
             sp.highestIdx = sp.trailingIdx;
             sp.highest = sp.x_inReal[(sp.highestIdx & sp.xMask) as usize];
@@ -598,7 +598,7 @@ impl MaxindexStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inReal;
-            tmp = pkVal0;
+            tmp = inReal;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(highestIdx & sp.xMask) as usize] } else { pkVal0 };

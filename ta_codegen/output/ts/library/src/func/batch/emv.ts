@@ -91,8 +91,8 @@ export function emvImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 50) {
-    rawBuffer = emv_rawBuffer_slot ?? new Float64Array(50);
+  if (optInTimePeriod <= 256) {
+    rawBuffer = emv_rawBuffer_slot ?? new Float64Array(256);
     emv_rawBuffer_slot = null;
   } else {
     rawBuffer = new Float64Array(optInTimePeriod);
@@ -173,7 +173,7 @@ export function emvImpl(
     periodTotal = tempReal;
     outIdx = outIdx + 1;
   }
-  if (rawBuffer.length === 50) {
+  if (rawBuffer.length === 256) {
     emv_rawBuffer_slot = rawBuffer;
   }
   outBegIdx.value = startIdx;

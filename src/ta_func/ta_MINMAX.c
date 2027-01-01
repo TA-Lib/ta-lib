@@ -557,7 +557,7 @@ static void TA_MINMAX_StepImpl( struct TA_MINMAX_Stream *sp, double inReal, doub
 
    lowest = sp->lowest;
    sp->x_inReal[sp->today & sp->xMask] = inReal;
-   tmpHigh = sp->x_inReal[sp->today & sp->xMask];
+   tmpHigh = inReal;
    tmpLow = tmpHigh;
    if( sp->highestIdx < sp->trailingIdx )
    {
@@ -880,7 +880,7 @@ TA_LIB_API TA_RetCode TA_MINMAX_Peek( const TA_MINMAX_Stream *stream, double inR
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal;
-   tmpHigh = pkVal0;
+   tmpHigh = inReal;
    tmpLow = tmpHigh;
    if( highestIdx < sp->trailingIdx )
    {

@@ -68,7 +68,7 @@ use crate::streaming::periodic::{self, EventFrame};
 use crate::streaming::{self, StreamModel, StreamPlan};
 
 use super::common::{pascal_words, CANDLE_FNS};
-use super::{countdown, handle_trim};
+use super::{countdown, handle_layout, handle_trim};
 use super::csharp::{
     cs_series_in, cs_series_out, cs_type_str, emit_opt_param_validation, opt_param_type_str,
     render_csharp_switch_label, render_expr, render_hoisted_blocks, render_statement_ctx,
@@ -201,6 +201,9 @@ fn bar_params(func: &FuncDef) -> (String, String) {
 struct CsStreamNames;
 
 impl streaming::NameMap for CsStreamNames {
+    fn tests_slot_offset(&self) -> bool {
+        true
+    }
     fn hoists_wrapped_slot(&self) -> bool {
         true
     }
@@ -249,6 +252,9 @@ impl streaming::NameMap for CsStreamNames {
 struct CsTapeNames(streaming::TapeNames);
 
 impl streaming::NameMap for CsTapeNames {
+    fn tests_slot_offset(&self) -> bool {
+        true
+    }
     fn hoists_wrapped_slot(&self) -> bool {
         true
     }
@@ -477,11 +483,106 @@ pub fn generate(
     let plan = streaming::validate_streamable(&resolved, registry).unwrap_or_else(|e| panic!("streaming gate: {e}"));
     if text.contains(&format!("{RARE}StepImpl(")) {
         let lag = countdown::lag_pair_of(&plan).is_some();
-        return countdown::managed(&text, &stream_class_name(func), &countdown::CSHARP, lag);
+        let lead = handle_layout::lead_fields(&resolved, &loop_models(&plan));
+        return countdown::managed(&text, &stream_class_name(func), &countdown::CSHARP, lag, &lead);
     }
     // A period bank's window arm calls the batch tier.
     let text = if matches!(plan, StreamPlan::PeriodBank(_)) { text } else { handle_trim::without_core(&text) };
-    super::csharp_prune::prune(&handle_trim::unread(&text, &handle_trim::CSHARP))
+    let text = super::csharp_prune::prune(&handle_trim::unread(&text, &handle_trim::CSHARP));
+    let models = loop_models(&plan);
+    if models.is_empty() { text } else { part_reals(&text, &stream_class_name(func), &resolved, &models) }
+}
+
+/// The models of a plan that steps on its own, none of one that feeds sub-streams.
+fn loop_models<'p, 'a>(plan: &'p StreamPlan<'a>) -> Vec<&'p StreamModel<'a>> {
+    match plan {
+        StreamPlan::Loop(m) => vec![m],
+        StreamPlan::DualMode(d) => vec![&d.mode_a, &d.mode_b],
+        _ => Vec::new(),
+    }
+}
+
+/// Section `text` with no two reals of the handle side by side where a bar has one
+/// ready long before the other: no [`handle_layout::lead_fields`] member beside a
+/// real the step computes, and no carried total beside the output the step divides
+/// it into right after. With no constant to part the two groups, a real copied from a
+/// ring moves with the lead ones (ER). A handle declared with a constant between a real
+/// and the one that takes its old value (UNIOSC's `y1` and `y2`) keeps its order, as
+/// moving that constant makes the two a pair. RyuJIT stores neighbours as a pair on
+/// ARM64, in whichever order the source stores them, unless a branch or an element
+/// comes between; the next bar's load of either half waits for both. The CLR lays
+/// reals out as declared, after the references and before the integers.
+fn part_reals(text: &str, class: &str, func: &FuncDef, models: &[&StreamModel]) -> String {
+    let lead = handle_layout::lead_fields(func, models);
+    let head = format!("   public sealed class {class}\n   {{\n");
+    let at = text.find(&head).expect("the handle class") + head.len();
+    let end = at + text[at..].find(&format!("\n      internal {class}(")).expect("the handle's constructor");
+    let real = |l: &&str| l.starts_with("      internal double ") && l.ends_with(';');
+    let name = |l: &str| l["      internal double ".len()..l.len() - 1].to_string();
+    let mut reals: Vec<&str> = text[at..end].lines().filter(real).collect();
+    let stored = handle_layout::step_access(func, models).stored;
+    let late = |l: &str| !lead.contains(&name(l)) && stored.contains(&name(l));
+    let first = |l: &str| lead.contains(&name(l));
+    let step_at = text.find("StepImpl( ").expect("the step");
+    let step = &text[step_at..step_at + text[step_at..].find("\n   }\n").expect("the step's end")];
+    let takes = |to: &str, from: &str| !to.starts_with("cur_") && step.contains(&format!(" sp.{to} = sp.{from};"));
+    let kept_apart = reals.windows(3).any(|p| late(p[0]) && !stored.contains(&name(p[1])) && takes(&name(p[2]), &name(p[0])));
+    let mut gaps: Vec<(usize, &str)> = Vec::new();
+    if !kept_apart && reals.windows(2).any(|p| (first(p[0]) && late(p[1])) || (late(p[0]) && first(p[1]))) {
+        // The others keep their order: a step loads neighbours in pairs.
+        let (mut ahead, mut rest): (Vec<&str>, Vec<&str>) = reals.into_iter().partition(|l| first(l));
+        if let Some(from) = rest.iter().position(|l| !late(l)) {
+            let to = rest[from..].iter().position(|l| late(l)).map_or(rest.len(), |n| from + n);
+            rest[..to].rotate_left(from);
+        } else {
+            let copies: Vec<&str>;
+            (copies, rest) = rest.into_iter().partition(|l| copies_a_ring(step, &name(l)));
+            ahead.extend(copies);
+            gaps.push((ahead.len(), "apart"));
+        }
+        reals = ahead.into_iter().chain(rest).collect();
+    }
+    for (k, p) in reals.windows(2).enumerate() {
+        let parted = gaps.iter().any(|(at, _)| *at == k + 1);
+        if !parted && !name(p[0]).starts_with("cur_") && name(p[1]).starts_with("cur_") && divided_late(step, &name(p[0]), &name(p[1])) {
+            gaps.push((k + 1, "apartOut"));
+        }
+    }
+    if gaps.is_empty() && text[at..end].lines().filter(real).eq(reals.iter().copied()) {
+        return text.to_string();
+    }
+    let mut order = reals.into_iter().enumerate();
+    let mut fields = String::new();
+    for l in text[at..end].lines() {
+        if real(&l) {
+            let (k, l) = order.next().expect("as many reals as before");
+            for (_, gap) in gaps.iter().filter(|(at, _)| *at == k) {
+                let _ = writeln!(fields, "      internal double {gap} = 0.0;");
+            }
+            let _ = writeln!(fields, "{l}");
+        } else {
+            let _ = writeln!(fields, "{l}");
+        }
+    }
+    format!("{}{fields}{}", &text[..at], &text[end..])
+}
+
+/// Whether `step` stores `field` once, from a local that holds an element of a
+/// ring, which a bar has early.
+fn copies_a_ring(step: &str, field: &str) -> bool {
+    let sole = |target: &str| {
+        let mut values = step.lines().filter_map(|l| l.trim_start().strip_prefix(target)?.strip_prefix(" = ")?.strip_suffix(';'));
+        values.next().filter(|_| values.next().is_none())
+    };
+    sole(&format!("sp.{field}")).and_then(sole).is_some_and(|v| v.starts_with("sp.ring_") && v.ends_with(']'))
+}
+
+/// Whether `step` stores field `total` and at once output `out`, a quotient of it.
+/// RyuJIT stores them one by one where a branch or an element comes between, and
+/// pairs `total` with a field stored just ahead of it instead.
+fn divided_late(step: &str, total: &str, out: &str) -> bool {
+    let pair = format!(r"(?m)^(.*)\n      sp\.{total} [-+*/]?= [^;]+;\n      sp\.{out} = [^;\[]+ / [^;\[]+;$");
+    regex::Regex::new(&pair).expect("a pattern").captures(step).is_some_and(|c| !c[1].starts_with("      sp."))
 }
 
 #[allow(clippy::implicit_hasher)]
@@ -2895,7 +2996,7 @@ fn emit_capture(
         let _ = writeln!(o, "         return RetCode.InternalError;");
         let _ = writeln!(o, "      }}");
         for arr in &win.arrays {
-            let _ = writeln!(o, "      double[] capWin_{v}_{arr} = new double[cap_{v}];");
+            let _ = writeln!(o, "      double[] capWin_{v}_{arr} = new double[{}];", win.slots(&format!("cap_{v}")));
             let _ = writeln!(
                 o,
                 "      {arr}.Slice(historyLen - cap_{v}, cap_{v}).CopyTo(capWin_{v}_{arr});"
@@ -4909,6 +5010,9 @@ struct CsComposedNames {
 }
 
 impl streaming::NameMap for CsComposedNames {
+    fn tests_slot_offset(&self) -> bool {
+        true
+    }
     fn hoists_wrapped_slot(&self) -> bool {
         true
     }

@@ -103,6 +103,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode T3Impl( int startIdx,
                             int endIdx,
                             ReadOnlySpan<double> inReal,
@@ -211,64 +212,111 @@ public partial class Core
       one_minus_k = 1.0 - k;
       /* Initialize e1 */
       tempReal = inReal[today++];
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         tempReal += inReal[today++];
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal += _w0[_wk];
+         }
+         i -= _wn;
+         today += _wn;
       }
       e1 = tempReal / optInTimePeriod;
       /* Initialize e2 */
       tempReal = e1;
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * inReal[today++]);
-         tempReal += e1;
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * _w0[_wk]);
+            tempReal += e1;
+         }
+         i -= _wn;
+         today += _wn;
       }
       e2 = tempReal / optInTimePeriod;
       /* Initialize e3 */
       tempReal = e2;
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         tempReal += e2;
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * _w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            tempReal += e2;
+         }
+         i -= _wn;
+         today += _wn;
       }
       e3 = tempReal / optInTimePeriod;
       /* Initialize e4 */
       tempReal = e3;
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
-         tempReal += e3;
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * _w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
+            tempReal += e3;
+         }
+         i -= _wn;
+         today += _wn;
       }
       e4 = tempReal / optInTimePeriod;
       /* Initialize e5 */
       tempReal = e4;
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
-         e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
-         tempReal += e4;
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * _w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
+            e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
+            tempReal += e4;
+         }
+         i -= _wn;
+         today += _wn;
       }
       e5 = tempReal / optInTimePeriod;
       /* Initialize e6 */
       tempReal = e5;
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
-         e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
-         e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
-         tempReal += e5;
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * _w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
+            e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
+            e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
+            tempReal += e5;
+         }
+         i -= _wn;
+         today += _wn;
       }
       e6 = tempReal / optInTimePeriod;
       /* Skip the unstable period */
-      while( today <= startIdx ) {
-         /* Do the calculation but do not write the output */
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
-         e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
-         e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
-         e6 = Math.FusedMultiplyAdd(one_minus_k, e6, k * e5);
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            /* Do the calculation but do not write the output */
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * _w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
+            e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
+            e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
+            e6 = Math.FusedMultiplyAdd(one_minus_k, e6, k * e5);
+         }
+         today += _wn;
       }
       /* Calculate the constants */
       tempReal = optInVFactor * optInVFactor;
@@ -280,14 +328,21 @@ public partial class Core
       outIdx = 0;
       outReal[outIdx++] = Math.FusedMultiplyAdd(c4, e3, Math.FusedMultiplyAdd(c3, e4, Math.FusedMultiplyAdd(c1, e6, c2 * e5)));
       /* Calculate and output the remaining of the range. */
-      while( today <= endIdx ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
-         e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
-         e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
-         e6 = Math.FusedMultiplyAdd(one_minus_k, e6, k * e5);
-         outReal[outIdx++] = Math.FusedMultiplyAdd(c4, e3, Math.FusedMultiplyAdd(c3, e4, Math.FusedMultiplyAdd(c1, e6, c2 * e5)));
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w1 = outReal.Slice(outIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * _w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
+            e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
+            e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
+            e6 = Math.FusedMultiplyAdd(one_minus_k, e6, k * e5);
+            _w1[_wk] = Math.FusedMultiplyAdd(c4, e3, Math.FusedMultiplyAdd(c3, e4, Math.FusedMultiplyAdd(c1, e6, c2 * e5)));
+         }
+         outIdx += _wn;
+         today += _wn;
       }
       /* Indicates to the caller the number of output
        * successfully calculated.
@@ -295,6 +350,7 @@ public partial class Core
       outNBElement = outIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode T3Impl( int startIdx,
                             int endIdx,
                             ReadOnlySpan<float> inReal,
@@ -380,57 +436,104 @@ public partial class Core
       k = 2.0 / (optInTimePeriod + 1.0);
       one_minus_k = 1.0 - k;
       tempReal = (double)inReal[today++];
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         tempReal += (double)inReal[today++];
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal += (double)_w0[_wk];
+         }
+         i -= _wn;
+         today += _wn;
       }
       e1 = tempReal / optInTimePeriod;
       tempReal = e1;
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)inReal[today++]);
-         tempReal += e1;
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)_w0[_wk]);
+            tempReal += e1;
+         }
+         i -= _wn;
+         today += _wn;
       }
       e2 = tempReal / optInTimePeriod;
       tempReal = e2;
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         tempReal += e2;
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)_w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            tempReal += e2;
+         }
+         i -= _wn;
+         today += _wn;
       }
       e3 = tempReal / optInTimePeriod;
       tempReal = e3;
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
-         tempReal += e3;
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)_w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
+            tempReal += e3;
+         }
+         i -= _wn;
+         today += _wn;
       }
       e4 = tempReal / optInTimePeriod;
       tempReal = e4;
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
-         e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
-         tempReal += e4;
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)_w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
+            e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
+            tempReal += e4;
+         }
+         i -= _wn;
+         today += _wn;
       }
       e5 = tempReal / optInTimePeriod;
       tempReal = e5;
-      for( i = optInTimePeriod - 1; i > 0; i -= 1 ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
-         e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
-         e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
-         tempReal += e5;
+      i = optInTimePeriod - 1;
+      if( i > 0 ) {
+         int _wn = i;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)_w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
+            e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
+            e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
+            tempReal += e5;
+         }
+         i -= _wn;
+         today += _wn;
       }
       e6 = tempReal / optInTimePeriod;
-      while( today <= startIdx ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
-         e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
-         e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
-         e6 = Math.FusedMultiplyAdd(one_minus_k, e6, k * e5);
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)_w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
+            e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
+            e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
+            e6 = Math.FusedMultiplyAdd(one_minus_k, e6, k * e5);
+         }
+         today += _wn;
       }
       tempReal = optInVFactor * optInVFactor;
       c1 = -(tempReal * optInVFactor);
@@ -439,14 +542,21 @@ public partial class Core
       c4 = Math.FusedMultiplyAdd(3.0, tempReal, Math.FusedMultiplyAdd(3.0, optInVFactor, 1.0) - c1);
       outIdx = 0;
       outReal[outIdx++] = Math.FusedMultiplyAdd(c4, e3, Math.FusedMultiplyAdd(c3, e4, Math.FusedMultiplyAdd(c1, e6, c2 * e5)));
-      while( today <= endIdx ) {
-         e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)inReal[today++]);
-         e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
-         e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
-         e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
-         e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
-         e6 = Math.FusedMultiplyAdd(one_minus_k, e6, k * e5);
-         outReal[outIdx++] = Math.FusedMultiplyAdd(c4, e3, Math.FusedMultiplyAdd(c3, e4, Math.FusedMultiplyAdd(c1, e6, c2 * e5)));
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w1 = outReal.Slice(outIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            e1 = Math.FusedMultiplyAdd(one_minus_k, e1, k * (double)_w0[_wk]);
+            e2 = Math.FusedMultiplyAdd(one_minus_k, e2, k * e1);
+            e3 = Math.FusedMultiplyAdd(one_minus_k, e3, k * e2);
+            e4 = Math.FusedMultiplyAdd(one_minus_k, e4, k * e3);
+            e5 = Math.FusedMultiplyAdd(one_minus_k, e5, k * e4);
+            e6 = Math.FusedMultiplyAdd(one_minus_k, e6, k * e5);
+            _w1[_wk] = Math.FusedMultiplyAdd(c4, e3, Math.FusedMultiplyAdd(c3, e4, Math.FusedMultiplyAdd(c1, e6, c2 * e5)));
+         }
+         outIdx += _wn;
+         today += _wn;
       }
       outNBElement = outIdx;
       return RetCode.Success ;

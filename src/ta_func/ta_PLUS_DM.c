@@ -30,6 +30,7 @@
  *  052603 MF     Adapt code to compile with .NET Managed C++
  *  122104 MF,CF  Fix#1089506 for when optInTimePeriod is 1.
  *  091326 MF,CC  #411 Wilder step without a divide or a branch.
+ *  123026 MF,CC Wilder decay in two steps, on a shorter dependency chain.
  */
 
 TA_NOINLINE TA_LIB_API int TA_PLUS_DM_Lookback( int optInTimePeriod )
@@ -61,11 +62,10 @@ TA_LANES_INLINE TA_V4 TA_PLUS_DM_LaneStep( TA_V4 c[1], const TA_V4 k[1], TA_V4 i
 {
    const TA_V4 prevPlusDM = c[0];
    const TA_V4 v2 = ta_v4_sub( inHigh, inHigh_1 );
-   const TA_V4 v13 = ta_v4_sub( prevPlusDM, ta_v4_mul( prevPlusDM, k[0] ) );
-   const TA_V4 v14 = ta_v4_add( v13, ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), ta_v4_sub( v2, ta_v4_sub( inLow_1, inLow ) ) ), v2 ) );
-   const TA_V4 v16 = ta_v4_max( v13, v14 );
-   c[0] = v16;
-   return v16;
+   const TA_V4 v11 = ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), v2 ), ta_v4_and( ta_v4_lt( ta_v4_all( 0.0 ), ta_v4_sub( v2, ta_v4_sub( inLow_1, inLow ) ) ), v2 ) );
+   const TA_V4 v15 = ta_v4_add( ta_v4_mul( prevPlusDM, k[0] ), v11 );
+   c[0] = v15;
+   return v15;
 }
 
 /* The last loop of TA_PLUS_DM, nbBar passes: four stretches side by side while they last.
@@ -180,13 +180,15 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_PLUS_DM_Long( int    star
    int outIdx;
    double prevHigh;
    double prevLow;
+   double price;
    double tempReal;
-   double invPeriod;
+   double kept;
    double prevPlusDM;
    double diffP;
    double diffM;
    double plusDM1;
    int i;
+   double heldPlusDM;
    int nbBar;
 
    lookbackTotal = TA_PLUS_DM_Lookback(optInTimePeriod);
@@ -210,12 +212,12 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_PLUS_DM_Long( int    star
       while( today < endIdx )
       {
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
-         prevLow = tempReal;
+         price = inHigh[today];
+         diffP = price - prevHigh;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
+         prevLow = price;
          plusDM1 = (diffP > 0.0) ? diffP : 0.0;
          plusDM1 = TA_KEEP_IF_GT(diffP, diffM, plusDM1);
          outReal[outIdx++] = plusDM1;
@@ -223,7 +225,7 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_PLUS_DM_Long( int    star
       *outNBElement= outIdx;
       return TA_SUCCESS;
    }
-   invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
    *outBegIdx= startIdx;
    prevPlusDM = 0.0;
    today = startIdx - lookbackTotal;
@@ -233,39 +235,39 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_PLUS_DM_Long( int    star
    while( i-- > 0 )
    {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
+      price = inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-      tempReal = prevPlusDM + plusDM1;
-      prevPlusDM = TA_MAX_GT(prevPlusDM, tempReal);
+      plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+      prevPlusDM += plusDM1;
    }
    i = lookbackTotal - (optInTimePeriod - 1);
    while( i-- != 0 )
    {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
+      price = inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-      tempReal = prevPlusDM - prevPlusDM * invPeriod;
-      prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
    }
    outReal[0] = prevPlusDM;
    outIdx = 1;
    if( today < endIdx )
    {
       nbBar = (int)(endIdx - today);
-      TA_PLUS_DM_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), &inHigh[today+1], &inLow[today+1], &outReal[outIdx], prevPlusDM, prevHigh, prevLow, invPeriod );
+      TA_PLUS_DM_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? (44 * (2 * optInTimePeriod - 1) + 1) / 2 : 0, 0 ), &inHigh[today+1], &inLow[today+1], &outReal[outIdx], prevPlusDM, prevHigh, prevLow, kept );
       outIdx += nbBar;
       today += nbBar;
    }
@@ -288,13 +290,15 @@ TA_LIB_API TA_RetCode TA_PLUS_DM( int    startIdx,
    int outIdx;
    double prevHigh;
    double prevLow;
+   double price;
    double tempReal;
-   double invPeriod;
+   double kept;
    double prevPlusDM;
    double diffP;
    double diffM;
    double plusDM1;
    int i;
+   double heldPlusDM;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -414,14 +418,14 @@ TA_LIB_API TA_RetCode TA_PLUS_DM( int    startIdx,
       while( today < endIdx )
       {
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
+         prevLow = price;
          plusDM1 = (diffP > 0.0) ? diffP : 0.0;
          plusDM1 = TA_KEEP_IF_GT(diffP, diffM, plusDM1);
          outReal[outIdx++] = plusDM1;
@@ -429,7 +433,7 @@ TA_LIB_API TA_RetCode TA_PLUS_DM( int    startIdx,
       *outNBElement= outIdx;
       return TA_SUCCESS;
    }
-   invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
    /* Process the initial DM */
    *outBegIdx= startIdx;
    prevPlusDM = 0.0;
@@ -440,22 +444,18 @@ TA_LIB_API TA_RetCode TA_PLUS_DM( int    startIdx,
    while( i-- > 0 )
    {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
-      /* +DM1 = diffP when diffP > diffM and diffP > 0: the select takes the
-       * first test and the max the second, as a non-positive delta cannot raise
-       * the sum. gcc keeps a branch if a select, not the max, ends the step.
-       */
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-      tempReal = prevPlusDM + plusDM1;
-      prevPlusDM = TA_MAX_GT(prevPlusDM, tempReal);
+      plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+      prevPlusDM += plusDM1;
    }
    /* Process subsequent DM */
    /* Skip the unstable period. */
@@ -463,19 +463,19 @@ TA_LIB_API TA_RetCode TA_PLUS_DM( int    startIdx,
    while( i-- != 0 )
    {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-      tempReal = prevPlusDM - prevPlusDM * invPeriod;
-      prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
    }
    /* Now start to write the output in
     * the caller provided outReal.
@@ -485,19 +485,19 @@ TA_LIB_API TA_RetCode TA_PLUS_DM( int    startIdx,
    while( today < endIdx )
    {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-      tempReal = prevPlusDM - prevPlusDM * invPeriod;
-      prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
       outReal[outIdx++] = prevPlusDM;
    }
    *outNBElement= outIdx;
@@ -518,13 +518,15 @@ TA_RetCode TA_S_PLUS_DM( int    startIdx,
    int outIdx;
    double prevHigh;
    double prevLow;
+   double price;
    double tempReal;
-   double invPeriod;
+   double kept;
    double prevPlusDM;
    double diffP;
    double diffM;
    double plusDM1;
    int i;
+   double heldPlusDM;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -565,12 +567,12 @@ TA_RetCode TA_S_PLUS_DM( int    startIdx,
       while( today < endIdx )
       {
          today += 1;
-         tempReal = (double)inHigh[today];
-         diffP = tempReal - prevHigh;
-         prevHigh = tempReal;
-         tempReal = (double)inLow[today];
-         diffM = prevLow - tempReal;
-         prevLow = tempReal;
+         price = (double)inHigh[today];
+         diffP = price - prevHigh;
+         prevHigh = price;
+         price = (double)inLow[today];
+         diffM = prevLow - price;
+         prevLow = price;
          plusDM1 = (diffP > 0.0) ? diffP : 0.0;
          plusDM1 = TA_KEEP_IF_GT(diffP, diffM, plusDM1);
          outReal[outIdx++] = plusDM1;
@@ -578,7 +580,7 @@ TA_RetCode TA_S_PLUS_DM( int    startIdx,
       *outNBElement= outIdx;
       return TA_SUCCESS;
    }
-   invPeriod = 1.0 / (double)optInTimePeriod;
+   kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
    *outBegIdx= startIdx;
    prevPlusDM = 0.0;
    today = startIdx - lookbackTotal;
@@ -588,49 +590,49 @@ TA_RetCode TA_S_PLUS_DM( int    startIdx,
    while( i-- > 0 )
    {
       today += 1;
-      tempReal = (double)inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = (double)inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
+      price = (double)inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = (double)inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-      tempReal = prevPlusDM + plusDM1;
-      prevPlusDM = TA_MAX_GT(prevPlusDM, tempReal);
+      plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+      prevPlusDM += plusDM1;
    }
    i = lookbackTotal - (optInTimePeriod - 1);
    while( i-- != 0 )
    {
       today += 1;
-      tempReal = (double)inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = (double)inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
+      price = (double)inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = (double)inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-      tempReal = prevPlusDM - prevPlusDM * invPeriod;
-      prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
    }
    outReal[0] = prevPlusDM;
    outIdx = 1;
    while( today < endIdx )
    {
       today += 1;
-      tempReal = (double)inHigh[today];
-      diffP = tempReal - prevHigh;
-      prevHigh = tempReal;
-      tempReal = (double)inLow[today];
-      diffM = prevLow - tempReal;
-      prevLow = tempReal;
+      price = (double)inHigh[today];
+      diffP = price - prevHigh;
+      prevHigh = price;
+      price = (double)inLow[today];
+      diffM = prevLow - price;
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-      tempReal = prevPlusDM - prevPlusDM * invPeriod;
-      prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+      heldPlusDM = prevPlusDM * kept;
+      prevPlusDM = heldPlusDM + plusDM1;
       outReal[outIdx++] = prevPlusDM;
    }
    *outNBElement= outIdx;
@@ -640,17 +642,16 @@ TA_RetCode TA_S_PLUS_DM( int    startIdx,
 /**** Streaming API *****/
 
 struct TA_PLUS_DM_Stream {
+   double prevHigh;
+   double prevLow;
    /* The bars this handle has an output for (see TA_PLUS_DM_OutRange). */
    int outRangeBegIdx;
    int outRangeCount;
    /* The value(s) at the last bar the stream counted (see TA_PLUS_DM_Value). */
    double cur_outReal;
    int optInTimePeriod;
-   double prevHigh;
-   double prevLow;
+   double kept;
    double pad_0;
-   double invPeriod;
-   double pad_1;
    double prevPlusDM;
 };
 
@@ -659,19 +660,19 @@ static void TA_PLUS_DM_StepImpl( struct TA_PLUS_DM_Stream *sp, double inHigh, do
 {
    if( sp->optInTimePeriod <= 1 )
    {
-      double tempReal;
+      double price;
       double diffP;
       double diffM;
       double plusDM1;
 
-      tempReal = inHigh;
-      diffP = tempReal - sp->prevHigh;
+      price = inHigh;
+      diffP = price - sp->prevHigh;
       /* Plus Delta */
-      sp->prevHigh = tempReal;
-      tempReal = inLow;
-      diffM = sp->prevLow - tempReal;
+      sp->prevHigh = price;
+      price = inLow;
+      diffM = sp->prevLow - price;
       /* Minus Delta */
-      sp->prevLow = tempReal;
+      sp->prevLow = price;
       plusDM1 = (diffP > 0.0) ? diffP : 0.0;
       plusDM1 = TA_KEEP_IF_GT(diffP, diffM, plusDM1);
       *outReal= plusDM1;
@@ -679,24 +680,26 @@ static void TA_PLUS_DM_StepImpl( struct TA_PLUS_DM_Stream *sp, double inHigh, do
    }
    else
    {
+      double price;
       double tempReal;
       double diffP;
       double diffM;
       double plusDM1;
+      double heldPlusDM;
 
-      tempReal = inHigh;
-      diffP = tempReal - sp->prevHigh;
+      price = inHigh;
+      diffP = price - sp->prevHigh;
       /* Plus Delta */
-      sp->prevHigh = tempReal;
-      tempReal = inLow;
-      diffM = sp->prevLow - tempReal;
+      sp->prevHigh = price;
+      price = inLow;
+      diffM = sp->prevLow - price;
       /* Minus Delta */
-      sp->prevLow = tempReal;
+      sp->prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-      tempReal = sp->prevPlusDM - sp->prevPlusDM * sp->invPeriod;
-      sp->prevPlusDM = tempReal + plusDM1;
-      sp->prevPlusDM = (tempReal > sp->prevPlusDM) ? tempReal : sp->prevPlusDM;
+      plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+      heldPlusDM = sp->prevPlusDM * sp->kept;
+      sp->prevPlusDM = heldPlusDM + plusDM1;
       *outReal= sp->prevPlusDM;
       sp->cur_outReal = *outReal;
    }
@@ -718,7 +721,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DM_OpenBody( struct TA_PLUS_DM_Stream *
       int outIdx;
       double prevHigh = 0.0;
       double prevLow = 0.0;
-      double tempReal;
+      double price;
       double diffP;
       double diffM;
       double plusDM1;
@@ -815,14 +818,14 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DM_OpenBody( struct TA_PLUS_DM_Stream *
       while( today < endIdx )
       {
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
+         prevLow = price;
          plusDM1 = (diffP > 0.0) ? diffP : 0.0;
          plusDM1 = TA_KEEP_IF_GT(diffP, diffM, plusDM1);
          outReal[outIdx++ * outStride] = plusDM1;
@@ -852,13 +855,15 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DM_OpenBody( struct TA_PLUS_DM_Stream *
       int outIdx;
       double prevHigh = 0.0;
       double prevLow = 0.0;
+      double price;
       double tempReal;
-      double invPeriod = 0.0;
+      double kept = 0.0;
       double prevPlusDM = 0.0;
       double diffP;
       double diffM;
       double plusDM1;
       int i;
+      double heldPlusDM;
       /*
        * The DM1 (one period) is base on the largest part of
        * today's range that is outside of yesterdays range.
@@ -942,7 +947,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DM_OpenBody( struct TA_PLUS_DM_Stream *
        */
       outIdx = 0;
       /* Trap the case where no smoothing is needed. */
-      invPeriod = 1.0 / (double)optInTimePeriod;
+      kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
       /* Process the initial DM */
       *outBegIdx= startIdx;
       prevPlusDM = 0.0;
@@ -953,22 +958,18 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DM_OpenBody( struct TA_PLUS_DM_Stream *
       while( i-- > 0 )
       {
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
-         /* +DM1 = diffP when diffP > diffM and diffP > 0: the select takes the
-          * first test and the max the second, as a non-positive delta cannot raise
-          * the sum. gcc keeps a branch if a select, not the max, ends the step.
-          */
+         prevLow = price;
          tempReal = diffP - diffM;
          plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-         tempReal = prevPlusDM + plusDM1;
-         prevPlusDM = TA_MAX_GT(prevPlusDM, tempReal);
+         plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+         prevPlusDM += plusDM1;
       }
       /* Process subsequent DM */
       /* Skip the unstable period. */
@@ -976,19 +977,19 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DM_OpenBody( struct TA_PLUS_DM_Stream *
       while( i-- != 0 )
       {
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
+         prevLow = price;
          tempReal = diffP - diffM;
          plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-         tempReal = prevPlusDM - prevPlusDM * invPeriod;
-         prevPlusDM = tempReal + plusDM1;
-         prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+         plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+         heldPlusDM = prevPlusDM * kept;
+         prevPlusDM = heldPlusDM + plusDM1;
       }
       /* Now start to write the output in
        * the caller provided outReal.
@@ -998,19 +999,19 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DM_OpenBody( struct TA_PLUS_DM_Stream *
       while( today < endIdx )
       {
          today += 1;
-         tempReal = inHigh[today];
-         diffP = tempReal - prevHigh;
+         price = inHigh[today];
+         diffP = price - prevHigh;
          /* Plus Delta */
-         prevHigh = tempReal;
-         tempReal = inLow[today];
-         diffM = prevLow - tempReal;
+         prevHigh = price;
+         price = inLow[today];
+         diffM = prevLow - price;
          /* Minus Delta */
-         prevLow = tempReal;
+         prevLow = price;
          tempReal = diffP - diffM;
          plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-         tempReal = prevPlusDM - prevPlusDM * invPeriod;
-         prevPlusDM = tempReal + plusDM1;
-         prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+         plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+         heldPlusDM = prevPlusDM * kept;
+         prevPlusDM = heldPlusDM + plusDM1;
          outReal[outIdx++ * outStride] = prevPlusDM;
       }
       *outNBElement= outIdx;
@@ -1022,7 +1023,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DM_OpenBody( struct TA_PLUS_DM_Stream *
       sp->optInTimePeriod = optInTimePeriod;
       sp->prevHigh = prevHigh;
       sp->prevLow = prevLow;
-      sp->invPeriod = invPeriod;
+      sp->kept = kept;
       sp->prevPlusDM = prevPlusDM;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -1131,7 +1132,7 @@ TA_LIB_API TA_RetCode TA_PLUS_DM_Peek( const TA_PLUS_DM_Stream *stream, double i
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) ) return TA_BAD_PARAM;
    if( sp->optInTimePeriod <= 1 )
    {
-      double tempReal;
+      double price;
       double diffP;
       double diffM;
       double plusDM1;
@@ -1140,24 +1141,26 @@ TA_LIB_API TA_RetCode TA_PLUS_DM_Peek( const TA_PLUS_DM_Stream *stream, double i
 
       prevHigh = sp->prevHigh;
       prevLow = sp->prevLow;
-      tempReal = inHigh;
-      diffP = tempReal - prevHigh;
+      price = inHigh;
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow;
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow;
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       plusDM1 = (diffP > 0.0) ? diffP : 0.0;
       plusDM1 = TA_KEEP_IF_GT(diffP, diffM, plusDM1);
       *outReal= plusDM1;
    }
    else
    {
+      double price;
       double tempReal;
       double diffP;
       double diffM;
       double plusDM1;
+      double heldPlusDM;
       double prevHigh;
       double prevLow;
       double prevPlusDM;
@@ -1165,19 +1168,19 @@ TA_LIB_API TA_RetCode TA_PLUS_DM_Peek( const TA_PLUS_DM_Stream *stream, double i
       prevHigh = sp->prevHigh;
       prevLow = sp->prevLow;
       prevPlusDM = sp->prevPlusDM;
-      tempReal = inHigh;
-      diffP = tempReal - prevHigh;
+      price = inHigh;
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow;
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow;
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       tempReal = diffP - diffM;
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
-      tempReal = prevPlusDM - prevPlusDM * sp->invPeriod;
-      prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      plusDM1 = TA_KEEP_IF_GT(diffP, 0.0, plusDM1);
+      heldPlusDM = prevPlusDM * sp->kept;
+      prevPlusDM = heldPlusDM + plusDM1;
       *outReal= prevPlusDM;
    }
    return TA_SUCCESS;

@@ -576,7 +576,7 @@ static void TA_VHF_StepImpl( struct TA_VHF_Stream *sp, double inReal, double *ou
    double prev;
    double tempReal;
 
-   sp->win_i_inReal[sp->winPos_i] = inReal;
+   sp->win_i_inReal[sp->winPos_i + sp->winCap_i] = inReal;
    /* The two windows are NOT co-terminal: the extrema span the
     * optInTimePeriod newest closes, while the optInTimePeriod changes reach
     * one bar further back. That is what makes the lookback optInTimePeriod
@@ -588,7 +588,7 @@ static void TA_VHF_StepImpl( struct TA_VHF_Stream *sp, double inReal, double *ou
    sumChange = 0.0;
    for( i = sp->optInTimePeriod; i >= 0; i -= 1 )
    {
-      tempReal = sp->win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
+      tempReal = sp->win_i_inReal[sp->winPos_i + sp->winCap_i - i];
       if( i < sp->optInTimePeriod )
       {
          sumChange += fabs(tempReal - prev);
@@ -616,6 +616,7 @@ static void TA_VHF_StepImpl( struct TA_VHF_Stream *sp, double inReal, double *ou
       *outReal= 0.0;
    }
    sp->cur_outReal = *outReal;
+   sp->win_i_inReal[sp->winPos_i] = inReal;
    sp->winPos_i = sp->winPos_i + 1;
    if( sp->winPos_i >= sp->winCap_i )
    {
@@ -707,9 +708,10 @@ static TA_OPEN_INLINE TA_RetCode TA_VHF_OpenBody( struct TA_VHF_Stream **stream,
       sp->optInTimePeriod = optInTimePeriod;
       sp->winCap_i = (int)(optInTimePeriod + 1);
       if( sp->winCap_i < 1 || sp->winCap_i > historyLen ) { TA_VHF_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(405); }
-      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->winCap_i );
+      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * 2 * (size_t)sp->winCap_i );
       if( !sp->win_i_inReal ) { TA_VHF_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->win_i_inReal, inReal + (historyLen - sp->winCap_i), sizeof(double) * (size_t)sp->winCap_i );
+      memcpy( sp->win_i_inReal + sp->winCap_i, sp->win_i_inReal, sizeof(double) * (size_t)sp->winCap_i );
       sp->winPos_i = 0;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
@@ -817,13 +819,11 @@ TA_LIB_API TA_RetCode TA_VHF_Peek( const TA_VHF_Stream *stream, double inReal, d
    double prev;
    double tempReal;
    double *win_i_inReal;
-   int pkSlot0 = -1;
    double pkVal0 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    win_i_inReal = sp->win_i_inReal;
-   pkSlot0 = sp->winPos_i;
    pkVal0 = inReal;
    /* The two windows are NOT co-terminal: the extrema span the
     * optInTimePeriod newest closes, while the optInTimePeriod changes reach
@@ -836,7 +836,7 @@ TA_LIB_API TA_RetCode TA_VHF_Peek( const TA_VHF_Stream *stream, double inReal, d
    sumChange = 0.0;
    for( i = sp->optInTimePeriod; i >= 0; i -= 1 )
    {
-      tempReal = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0;
+      tempReal = (i != 0) ? win_i_inReal[sp->winPos_i + sp->winCap_i - i] : pkVal0;
       if( i < sp->optInTimePeriod )
       {
          sumChange += fabs(tempReal - prev);
@@ -908,7 +908,7 @@ TA_LIB_API TA_RetCode TA_VHF_Clone( const TA_VHF_Stream *stream, TA_VHF_Stream *
    *sp = *stream;
    sp->win_i_inReal = NULL;
    if( stream->win_i_inReal )
-   { size_t copyN = (size_t)(sp->winCap_i);
+   { size_t copyN = (size_t)(2 * sp->winCap_i);
      sp->win_i_inReal = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->win_i_inReal ) { TA_VHF_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->win_i_inReal, stream->win_i_inReal, sizeof(double) * copyN ); }

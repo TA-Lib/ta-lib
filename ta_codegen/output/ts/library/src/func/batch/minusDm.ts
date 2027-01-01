@@ -15,6 +15,7 @@
  *  010802 MF    Template creation.
  *  052603 MF    Adapt code to compile with .NET Managed C++
  *  091326 MF,CC #411 Wilder step without a divide or a branch.
+ *  123026 MF,CC Wilder decay in two steps, on a shorter dependency chain.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -25,6 +26,8 @@ import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
 import { PARAM_RANGES, minusDmLookbackPositional, minusDmOptionsOf } from '../shared/minusDm.ts';
 import type { MinusDmOptions, MinusDmResult, minusDmLookback } from '../shared/minusDm.ts';
+
+/* Using minus_dm_ALT1 for TA_ALT={ALL_API,TS} */
 
 /** @internal */
 export function minusDmImpl(
@@ -43,8 +46,9 @@ export function minusDmImpl(
   let outIdx = 0;
   let prevHigh = 0;
   let prevLow = 0;
+  let price = 0;
   let tempReal = 0;
-  let invPeriod = 0;
+  let kept = 0;
   let prevMinusDM = 0;
   let diffP = 0;
   let diffM = 0;
@@ -152,14 +156,14 @@ export function minusDmImpl(
     prevLow = inLow[today];
     while (today < endIdx) {
       today += 1;
-      tempReal = inHigh[today];
-      diffP = tempReal - prevHigh;
+      price = inHigh[today];
+      diffP = price - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
-      tempReal = inLow[today];
-      diffM = prevLow - tempReal;
+      prevHigh = price;
+      price = inLow[today];
+      diffM = prevLow - price;
       /* Minus Delta */
-      prevLow = tempReal;
+      prevLow = price;
       minusDM1 = (diffM > 0.0) ? diffM : 0.0;
       minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
       outReal[outIdx++] = minusDM1;
@@ -167,7 +171,7 @@ export function minusDmImpl(
     outNBElement.value = outIdx;
     return RetCode.SUCCESS;
   }
-  invPeriod = 1.0 / optInTimePeriod;
+  kept = (optInTimePeriod - 1) / optInTimePeriod;
   /* Process the initial DM */
   outBegIdx.value = startIdx;
   prevMinusDM = 0.0;
@@ -177,18 +181,14 @@ export function minusDmImpl(
   i = optInTimePeriod - 1;
   while (i-- > 0) {
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
-    /* -DM1 = diffM when diffP < diffM and diffM > 0: the select takes the
-     * first test and the max the second, as a non-positive delta cannot raise
-     * the sum. gcc keeps a branch if a select, not the max, ends the step.
-     */
+    prevLow = price;
     tempReal = diffM - diffP;
     minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
     tempReal = prevMinusDM + minusDM1;
@@ -199,17 +199,17 @@ export function minusDmImpl(
   i = lookbackTotal - (optInTimePeriod - 1);
   while (i-- !== 0) {
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
+    prevLow = price;
     tempReal = diffM - diffP;
     minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-    tempReal = prevMinusDM - prevMinusDM * invPeriod;
+    tempReal = prevMinusDM * kept;
     prevMinusDM = tempReal + minusDM1;
     prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
   }
@@ -220,17 +220,17 @@ export function minusDmImpl(
   outIdx = 1;
   while (today < endIdx) {
     today += 1;
-    tempReal = inHigh[today];
-    diffP = tempReal - prevHigh;
+    price = inHigh[today];
+    diffP = price - prevHigh;
     /* Plus Delta */
-    prevHigh = tempReal;
-    tempReal = inLow[today];
-    diffM = prevLow - tempReal;
+    prevHigh = price;
+    price = inLow[today];
+    diffM = prevLow - price;
     /* Minus Delta */
-    prevLow = tempReal;
+    prevLow = price;
     tempReal = diffM - diffP;
     minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
-    tempReal = prevMinusDM - prevMinusDM * invPeriod;
+    tempReal = prevMinusDM * kept;
     prevMinusDM = tempReal + minusDM1;
     prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
     outReal[outIdx++] = prevMinusDM;

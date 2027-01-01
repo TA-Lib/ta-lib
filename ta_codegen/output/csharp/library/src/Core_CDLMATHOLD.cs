@@ -79,6 +79,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlmatholdImpl( int startIdx,
                                     int endIdx,
                                     ReadOnlySpan<double> inOpen,
@@ -312,6 +313,7 @@ public partial class Core
          return RetCode.Success ;
       }
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlmatholdImpl( int startIdx,
                                     int endIdx,
                                     ReadOnlySpan<float> inOpen,
@@ -676,13 +678,8 @@ public partial class Core
    /// </remarks>
    public sealed class CdlmatholdStream
    {
-      internal double optInPenetration;
-      internal double[] BodyPeriodTotal = [];
-      internal double BodyPeriodTotalRange2;
-      internal double BodyPeriodTotalTrailRange2;
-      internal double BodyPeriodTotalRange3;
-      internal double BodyPeriodTotalTrailRange3;
       internal double lag1_inOpen;
+      internal double[] BodyPeriodTotal = [];
       internal double lag2_inOpen;
       internal double lag3_inOpen;
       internal double lag4_inOpen;
@@ -698,6 +695,11 @@ public partial class Core
       internal double lag2_inClose;
       internal double lag3_inClose;
       internal double lag4_inClose;
+      internal double optInPenetration;
+      internal double BodyPeriodTotalRange2;
+      internal double BodyPeriodTotalTrailRange2;
+      internal double BodyPeriodTotalRange3;
+      internal double BodyPeriodTotalTrailRange3;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal int ringLag_BodyLongTrailingIdx;

@@ -523,9 +523,9 @@ impl Core {
         let mut prevClose: f64 = 0.0_f64;
         let mut trueHigh: f64 = 0.0_f64;
         let mut trueLow: f64 = 0.0_f64;
-        sp.win_i_inHigh[sp.winPos_i as usize] = inHigh;
-        sp.win_i_inLow[sp.winPos_i as usize] = inLow;
-        sp.win_i_inClose[sp.winPos_i as usize] = inClose;
+        sp.win_i_inHigh[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inHigh;
+        sp.win_i_inLow[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inLow;
+        sp.win_i_inClose[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inClose;
         // Re-summed oldest to newest every bar, never a running total: a
         // running total leaves a residue on a window of zero true ranges, which
         // the exact guard below would then read as a trend.
@@ -537,8 +537,8 @@ impl Core {
         i = sp.optInTimePeriod as usize;
         loop {
             if i < (sp.optInTimePeriod as usize) {
-                tempHT = sp.win_i_inHigh[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
-                tempLT = sp.win_i_inLow[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+                tempHT = sp.win_i_inHigh[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
+                tempLT = sp.win_i_inLow[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
                 trueHigh = tempHT;
                 trueHigh = c_max(prevClose, trueHigh);
                 trueLow = tempLT;
@@ -547,7 +547,7 @@ impl Core {
                 highest = c_max(tempHT, highest);
                 lowest = c_min(tempLT, lowest);
             }
-            prevClose = sp.win_i_inClose[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+            prevClose = sp.win_i_inClose[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
             if i == 0 { break; }
             i -= 1;
         }
@@ -562,6 +562,9 @@ impl Core {
             *outReal = 100.0 * ((sumTR / (highest - lowest)).log10() / sp.logPeriod);
         }
         sp.cur_outReal = *outReal;
+        sp.win_i_inHigh[sp.winPos_i as usize] = inHigh;
+        sp.win_i_inLow[sp.winPos_i as usize] = inLow;
+        sp.win_i_inClose[sp.winPos_i as usize] = inClose;
         sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
         if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
@@ -666,12 +669,12 @@ impl Core {
         if cap_i < 1 || cap_i > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        let mut win_i_inHigh: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inHigh.copy_from_slice(&inHigh[historyLen - cap_i as usize..]);
-        let mut win_i_inLow: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inLow.copy_from_slice(&inLow[historyLen - cap_i as usize..]);
-        let mut win_i_inClose: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inClose.copy_from_slice(&inClose[historyLen - cap_i as usize..]);
+        let mut win_i_inHigh: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inHigh[..cap_i as usize].copy_from_slice(&inHigh[historyLen - cap_i as usize..]);
+        let mut win_i_inLow: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inLow[..cap_i as usize].copy_from_slice(&inLow[historyLen - cap_i as usize..]);
+        let mut win_i_inClose: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inClose[..cap_i as usize].copy_from_slice(&inClose[historyLen - cap_i as usize..]);
         let state = ChopStreamState {
             optInTimePeriod,
             logPeriod,
@@ -869,7 +872,7 @@ impl ChopStream {
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkVal1: f64 = 0.0_f64;
             let mut pkVal2: f64 = 0.0_f64;
-            pkSlot0 = sp.winPos_i as usize;
+            pkSlot0 = ((sp.winPos_i as usize) + (sp.winCap_i as usize)) as usize;
             pkVal0 = inHigh;
             pkVal1 = inLow;
             pkVal2 = inClose;
@@ -884,8 +887,8 @@ impl ChopStream {
             i = sp.optInTimePeriod as usize;
             loop {
                 if i < (sp.optInTimePeriod as usize) {
-                    tempHT = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inHigh[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
-                    tempLT = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inLow[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal1 };
+                    tempHT = if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inHigh[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal0 };
+                    tempLT = if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inLow[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal1 };
                     trueHigh = tempHT;
                     trueHigh = c_max(prevClose, trueHigh);
                     trueLow = tempLT;
@@ -894,7 +897,7 @@ impl ChopStream {
                     highest = c_max(tempHT, highest);
                     lowest = c_min(tempLT, lowest);
                 }
-                prevClose = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inClose[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal2 };
+                prevClose = if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inClose[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal2 };
                 if i == 0 { break; }
                 i -= 1;
             }

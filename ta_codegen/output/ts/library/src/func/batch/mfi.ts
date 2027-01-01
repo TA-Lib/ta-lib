@@ -104,8 +104,8 @@ export function mfiImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 50) {
-    mflow_positive = mfi_mflow_positive_slot ?? new Float64Array(50);
+  if (optInTimePeriod <= 256) {
+    mflow_positive = mfi_mflow_positive_slot ?? new Float64Array(256);
     mfi_mflow_positive_slot = null;
   } else {
     mflow_positive = new Float64Array(optInTimePeriod);
@@ -113,8 +113,8 @@ export function mfiImpl(
   if (mflow_positive.length < optInTimePeriod) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 50) {
-    mflow_negative = mfi_mflow_negative_slot ?? new Float64Array(50);
+  if (optInTimePeriod <= 256) {
+    mflow_negative = mfi_mflow_negative_slot ?? new Float64Array(256);
     mfi_mflow_negative_slot = null;
   } else {
     mflow_negative = new Float64Array(optInTimePeriod);
@@ -243,7 +243,7 @@ export function mfiImpl(
       mflow_Idx = 0;
     }
   }
-  if (mflow_positive.length === 50) {
+  if (mflow_positive.length === 256) {
     mfi_mflow_positive_slot = mflow_positive;
     mfi_mflow_negative_slot = mflow_negative;
   }

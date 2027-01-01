@@ -506,14 +506,14 @@ impl Core {
         let mut drawdown: f64 = 0.0_f64;
         let mut maxDrawdown: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
-        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
+        sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize)] = inReal;
         peak = 0.0;
         trough = 0.0;
         maxDrawdown = 0.0;
         // for( i = (sp.optInTimePeriod) as usize; { let _v = i; i = i.wrapping_sub(1); _v } != 0;  )
         i = sp.optInTimePeriod as usize;
         while { let _v = i; i = i.wrapping_sub(1); _v } != 0 {
-            value = sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize];
+            value = sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i];
             if i == ((sp.optInTimePeriod - 1) as usize) || value > peak {
                 if peak > 0.0 {
                     drawdown = (peak - trough) / peak;
@@ -531,6 +531,7 @@ impl Core {
         }
         *outReal = 100.0 * maxDrawdown;
         sp.cur_outReal = *outReal;
+        sp.win_i_inReal[sp.winPos_i as usize] = inReal;
         sp.winPos_i = ((sp.winPos_i as usize) + 1) as u32;
         if (sp.winPos_i as usize) >= (sp.winCap_i as usize) {
             sp.winPos_i = 0;
@@ -618,8 +619,8 @@ impl Core {
         if cap_i < 1 || cap_i > historyLen as i64 {
             return Err(RetCode::InternalError);
         }
-        let mut win_i_inReal: Vec<f64> = vec![0.0_f64; cap_i as usize];
-        win_i_inReal.copy_from_slice(&inReal[historyLen - cap_i as usize..]);
+        let mut win_i_inReal: Vec<f64> = vec![0.0_f64; 2 * cap_i as usize];
+        win_i_inReal[..cap_i as usize].copy_from_slice(&inReal[historyLen - cap_i as usize..]);
         let state = MaxddStreamState {
             optInTimePeriod,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
@@ -794,7 +795,7 @@ impl MaxddStream {
             let mut i: usize = 0_usize;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            pkSlot0 = sp.winPos_i as usize;
+            pkSlot0 = ((sp.winPos_i as usize) + (sp.winCap_i as usize)) as usize;
             pkVal0 = inReal;
             peak = 0.0;
             trough = 0.0;
@@ -802,7 +803,7 @@ impl MaxddStream {
             // for( i = (sp.optInTimePeriod) as usize; { let _v = i; i = i.wrapping_sub(1); _v } != 0;  )
             i = sp.optInTimePeriod as usize;
             while { let _v = i; i = i.wrapping_sub(1); _v } != 0 {
-                value = if ((if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if (sp.winPos_i as usize) + (sp.winCap_i as usize) - i >= (sp.winCap_i as usize) { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i - (sp.winCap_i as usize) } else { (sp.winPos_i as usize) + (sp.winCap_i as usize) - i }) as usize] } else { pkVal0 };
+                value = if (((sp.winPos_i as usize) + (sp.winCap_i as usize) - i) as usize) != pkSlot0 { sp.win_i_inReal[(sp.winPos_i as usize) + (sp.winCap_i as usize) - i] } else { pkVal0 };
                 if i == ((sp.optInTimePeriod - 1) as usize) || value > peak {
                     if peak > 0.0 {
                         drawdown = (peak - trough) / peak;

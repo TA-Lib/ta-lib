@@ -117,8 +117,8 @@ export function linearregAngleImpl(
   if (64 < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (64 <= 64) {
-    work = linearregAngle_work_slot ?? new Float64Array(64);
+  if (64 <= 256) {
+    work = linearregAngle_work_slot ?? new Float64Array(256);
     linearregAngle_work_slot = null;
   } else {
     work = new Float64Array(64);
@@ -163,7 +163,7 @@ export function linearregAngleImpl(
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;
-  if (work.length === 64) {
+  if (work.length === 256) {
     linearregAngle_work_slot = work;
   }
   return RetCode.SUCCESS;

@@ -1195,7 +1195,7 @@ static ErrorNumber testTAFunction_ALL( void )
             "Stretches side by side on a long series" );
    DO_TEST( test_candle_precision, "CDLDOJI,CANDLE,VARIANT,PRECISION" );
    DO_TEST_LBL( test_func_rolling_extremum,
-            "MIN,MAX,MINMAX,MIDPOINT,MIDPRICE,WILLR,ROLLING,BLOCKSCAN",
+            "MIN,MAX,MINMAX,MIDPOINT,MIDPRICE,WILLR,DONCHIAN,STOCH,STOCHF,SMI,PSO,FISHER,ROLLING,BLOCKSCAN",
             "Rolling extremum block scan" );
    DO_TEST( test_func_legacy,    "LEGACY,064,FROZEN" );
    DO_TEST_LBL_NOSV( test_func_stream_finite,

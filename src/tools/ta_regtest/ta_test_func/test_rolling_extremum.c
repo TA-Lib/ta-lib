@@ -14,6 +14,8 @@
  *  -------------------------------------------------------------------
  *  081026 MF   First version. Block-scan oracle for the rolling extremum
  *              family (issue #147).
+ *  122926 MF,CC Window membership, a spike on every bar, also for DONCHIAN,
+ *              STOCH, STOCHF, SMI, PSO and FISHER.
  */
 
 /* Description:
@@ -38,7 +40,7 @@
  *    cannot sweep. They also predate the rewrite, so they pin the answer, not
  *    the block structure that now produces it.
  *
- * So this file checks the family against a naive O(n*period) window scan -- the
+ * So this file checks the six against a naive O(n*period) window scan -- the
  * definition, not a second clever algorithm -- over a spread of periods that
  * straddle the block-structure edges, and over range lengths chosen relative to
  * each period. It also pins the in-place claim ("input and output may alias")
@@ -200,6 +202,290 @@ static void reNaiveWindow( const double *src, int at, int period,
    }
    *outMin = lo;
    *outMax = hi;
+}
+
+/* Window membership. Each bar in turn is made the extreme of the whole series,
+ * so a window that misses a bar or takes one too many at some offsets answers
+ * differently in at least one run: a block scan's reads do not depend on the
+ * values, so for the shapes run here that holds for any input.
+ *
+ * The oracle is the function itself at period 2, over inputs that already hold
+ * the naive extremes of period-1 bars. It also serves the functions that smooth
+ * what they scan, bit for bit, since both calls then smooth the same numbers.
+ * A window wrong by the same bar at EVERY offset cancels between the two calls:
+ * the written-out definitions, below and in the family's own test, catch that.
+ */
+typedef enum
+{
+   RM_MIN, RM_MAX, RM_MINMAX, RM_MIDPRICE, RM_WILLR, RM_DONCHIAN,
+   RM_STOCH, RM_STOCHF, RM_SMI, RM_PSO,
+   RM_NB_FUNC
+} MemberFunc;
+
+static const char *const rmName[RM_NB_FUNC] =
+{
+   "MIN", "MAX", "MINMAX", "MIDPRICE", "WILLR", "DONCHIAN",
+   "STOCH", "STOCHF", "SMI", "PSO"
+};
+
+static double rmOut[2][3][RE_NB_BARS];
+
+static TA_RetCode rmCall( MemberFunc which, int endIdx, int period,
+                          const double *h, const double *l, const double *c,
+                          int *beg, int *nb, double out[3][RE_NB_BARS] )
+{
+   switch( which )
+   {
+   case RM_MIN:
+      return TA_MIN( 0, endIdx, l, period, beg, nb, out[0] );
+   case RM_MAX:
+      return TA_MAX( 0, endIdx, h, period, beg, nb, out[0] );
+   case RM_MINMAX:
+   {
+      /* One input, two extremes: each is checked where its spike is. */
+      TA_RetCode rc = TA_MINMAX( 0, endIdx, l, period, beg, nb, out[0], out[2] );
+      if( rc != TA_SUCCESS ) return rc;
+      rc = TA_MINMAX( 0, endIdx, h, period, beg, nb, out[2], out[1] );
+      memset( out[2], 0, sizeof(out[2]) );
+      return rc;
+   }
+   case RM_MIDPRICE:
+      return TA_MIDPRICE( 0, endIdx, h, l, period, beg, nb, out[0] );
+   case RM_WILLR:
+      return TA_WILLR( 0, endIdx, h, l, c, period, beg, nb, out[0] );
+   case RM_DONCHIAN:
+      return TA_DONCHIAN( 0, endIdx, h, l, period, beg, nb, out[0], out[1], out[2] );
+   case RM_STOCH:
+      return TA_STOCH( 0, endIdx, h, l, c, period, 3, TA_MAType_SMA, 3, TA_MAType_SMA,
+                       beg, nb, out[0], out[1] );
+   case RM_STOCHF:
+      return TA_STOCHF( 0, endIdx, h, l, c, period, 3, TA_MAType_SMA,
+                        beg, nb, out[0], out[1] );
+   case RM_SMI:
+      return TA_SMI( 0, endIdx, h, l, c, period, 2, 3, 2, beg, nb, out[0], out[1] );
+   case RM_PSO:
+      return TA_PSO( 0, endIdx, h, l, c, period, 3, beg, nb, out[0] );
+   default:
+      return TA_BAD_PARAM;
+   }
+}
+
+static ErrorNumber testWindowMembership( void )
+{
+   static double hh[RE_NB_BARS], ll[RE_NB_BARS];
+   unsigned int nbRun[RM_NB_FUNC] = { 0 };
+   int p, spike, f, t, i, k;
+
+   for( p = 0; p < RE_NB_PERIODS; p++ )
+   {
+      const int period = rePeriods[p];
+      const int shift  = period - 2;
+      /* Whole series, one bar less, half a block less: the last block's length. */
+      const int ends[] = { RE_NB_BARS - 1, RE_NB_BARS - 2, RE_NB_BARS - 1 - period/2 };
+
+      for( spike = 0; spike < RE_NB_BARS; spike++ )
+      {
+         reBuildSeries( 0 );
+         reHigh[spike] = 1.0e6;
+         reLow [spike] = 1.0e-3;
+
+         for( i = shift; i < RE_NB_BARS; i++ )
+         {
+            hh[i-shift] = reHigh[i];
+            ll[i-shift] = reLow[i];
+            for( k = i - shift; k < i; k++ )
+            {
+               if( reHigh[k] > hh[i-shift] ) hh[i-shift] = reHigh[k];
+               if( reLow[k]  < ll[i-shift] ) ll[i-shift] = reLow[k];
+            }
+         }
+
+         for( t = 0; t < 3; t++ )
+         {
+            for( f = 0; f < RM_NB_FUNC; f++ )
+            {
+               int beg[2] = { -1, -1 }, nb[2] = { -1, -1 };
+               TA_RetCode rc[2];
+
+               memset( rmOut, 0, sizeof(rmOut) );
+               rc[0] = rmCall( (MemberFunc)f, ends[t], period, reHigh, reLow, reClose,
+                               &beg[0], &nb[0], rmOut[0] );
+               rc[1] = rmCall( (MemberFunc)f, ends[t] - shift, 2, hh, ll, &reClose[shift],
+                               &beg[1], &nb[1], rmOut[1] );
+               if( rc[0] != TA_SUCCESS || rc[1] != TA_SUCCESS || nb[0] < 1 ||
+                   nb[0] != nb[1] || beg[0] != beg[1] + shift ||
+                   memcmp( rmOut[0], rmOut[1], sizeof(rmOut[0]) ) != 0 )
+               {
+                  printf( "Fail: %s window membership (period=%d, spike on bar %d, endIdx=%d): "
+                          "rc %d/%d begIdx %d/%d nbElement %d/%d\n", rmName[f], period, spike,
+                          ends[t], rc[0], rc[1], beg[0], beg[1] + shift, nb[0], nb[1] );
+                  return TA_REGTEST_ROLLING_EXTREMUM_VALUE;
+               }
+               nbRun[f]++;
+            }
+         }
+      }
+   }
+
+   for( f = 0; f < RM_NB_FUNC; f++ )
+      if( nbRun[f] != (unsigned int)(3 * RE_NB_BARS * RE_NB_PERIODS) )
+         return TA_REGTEST_ROLLING_EXTREMUM_VACUOUS;
+
+   return TA_TEST_PASS;
+}
+
+/* EMA of period 2, seeded with the mean of the first two. Returns the count. */
+static int reEma2( double *x, int n )
+{
+   double e = (x[0] + x[1]) / 2.0;
+   int i;
+   x[0] = e;
+   for( i = 2; i < n; i++ )
+   {
+      e += (x[i] - e) * (2.0/3.0);
+      x[i-1] = e;
+   }
+   return n - 1;
+}
+
+/* DONCHIAN, STOCH, STOCHF, PSO and SMI written out over a naive window, with
+ * the shortest smoothing each accepts. */
+static ErrorNumber testWindowDefinition( void )
+{
+   static const MemberFunc fn[] = { RM_DONCHIAN, RM_STOCH, RM_STOCHF, RM_PSO, RM_SMI };
+   static double want[5][RE_NB_BARS], den[RE_NB_BARS];
+   int p, f, i;
+
+   reBuildSeries( 0 );
+
+   for( p = 0; p < RE_NB_PERIODS; p++ )
+   {
+      const int period = rePeriods[p];
+      const int n = RE_NB_BARS - period + 1;
+
+      for( i = 0; i < n; i++ )
+      {
+         const int at = i + period - 1;
+         double lo, hi, ignored;
+         reNaiveWindow( reLow,  at, period, &lo, &ignored );
+         reNaiveWindow( reHigh, at, period, &ignored, &hi );
+         want[0][i] = hi;
+         want[1][i] = want[2][i] = 100.0 * (reClose[at] - lo) / (hi - lo);
+         want[3][i] = tanh( 0.05 * (want[2][i] - 50.0) );
+         want[4][i] = reClose[at] - 0.5 * (hi + lo);
+         den[i]     = hi - lo;
+      }
+      reEma2( den, reEma2( den, n ) );
+      reEma2( want[4], reEma2( want[4], n ) );
+      for( i = 0; i < n - 2; i++ )
+         want[4][i] = 200.0 * want[4][i] / den[i];
+
+      for( f = 0; f < 5; f++ )
+      {
+         /* SMI's first output waits for the signal line too. */
+         const int skip = fn[f] == RM_SMI ? 3 : 0;
+         int beg = -1, nb = -1, bad;
+         double *out = rmOut[0][0], *out2 = rmOut[0][1];
+         TA_RetCode rc;
+
+         switch( fn[f] )
+         {
+         case RM_DONCHIAN:
+            rc = rmCall( RM_DONCHIAN, RE_NB_BARS-1, period, reHigh, reLow, reClose, &beg, &nb, rmOut[0] );
+            break;
+         case RM_STOCH:
+            rc = TA_STOCH( 0, RE_NB_BARS-1, reHigh, reLow, reClose, period, 1, TA_MAType_SMA,
+                           1, TA_MAType_SMA, &beg, &nb, out, out2 );
+            break;
+         case RM_STOCHF:
+            rc = TA_STOCHF( 0, RE_NB_BARS-1, reHigh, reLow, reClose, period, 1, TA_MAType_SMA,
+                            &beg, &nb, out, out2 );
+            break;
+         case RM_PSO:
+            rc = TA_PSO( 0, RE_NB_BARS-1, reHigh, reLow, reClose, period, 1, &beg, &nb, out );
+            break;
+         default:
+            rc = TA_SMI( 0, RE_NB_BARS-1, reHigh, reLow, reClose, period, 2, 2, 2, &beg, &nb, out, out2 );
+            break;
+         }
+         bad = rc != TA_SUCCESS || nb != n - skip || beg != RE_NB_BARS - nb;
+         for( i = 0; !bad && i < nb; i++ )
+            if( !( fabs( out[i] - want[f][i+(skip ? 1 : 0)] ) <= 1e-9 ) )
+               bad = 1;
+         if( bad )
+         {
+            printf( "Fail: %s against its definition (period=%d): rc=%d begIdx=%d nbElement=%d, output %d\n",
+                    rmName[fn[f]], period, rc, beg, nb, i - 1 );
+            return TA_REGTEST_ROLLING_EXTREMUM_VALUE;
+         }
+      }
+   }
+
+   return TA_TEST_PASS;
+}
+
+/* The same for FISHER, which scans one midpoint series for both extremes and so
+ * has no period-2 form: its recursion written out over a naive window. */
+static ErrorNumber testFisherMembership( void )
+{
+   int p, spike, side, t, i;
+   unsigned int nbRun = 0;
+
+   reBuildSeries( 0 );
+
+   for( p = 0; p < RE_NB_PERIODS; p++ )
+   {
+      const int period = rePeriods[p];
+      const int ends[] = { RE_NB_BARS - 1, RE_NB_BARS - 2, RE_NB_BARS - 1 - period/2 };
+
+      for( spike = 0; spike < RE_NB_BARS; spike++ )
+      {
+         for( side = 0; side < 2; side++ )
+         {
+            const double kept = reClose[spike];
+            double x = 0.0, fish = 0.0;
+
+            reClose[spike] = side ? 1.0e6 : 1.0e-3;
+            for( i = period - 1; i < RE_NB_BARS; i++ )
+            {
+               double lo, hi;
+               reNaiveWindow( reClose, i, period, &lo, &hi );
+               x = 0.66 * ((reClose[i] - lo) / (hi - lo) - 0.5) + 0.67 * x;
+               if( x > 0.99 )  x = 0.999;
+               if( x < -0.99 ) x = -0.999;
+               fish = 0.5 * log( (1.0 + x) / (1.0 - x) ) + 0.5 * fish;
+               rmOut[1][0][i-period+1] = fish;
+            }
+
+            for( t = 0; t < 3; t++ )
+            {
+               int beg = -1, nb = -1;
+               TA_RetCode rc = TA_FISHER( 0, ends[t], reClose, reClose, period, &beg, &nb,
+                                          rmOut[0][0], rmOut[0][1] );
+               int bad = rc != TA_SUCCESS || beg != period - 1 || nb != ends[t] - period + 2;
+               for( i = 0; !bad && i < nb; i++ )
+               {
+                  const double want = rmOut[1][0][i];
+                  if( !( fabs( rmOut[0][0][i] - want ) <=
+                         1e-11 * (fabs(want) > 1.0 ? fabs(want) : 1.0) ) )
+                     bad = 1;
+               }
+               if( bad )
+               {
+                  printf( "Fail: FISHER window membership (period=%d, spike on bar %d, "
+                          "side=%d, endIdx=%d): rc=%d begIdx=%d nbElement=%d\n",
+                          period, spike, side, ends[t], rc, beg, nb );
+                  return TA_REGTEST_ROLLING_EXTREMUM_VALUE;
+               }
+               nbRun++;
+            }
+            reClose[spike] = kept;
+         }
+      }
+   }
+
+   return nbRun == (unsigned int)(6 * RE_NB_BARS * RE_NB_PERIODS)
+        ? TA_TEST_PASS : TA_REGTEST_ROLLING_EXTREMUM_VACUOUS;
 }
 
 /* Drive one member of the family over [startIdx,endIdx] at `period`. */
@@ -469,7 +755,12 @@ ErrorNumber test_func_rolling_extremum( TA_History *history )
       return TA_REGTEST_ROLLING_EXTREMUM_VACUOUS;
    }
 
-   return TA_TEST_PASS;
+   {
+      ErrorNumber retValue = testWindowDefinition();
+      if( retValue == TA_TEST_PASS )
+         retValue = testWindowMembership();
+      return retValue != TA_TEST_PASS ? retValue : testFisherMembership();
+   }
 }
 
 /**** Local functions definitions.     ****/

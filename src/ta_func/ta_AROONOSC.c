@@ -469,7 +469,7 @@ static void TA_AROONOSC_StepImpl( struct TA_AROONOSC_Stream *sp, double inHigh, 
    sp->x_inHigh[sp->today & sp->xMask] = inHigh;
    sp->x_inLow[sp->today & sp->xMask] = inLow;
    /* Keep track of the lowestIdx */
-   tmp = sp->x_inLow[sp->today & sp->xMask];
+   tmp = inLow;
    if( sp->lowestIdx < sp->trailingIdx )
    {
       sp->lowestIdx = sp->trailingIdx;
@@ -491,7 +491,7 @@ static void TA_AROONOSC_StepImpl( struct TA_AROONOSC_Stream *sp, double inHigh, 
       sp->lowest = tmp;
    }
    /* Keep track of the highestIdx */
-   tmp = sp->x_inHigh[sp->today & sp->xMask];
+   tmp = inHigh;
    if( sp->highestIdx < sp->trailingIdx )
    {
       sp->highestIdx = sp->trailingIdx;
@@ -810,7 +810,7 @@ TA_LIB_API TA_RetCode TA_AROONOSC_Peek( const TA_AROONOSC_Stream *stream, double
    pkVal0 = inHigh;
    pkVal1 = inLow;
    /* Keep track of the lowestIdx */
-   tmp = pkVal1;
+   tmp = inLow;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;
@@ -841,7 +841,7 @@ TA_LIB_API TA_RetCode TA_AROONOSC_Peek( const TA_AROONOSC_Stream *stream, double
       lowest = tmp;
    }
    /* Keep track of the highestIdx */
-   tmp = pkVal0;
+   tmp = inHigh;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;

@@ -450,7 +450,8 @@ fn mask_buffer_reads(body: &str, buffers: &BTreeSet<String>) -> String {
     out
 }
 
-/// Collapse `(<idx> != pkSlotN) ? <read> : pkValN` down to `<read>` — the
+/// Collapse `(<idx> != pkSlotN) ? <read> : pkValN`, or `(<offset> != 0) ? ..`
+/// for a window's own offset, down to `<read>` — the
 /// inverse of the peek rewrite, so what is left is the expression update
 /// renders. Per LINE, and only where the `pkSlotN` found is the comparison:
 /// every peek body declares its shadows first, and a scan that started from a
@@ -465,19 +466,19 @@ fn undo_selects(line: &str) -> String {
 
 /// The span of the leftmost select and the read it picks.
 fn leftmost_select(s: &str) -> Option<(usize, usize, String)> {
+    s.match_indices(") ? ").find_map(|(at, _)| {
+        let last = s[..at].rsplit(' ').next().unwrap_or("");
+        (last.starts_with("pkSlot") || s[..at].ends_with(" != 0")).then(|| select_closing_at(s, at)).flatten()
+    })
+}
+
+/// The select whose comparison closes at `name_end`.
+fn select_closing_at(s: &str, name_end: usize) -> Option<(usize, usize, String)> {
     let b = s.as_bytes();
-    let hit = s.find("pkSlot")?;
-    let mut name_end = hit;
-    while name_end < b.len() && (b[name_end].is_ascii_alphanumeric() || b[name_end] == b'_') {
-        name_end += 1;
-    }
-    if !s[name_end..].starts_with(") ? ") {
-        return None;
-    }
     // Back to the `(` that opens the comparison.
     let mut depth = 0i32;
     let mut open = None;
-    for k in (0..hit).rev() {
+    for k in (0..name_end).rev() {
         match b[k] {
             b')' => depth += 1,
             b'(' => {
@@ -512,6 +513,9 @@ fn leftmost_select(s: &str) -> Option<(usize, usize, String)> {
         }
     }
     let arm = s[arm_start..colon?].trim().to_string();
+    if !s[colon? + 1..].trim_start().starts_with("pkVal") {
+        return None;
+    }
     let mut hi = colon? + s[colon?..].find("pkVal")?;
     while hi < b.len() && (b[hi].is_ascii_alphanumeric() || b[hi] == b'_') {
         hi += 1;

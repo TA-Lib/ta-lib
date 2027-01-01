@@ -99,6 +99,7 @@ public partial class Core
       trailingValueRef = trailingValue;
       return periodTotal;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode SmaImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<double> inReal,
@@ -274,6 +275,7 @@ public partial class Core
       trailingValueRef = trailingValue;
       return periodTotal;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode SmaImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<float> inReal,
@@ -599,6 +601,7 @@ public partial class Core
       internal int ringPos_trailingIdx;
       internal int ringCap_trailingIdx;
       internal double[] ring_trailingIdx_inReal = [];
+      internal double apartOut = 0.0;
       internal double cur_outReal;
       /* The first outRangeCount Update cannot take its fast path at: the step
          to it lands on a re-sum, or it is the ceiling. */

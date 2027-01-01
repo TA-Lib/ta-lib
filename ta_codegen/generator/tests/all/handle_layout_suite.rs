@@ -59,6 +59,10 @@ fn rust_pad(name: &str, ty: &str) -> bool {
     ty == "u64" && name.starts_with("_pad")
 }
 
+fn rust_gap(name: &str, ty: &str) -> bool {
+    ty == "u64" && name.starts_with("_gap")
+}
+
 /// The members of the aarch64 `#[repr(C)]` stream struct and of its one
 /// declaration for other targets, in order, after checking that the two hold
 /// the same members but the pads.
@@ -71,7 +75,7 @@ fn rust_repr_c_members(name: &str, src: &str) -> Option<(Members, Members)> {
     assert_eq!(src.matches("#[repr(C)]").count(), 1, "{name}: more than one #[repr(C)]");
     let (state, members) = rust_struct(&src[at + head.len()..]);
     let other = format!("{NOT_AARCH64}#[derive(Debug, Clone)]\nstruct ");
-    assert_eq!(src.matches(NOT_AARCH64).count(), 1, "{name}: not one non-aarch64 struct");
+    assert_eq!(src.matches(&other).count(), 1, "{name}: not one non-aarch64 struct");
     let at = src.find(&other).unwrap_or_else(|| panic!("{name}: no non-aarch64 {state}"));
     let (other_state, others) = rust_struct(&src[at + other.len()..]);
     assert_eq!(other_state, state, "{name}");
@@ -85,7 +89,7 @@ fn rust_repr_c_members(name: &str, src: &str) -> Option<(Members, Members)> {
         assert_eq!(order, want, "{name}: member order off aarch64");
     }
     let mut same: Members = members.iter().filter(|(m, t)| !rust_pad(m, t)).cloned().collect();
-    let mut sorted = others.clone();
+    let mut sorted: Members = others.iter().filter(|(m, t)| !rust_gap(m, t)).cloned().collect();
     same.sort();
     sorted.sort();
     assert_eq!(same, sorted, "{name}: the two declarations of {state} differ in members");
@@ -236,7 +240,9 @@ fn pinned(name: &str, lead: &BTreeSet<String>, all: &[&str]) {
         "trange" => is("lag1_inClose") && !is("cur_outReal"),
         "obv" => is("prevReal") && !is("prevOBV"),
         "si" => is("prevClose") && is("prevBody") && !is("cur_outReal"),
-        "sma" | "cdlengulfing" | "plus_dm" => lead.is_empty(),
+        "plus_dm" => is("prevHigh") && is("prevLow") && !is("prevPlusDM"),
+        "rsi" | "dosc" => is("prevValue") && !is("prevGain"),
+        "sma" | "cdlengulfing" => lead.is_empty(),
         _ => true,
     };
     assert!(ok, "{name}: lead {lead:?} of {all:?}");
@@ -314,6 +320,74 @@ fn a_lag_pair_handle_parts_what_a_bar_stores() {
             &["backMA", "held", "emaBeta2", "emaK", "emaBackK", "left", "begIdx", "cur"],
             &["backMA", "held", "emaBeta2", "emaK", "emaBackK", "left", "begIdx", "cur", "ringPos", "ringCap", "ring"],
         ]);
+    }
+}
+
+/// The CLR lays reals out as declared, whatever stands between them in the class, and
+/// RyuJIT stores two neighbours as a pair wherever the step stores either.
+#[test]
+fn a_csharp_handle_keeps_an_input_copy_from_what_a_bar_computes() {
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let real = regex::Regex::new(r"(?m)^      internal double (\w+)(?: = 0\.0)?;$").unwrap();
+    let store = regex::Regex::new(r"\bsp\.(\w+) [-+*/]?= ").unwrap();
+    let (mut led, mut gaps) = (0usize, 0usize);
+    for name in common::discover_indicators() {
+        let (func, enums) = common::load_indicator(&name);
+        let lead: BTreeSet<String> = match name.as_str() {
+            "efi" => ["held", "prevClose"].map(String::from).into(),
+            "ema" | "zlema" => ["held".to_string()].into(),
+            _ => {
+                let Some(members) = c_members(&backends::c::generate(&func, &enums, registry, helpers)) else { continue };
+                c_lead(&name, &members)
+            }
+        };
+        // The next test pins these two, each with its reason.
+        if lead.is_empty() || ["er", "uniosc"].contains(&name.as_str()) {
+            continue;
+        }
+        let src = backends::csharp_stream::generate(&func, &enums, registry, helpers);
+        let class = &src[src.find("   public sealed class ").expect("a handle")..];
+        let reals: Vec<&str> = real.captures_iter(&class[..class.find("Stream(").expect("its constructor")]).map(|c| c.get(1).unwrap().as_str()).collect();
+        let step = &src[src.find("StepImpl( ").expect("a step")..];
+        let step = &step[..step.find("\n   }\n").expect("the step's end")];
+        let stored: BTreeSet<&str> = store.captures_iter(step).map(|c| c.get(1).unwrap().as_str()).collect();
+        for p in reals.windows(2) {
+            let apart = lead.contains(p[0]) == lead.contains(p[1]) || !stored.contains(p[0]) || !stored.contains(p[1]);
+            assert!(apart, "{name}: {p:?} are neighbours in {reals:?}");
+        }
+        led += usize::from(reals.iter().any(|r| lead.contains(*r)));
+        gaps += usize::from(reals.contains(&"apart"));
+    }
+    assert!(common::sweep_filtered() || (led >= 80 && gaps > 0), "{led} C# handles hold input copies, {gaps} a gap");
+}
+
+/// A total and what the step divides it into are a pair whose late half the next
+/// bar's load of the total waits for. An output that is the total itself
+/// is not late; RyuJIT pairs none that a branch or an element comes before, and AO's two
+/// totals with each other. ER's copy of a ring slot sits with its input copy: beside the
+/// output, `Update` took 60% longer on Apple silicon. UNIOSC's constants part its output
+/// history: with `y1` and `y2` side by side, 35% longer.
+#[test]
+fn a_csharp_total_is_no_neighbour_of_the_output_divided_from_it() {
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let reals = |name: &str| {
+        let (func, enums) = common::load_indicator(name);
+        let src = backends::csharp_stream::generate(&func, &enums, registry, helpers);
+        let class = &src[src.find("   public sealed class ").expect("a handle")..];
+        let class = &class[..class.find("Stream(").expect("its constructor")];
+        class.lines().filter_map(|l| l.strip_prefix("      internal double ")).map(|l| l.trim_end_matches(';').to_string()).collect::<Vec<_>>()
+    };
+    for (name, want) in [
+        ("sma", &["periodTotal", "apartOut = 0.0", "cur_outReal"][..]),
+        ("rsi", &["prevValue", "kept", "prevGain", "prevLoss", "cur_outReal"]),
+        ("ao", &["sumFast", "sumSlow", "cur_outReal"]),
+        ("cumsum", &["total", "cur_outReal"]),
+        ("dpo", &["periodTotal", "cur_outReal"]),
+        ("trange", &["lag1_inClose", "apart = 0.0", "cur_outReal"]),
+        ("er", &["lag1_inReal", "trailingValue", "apart = 0.0", "sumROC1", "cur_outReal"]),
+        ("uniosc", &["y1", "c2", "y2", "c3", "diff1", "c1q", "peak", "x1", "x2", "cur_outReal"]),
+    ] {
+        assert_eq!(reals(name), want, "{name}");
     }
 }
 
@@ -514,11 +588,11 @@ fn a_csharp_step_that_may_not_store_its_output_is_refused() {
 /// whose nested handles separate nothing, and a run of constants.
 fn order_pinned(name: &str) -> Option<&'static [&'static str]> {
     Some(match name {
-        // The bar reads `i` with `xMask`; `j` with it only in a loop of the rebuild.
+        // The bar stores the ring's position and reads its last index with it.
         "beta" => &[
-            "n", "x_inReal0", "S_xx", "x_inReal1", "S_xy", "i", "xMask", "S_x", "optInTimePeriod", "trailingIdx", "S_y", "barsSinceReseed",
-            "last_price_x", "j", "last_price_y", "_pad0", "trailing_last_price_x", "_pad1", "trailing_last_price_y", "_pad2", "shift_x",
-            "_pad3", "shift_y", "_pad4", "leaving_xx", "_pad5", "leaving_yy", "_pad6", "S_yy", "_pad7", "cur_outReal",
+            "n", "cb_ret_x", "S_xx", "cb_ret_y", "S_xy", "ret_Idx", "maxIdx_ret", "S_x", "optInTimePeriod", "barsSinceReseed", "S_y", "_pad0",
+            "last_price_x", "_pad1", "last_price_y", "_pad2", "shift_x", "_pad3", "shift_y", "_pad4", "leaving_xx", "_pad5",
+            "leaving_yy", "_pad6", "S_yy", "_pad7", "cur_outReal",
         ],
         "kama" => &[
             "lag1_inReal", "ring_trailingIdx_inReal", "constMax", "constDiff", "optInTimePeriod", "nullRun", "sumROC1",
@@ -577,6 +651,7 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
             singles += usize::from(reals > 0);
         }
         let Some((arm, other)) = rust_repr_c_members(&name, &src) else { continue };
+        let other: Members = other.into_iter().filter(|(m, t)| !rust_gap(m, t)).collect();
         twins += 1;
         let head = format!("{AARCH64}#[repr(C)]\n#[derive(Debug, Clone)]\nstruct ");
         let state = rust_struct(&src[src.find(&head).expect("the aarch64 declaration") + head.len()..]).0;
@@ -678,6 +753,28 @@ fn a_rust_state_keeps_every_carried_real_apart_on_aarch64() {
          closing with an integer, {doubled} gaps with two, {ordered} ordered, {regrouped} with constants regrouped, {pinned_orders} orders pinned, {padded_literals} padded literals, \
          {padded_scalars} of them `scalars:`"
     );
+}
+
+/// x86 LLVM loads a factor both lanes of a pair take as 16 bytes, and two price
+/// copies as one pair. Over a field the bar before stored alone, either load
+/// waits for the store: behind a call, Rust CMO took 11.4 ns a bar for 2.8.
+/// Nothing but time shows it.
+#[test]
+fn a_rust_state_that_decays_its_totals_keeps_each_price_copy_apart_on_x86() {
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    for (name, factor) in [("rsi", "kept"), ("cmo", "kept"), ("dosc", "kept"), ("dx", "kept"), ("adx", "kept"), ("plus_di", "kept"), ("tsi", "betaFirst")] {
+        let (func, enums) = common::load_indicator(name);
+        let src = backends::rust_lang::generate(&func, &enums, registry, helpers);
+        let (stored, _) = rust_step_access(&src);
+        let lead = c_members(&backends::c::generate(&func, &enums, registry, helpers)).map(|m| c_lead(name, &m)).unwrap_or_default();
+        assert!(!lead.is_empty(), "{name}: no price copy");
+        let (_, other) = rust_repr_c_members(name, &src).expect("a state per target");
+        // rustc orders members by alignment first.
+        let wide: Vec<&str> = other.iter().filter(|(_, t)| rust_real(t) || rust_gap("_gap", t)).map(|(m, _)| m.as_str()).collect();
+        for (k, m) in wide.iter().enumerate().filter(|(_, m)| **m == factor || lead.contains(**m)) {
+            assert!(wide.get(k + 1).is_some_and(|n| !stored.contains(*n)), "{name}: a bar stores what follows {m}: {wide:?}");
+        }
+    }
 }
 
 /// ARM64 loads a ring's position and its size as one pair. Filling a hole with

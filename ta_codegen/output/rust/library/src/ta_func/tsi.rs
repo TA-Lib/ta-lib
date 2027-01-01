@@ -522,11 +522,13 @@ struct TsiStreamState {
 struct TsiStreamState {
     betaFirst: f64,
     betaSecond: f64,
+    _gap0: u64,
+    prevClose: f64,
+    _gap1: u64,
     emaFirstNum: f64,
     emaFirstDen: f64,
     emaSecondNum: f64,
     emaSecondDen: f64,
-    prevClose: f64,
     cur_outReal: f64,
 }
 
@@ -807,6 +809,10 @@ impl Core {
             emaSecondDen,
             prevClose,
             cur_outReal: outReal[(*outNBElement - 1) * outStride],
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap0: 0,
+            #[cfg(not(target_arch = "aarch64"))]
+            _gap1: 0,
             #[cfg(target_arch = "aarch64")]
             _pad0: 0,
             #[cfg(target_arch = "aarch64")]

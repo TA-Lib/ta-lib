@@ -78,6 +78,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlmorningstarImpl( int startIdx,
                                         int endIdx,
                                         ReadOnlySpan<double> inOpen,
@@ -253,6 +254,7 @@ public partial class Core
          return RetCode.Success ;
       }
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode CdlmorningstarImpl( int startIdx,
                                         int endIdx,
                                         ReadOnlySpan<float> inOpen,
@@ -589,10 +591,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlmorningstarStream
    {
-      internal double optInPenetration;
-      internal double BodyShortPeriodTotal;
-      internal double BodyLongPeriodTotal;
-      internal double BodyShortPeriodTotal2;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag1_inHigh;
@@ -601,6 +599,10 @@ public partial class Core
       internal double lag2_inLow;
       internal double lag1_inClose;
       internal double lag2_inClose;
+      internal double optInPenetration;
+      internal double BodyShortPeriodTotal;
+      internal double BodyLongPeriodTotal;
+      internal double BodyShortPeriodTotal2;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal double[] ring_BodyLongTrailingIdx_derived = [];

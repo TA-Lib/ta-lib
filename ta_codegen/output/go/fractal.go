@@ -304,8 +304,8 @@ func (sp *FRACTALStream) Update(inHigh, inLow float64) (int32, int32, error) {
 	var winPos_i int32
 	var win_i_inHigh []float64
 	var win_i_inLow []float64
-	sp.win_i_inHigh[sp.winPos_i] = inHigh
-	sp.win_i_inLow[sp.winPos_i] = inLow
+	sp.win_i_inHigh[sp.winPos_i+sp.winCap_i] = inHigh
+	sp.win_i_inLow[sp.winPos_i+sp.winCap_i] = inLow
 	pivotHigh = 0.0
 	pivotLow = 0.0
 	otherHigh = 0.0
@@ -317,20 +317,8 @@ func (sp *FRACTALStream) Update(inHigh, inLow float64) (int32, int32, error) {
 	win_i_inHigh = sp.win_i_inHigh
 	win_i_inLow = sp.win_i_inLow
 	for i = optInLeftBars + optInRightBars; i >= 0; i -= 1 {
-		var _T6 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T6 = winPos_i + winCap_i - i - winCap_i
-		} else {
-			_T6 = winPos_i + winCap_i - i
-		}
-		tempHigh = win_i_inHigh[_T6]
-		var _T7 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T7 = winPos_i + winCap_i - i - winCap_i
-		} else {
-			_T7 = winPos_i + winCap_i - i
-		}
-		tempLow = win_i_inLow[_T7]
+		tempHigh = win_i_inHigh[winPos_i+winCap_i-i]
+		tempLow = win_i_inLow[winPos_i+winCap_i-i]
 		if i == optInRightBars {
 			pivotHigh = tempHigh
 			pivotLow = tempLow
@@ -356,6 +344,8 @@ func (sp *FRACTALStream) Update(inHigh, inLow float64) (int32, int32, error) {
 	} else {
 		sp.cur_outSwingLow = 0
 	}
+	sp.win_i_inHigh[sp.winPos_i] = inHigh
+	sp.win_i_inLow[sp.winPos_i] = inLow
 	sp.winPos_i = sp.winPos_i + 1
 	if sp.winPos_i >= sp.winCap_i {
 		sp.winPos_i = 0
@@ -384,10 +374,8 @@ func (sp *FRACTALStream) Peek(inHigh, inLow float64) (int32, int32, error) {
 	var win_i_inLow []float64
 	var cur_outSwingHigh int32
 	var cur_outSwingLow int32
-	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
-	pkSlot0 = sp.winPos_i
 	pkVal0 = inHigh
 	pkVal1 = inLow
 	pivotHigh = 0.0
@@ -401,44 +389,20 @@ func (sp *FRACTALStream) Peek(inHigh, inLow float64) (int32, int32, error) {
 	win_i_inHigh = sp.win_i_inHigh
 	win_i_inLow = sp.win_i_inLow
 	for i = optInLeftBars + optInRightBars; i >= 0; i -= 1 {
-		var _T0 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T0 = winPos_i + winCap_i - i - winCap_i
+		var _T0 float64
+		if i != 0 {
+			_T0 = win_i_inHigh[winPos_i+winCap_i-i]
 		} else {
-			_T0 = winPos_i + winCap_i - i
+			_T0 = pkVal0
 		}
-		var _T2 float64
-		if _T0 != pkSlot0 {
-			var _T1 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T1 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T1 = winPos_i + winCap_i - i
-			}
-			_T2 = win_i_inHigh[_T1]
+		tempHigh = _T0
+		var _T1 float64
+		if i != 0 {
+			_T1 = win_i_inLow[winPos_i+winCap_i-i]
 		} else {
-			_T2 = pkVal0
+			_T1 = pkVal1
 		}
-		tempHigh = _T2
-		var _T3 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T3 = winPos_i + winCap_i - i - winCap_i
-		} else {
-			_T3 = winPos_i + winCap_i - i
-		}
-		var _T5 float64
-		if _T3 != pkSlot0 {
-			var _T4 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T4 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T4 = winPos_i + winCap_i - i
-			}
-			_T5 = win_i_inLow[_T4]
-		} else {
-			_T5 = pkVal1
-		}
-		tempLow = _T5
+		tempLow = _T1
 		if i == optInRightBars {
 			pivotHigh = tempHigh
 			pivotLow = tempLow
@@ -569,9 +533,9 @@ func (c *Core) fractalOpenImpl(sp *FRACTALStream, inHigh, inLow []float64, start
 	if cap_i < 1 || cap_i > historyLen {
 		return InternalError
 	}
-	capWin_i_inHigh := make([]float64, cap_i)
+	capWin_i_inHigh := make([]float64, 2*cap_i)
 	copy(capWin_i_inHigh, inHigh[historyLen-cap_i:historyLen])
-	capWin_i_inLow := make([]float64, cap_i)
+	capWin_i_inLow := make([]float64, 2*cap_i)
 	copy(capWin_i_inLow, inLow[historyLen-cap_i:historyLen])
 	sp.optInLeftBars = optInLeftBars
 	sp.optInRightBars = optInRightBars

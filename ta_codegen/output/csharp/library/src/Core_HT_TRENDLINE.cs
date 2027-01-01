@@ -1209,10 +1209,7 @@ public partial class Core
          double prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
          double smoothPeriod = sp.smoothPeriod;
          double trailingWMAValue = sp.trailingWMAValue;
-         int pkSlot0;
          double pkVal0;
-         int pkIdx0;
-         pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          adjustedPrevPeriod = Math.FusedMultiplyAdd(0.075, period, 0.54);
          todayValue = inReal;
@@ -1336,8 +1333,7 @@ public partial class Core
          /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
          for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
-            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            tempReal += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+            tempReal += (i != 0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0;
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -1383,7 +1379,7 @@ public partial class Core
       double DCPeriod;
       int ringPosL_trailingWMAIdx;
       int ringCapL_trailingWMAIdx;
-      sp.win_i_inReal[sp.winPos_i] = inReal;
+      sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
       adjustedPrevPeriod = Math.FusedMultiplyAdd(0.075, sp.period, 0.54);
       todayValue = inReal;
       sp.periodWMASub += todayValue;
@@ -1532,7 +1528,7 @@ public partial class Core
       /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
       tempReal = 0.0;
       for( i = 0; i < 50 && i < DCPeriodInt; i += 1 ) {
-         tempReal += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+         tempReal += sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
       }
       if( DCPeriodInt > 0 ) {
          tempReal = tempReal / (double)DCPeriodInt;
@@ -1551,6 +1547,7 @@ public partial class Core
          ringPosL_trailingWMAIdx = 0;
       }
       sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
+      sp.win_i_inReal[sp.winPos_i] = inReal;
       sp.winPos_i = sp.winPos_i + 1;
       if( sp.winPos_i >= sp.winCap_i ) {
          sp.winPos_i = 0;
@@ -1946,7 +1943,7 @@ public partial class Core
       if( cap_i < 1 || cap_i > historyLen ) {
          return RetCode.InternalError;
       }
-      double[] capWin_i_inReal = new double[cap_i];
+      double[] capWin_i_inReal = new double[2 * cap_i];
       inReal.Slice(historyLen - cap_i, cap_i).CopyTo(capWin_i_inReal);
       sp.period = period;
       sp.periodWMASum = periodWMASum;

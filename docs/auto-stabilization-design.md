@@ -706,12 +706,13 @@ compare at every bar both report.
   identical from two early starts, which is why one series is not enough.
 - **Stated exclusions.** KAMA, FRAMA, VIDYA and the KAMA and VIDYA MA arms are compared on the
   trend and random-walk series only: their counts are sized for those (section 9, D3), and the
-  range-bound series takes several times longer. STOCHRSI with the MAMA or the VIDYA type is not
-  compared: its FastK rests at 0 or 100, where MAMA does not converge and the VIDYA coefficient is
-  0. PVO with the KAMA or the VIDYA type is compared only if the corpus's volume itself trends or
-  wanders: on volume drawn as noise those arms are range-bound on every series. CRSI is not
-  compared when its Auto count is above 0: its streak is a short-lived state machine (section 3.5)
-  that restarts a difference at the first reversal, whatever the warm-up.
+  range-bound series takes several times longer. STOCHRSI with the KAMA, the MAMA or the VIDYA type
+  is not compared: its FastK rests at 0 or 100, where KAMA's efficiency ratio is that of the
+  rounding noise, MAMA does not converge and the VIDYA coefficient is 0. PVO with the KAMA or the
+  VIDYA type is compared only if the corpus's volume itself trends or wanders: on volume drawn as
+  noise those arms are range-bound on every series. CRSI is not compared when its Auto count is
+  above 0: its streak is a short-lived state machine (section 3.5) that restarts a difference at the
+  first reversal, whatever the warm-up.
 - **Vectors.** Defaults; every integer period at its minimum; every integer period tripled;
   every MA type on every MA-type parameter; and the real parameters a rule reads: SWAK_BP's
   delta at 0.05 and 0.5, and MAMA's limits at (0.01, 0.01), (0.99, 0.99), (0.99, 0.01) and

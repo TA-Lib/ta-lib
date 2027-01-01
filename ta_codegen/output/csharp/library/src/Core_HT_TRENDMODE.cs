@@ -1534,12 +1534,9 @@ public partial class Core
          double sine = sp.sine;
          double smoothPeriod = sp.smoothPeriod;
          double trailingWMAValue = sp.trailingWMAValue;
-         int pkSlot0;
          double pkVal0;
-         int pkSlot1;
+         int pkSlot0;
          double pkVal1;
-         int pkIdx0;
-         pkSlot0 = sp.winPos_j;
          pkVal0 = inReal;
          adjustedPrevPeriod = Math.FusedMultiplyAdd(0.075, period, 0.54);
          todayValue = inReal;
@@ -1551,7 +1548,7 @@ public partial class Core
          /* Remember the smoothedValue into the smoothPrice
           * circular buffer.
           */
-         pkSlot1 = sp.smoothPrice_Idx;
+         pkSlot0 = sp.smoothPrice_Idx;
          pkVal1 = smoothedValue;
          if( sp.streamParity == 0 ) {
             /* Do the Hilbert Transforms for even price bar */
@@ -1669,7 +1666,7 @@ public partial class Core
          idx = sp.smoothPrice_Idx;
          if( DCPeriodInt == rowPeriod ) {
             for( i = 0; i < DCPeriodInt; i += 1 ) {
-               tempReal2 = (idx != pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
+               tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal1;
                realPart += sp.rowSin[i] * tempReal2;
                imagPart += sp.rowCos[i] * tempReal2;
                if( idx == 0 ) {
@@ -1683,7 +1680,7 @@ public partial class Core
                tempReal = (double)i * sp.constDeg2RadBy360 / (double)DCPeriodInt;
                sinAngle = Math.Sin(tempReal);
                cosAngle = Math.Cos(tempReal);
-               tempReal2 = (idx != pkSlot1) ? sp.cb_smoothPrice[idx] : pkVal1;
+               tempReal2 = (idx != pkSlot0) ? sp.cb_smoothPrice[idx] : pkVal1;
                realPart += sinAngle * tempReal2;
                imagPart += cosAngle * tempReal2;
                if( idx == 0 ) {
@@ -1733,8 +1730,7 @@ public partial class Core
          /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
          for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
-            pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-            tempReal += (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
+            tempReal += (j != 0) ? sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j] : pkVal0;
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -1810,7 +1806,7 @@ public partial class Core
       double prevLeadSine;
       int ringPosL_trailingWMAIdx;
       int ringCapL_trailingWMAIdx;
-      sp.win_j_inReal[sp.winPos_j] = inReal;
+      sp.win_j_inReal[sp.winPos_j + sp.winCap_j] = inReal;
       adjustedPrevPeriod = Math.FusedMultiplyAdd(0.075, sp.period, 0.54);
       todayValue = inReal;
       sp.periodWMASub += todayValue;
@@ -2031,7 +2027,7 @@ public partial class Core
       /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
       tempReal = 0.0;
       for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
-         tempReal += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+         tempReal += sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j];
       }
       if( DCPeriodInt > 0 ) {
          tempReal = tempReal / (double)DCPeriodInt;
@@ -2073,6 +2069,7 @@ public partial class Core
          ringPosL_trailingWMAIdx = 0;
       }
       sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
+      sp.win_j_inReal[sp.winPos_j] = inReal;
       sp.winPos_j = sp.winPos_j + 1;
       if( sp.winPos_j >= sp.winCap_j ) {
          sp.winPos_j = 0;
@@ -2605,7 +2602,7 @@ public partial class Core
       if( cap_j < 1 || cap_j > historyLen ) {
          return RetCode.InternalError;
       }
-      double[] capWin_j_inReal = new double[cap_j];
+      double[] capWin_j_inReal = new double[2 * cap_j];
       inReal.Slice(historyLen - cap_j, cap_j).CopyTo(capWin_j_inReal);
       int capCb_smoothPrice = maxIdx_smoothPrice + 1;
       if( capCb_smoothPrice > historyLen + 1 ) {

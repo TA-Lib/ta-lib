@@ -554,7 +554,7 @@ static void TA_SHARPE_StepImpl( struct TA_SHARPE_Stream *sp, double inReal, doub
    double ratio;
 
    sp->x_inReal[sp->i & sp->xMask] = inReal;
-   price = sp->x_inReal[sp->i & sp->xMask];
+   price = inReal;
    ret = 0.0;
    if( sp->prevPrice != 0.0 )
    {
@@ -1069,7 +1069,7 @@ TA_LIB_API TA_RetCode TA_SHARPE_Peek( const TA_SHARPE_Stream *stream, double inR
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->i & sp->xMask;
    pkVal0 = inReal;
-   price = pkVal0;
+   price = inReal;
    ret = 0.0;
    if( prevPrice != 0.0 )
    {

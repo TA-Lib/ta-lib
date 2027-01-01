@@ -296,8 +296,8 @@ func (sp *LINEARREG_INTERCEPTStream) Update(inReal float64) (float64, error) {
 	sp.x_inReal[sp.today&sp.xMask] = inReal
 	weightedTrailing = float64(float64(sp.optInTimePeriod) * sp.trailingValue)
 	sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing
-	sp.SumY = sp.SumY - sp.trailingValue + sp.x_inReal[sp.today&sp.xMask]
-	sp.sumAbs = sp.sumAbs - math.Abs(sp.trailingValue) + math.Abs(sp.x_inReal[sp.today&sp.xMask])
+	sp.SumY = sp.SumY - sp.trailingValue + inReal
+	sp.sumAbs = sp.sumAbs - math.Abs(sp.trailingValue) + math.Abs(inReal)
 	sp.barsSinceReseed -= 1
 	if sp.barsSinceReseed <= 0 || math.Abs(weightedTrailing) > float64(100.0*sp.sumAbs) {
 		sp.barsSinceReseed = 32 * sp.optInTimePeriod
@@ -360,8 +360,8 @@ func (sp *LINEARREG_INTERCEPTStream) Peek(inReal float64) (float64, error) {
 	pkVal0 = inReal
 	weightedTrailing = float64(float64(sp.optInTimePeriod) * trailingValue)
 	SumXY = SumXY + SumY - weightedTrailing
-	SumY = SumY - trailingValue + pkVal0
-	sumAbs = sumAbs - math.Abs(trailingValue) + math.Abs(pkVal0)
+	SumY = SumY - trailingValue + inReal
+	sumAbs = sumAbs - math.Abs(trailingValue) + math.Abs(inReal)
 	barsSinceReseed -= 1
 	if barsSinceReseed <= 0 || math.Abs(weightedTrailing) > float64(100.0*sumAbs) {
 		windowStart = sp.today - sp.lookbackTotal

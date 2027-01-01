@@ -17,6 +17,8 @@
  *  122104 MF,CF  Fix#1089506 for out-of-bound access to ep_temp.
  *  082726 MF,CC  Answer a rejected minus_dm before reading ep_temp, not after:
  *                the read was of an uninitialised local.
+ *  123126 MF,CC  Read the first direction from the two bars instead of
+ *                calling minus_dm.
  */
 
 import { coreOf, failure, float64, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory } from '../../runtime/checks.ts';
@@ -26,13 +28,12 @@ import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
 import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.ts';
-import { minusDmPositional } from '../batch/minusDm.ts';
 import { PARAM_RANGES, sarLookbackPositional, sarOptionsOf } from '../shared/sar.ts';
 import type { SarOptions, SarResult, sarLookback } from '../shared/sar.ts';
 
 /** @internal */
 export function sarImpl(
-  core: Core,
+  _core: Core,
   startIdx: number,
   endIdx: number,
   inHigh: Float64Array,
@@ -46,7 +47,6 @@ export function sarImpl(
   let isLong = 0;
   let todayIdx = 0;
   let outIdx = 0;
-  const tempInt = new MInteger();
   let newHigh = 0;
   let newLow = 0;
   let prevHigh = 0;
@@ -54,7 +54,8 @@ export function sarImpl(
   let af = 0;
   let ep = 0;
   let sar = 0;
-  const ep_temp = new Float64Array(1);
+  let diffP = 0;
+  let diffM = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -135,14 +136,12 @@ export function sarImpl(
     optInAcceleration = optInMaximum;
     af = optInAcceleration;
   }
-  /* Identify if the initial direction is long or short.
-   * (ep is just used as a temp buffer here, the name
-   *  of the parameter is not significant).
-   */
-  const _xr0 = minusDmPositional(startIdx, startIdx, inHigh, inLow, 1, ep_temp, core);
-  tempInt.value = _xr0.begIdx;
-  tempInt.value = _xr0.count;
-  if (ep_temp[0] > 0) {
+  /* Identify if the initial direction is long or short. */
+  diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+  /* Plus Delta */
+  diffM = inLow[startIdx - 1] - inLow[startIdx];
+  /* Minus Delta */
+  if (diffM > 0 && diffP < diffM) {
     isLong = 0;
   } else {
     isLong = 1;

@@ -471,8 +471,8 @@ impl Core {
         let mut tmpHigh: f64 = 0.0_f64;
         sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
         sp.x_inLow[(sp.today & sp.xMask) as usize] = inLow;
-        tmpHigh = sp.x_inHigh[(sp.today & sp.xMask) as usize];
-        tmpLow = sp.x_inLow[(sp.today & sp.xMask) as usize];
+        tmpHigh = inHigh;
+        tmpLow = inLow;
         if sp.highestIdx < sp.trailingIdx {
             sp.highestIdx = sp.trailingIdx;
             sp.highest = sp.x_inHigh[(sp.highestIdx & sp.xMask) as usize];
@@ -846,8 +846,8 @@ impl MidpriceStream {
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inHigh;
             pkVal1 = inLow;
-            tmpHigh = pkVal0;
-            tmpLow = pkVal1;
+            tmpHigh = inHigh;
+            tmpLow = inLow;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };

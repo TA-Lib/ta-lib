@@ -936,9 +936,7 @@
          double pkVal0;
          double pkVal1;
          double pkVal2;
-         int pkIdx0;
-         int pkIdx1;
-         pkSlot0 = sp.winPos_i;
+         pkSlot0 = sp.winPos_i + sp.winCap_i;
          pkVal0 = inHigh;
          pkVal1 = inLow;
          pkVal2 = inClose;
@@ -952,9 +950,8 @@
          prevClose = 0.0;
          for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
             if( i < sp.optInTimePeriod ) {
-               pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-               tempHT = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-               tempLT = (pkIdx0 != pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
+               tempHT = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i] : pkVal0;
+               tempLT = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i] : pkVal1;
                trueHigh = tempHT;
                if( prevClose > trueHigh ) {
                   trueHigh = prevClose;
@@ -971,8 +968,7 @@
                   lowest = tempLT;
                }
             }
-            pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            prevClose = (pkIdx1 != pkSlot0) ? sp.win_i_inClose[pkIdx1] : pkVal2;
+            prevClose = (sp.winPos_i + sp.winCap_i - i != pkSlot0) ? sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i] : pkVal2;
          }
          /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
           * a NaN box, or a NaN sum over a non-empty box, must reach the log
@@ -1023,9 +1019,9 @@
       double prevClose;
       double trueHigh;
       double trueLow;
-      sp.win_i_inHigh[sp.winPos_i] = inHigh;
-      sp.win_i_inLow[sp.winPos_i] = inLow;
-      sp.win_i_inClose[sp.winPos_i] = inClose;
+      sp.win_i_inHigh[sp.winPos_i + sp.winCap_i] = inHigh;
+      sp.win_i_inLow[sp.winPos_i + sp.winCap_i] = inLow;
+      sp.win_i_inClose[sp.winPos_i + sp.winCap_i] = inClose;
       /* Re-summed oldest to newest every bar, never a running total: a
        * running total leaves a residue on a window of zero true ranges, which
        * the exact guard below would then read as a trend.
@@ -1036,8 +1032,8 @@
       prevClose = 0.0;
       for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
          if( i < sp.optInTimePeriod ) {
-            tempHT = sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
-            tempLT = sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+            tempHT = sp.win_i_inHigh[sp.winPos_i + sp.winCap_i - i];
+            tempLT = sp.win_i_inLow[sp.winPos_i + sp.winCap_i - i];
             trueHigh = tempHT;
             if( prevClose > trueHigh ) {
                trueHigh = prevClose;
@@ -1054,7 +1050,7 @@
                lowest = tempLT;
             }
          }
-         prevClose = sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+         prevClose = sp.win_i_inClose[sp.winPos_i + sp.winCap_i - i];
       }
       /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
        * a NaN box, or a NaN sum over a non-empty box, must reach the log
@@ -1067,6 +1063,9 @@
       } else {
          sp.cur_outReal = 100.0 * (Math.log10(sumTR / (highest - lowest)) / sp.logPeriod);
       }
+      sp.win_i_inHigh[sp.winPos_i] = inHigh;
+      sp.win_i_inLow[sp.winPos_i] = inLow;
+      sp.win_i_inClose[sp.winPos_i] = inClose;
       sp.winPos_i = sp.winPos_i + 1;
       if( sp.winPos_i >= sp.winCap_i ) {
          sp.winPos_i = 0;
@@ -1170,11 +1169,11 @@
       if( cap_i < 1 || cap_i > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
-      double[] capWin_i_inHigh = new double[cap_i];
+      double[] capWin_i_inHigh = new double[2 * cap_i];
       System.arraycopy(inHigh, historyLen - cap_i, capWin_i_inHigh, 0, cap_i);
-      double[] capWin_i_inLow = new double[cap_i];
+      double[] capWin_i_inLow = new double[2 * cap_i];
       System.arraycopy(inLow, historyLen - cap_i, capWin_i_inLow, 0, cap_i);
-      double[] capWin_i_inClose = new double[cap_i];
+      double[] capWin_i_inClose = new double[2 * cap_i];
       System.arraycopy(inClose, historyLen - cap_i, capWin_i_inClose, 0, cap_i);
       sp.optInTimePeriod = optInTimePeriod;
       sp.logPeriod = logPeriod;

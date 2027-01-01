@@ -410,7 +410,7 @@ func (sp *FISHERStream) Update(inHigh, inLow float64) (float64, float64, error) 
 	var lowestIdx int32
 	sp.x_inHigh[sp.today&sp.xMask] = inHigh
 	sp.x_inLow[sp.today&sp.xMask] = inLow
-	price = (sp.x_inHigh[sp.today&sp.xMask] + sp.x_inLow[sp.today&sp.xMask]) / 2.0
+	price = (inHigh + inLow) / 2.0
 	if sp.highestIdx < sp.trailingIdx {
 		sp.highestIdx = sp.trailingIdx
 		tempHigh = sp.x_inHigh[sp.highestIdx&sp.xMask]
@@ -533,7 +533,7 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
 	pkVal1 = inLow
-	price = (pkVal0 + pkVal1) / 2.0
+	price = (inHigh + inLow) / 2.0
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx
 		var _T0 float64

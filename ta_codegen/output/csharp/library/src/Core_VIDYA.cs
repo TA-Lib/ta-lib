@@ -90,6 +90,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode VidyaImpl( int startIdx,
                                int endIdx,
                                ReadOnlySpan<double> inReal,
@@ -199,23 +200,29 @@ public partial class Core
       upSum = 0.0;
       downSum = 0.0;
       nullRun = 0;
-      for( i = 0; i < optInCMOPeriod; i += 1 ) {
-         today += 1;
-         tempReal = inReal[today];
-         diff = tempReal - prevValue;
-         prevValue = tempReal;
-         up = (diff + Math.Abs(diff)) * 0.5;
-         upSum += up;
-         downSum += up - diff;
-         live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (live - 1);
-         sum = upSum + downSum;
-         if( sum > 0.0 ) {
-            k = alpha * (Math.Abs(upSum - downSum) / sum);
-         } else {
-            k = 0.0;
+      i = 0;
+      if( i < optInCMOPeriod ) {
+         int _wn = optInCMOPeriod - i;
+         var _w0 = inReal.Slice(today + 1, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal = _w0[_wk];
+            diff = tempReal - prevValue;
+            prevValue = tempReal;
+            up = (diff + Math.Abs(diff)) * 0.5;
+            upSum += up;
+            downSum += up - diff;
+            live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (live - 1);
+            sum = upSum + downSum;
+            if( sum > 0.0 ) {
+               k = alpha * (Math.Abs(upSum - downSum) / sum);
+            } else {
+               k = 0.0;
+            }
+            prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
          }
-         prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
+         i += _wn;
+         today += _wn;
       }
       /* Each bar below drops the change that leaves the window after its own
        * update, ready for the next bar, as in TA_CMOU.
@@ -229,67 +236,80 @@ public partial class Core
       downSum -= up - diff;
       today += 1;
       /* Skip the unstable period: the whole computation, nothing written. */
-      while( today <= startIdx ) {
-         tempReal = inReal[today];
-         diff = tempReal - prevValue;
-         prevValue = tempReal;
-         up = (diff + Math.Abs(diff)) * 0.5;
-         upSum += up;
-         downSum += up - diff;
-         live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (live - 1);
-         k = 0.0;
-         if( nullRun >= optInCMOPeriod ) {
-            nullRun = optInCMOPeriod;
-            upSum = 0.0;
-            downSum = 0.0;
-         } else if( upSum + downSum > 0.0 ) {
-            k = alpha * (Math.Abs(upSum - downSum) / (Math.Abs(upSum) + Math.Abs(downSum)));
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w1 = inReal.Slice(trailingIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal = _w0[_wk];
+            diff = tempReal - prevValue;
+            prevValue = tempReal;
+            up = (diff + Math.Abs(diff)) * 0.5;
+            upSum += up;
+            downSum += up - diff;
+            live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (live - 1);
+            k = 0.0;
+            if( nullRun >= optInCMOPeriod ) {
+               nullRun = optInCMOPeriod;
+               upSum = 0.0;
+               downSum = 0.0;
+            } else if( upSum + downSum > 0.0 ) {
+               k = alpha * (Math.Abs(upSum - downSum) / (Math.Abs(upSum) + Math.Abs(downSum)));
+            }
+            prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
+            tempReal = _w1[_wk];
+            diff = tempReal - trailingValue;
+            trailingValue = tempReal;
+            up = (diff + Math.Abs(diff)) * 0.5;
+            upSum -= up;
+            downSum -= up - diff;
          }
-         prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
-         tempReal = inReal[trailingIdx];
-         diff = tempReal - trailingValue;
-         trailingValue = tempReal;
-         trailingIdx += 1;
-         up = (diff + Math.Abs(diff)) * 0.5;
-         upSum -= up;
-         downSum -= up - diff;
-         today += 1;
+         today += _wn;
+         trailingIdx += _wn;
       }
       outReal[0] = prevVIDYA;
       outIdx = 1;
-      while( today <= endIdx ) {
-         tempReal = inReal[today];
-         diff = tempReal - prevValue;
-         prevValue = tempReal;
-         up = (diff + Math.Abs(diff)) * 0.5;
-         upSum += up;
-         downSum += up - diff;
-         live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (live - 1);
-         k = 0.0;
-         if( nullRun >= optInCMOPeriod ) {
-            nullRun = optInCMOPeriod;
-            upSum = 0.0;
-            downSum = 0.0;
-         } else if( upSum + downSum > 0.0 ) {
-            k = alpha * (Math.Abs(upSum - downSum) / (Math.Abs(upSum) + Math.Abs(downSum)));
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w2 = outReal.Slice(outIdx, _w0.Length);
+         var _w1 = inReal.Slice(trailingIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal = _w0[_wk];
+            diff = tempReal - prevValue;
+            prevValue = tempReal;
+            up = (diff + Math.Abs(diff)) * 0.5;
+            upSum += up;
+            downSum += up - diff;
+            live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (live - 1);
+            k = 0.0;
+            if( nullRun >= optInCMOPeriod ) {
+               nullRun = optInCMOPeriod;
+               upSum = 0.0;
+               downSum = 0.0;
+            } else if( upSum + downSum > 0.0 ) {
+               k = alpha * (Math.Abs(upSum - downSum) / (Math.Abs(upSum) + Math.Abs(downSum)));
+            }
+            prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
+            _w2[_wk] = prevVIDYA;
+            tempReal = _w1[_wk];
+            diff = tempReal - trailingValue;
+            trailingValue = tempReal;
+            up = (diff + Math.Abs(diff)) * 0.5;
+            upSum -= up;
+            downSum -= up - diff;
          }
-         prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
-         outReal[outIdx++] = prevVIDYA;
-         tempReal = inReal[trailingIdx];
-         diff = tempReal - trailingValue;
-         trailingValue = tempReal;
-         trailingIdx += 1;
-         up = (diff + Math.Abs(diff)) * 0.5;
-         upSum -= up;
-         downSum -= up - diff;
-         today += 1;
+         outIdx += _wn;
+         today += _wn;
+         trailingIdx += _wn;
       }
       outBegIdx = startIdx;
       outNBElement = outIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode VidyaImpl( int startIdx,
                                int endIdx,
                                ReadOnlySpan<float> inReal,
@@ -387,23 +407,29 @@ public partial class Core
       upSum = 0.0;
       downSum = 0.0;
       nullRun = 0;
-      for( i = 0; i < optInCMOPeriod; i += 1 ) {
-         today += 1;
-         tempReal = (double)inReal[today];
-         diff = tempReal - prevValue;
-         prevValue = tempReal;
-         up = (diff + Math.Abs(diff)) * 0.5;
-         upSum += up;
-         downSum += up - diff;
-         live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (live - 1);
-         sum = upSum + downSum;
-         if( sum > 0.0 ) {
-            k = alpha * (Math.Abs(upSum - downSum) / sum);
-         } else {
-            k = 0.0;
+      i = 0;
+      if( i < optInCMOPeriod ) {
+         int _wn = optInCMOPeriod - i;
+         var _w0 = inReal.Slice(today + 1, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal = (double)_w0[_wk];
+            diff = tempReal - prevValue;
+            prevValue = tempReal;
+            up = (diff + Math.Abs(diff)) * 0.5;
+            upSum += up;
+            downSum += up - diff;
+            live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (live - 1);
+            sum = upSum + downSum;
+            if( sum > 0.0 ) {
+               k = alpha * (Math.Abs(upSum - downSum) / sum);
+            } else {
+               k = 0.0;
+            }
+            prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
          }
-         prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
+         i += _wn;
+         today += _wn;
       }
       tempReal = (double)inReal[trailingIdx];
       diff = tempReal - trailingValue;
@@ -413,62 +439,74 @@ public partial class Core
       upSum -= up;
       downSum -= up - diff;
       today += 1;
-      while( today <= startIdx ) {
-         tempReal = (double)inReal[today];
-         diff = tempReal - prevValue;
-         prevValue = tempReal;
-         up = (diff + Math.Abs(diff)) * 0.5;
-         upSum += up;
-         downSum += up - diff;
-         live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (live - 1);
-         k = 0.0;
-         if( nullRun >= optInCMOPeriod ) {
-            nullRun = optInCMOPeriod;
-            upSum = 0.0;
-            downSum = 0.0;
-         } else if( upSum + downSum > 0.0 ) {
-            k = alpha * (Math.Abs(upSum - downSum) / (Math.Abs(upSum) + Math.Abs(downSum)));
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w1 = inReal.Slice(trailingIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal = (double)_w0[_wk];
+            diff = tempReal - prevValue;
+            prevValue = tempReal;
+            up = (diff + Math.Abs(diff)) * 0.5;
+            upSum += up;
+            downSum += up - diff;
+            live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (live - 1);
+            k = 0.0;
+            if( nullRun >= optInCMOPeriod ) {
+               nullRun = optInCMOPeriod;
+               upSum = 0.0;
+               downSum = 0.0;
+            } else if( upSum + downSum > 0.0 ) {
+               k = alpha * (Math.Abs(upSum - downSum) / (Math.Abs(upSum) + Math.Abs(downSum)));
+            }
+            prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
+            tempReal = (double)_w1[_wk];
+            diff = tempReal - trailingValue;
+            trailingValue = tempReal;
+            up = (diff + Math.Abs(diff)) * 0.5;
+            upSum -= up;
+            downSum -= up - diff;
          }
-         prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
-         tempReal = (double)inReal[trailingIdx];
-         diff = tempReal - trailingValue;
-         trailingValue = tempReal;
-         trailingIdx += 1;
-         up = (diff + Math.Abs(diff)) * 0.5;
-         upSum -= up;
-         downSum -= up - diff;
-         today += 1;
+         today += _wn;
+         trailingIdx += _wn;
       }
       outReal[0] = prevVIDYA;
       outIdx = 1;
-      while( today <= endIdx ) {
-         tempReal = (double)inReal[today];
-         diff = tempReal - prevValue;
-         prevValue = tempReal;
-         up = (diff + Math.Abs(diff)) * 0.5;
-         upSum += up;
-         downSum += up - diff;
-         live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
-         nullRun = (nullRun + 1) & (live - 1);
-         k = 0.0;
-         if( nullRun >= optInCMOPeriod ) {
-            nullRun = optInCMOPeriod;
-            upSum = 0.0;
-            downSum = 0.0;
-         } else if( upSum + downSum > 0.0 ) {
-            k = alpha * (Math.Abs(upSum - downSum) / (Math.Abs(upSum) + Math.Abs(downSum)));
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w2 = outReal.Slice(outIdx, _w0.Length);
+         var _w1 = inReal.Slice(trailingIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            tempReal = (double)_w0[_wk];
+            diff = tempReal - prevValue;
+            prevValue = tempReal;
+            up = (diff + Math.Abs(diff)) * 0.5;
+            upSum += up;
+            downSum += up - diff;
+            live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
+            nullRun = (nullRun + 1) & (live - 1);
+            k = 0.0;
+            if( nullRun >= optInCMOPeriod ) {
+               nullRun = optInCMOPeriod;
+               upSum = 0.0;
+               downSum = 0.0;
+            } else if( upSum + downSum > 0.0 ) {
+               k = alpha * (Math.Abs(upSum - downSum) / (Math.Abs(upSum) + Math.Abs(downSum)));
+            }
+            prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
+            _w2[_wk] = prevVIDYA;
+            tempReal = (double)_w1[_wk];
+            diff = tempReal - trailingValue;
+            trailingValue = tempReal;
+            up = (diff + Math.Abs(diff)) * 0.5;
+            upSum -= up;
+            downSum -= up - diff;
          }
-         prevVIDYA = Math.FusedMultiplyAdd(prevValue - prevVIDYA, k, prevVIDYA);
-         outReal[outIdx++] = prevVIDYA;
-         tempReal = (double)inReal[trailingIdx];
-         diff = tempReal - trailingValue;
-         trailingValue = tempReal;
-         trailingIdx += 1;
-         up = (diff + Math.Abs(diff)) * 0.5;
-         upSum -= up;
-         downSum -= up - diff;
-         today += 1;
+         outIdx += _wn;
+         today += _wn;
+         trailingIdx += _wn;
       }
       outBegIdx = startIdx;
       outNBElement = outIdx;

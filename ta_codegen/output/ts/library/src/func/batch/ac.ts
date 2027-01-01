@@ -141,8 +141,8 @@ export function acImpl(
   if (optInSignalPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSignalPeriod <= 32) {
-    oscBuffer = ac_oscBuffer_slot ?? new Float64Array(32);
+  if (optInSignalPeriod <= 256) {
+    oscBuffer = ac_oscBuffer_slot ?? new Float64Array(256);
     ac_oscBuffer_slot = null;
   } else {
     oscBuffer = new Float64Array(optInSignalPeriod);
@@ -401,7 +401,7 @@ export function acImpl(
       signalNext += signalInterval;
     }
   }
-  if (oscBuffer.length === 32) {
+  if (oscBuffer.length === 256) {
     ac_oscBuffer_slot = oscBuffer;
   }
   /* All done. Indicate the output limits and return. */

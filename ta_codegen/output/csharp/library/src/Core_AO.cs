@@ -119,6 +119,7 @@ public partial class Core
       trailingSlowRef = trailingSlow;
       return sumFast;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode AoImpl( int startIdx,
                             int endIdx,
                             ReadOnlySpan<double> inHigh,
@@ -376,6 +377,7 @@ public partial class Core
       trailingSlowRef = trailingSlow;
       return sumFast;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode AoImpl( int startIdx,
                             int endIdx,
                             ReadOnlySpan<float> inHigh,

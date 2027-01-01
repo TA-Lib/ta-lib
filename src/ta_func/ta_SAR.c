@@ -29,6 +29,8 @@
  *  122104 MF,CF  Fix#1089506 for out-of-bound access to ep_temp.
  *  082726 MF,CC  Answer a rejected minus_dm before reading ep_temp, not after:
  *                the read was of an uninitialised local.
+ *  123126 MF,CC  Read the first direction from the two bars instead of
+ *                calling minus_dm.
  */
 
 TA_LIB_API int TA_SAR_Lookback( double optInAcceleration, double optInMaximum )
@@ -67,11 +69,9 @@ TA_LIB_API TA_RetCode TA_SAR( int    startIdx,
                               int          *outNBElement,
                               double        outReal[] )
 {
-   TA_RetCode retCode;
    int isLong;
    int todayIdx;
    int outIdx;
-   int tempInt;
    double newHigh;
    double newLow;
    double prevHigh;
@@ -79,7 +79,8 @@ TA_LIB_API TA_RetCode TA_SAR( int    startIdx,
    double af;
    double ep;
    double sar;
-   double ep_temp[1];
+   double diffP;
+   double diffM;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -170,18 +171,12 @@ TA_LIB_API TA_RetCode TA_SAR( int    startIdx,
       optInAcceleration = optInMaximum;
       af = optInAcceleration;
    }
-   /* Identify if the initial direction is long or short.
-    * (ep is just used as a temp buffer here, the name
-    *  of the parameter is not significant).
-    */
-   retCode = TA_MINUS_DM(startIdx,startIdx,inHigh,inLow,1,&tempInt,&tempInt,ep_temp);
-   if( retCode != TA_SUCCESS )
-   {
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
-   }
-   if( ep_temp[0] > 0 )
+   /* Identify if the initial direction is long or short. */
+   diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+   /* Plus Delta */
+   diffM = inLow[startIdx - 1] - inLow[startIdx];
+   /* Minus Delta */
+   if( diffM > 0 && diffP < diffM )
    {
       isLong = 0;
    } else 
@@ -361,11 +356,9 @@ TA_RetCode TA_S_SAR( int    startIdx,
                      int          *outNBElement,
                      double        outReal[] )
 {
-   TA_RetCode retCode;
    int isLong;
    int todayIdx;
    int outIdx;
-   int tempInt;
    double newHigh;
    double newLow;
    double prevHigh;
@@ -373,7 +366,8 @@ TA_RetCode TA_S_SAR( int    startIdx,
    double af;
    double ep;
    double sar;
-   double ep_temp[1];
+   double diffP;
+   double diffM;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -413,14 +407,9 @@ TA_RetCode TA_S_SAR( int    startIdx,
       optInAcceleration = optInMaximum;
       af = optInAcceleration;
    }
-   retCode = TA_S_MINUS_DM(startIdx,startIdx,inHigh,inLow,1,&tempInt,&tempInt,ep_temp);
-   if( retCode != TA_SUCCESS )
-   {
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
-   }
-   if( ep_temp[0] > 0 )
+   diffP = (double)inHigh[startIdx] - (double)inHigh[startIdx - 1];
+   diffM = (double)inLow[startIdx - 1] - (double)inLow[startIdx];
+   if( diffM > 0 && diffP < diffM )
    {
       isLong = 0;
    } else 
@@ -747,12 +736,10 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SAR_OpenImpl( struct TA_SAR_Stream **str
    endIdx = historyLen - 1;
 
    {
-      TA_RetCode retCode;
       int isLong = 0;
       /* > 0 indicates long. == 0 indicates short */
       int todayIdx;
       int outIdx;
-      int tempInt;
       double newHigh = 0.0;
       double newLow = 0.0;
       double prevHigh;
@@ -760,7 +747,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SAR_OpenImpl( struct TA_SAR_Stream **str
       double af = 0.0;
       double ep = 0.0;
       double sar = 0.0;
-      double ep_temp[1];
+      double diffP;
+      double diffM;
       /* Implementation of the SAR has been a little bit open to interpretation
        * since Wilder (the original author) did not define a precise algorithm
        * on how to bootstrap the algorithm. Take any existing software application
@@ -827,18 +815,12 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SAR_OpenImpl( struct TA_SAR_Stream **str
          optInAcceleration = optInMaximum;
          af = optInAcceleration;
       }
-      /* Identify if the initial direction is long or short.
-       * (ep is just used as a temp buffer here, the name
-       *  of the parameter is not significant).
-       */
-      retCode = TA_MINUS_DM(startIdx,startIdx,inHigh,inLow,1,&tempInt,&tempInt,ep_temp);
-      if( retCode != TA_SUCCESS )
-      {
-         *outBegIdx= 0;
-         *outNBElement= 0;
-         return retCode;
-      }
-      if( ep_temp[0] > 0 )
+      /* Identify if the initial direction is long or short. */
+      diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+      /* Plus Delta */
+      diffM = inLow[startIdx - 1] - inLow[startIdx];
+      /* Minus Delta */
+      if( diffM > 0 && diffP < diffM )
       {
          isLong = 0;
       } else 

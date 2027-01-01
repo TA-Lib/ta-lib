@@ -284,7 +284,7 @@ func (sp *MINMAXINDEXStream) Update(inReal float64) (int32, int32, error) {
 	var lowest float64
 	var lowestIdx int32
 	sp.x_inReal[sp.today&sp.xMask] = inReal
-	tmpHigh = sp.x_inReal[sp.today&sp.xMask]
+	tmpHigh = inReal
 	tmpLow = tmpHigh
 	if sp.highestIdx < sp.trailingIdx {
 		sp.highestIdx = sp.trailingIdx
@@ -375,7 +375,7 @@ func (sp *MINMAXINDEXStream) Peek(inReal float64) (int32, int32, error) {
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
-	tmpHigh = pkVal0
+	tmpHigh = inReal
 	tmpLow = tmpHigh
 	if highestIdx < sp.trailingIdx {
 		highestIdx = sp.trailingIdx

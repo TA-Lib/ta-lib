@@ -82,6 +82,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode TemaImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<double> inReal,
@@ -251,9 +252,14 @@ public partial class Core
       /* Advance EMA1 and EMA2 in lockstep through the unstable
        * period of EMA2, up to the bar where EMA3 seeding begins.
        */
-      while( today <= startIdx - lookbackEMA ) {
-         prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, inReal[today++]);
-         prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
+      if( today <= startIdx - lookbackEMA ) {
+         int _wn = startIdx - lookbackEMA - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, _w0[_wk]);
+            prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
+         }
+         today += _wn;
       }
       if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA3 = prevEMA2 / optInK_1;
@@ -274,10 +280,15 @@ public partial class Core
       /* Advance all three EMA in lockstep through the unstable
        * period of EMA3, up to the first output bar.
        */
-      while( today <= startIdx ) {
-         prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, inReal[today++]);
-         prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
-         prevEMA3 = Math.FusedMultiplyAdd(emaBeta, prevEMA3, prevEMA2);
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, _w0[_wk]);
+            prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
+            prevEMA3 = Math.FusedMultiplyAdd(emaBeta, prevEMA3, prevEMA2);
+         }
+         today += _wn;
       }
       /* Stable zone: keep advancing the three EMA in lockstep and
        * write the TEMA into the output.
@@ -287,14 +298,21 @@ public partial class Core
       scaled3 = weight3 * prevEMA3;
       outReal[0] = scaled3 + (scaled1 - scaled2);
       outIdx = 1;
-      while( today <= endIdx ) {
-         prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, inReal[today++]);
-         prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
-         prevEMA3 = Math.FusedMultiplyAdd(emaBeta, prevEMA3, prevEMA2);
-         scaled1 = weight1 * prevEMA1;
-         scaled2 = weight2 * prevEMA2;
-         scaled3 = weight3 * prevEMA3;
-         outReal[outIdx++] = scaled3 + (scaled1 - scaled2);
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w1 = outReal.Slice(outIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, _w0[_wk]);
+            prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
+            prevEMA3 = Math.FusedMultiplyAdd(emaBeta, prevEMA3, prevEMA2);
+            scaled1 = weight1 * prevEMA1;
+            scaled2 = weight2 * prevEMA2;
+            scaled3 = weight3 * prevEMA3;
+            _w1[_wk] = scaled3 + (scaled1 - scaled2);
+         }
+         outIdx += _wn;
+         today += _wn;
       }
       /* Succeed. Indicate where the output starts relative to
        * the caller input.
@@ -303,6 +321,7 @@ public partial class Core
       outNBElement = outIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode TemaImpl( int startIdx,
                               int endIdx,
                               ReadOnlySpan<float> inReal,
@@ -409,9 +428,14 @@ public partial class Core
          }
          prevEMA2 = tempReal / optInTimePeriod / optInK_1;
       }
-      while( today <= startIdx - lookbackEMA ) {
-         prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, (double)inReal[today++]);
-         prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
+      if( today <= startIdx - lookbackEMA ) {
+         int _wn = startIdx - lookbackEMA - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, (double)_w0[_wk]);
+            prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
+         }
+         today += _wn;
       }
       if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA3 = prevEMA2 / optInK_1;
@@ -426,24 +450,36 @@ public partial class Core
          }
          prevEMA3 = tempReal / optInTimePeriod / optInK_1;
       }
-      while( today <= startIdx ) {
-         prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, (double)inReal[today++]);
-         prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
-         prevEMA3 = Math.FusedMultiplyAdd(emaBeta, prevEMA3, prevEMA2);
+      if( today <= startIdx ) {
+         int _wn = startIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, (double)_w0[_wk]);
+            prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
+            prevEMA3 = Math.FusedMultiplyAdd(emaBeta, prevEMA3, prevEMA2);
+         }
+         today += _wn;
       }
       scaled1 = weight1 * prevEMA1;
       scaled2 = weight2 * prevEMA2;
       scaled3 = weight3 * prevEMA3;
       outReal[0] = scaled3 + (scaled1 - scaled2);
       outIdx = 1;
-      while( today <= endIdx ) {
-         prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, (double)inReal[today++]);
-         prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
-         prevEMA3 = Math.FusedMultiplyAdd(emaBeta, prevEMA3, prevEMA2);
-         scaled1 = weight1 * prevEMA1;
-         scaled2 = weight2 * prevEMA2;
-         scaled3 = weight3 * prevEMA3;
-         outReal[outIdx++] = scaled3 + (scaled1 - scaled2);
+      if( today <= endIdx ) {
+         int _wn = endIdx - today + 1;
+         var _w0 = inReal.Slice(today, _wn);
+         var _w1 = outReal.Slice(outIdx, _w0.Length);
+         for( int _wk = 0; _wk < _w0.Length; _wk++ ) {
+            prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, (double)_w0[_wk]);
+            prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, prevEMA1);
+            prevEMA3 = Math.FusedMultiplyAdd(emaBeta, prevEMA3, prevEMA2);
+            scaled1 = weight1 * prevEMA1;
+            scaled2 = weight2 * prevEMA2;
+            scaled3 = weight3 * prevEMA3;
+            _w1[_wk] = scaled3 + (scaled1 - scaled2);
+         }
+         outIdx += _wn;
+         today += _wn;
       }
       outBegIdx = startIdx;
       outNBElement = outIdx;

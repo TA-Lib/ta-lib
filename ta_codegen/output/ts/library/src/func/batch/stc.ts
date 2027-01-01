@@ -150,8 +150,8 @@ export function stcImpl(
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInCyclePeriod <= 30) {
-    lineRing = stc_lineRing_slot ?? new Float64Array(30);
+  if (optInCyclePeriod <= 256) {
+    lineRing = stc_lineRing_slot ?? new Float64Array(256);
     stc_lineRing_slot = null;
   } else {
     lineRing = new Float64Array(optInCyclePeriod);
@@ -164,8 +164,8 @@ export function stcImpl(
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInCyclePeriod <= 30) {
-    lineSufHi = stc_lineSufHi_slot ?? new Float64Array(30);
+  if (optInCyclePeriod <= 256) {
+    lineSufHi = stc_lineSufHi_slot ?? new Float64Array(256);
     stc_lineSufHi_slot = null;
   } else {
     lineSufHi = new Float64Array(optInCyclePeriod);
@@ -176,8 +176,8 @@ export function stcImpl(
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInCyclePeriod <= 30) {
-    lineSufLo = stc_lineSufLo_slot ?? new Float64Array(30);
+  if (optInCyclePeriod <= 256) {
+    lineSufLo = stc_lineSufLo_slot ?? new Float64Array(256);
     stc_lineSufLo_slot = null;
   } else {
     lineSufLo = new Float64Array(optInCyclePeriod);
@@ -188,8 +188,8 @@ export function stcImpl(
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInCyclePeriod <= 30) {
-    pfRing = stc_pfRing_slot ?? new Float64Array(30);
+  if (optInCyclePeriod <= 256) {
+    pfRing = stc_pfRing_slot ?? new Float64Array(256);
     stc_pfRing_slot = null;
   } else {
     pfRing = new Float64Array(optInCyclePeriod);
@@ -202,8 +202,8 @@ export function stcImpl(
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInCyclePeriod <= 30) {
-    pfSufHi = stc_pfSufHi_slot ?? new Float64Array(30);
+  if (optInCyclePeriod <= 256) {
+    pfSufHi = stc_pfSufHi_slot ?? new Float64Array(256);
     stc_pfSufHi_slot = null;
   } else {
     pfSufHi = new Float64Array(optInCyclePeriod);
@@ -214,8 +214,8 @@ export function stcImpl(
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInCyclePeriod <= 30) {
-    pfSufLo = stc_pfSufLo_slot ?? new Float64Array(30);
+  if (optInCyclePeriod <= 256) {
+    pfSufLo = stc_pfSufLo_slot ?? new Float64Array(256);
     stc_pfSufLo_slot = null;
   } else {
     pfSufLo = new Float64Array(optInCyclePeriod);
@@ -683,22 +683,22 @@ export function stcImpl(
     outReal[outIdx++] = pff;
     today = today + 1;
   }
-  if (lineRing.length === 30) {
+  if (lineRing.length === 256) {
     stc_lineRing_slot = lineRing;
   }
-  if (lineSufHi.length === 30) {
+  if (lineSufHi.length === 256) {
     stc_lineSufHi_slot = lineSufHi;
   }
-  if (lineSufLo.length === 30) {
+  if (lineSufLo.length === 256) {
     stc_lineSufLo_slot = lineSufLo;
   }
-  if (pfRing.length === 30) {
+  if (pfRing.length === 256) {
     stc_pfRing_slot = pfRing;
   }
-  if (pfSufHi.length === 30) {
+  if (pfSufHi.length === 256) {
     stc_pfSufHi_slot = pfSufHi;
   }
-  if (pfSufLo.length === 30) {
+  if (pfSufLo.length === 256) {
     stc_pfSufLo_slot = pfSufLo;
   }
   outNBElement.value = outIdx;

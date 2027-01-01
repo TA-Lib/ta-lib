@@ -618,22 +618,16 @@ public partial class Core
          double todayDev;
          int i;
          double cur_outReal;
-         int pkSlot0;
          double pkVal0;
-         int pkIdx0;
-         int pkIdx1;
-         pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          todaySum = 0.0;
          for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            todaySum += (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
+            todaySum += (i != 0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0;
          }
          todayMean = todaySum / sp.optInTimePeriod;
          todayDev = 0.0;
          for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-            pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-            todayDev += Math.Abs(((pkIdx1 != pkSlot0) ? sp.win_i_inReal[pkIdx1] : pkVal0) - todayMean);
+            todayDev += Math.Abs(((i != 0) ? sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] : pkVal0) - todayMean);
          }
          cur_outReal = todayDev / sp.optInTimePeriod;
          return cur_outReal;
@@ -662,17 +656,18 @@ public partial class Core
       double todayMean;
       double todayDev;
       int i;
-      sp.win_i_inReal[sp.winPos_i] = inReal;
+      sp.win_i_inReal[sp.winPos_i + sp.winCap_i] = inReal;
       todaySum = 0.0;
       for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-         todaySum += sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+         todaySum += sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i];
       }
       todayMean = todaySum / sp.optInTimePeriod;
       todayDev = 0.0;
       for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-         todayDev += Math.Abs(sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] - todayMean);
+         todayDev += Math.Abs(sp.win_i_inReal[sp.winPos_i + sp.winCap_i - i] - todayMean);
       }
       sp.cur_outReal = todayDev / sp.optInTimePeriod;
+      sp.win_i_inReal[sp.winPos_i] = inReal;
       sp.winPos_i = sp.winPos_i + 1;
       if( sp.winPos_i >= sp.winCap_i ) {
          sp.winPos_i = 0;
@@ -739,7 +734,7 @@ public partial class Core
       if( cap_i < 1 || cap_i > historyLen ) {
          return RetCode.InternalError;
       }
-      double[] capWin_i_inReal = new double[cap_i];
+      double[] capWin_i_inReal = new double[2 * cap_i];
       inReal.Slice(historyLen - cap_i, cap_i).CopyTo(capWin_i_inReal);
       sp.optInTimePeriod = optInTimePeriod;
       sp.winPos_i = 0;

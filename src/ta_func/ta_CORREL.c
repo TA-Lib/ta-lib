@@ -629,10 +629,10 @@ static void TA_CORREL_StepImpl( struct TA_CORREL_Stream *sp, double inReal0, dou
    sp->x_inReal0[sp->today & sp->xMask] = inReal0;
    sp->x_inReal1[sp->today & sp->xMask] = inReal1;
    /* Add the incoming value, measured against the shift. */
-   x = sp->x_inReal0[sp->today & sp->xMask] - sp->shiftX;
+   x = inReal0 - sp->shiftX;
    sumX += x;
    sumX2 += x * x;
-   y = sp->x_inReal1[sp->today & sp->xMask] - sp->shiftY;
+   y = inReal1 - sp->shiftY;
    sumXY += x * y;
    sumY += y;
    sumY2 += y * y;
@@ -707,11 +707,11 @@ static void TA_CORREL_StepImpl( struct TA_CORREL_Stream *sp, double inReal0, dou
       {
          if( ssX < 0.000001 * sumX2 )
          {
-            sp->shiftX = sp->x_inReal0[sp->today & sp->xMask];
+            sp->shiftX = inReal0;
          }
          if( ssY < 0.000001 * sumY2 )
          {
-            sp->shiftY = sp->x_inReal1[sp->today & sp->xMask];
+            sp->shiftY = inReal1;
          }
          sumY2 = 0.0;
          sumX2 = sumY2;
@@ -1278,10 +1278,10 @@ TA_LIB_API TA_RetCode TA_CORREL_Peek( const TA_CORREL_Stream *stream, double inR
    pkVal0 = inReal0;
    pkVal1 = inReal1;
    /* Add the incoming value, measured against the shift. */
-   x = pkVal0 - shiftX;
+   x = inReal0 - shiftX;
    sumX += x;
    sumX2 += x * x;
-   y = pkVal1 - shiftY;
+   y = inReal1 - shiftY;
    sumXY += x * y;
    sumY += y;
    sumY2 += y * y;
@@ -1356,11 +1356,11 @@ TA_LIB_API TA_RetCode TA_CORREL_Peek( const TA_CORREL_Stream *stream, double inR
       {
          if( ssX < 0.000001 * sumX2 )
          {
-            shiftX = pkVal0;
+            shiftX = inReal0;
          }
          if( ssY < 0.000001 * sumY2 )
          {
-            shiftY = pkVal1;
+            shiftY = inReal1;
          }
          sumY2 = 0.0;
          sumX2 = sumY2;

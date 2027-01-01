@@ -117,8 +117,8 @@ TA_LIB_API TA_RetCode TA_MCGD( int    startIdx,
    }
    outIdx = 1;
    outReal[0] = prevMD;
-   nbMCGD = endIdx - startIdx + 1;
-   while( --nbMCGD != 0 )
+   nbMCGD = endIdx - startIdx;
+   while( nbMCGD != 0 )
    {
       tempReal = inReal[today];
       ratio = tempReal / prevMD;
@@ -129,6 +129,7 @@ TA_LIB_API TA_RetCode TA_MCGD( int    startIdx,
       }
       outReal[outIdx++] = prevMD;
       today += 1;
+      nbMCGD -= 1;
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -200,8 +201,8 @@ TA_RetCode TA_S_MCGD( int    startIdx,
    }
    outIdx = 1;
    outReal[0] = prevMD;
-   nbMCGD = endIdx - startIdx + 1;
-   while( --nbMCGD != 0 )
+   nbMCGD = endIdx - startIdx;
+   while( nbMCGD != 0 )
    {
       tempReal = (double)inReal[today];
       ratio = tempReal / prevMD;
@@ -212,6 +213,7 @@ TA_RetCode TA_S_MCGD( int    startIdx,
       }
       outReal[outIdx++] = prevMD;
       today += 1;
+      nbMCGD -= 1;
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -305,8 +307,8 @@ static TA_OPEN_INLINE TA_RetCode TA_MCGD_OpenBody( struct TA_MCGD_Stream **strea
       }
       outIdx = 1;
       outReal[0 * outStride] = prevMD;
-      nbMCGD = endIdx - startIdx + 1;
-      while( --nbMCGD != 0 )
+      nbMCGD = endIdx - startIdx;
+      while( nbMCGD != 0 )
       {
          tempReal = inReal[today];
          ratio = tempReal / prevMD;
@@ -317,6 +319,7 @@ static TA_OPEN_INLINE TA_RetCode TA_MCGD_OpenBody( struct TA_MCGD_Stream **strea
          }
          outReal[outIdx++ * outStride] = prevMD;
          today += 1;
+         nbMCGD -= 1;
       }
       *outBegIdx= startIdx;
       *outNBElement= outIdx;

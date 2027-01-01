@@ -1,9 +1,10 @@
-//! Which real fields of a plain or dual-mode stream handle Go, C and Rust
+//! Which real fields of a plain or dual-mode stream handle Go, C, C# and Rust
 //! declare apart from the rest. arm64 stores two adjacent reals as one pair,
 //! and a pair waits for its later half: a field `Update` fills from the bar
 //! alone, stored beside a value it computes last, makes the next bar's read of
-//! that field wait for this bar's whole chain. Those backends keep every
-//! [`lead_fields`] member from sitting next to any other real field.
+//! that field wait for this bar's whole chain. Those backends keep a
+//! [`lead_fields`] member from sitting next to a real `Update` stores that is not
+//! one; the C# backend's `part_reals` names its two exceptions.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -164,6 +165,8 @@ pub struct StepAccess {
     /// Each field a store of another field's next value reads beside its previous
     /// one, by the ordinal of the first such store.
     pub recurrence: BTreeMap<String, usize>,
+    /// The fields that multiply two stored fields or more in one transition.
+    pub shared_factor: BTreeSet<String>,
 }
 
 /// [`StepAccess`] over the transitions of `models` (both modes of a
@@ -234,6 +237,24 @@ pub fn step_access(func: &FuncDef, models: &[&StreamModel]) -> StepAccess {
     for m in models {
         let transition = streaming::build_transition(m, &Names).unwrap_or_else(|e| panic!("streaming transition: {e}"));
         scan(&transition, &mut acc);
+        let mut totals: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for st in &transition {
+            streaming::walk_stmt_exprs(st, &mut |e| {
+                streaming::walk_expr(e, &mut |x| {
+                    if let Expr::BinOp(l, BinOp::Mul, r) = x {
+                        if let (Expr::Var(l), Expr::Var(r)) = (l.as_ref(), r.as_ref()) {
+                            for (factor, total) in [(l, r), (r, l)] {
+                                if let (Some(factor), Some(total)) = (field(factor), field(total)) {
+                                    totals.entry(factor).or_default().insert(total);
+                                }
+                            }
+                        }
+                    }
+                });
+            });
+        }
+        let stored = &acc.stored;
+        acc.shared_factor.extend(totals.into_iter().filter(|(_, t)| t.iter().filter(|n| stored.contains(*n)).count() > 1).map(|(f, _)| f));
     }
     acc
 }

@@ -155,8 +155,8 @@ export function wavetrendImpl(
   if (optInSignalPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInSignalPeriod <= 32) {
-    wtBuffer = wavetrend_wtBuffer_slot ?? new Float64Array(32);
+  if (optInSignalPeriod <= 256) {
+    wtBuffer = wavetrend_wtBuffer_slot ?? new Float64Array(256);
     wavetrend_wtBuffer_slot = null;
   } else {
     wtBuffer = new Float64Array(optInSignalPeriod);
@@ -639,7 +639,7 @@ export function wavetrendImpl(
       }
     }
   }
-  if (wtBuffer.length === 32) {
+  if (wtBuffer.length === 256) {
     wavetrend_wtBuffer_slot = wtBuffer;
   }
   outNBElement.value = outIdx;

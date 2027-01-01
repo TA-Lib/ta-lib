@@ -128,8 +128,8 @@ export function cciImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    circBuffer = cci_circBuffer_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    circBuffer = cci_circBuffer_slot ?? new Float64Array(256);
     cci_circBuffer_slot = null;
   } else {
     circBuffer = new Float64Array(optInTimePeriod);
@@ -286,7 +286,7 @@ export function cciImpl(
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   /* Free the circular buffer if it was dynamically allocated. */
-  if (circBuffer.length === 30) {
+  if (circBuffer.length === 256) {
     cci_circBuffer_slot = circBuffer;
   }
   return RetCode.SUCCESS;

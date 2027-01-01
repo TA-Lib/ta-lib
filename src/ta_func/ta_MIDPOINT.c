@@ -548,7 +548,7 @@ static void TA_MIDPOINT_StepImpl( struct TA_MIDPOINT_Stream *sp, double inReal, 
    double tmpHigh;
 
    sp->x_inReal[sp->today & sp->xMask] = inReal;
-   tmpHigh = sp->x_inReal[sp->today & sp->xMask];
+   tmpHigh = inReal;
    tmpLow = tmpHigh;
    if( sp->highestIdx < sp->trailingIdx )
    {
@@ -868,7 +868,7 @@ TA_LIB_API TA_RetCode TA_MIDPOINT_Peek( const TA_MIDPOINT_Stream *stream, double
    x_inReal = sp->x_inReal;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal;
-   tmpHigh = pkVal0;
+   tmpHigh = inReal;
    tmpLow = tmpHigh;
    if( highestIdx < sp->trailingIdx )
    {

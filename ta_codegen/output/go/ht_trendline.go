@@ -537,7 +537,7 @@ func (sp *HT_TRENDLINEStream) Update(inReal float64) (float64, error) {
 	var winCap_i int32
 	var winPos_i int32
 	var win_i_inReal []float64
-	sp.win_i_inReal[sp.winPos_i] = inReal
+	sp.win_i_inReal[sp.winPos_i+sp.winCap_i] = inReal
 	adjustedPrevPeriod = math.FMA(0.075, sp.period, 0.54)
 	todayValue = inReal
 	sp.periodWMASub += todayValue
@@ -667,13 +667,7 @@ func (sp *HT_TRENDLINEStream) Update(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = 0; i < min(50, DCPeriodInt); i += 1 {
-		var _T3 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T3 = winPos_i + winCap_i - i - winCap_i
-		} else {
-			_T3 = winPos_i + winCap_i - i
-		}
-		tempReal += win_i_inReal[_T3]
+		tempReal += win_i_inReal[winPos_i+winCap_i-i]
 	}
 	if DCPeriodInt > 0 {
 		tempReal = tempReal / float64(DCPeriodInt)
@@ -691,6 +685,7 @@ func (sp *HT_TRENDLINEStream) Update(inReal float64) (float64, error) {
 		ringPosL_trailingWMAIdx = 0
 	}
 	sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx
+	sp.win_i_inReal[sp.winPos_i] = inReal
 	sp.winPos_i = sp.winPos_i + 1
 	if sp.winPos_i >= sp.winCap_i {
 		sp.winPos_i = 0
@@ -755,9 +750,7 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 	prev_jQ_input_Odd := sp.prev_jQ_input_Odd
 	smoothPeriod := sp.smoothPeriod
 	trailingWMAValue := sp.trailingWMAValue
-	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot0 = sp.winPos_i
 	pkVal0 = inReal
 	adjustedPrevPeriod = math.FMA(0.075, period, 0.54)
 	todayValue = inReal
@@ -861,25 +854,13 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = 0; i < min(50, DCPeriodInt); i += 1 {
-		var _T0 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T0 = winPos_i + winCap_i - i - winCap_i
+		var _T0 float64
+		if i != 0 {
+			_T0 = win_i_inReal[winPos_i+winCap_i-i]
 		} else {
-			_T0 = winPos_i + winCap_i - i
+			_T0 = pkVal0
 		}
-		var _T2 float64
-		if _T0 != pkSlot0 {
-			var _T1 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T1 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T1 = winPos_i + winCap_i - i
-			}
-			_T2 = win_i_inReal[_T1]
-		} else {
-			_T2 = pkVal0
-		}
-		tempReal += _T2
+		tempReal += _T0
 	}
 	if DCPeriodInt > 0 {
 		tempReal = tempReal / float64(DCPeriodInt)
@@ -1235,7 +1216,7 @@ func (c *Core) htTrendlineOpenImpl(sp *HT_TRENDLINEStream, inReal []float64, sta
 	if cap_i < 1 || cap_i > historyLen {
 		return InternalError
 	}
-	capWin_i_inReal := make([]float64, cap_i)
+	capWin_i_inReal := make([]float64, 2*cap_i)
 	copy(capWin_i_inReal, inReal[historyLen-cap_i:historyLen])
 	sp.period = period
 	sp.periodWMASum = periodWMASum

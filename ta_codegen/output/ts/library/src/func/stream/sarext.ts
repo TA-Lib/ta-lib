@@ -7,7 +7,6 @@ import { RetCode } from '../../runtime/errors.ts';
 import { fmaSlow } from '../../runtime/fma.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { minusDmPositional } from '../batch/minusDm.ts';
 import { PARAM_RANGES, sarextLookbackPositional, sarextOptionsOf } from '../shared/sarext.ts';
 import type { SarextOptions, SarextResult } from '../shared/sarext.ts';
 import type { sarext } from '../batch/sarext.ts';
@@ -382,7 +381,6 @@ function sarextStepImpl(sp: SarextStream, inHigh: number, inLow: number): void {
 
 function sarextOpenImpl(
   sp: SarextStream,
-  core: Core,
   inHigh: Float64Array,
   inLow: Float64Array,
   startIdx: number,
@@ -402,7 +400,6 @@ function sarextOpenImpl(
   let isLong = 0;
   let todayIdx = 0;
   let outIdx = 0;
-  const tempInt = new MInteger();
   let newHigh = 0;
   let newLow = 0;
   let prevHigh = 0;
@@ -411,7 +408,8 @@ function sarextOpenImpl(
   let afShort = 0;
   let ep = 0;
   let sar = 0;
-  const ep_temp = new Float64Array(1);
+  let diffP = 0;
+  let diffM = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {
@@ -562,14 +560,12 @@ function sarextOpenImpl(
   /* Initialise SAR calculations */
   if (optInStartValue === 0) {
     /* Default action */
-    /* Identify if the initial direction is long or short.
-     * (ep is just used as a temp buffer here, the name
-     *  of the parameter is not significant).
-     */
-    const _xr8 = minusDmPositional(startIdx, startIdx, inHigh, inLow, 1, ep_temp, core);
-    tempInt.value = _xr8.begIdx;
-    tempInt.value = _xr8.count;
-    if (ep_temp[0] > 0) {
+    /* Identify if the initial direction is long or short. */
+    diffP = inHigh[startIdx] - inHigh[startIdx - 1];
+    /* Plus Delta */
+    diffM = inLow[startIdx - 1] - inLow[startIdx];
+    /* Minus Delta */
+    if (diffM > 0 && diffP < diffM) {
       isLong = 0;
     } else {
       isLong = 1;
@@ -826,7 +822,7 @@ export function sarextOpenAndFillInternal(
   outReal: Float64Array,
 ): SarextStream {
   const sp = SarextStream.of();
-  const retCode = sarextOpenImpl(sp, core, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal, 1);
+  const retCode = sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal, 1);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {
@@ -860,7 +856,7 @@ export function sarextOpenInternal(
   const outBegIdx = new MInteger();
   const outNBElement = new MInteger();
   const sink_outReal = new Float64Array(1);
-  const retCode = sarextOpenImpl(sp, core, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, sink_outReal, 0);
+  const retCode = sarextOpenImpl(sp, inHigh, inLow, startIdx, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, sink_outReal, 0);
   sp.outRangeBegIdx = outBegIdx.value;
   sp.outRangeCount = outNBElement.value;
   if (retCode === RetCode.SUCCESS) {

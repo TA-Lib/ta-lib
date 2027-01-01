@@ -277,10 +277,10 @@ TA_LANES_NOINLINE TA_LANES_TARGET static TA_RetCode TA_NATR_Long( int    startId
    {
       outReal[0] = 0.0;
    }
-   nbATR = endIdx - startIdx + 1;
-   if( nbATR > 1 )
+   nbATR = endIdx - startIdx;
+   if( nbATR != 0 )
    {
-      nbBar = (int)(nbATR - 1);
+      nbBar = (int)(nbATR);
       TA_NATR_Lanes( nbBar, ta_lanes_warm( (optInTimePeriod > 1) ? 44 * optInTimePeriod : 0, 0 ), &inLow[today], &inHigh[today], &inClose[today], &outReal[outIdx], prevATR, inClose[today-1], wBeta, wAlpha );
       nbATR -= nbBar;
       outIdx += nbBar;
@@ -486,8 +486,8 @@ TA_LIB_API TA_RetCode TA_NATR( int    startIdx,
       outReal[0] = 0.0;
    }
    /* Now do the number of requested NATR. */
-   nbATR = endIdx - startIdx + 1;
-   while( --nbATR != 0 )
+   nbATR = endIdx - startIdx;
+   while( nbATR != 0 )
    {
       /* Find the greatest of the 3 values. */
       tempLT = inLow[today];
@@ -516,6 +516,7 @@ TA_LIB_API TA_RetCode TA_NATR( int    startIdx,
       }
       outIdx += 1;
       today += 1;
+      nbATR -= 1;
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -636,8 +637,8 @@ TA_RetCode TA_S_NATR( int    startIdx,
    {
       outReal[0] = 0.0;
    }
-   nbATR = endIdx - startIdx + 1;
-   while( --nbATR != 0 )
+   nbATR = endIdx - startIdx;
+   while( nbATR != 0 )
    {
       tempLT = (double)inLow[today];
       tempHT = (double)inHigh[today];
@@ -664,6 +665,7 @@ TA_RetCode TA_S_NATR( int    startIdx,
       }
       outIdx += 1;
       today += 1;
+      nbATR -= 1;
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -906,8 +908,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_NATR_OpenImpl( struct TA_NATR_Stream **s
          outReal[0 * outStride] = 0.0;
       }
       /* Now do the number of requested NATR. */
-      nbATR = endIdx - startIdx + 1;
-      while( --nbATR != 0 )
+      nbATR = endIdx - startIdx;
+      while( nbATR != 0 )
       {
          /* Find the greatest of the 3 values. */
          tempLT = inLow[today];
@@ -936,6 +938,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_NATR_OpenImpl( struct TA_NATR_Stream **s
          }
          outIdx += 1;
          today += 1;
+         nbATR -= 1;
       }
       *outBegIdx= startIdx;
       *outNBElement= outIdx;

@@ -1463,8 +1463,7 @@
          double pkVal0;
          int pkSlot1;
          double pkVal1;
-         int pkIdx0;
-         pkSlot0 = sp.winPos_j;
+         pkSlot0 = sp.winPos_j + sp.winCap_j;
          pkVal0 = inReal;
          adjustedPrevPeriod = Math.fma(0.075, period, 0.54);
          todayValue = inReal;
@@ -1658,8 +1657,7 @@
          /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
          tempReal = 0.0;
          for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
-            pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
-            tempReal += (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
+            tempReal += (sp.winPos_j + sp.winCap_j - j != pkSlot0) ? sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j] : pkVal0;
          }
          if( DCPeriodInt > 0 ) {
             tempReal = tempReal / (double)DCPeriodInt;
@@ -1742,7 +1740,7 @@
       double prevLeadSine;
       int ringPosL_trailingWMAIdx;
       int ringCapL_trailingWMAIdx;
-      sp.win_j_inReal[sp.winPos_j] = inReal;
+      sp.win_j_inReal[sp.winPos_j + sp.winCap_j] = inReal;
       adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
       todayValue = inReal;
       sp.periodWMASub += todayValue;
@@ -1963,7 +1961,7 @@
       /* DCPeriodInt never exceeds 50: that bound is what sizes the stream's window. */
       tempReal = 0.0;
       for( j = 0; j < 50 && j < DCPeriodInt; j += 1 ) {
-         tempReal += sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j];
+         tempReal += sp.win_j_inReal[sp.winPos_j + sp.winCap_j - j];
       }
       if( DCPeriodInt > 0 ) {
          tempReal = tempReal / (double)DCPeriodInt;
@@ -2003,6 +2001,7 @@
       ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx + 1;
       ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx & (ringPosL_trailingWMAIdx - ringCapL_trailingWMAIdx >> 31);
       sp.ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
+      sp.win_j_inReal[sp.winPos_j] = inReal;
       sp.winPos_j = sp.winPos_j + 1;
       if( sp.winPos_j >= sp.winCap_j ) {
          sp.winPos_j = 0;
@@ -2532,7 +2531,7 @@
       if( cap_j < 1 || cap_j > historyLen ) {
          return RetCode.INTERNAL_ERROR;
       }
-      double[] capWin_j_inReal = new double[cap_j];
+      double[] capWin_j_inReal = new double[2 * cap_j];
       System.arraycopy(inReal, historyLen - cap_j, capWin_j_inReal, 0, cap_j);
       int capCb_smoothPrice = maxIdx_smoothPrice + 1;
       if( capCb_smoothPrice > historyLen + 1 ) {

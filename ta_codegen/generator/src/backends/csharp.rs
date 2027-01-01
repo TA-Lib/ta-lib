@@ -124,6 +124,10 @@ pub(crate) struct CsRenderCtx<'a> {
     pub(crate) windows: Option<&'a CsWindows>,
 }
 
+/// The calls a loop needs RyuJIT to inline: the library's own picks and shifts.
+const INLINED_HELPERS: [&str; 10] =
+    ["MaxGt(", "MinLt(", "KeepIfGt(", "KeepIfLt(", "ZeroIfGt(", "ZeroIfLt(", "MaskLt(", "MaskLe(", "ShiftUp(", "ShiftDown("];
+
 /// What a batch body's windowed loops ([`super::window`]) need to know of its
 /// names.
 pub(crate) struct CsWindows {
@@ -150,12 +154,36 @@ pub(crate) struct CsWindows {
     base: String,
     /// The run kernels ([`CsStmt::run_kernel`]) the body calls, as members.
     kernels: std::cell::RefCell<Vec<String>>,
+    /// Whether a loop that carries a value may run over windows.
+    carried: bool,
+    /// The names that may hold a value made from `endIdx`.
+    from_end: std::collections::BTreeSet<String>,
+    /// Whether a window loop carries a value, and whether one runs to a bound
+    /// made from `endIdx`.
+    carries: Cell<bool>,
+    to_end: Cell<bool>,
+    /// Whether a loop calls one of the [`INLINED_HELPERS`].
+    loop_helper: Cell<bool>,
+    /// Whether a loop kept its index for carrying a value by a plain copy.
+    paced: Cell<bool>,
 }
 
 /// RyuJIT keeps a check on an input read at the counter, and the C# renderer
 /// turns a scalar branch into a select itself.
 const CS_WINDOWS: super::window::Policy =
     super::window::Policy { counter_reads_bounded: false, checked: false, scalar_branches: true, negated_index: false, floor: false, nested_loops: false, loop_arms_cold: false };
+
+/// `if( c ) a[i] = x; else a[i] = y;` as the one store it makes on every pass,
+/// which an arm hides from the windows.
+fn store_of_both_arms(condition: &Expr, then_body: &[Statement], else_body: &[Statement]) -> Option<Statement> {
+    let [Statement::Assign { target, value: x, compound: false }] = then_body else { return None };
+    let [Statement::Assign { target: other, value: y, compound: false }] = else_body else { return None };
+    (matches!(target, Expr::ArrayAccess(..)) && target == other).then(|| Statement::Assign {
+        target: target.clone(),
+        value: Expr::Ternary(Box::new(condition.clone()), Box::new(x.clone()), Box::new(y.clone())),
+        compound: false,
+    })
+}
 
 /// An access to window `j` at offset `d`, in the copy of the pass being
 /// rendered.
@@ -399,8 +427,12 @@ fn generate_unpruned(
     if out.contains("[MethodImpl(") {
         out = out.replacen("using System;\n", "using System;\nusing System.Runtime.CompilerServices;\n", 1);
     }
-    if out.contains("Vector256.") {
-        out = out.replacen("using System;\n", "using System;\nusing System.Runtime.Intrinsics;\n", 1);
+    for (used, namespace) in
+        [("Vector256.", "System.Runtime.Intrinsics"), (" MemoryMarshal.", "System.Runtime.InteropServices"), ("Vector<double>", "System.Numerics")]
+    {
+        if out.contains(used) {
+            out = out.replacen("using System;\n", &format!("using System;\nusing {namespace};\n"), 1);
+        }
     }
     out
 }
@@ -843,7 +875,9 @@ fn gen_func(
     gen_func_inner(func, single_precision, None, enums, registry, helpers)
 }
 
-#[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
+/// A loop that carries a value runs over windows only in a body where a loop to
+/// the last bar does: on a warm-up alone the slices save nothing, and their
+/// registers cost the main loop.
 fn gen_func_inner(
     func: &FuncDef,
     single_precision: bool,
@@ -852,6 +886,22 @@ fn gen_func_inner(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> String {
+    let render = |carried| gen_func_body(func, single_precision, name_override, carried, enums, registry, helpers);
+    render(true).unwrap_or_else(|| render(false).expect("a body with no carrying window is final"))
+}
+
+/// `None` when `carried` windowed a loop that carries a value, but none that
+/// runs to the last bar.
+#[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
+fn gen_func_body(
+    func: &FuncDef,
+    single_precision: bool,
+    name_override: Option<&str>,
+    carried: bool,
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+) -> Option<String> {
     let mut out = String::new();
     let base_name = super::common::pascal_words(&func.name);
     let name = if let Some(n) = name_override {
@@ -1129,7 +1179,7 @@ fn gen_func_inner(
     // FMA fusion sites for this body — same detector C/Rust/Java use, so the
     // four backends fuse identical sites.
     let fma_sets = fma::build_fma_var_sets(body, &func.outputs, &fma::INDEX_PARAM_SEEDS);
-    let windows = batch_windows(func, body, &matype_vars);
+    let windows = batch_windows(func, body, &matype_vars, carried);
     let ctx = CsRenderCtx {
         single_precision,
         double_address_of_vars: &double_address_of_vars,
@@ -1197,8 +1247,22 @@ fn gen_func_inner(
     // Closing brace — return statement comes from IR body
     out.push_str("   }\n");
 
+    if windows.carries.get() && !windows.to_end.get() {
+        return None;
+    }
     let kernels: String = windows.kernels.borrow().concat();
-    kernels + &out
+    // RyuJIT stops inlining once a method's budget is spent. Inlined into a hot
+    // caller, a body that needs helpers inlined spends the caller's, and the
+    // rest stay calls on every bar. One that needs none is left to RyuJIT, and
+    // so is one of whose loops hands a value on by a copy and whose only slices
+    // are a plain copy at a period of 1.
+    let sliced = out.contains(".Slice(") && (!windows.paced.get() || windows.carries.get());
+    let attr = if windows.loop_helper.get() || sliced || ["Vector<double>", "Vector256<double>"].iter().any(|v| out.contains(v)) {
+        "   [MethodImpl(MethodImplOptions.NoInlining)]\n"
+    } else {
+        ""
+    };
+    Some(kernels + attr + &out)
 }
 
 fn range_type_code(t: super::range_type_copy::RangeType) -> i64 {
@@ -1455,6 +1519,9 @@ impl CsStmt<'_> {
         self.ctx.loop_depth.set(self.ctx.loop_depth.get() - 1);
         if let Some(w) = self.ctx.windows {
             w.depth.set(w.depth.get() - 1);
+            if INLINED_HELPERS.iter().any(|h| out.contains(h)) {
+                w.loop_helper.set(true);
+            }
         }
         self.ctx.in_reduction_loop.set(outer);
         out
@@ -1465,12 +1532,14 @@ impl CsStmt<'_> {
     /// range from the one loop test. An index read only through windows leaves
     /// the loop and takes its last value after it. `None` renders the loop as
     /// written.
+    #[allow(clippy::too_many_lines)]
     fn windowed(
         &self,
         init: Option<&Statement>,
         condition: &Expr,
         body: &[Statement],
         update: Option<&Statement>,
+        unroll: bool,
         indent: usize,
     ) -> Option<String> {
         use super::lockstep::{as_step, inline, Facts, Names};
@@ -1484,6 +1553,16 @@ impl CsStmt<'_> {
         };
         for s in body.iter().chain(tail) {
             inline(s, &mut pass);
+        }
+        // An arm's stores are not on every pass; the picks they render as are.
+        for s in &mut pass {
+            let Statement::If { condition, then_body, else_body, cond_comments } = &*s else { continue };
+            let step = self.ctx.fma.and_then(|sets| super::select_rule::admitted_step(condition, then_body, else_body, sets));
+            if let Some((target, value)) = step.filter(|_| cond_comments.is_empty()).map(|step| super::select_rule::addend_form(&step)) {
+                *s = Statement::Assign { target, value, compound: false };
+            } else if let Some(store) = store_of_both_arms(condition, then_body, else_body).filter(|_| cond_comments.is_empty()) {
+                *s = store;
+            }
         }
         let index = |n: &str| w.ints.contains(n);
         let usize_expr = |e: &Expr| cs_int_expr(e, &w.ints);
@@ -1521,9 +1600,6 @@ impl CsStmt<'_> {
         let first = lanes.first().map(|(j, d)| lane_name(*j, *d))?;
         let facts = Facts::of(&plan.body);
         let steps = facts.induction();
-        if super::lockstep::carries_scalar(&plan.body, &facts.other, &steps) {
-            return None;
-        }
         let own_step = |s: &Statement, v: &str| as_step(s).is_some_and(|(x, _)| x == v);
         let moved: Vec<(&String, i64)> = steps
             .iter()
@@ -1540,6 +1616,20 @@ impl CsStmt<'_> {
             .map(|(v, d)| (v, *d))
             .collect();
         let pass: Vec<&Statement> = plan.body.iter().filter(|s| !moved.iter().any(|(v, _)| own_step(s, v))).collect();
+
+        // Copies of a pass fed by the pass before it still run one after the other.
+        let carries = super::lockstep::carries_scalar(&plan.body, &facts.other, &steps);
+        // Slices gain nothing where a plain copy hands the carried value on, and
+        // cost some of those loops up to 34%.
+        let paced = carries && super::lockstep::shifts_carried(&plan.body, &facts.other);
+        w.paced.set(w.paced.get() || paced);
+        if paced || (carries && !w.carried) {
+            return None;
+        }
+        let mut bound = std::collections::BTreeSet::new();
+        crate::stability::collect_vars(&plan.trip, &mut bound);
+        w.carries.set(w.carries.get() || carries);
+        w.to_end.set(w.to_end.get() || !bound.is_disjoint(&w.from_end));
 
         let render = |e: &Expr| render_expr(e, self.ctx, self.registry, self.helpers);
         let pad = " ".repeat(indent);
@@ -1559,7 +1649,7 @@ impl CsStmt<'_> {
             let len = if k == 0 { TRIP.to_string() } else { format!("{first}.Length") };
             let _ = writeln!(out, "{pad}   var {} = {}.Slice({}, {len});", lane_name(*j, *d), window.array, render(&start));
         }
-        let width = super::window::unroll_width(&pass, &steps);
+        let width = super::window::unroll_width(&pass, &steps).filter(|_| unroll && !carries);
         out.push_str(&self.window_passes(body, &pass, w, width, &first, indent + 3));
         for (v, d) in &moved {
             let op = if *d > 0 { "+=" } else { "-=" };
@@ -1917,54 +2007,6 @@ impl CsStmt<'_> {
         out
     }
 
-    fn for_as_sqrt_run(
-        &self,
-        init: &Statement,
-        condition: &Expr,
-        update: &Statement,
-        body: &[Statement],
-        indent: usize,
-    ) -> Option<String> {
-        if !self.ctx.batch {
-            return None;
-        }
-        let run = sqrt_run(init, condition, update, body)?;
-        let fs = self.ctx.fma?.view();
-        let real = |array: &str| {
-            let element = Expr::ArrayAccess(array.to_string(), Box::new(Expr::IntLiteral(0)));
-            fma::expr_is_float_typed(&element, Some(&fs))
-        };
-        if !real(run.src)
-            || !real(run.dst)
-            || self.ctx.float_input_params.contains(run.src)
-            || run.scale.is_some_and(|k| !fma::expr_is_float_typed(k, Some(&fs)))
-        {
-            return None;
-        }
-        let render = |e: &Expr| render_expr(e, self.ctx, self.registry, self.helpers);
-        let name = |n: &str| render(&Expr::Var(n.to_string()));
-        let pad = " ".repeat(indent);
-        let mut out: String = match init {
-            Statement::Block { body } => body.iter().map(|s| self.walk_stmt(s, indent)).collect(),
-            one => self.walk_stmt(one, indent),
-        };
-        let end = if run.inclusive {
-            render(&Expr::BinOp(Box::new(run.bound.clone()), BinOp::Add, Box::new(Expr::IntLiteral(1))))
-        } else {
-            render(run.bound)
-        };
-        let scale = run.scale.map(|k| format!(", {}", render(k))).unwrap_or_default();
-        let id = self.ctx.inline_counter.get();
-        self.ctx.inline_counter.set(id + 1);
-        let (src, s, dst, d) = (name(run.src), name(run.s), name(run.dst), name(run.d));
-        out.push_str(&format!("{pad}int _sq{id} = SqrtRun({src}, {s}, {end}, {dst}, {d}{scale});\n"));
-        out.push_str(&format!("{pad}{s} += _sq{id};\n"));
-        if d != s {
-            out.push_str(&format!("{pad}{d} += _sq{id};\n"));
-        }
-        Some(out)
-    }
-
     fn plain_for_c(
         &self,
         init: Option<&Statement>,
@@ -1998,25 +2040,30 @@ impl CsStmt<'_> {
     }
 
     /// The vector passes of a [`wide_loop`], ahead of the loop as it renders
-    /// without them, which runs the passes left, and all of them where
-    /// `Vector256` is not accelerated. With locals, the last pass is always left
-    /// to it, so they end as the loop leaves them. A store that would land on
-    /// an element a later pass reads leaves every pass to it.
+    /// without them, which runs the passes left, and all of them where vectors
+    /// are not accelerated. With locals, the last pass is always left to it, so
+    /// they end as the loop leaves them. A store that would land on an element
+    /// a later pass reads leaves every pass to it.
+    ///
+    /// A map runs over `Vector`, the machine's own width; a sum's four adds are
+    /// written out, so it runs over `Vector256`, or two over `Vector128`.
     fn wide_run(&self, condition: &Expr, body: &[Statement], update: Option<&Statement>, indent: usize) -> Option<String> {
         let win = self.ctx.windows.filter(|w| w.depth.get() == 0)?;
         if !self.ctx.batch || self.ctx.single_precision {
             return None;
         }
         let fs = self.ctx.fma?.view();
-        let input = |a: &str| win.real_inputs.contains(a) && !self.ctx.float_input_params.contains(a);
+        let element = |a: &str| fma::expr_is_float_typed(&Expr::ArrayAccess(a.to_string(), Box::new(Expr::IntLiteral(0))), Some(&fs));
+        let input = |a: &str| win.spans.contains(a) && element(a) && !self.ctx.float_input_params.contains(a);
         let output = |a: &str| win.real_outputs.contains(a);
         let real = |n: &str| {
             let v = Expr::Var(n.to_string());
             fma::expr_is_float_typed(&v, Some(&fs)) && !fma::is_definitely_integer(&v, &fs)
         };
         let int = |n: &str| win.ints.contains(n);
-        let fuses = |l: &Expr, r: &Expr| fma::EMIT_FMA && fma::fuse_operands(l, &BinOp::Add, r, &fs).is_some();
-        let kinds = WideKinds { input: &input, output: &output, real: &real, int: &int, fuses: &fuses };
+        let kinds = WideKinds { input: &input, output: &output, real: &real, int: &int, fs: &fs };
+        let stepped = steps_after_reads(condition, body, update, &|a| input(a) && !output(a));
+        let body = stepped.as_deref().unwrap_or(body);
         let run = wide_loop(condition, body, update, &kinds)?;
         let mut ours = false;
         let mut check = |e: &Expr| {
@@ -2036,29 +2083,67 @@ impl CsStmt<'_> {
 
         let scalar = |e: &Expr| render_expr(e, self.ctx, self.registry, self.helpers);
         let name = |n: &str| scalar(&Expr::Var(n.to_string()));
+        // Which `lib`, its view of a double, the bars it takes a pass, and how many of
+        // them a sum's pass writes out.
+        let arms: &[(&'static str, &str, &str, usize)] = if run.sum.is_some() {
+            &[("Vector256", "Vector256<double>", "4", 4), ("Vector128", "Vector128<double>", "2", 2)]
+        } else {
+            &[("Vector", "Vector<double>", "Vector<double>.Count", 0)]
+        };
         let pad = " ".repeat(indent);
-        let slot = run.reads.len();
-        let keep_last = !run.locals.is_empty();
+        let trip = scalar(&run.trip);
         let mut out = String::new();
-        let _ = writeln!(out, "{pad}if( Vector256.IsHardwareAccelerated ) {{");
-        let _ = writeln!(out, "{pad}   int _vn = {};", scalar(&run.trip));
-        let _ = writeln!(out, "{pad}   if( _vn {} 4 ) {{", if keep_last { ">" } else { ">=" });
-        for (j, (array, at)) in run.reads.iter().enumerate() {
-            let _ = writeln!(out, "{pad}      var _v{j} = {array}.Slice({}, _vn);", name(at));
+        for (arm, &(lib, vector, count, width)) in arms.iter().enumerate() {
+            let lanes = WideText { run: &run, lib, scalar: &scalar, int: &int, fs: &fs, width, fixed: std::cell::RefCell::new(Vec::new()) };
+            let pass = lanes.pass(&format!("{pad}            "));
+            let _ = writeln!(out, "{}if( {lib}.IsHardwareAccelerated ) {{", if arm == 0 { pad.as_str() } else { " else " });
+            let _ = writeln!(out, "{pad}   int _vn = {trip}{};", if run.sets_locals() { " - 1" } else { "" });
+            let _ = writeln!(out, "{pad}   if( _vn >= {count} ) {{");
+            for (j, (array, at)) in run.reads.iter().enumerate() {
+                let _ = writeln!(out, "{pad}      var _vi{j} = {array}.Slice({}, _vn);", name(at));
+            }
+            for (k, (array, at)) in run.outs.iter().enumerate() {
+                let _ = writeln!(out, "{pad}      var _vo{k} = {array}.Slice({}, _vn);", name(at));
+            }
+            let mut apart: Vec<String> = Vec::new();
+            for (j, (array, at)) in run.reads.iter().enumerate() {
+                for (k, out) in run.outs.iter().enumerate() {
+                    if (*array, *at) != *out {
+                        apart.push(format!("!StoresAhead(_vi{j}, _vo{k})"));
+                    }
+                }
+            }
+            if apart.is_empty() {
+                let _ = writeln!(out, "{pad}      {{");
+            } else {
+                let _ = writeln!(out, "{pad}      if( {} ) {{", apart.join(" && "));
+            }
+            // Each slice cut to the first's length: one loop test proves them all.
+            let first = "_vr0.Length";
+            for j in 0..run.reads.len() {
+                let cut = if j == 0 { String::new() } else { format!(".Slice(0, {first})") };
+                let _ = writeln!(out, "{pad}         var _vr{j} = MemoryMarshal.Cast<double, {vector}>(_vi{j}){cut};");
+            }
+            if run.sum.is_none() {
+                for k in 0..run.outs.len() {
+                    let _ = writeln!(out, "{pad}         var _vw{k} = MemoryMarshal.Cast<double, {vector}>(_vo{k}).Slice(0, {first});");
+                }
+            }
+            for (k, v) in lanes.fixed.borrow().iter().enumerate() {
+                let _ = writeln!(out, "{pad}         var _vc{k} = {lib}.Create({v});");
+            }
+            let _ = writeln!(out, "{pad}         for( int _vk = 0; _vk < {first}; _vk++ ) {{");
+            out.push_str(&pass);
+            let _ = writeln!(out, "{pad}         }}");
+            let _ = writeln!(out, "{pad}         _vn = {first} * {count};");
+            for (v, step) in &run.steps {
+                let _ = writeln!(out, "{pad}         {} {} _vn;", name(v), if *step > 0 { "+=" } else { "-=" });
+            }
+            let _ = writeln!(out, "{pad}      }}");
+            let _ = writeln!(out, "{pad}   }}");
+            let _ = write!(out, "{pad}}}");
         }
-        let _ = writeln!(out, "{pad}      var _v{slot} = {}.Slice({}, _vn);", run.out, name(run.at));
-        let _ = writeln!(out, "{pad}      int _vk = 0;");
-        let apart: Vec<String> = (0..slot).map(|j| format!("!StoresAhead(_v{j}, _v{slot})")).collect();
-        let _ = writeln!(out, "{pad}      if( {} ) {{", apart.join(" && "));
-        let _ = writeln!(out, "{pad}         for( ; _vk {} _vn - 4; _vk += 4 ) {{", if keep_last { "<" } else { "<=" });
-        out.push_str(&wide_pass(&run, &scalar, slot, &format!("{pad}            ")));
-        let _ = writeln!(out, "{pad}         }}");
-        let _ = writeln!(out, "{pad}      }}");
-        for (v, step) in &run.steps {
-            let _ = writeln!(out, "{pad}      {} {} _vk;", name(v), if *step > 0 { "+=" } else { "-=" });
-        }
-        let _ = writeln!(out, "{pad}   }}");
-        let _ = writeln!(out, "{pad}}}");
+        out.push('\n');
         Some(out)
     }
 
@@ -2260,10 +2345,10 @@ impl StatementEmitter for CsStmt<'_> {
         }
         let Some((helper, j, bound)) = shift_run(condition, body).filter(|_| self.ctx.batch) else {
             if let Some(lanes) = self.wide_run(condition, body, None, indent) {
-                let rest = self.windowed(None, condition, body, None, indent);
+                let rest = self.windowed(None, condition, body, None, false, indent);
                 return lanes + &rest.unwrap_or_else(|| self.plain_while(condition, body, indent));
             }
-            if let Some(out) = self.windowed(None, condition, body, None, indent) {
+            if let Some(out) = self.windowed(None, condition, body, None, true, indent) {
                 return out;
             }
             return self.plain_while(condition, body, indent);
@@ -2512,20 +2597,17 @@ impl StatementEmitter for CsStmt<'_> {
         body: &[Statement],
         indent: usize,
     ) -> String {
-        if let Some(out) = self.for_as_sqrt_run(init, condition, update, body, indent) {
-            return out;
-        }
         if let Some(lanes) = self.wide_run(condition, body, Some(update), indent) {
             let mut out: String = match init {
                 Statement::Block { body } => body.iter().map(|s| self.walk_stmt(s, indent)).collect(),
                 one => self.walk_stmt(one, indent),
             };
             out.push_str(&lanes);
-            let rest = self.windowed(None, condition, body, Some(update), indent);
+            let rest = self.windowed(None, condition, body, Some(update), false, indent);
             out.push_str(&rest.unwrap_or_else(|| self.plain_for_c(None, condition, update, body, indent)));
             return out;
         }
-        if let Some(out) = self.windowed(Some(init), condition, body, Some(update), indent) {
+        if let Some(out) = self.windowed(Some(init), condition, body, Some(update), true, indent) {
             return out;
         }
         self.plain_for_c(Some(init), condition, update, body, indent)
@@ -2702,8 +2784,31 @@ fn cs_int_expr(e: &Expr, ints: &HashSet<String>) -> bool {
     }
 }
 
+/// `endIdx` and every name assigned a value that reads one of them.
+fn from_end(body: &[Statement]) -> std::collections::BTreeSet<String> {
+    let mut found = std::collections::BTreeSet::from(["endIdx".to_string()]);
+    loop {
+        let known = found.len();
+        streaming::for_each_stmt(body, &mut |s| {
+            let (name, value) = match s {
+                Statement::Assign { target: Expr::Var(n), value, .. } => (n, value),
+                Statement::VarDecl { name, init: Some(v), .. } => (name, v),
+                _ => return,
+            };
+            let mut read = std::collections::BTreeSet::new();
+            crate::stability::collect_vars(value, &mut read);
+            if !read.is_disjoint(&found) {
+                found.insert(name.clone());
+            }
+        });
+        if found.len() == known {
+            return found;
+        }
+    }
+}
+
 /// The names a batch body's windows may use ([`CsWindows`]).
-fn batch_windows(func: &FuncDef, body: &[Statement], matype_vars: &HashSet<String>) -> CsWindows {
+fn batch_windows(func: &FuncDef, body: &[Statement], matype_vars: &HashSet<String>, carried: bool) -> CsWindows {
     let mut ints: HashSet<String> = ["startIdx", "endIdx"].iter().map(|n| (*n).to_string()).collect();
     ints.extend(func.optional_inputs.iter().filter(|o| o.param_type == ParamType::Integer).map(|o| o.name.clone()));
     let mut spans: HashSet<String> = func.inputs.iter().map(|p| p.name.clone()).chain(func.outputs.iter().map(|p| p.name.clone())).collect();
@@ -2739,6 +2844,12 @@ fn batch_windows(func: &FuncDef, body: &[Statement], matype_vars: &HashSet<Strin
         body: body.to_vec(),
         base: super::common::pascal_words(&func.name),
         kernels: std::cell::RefCell::new(Vec::new()),
+        carried,
+        from_end: from_end(body),
+        carries: Cell::new(false),
+        to_end: Cell::new(false),
+        loop_helper: Cell::new(false),
+        paced: Cell::new(false),
     }
 }
 
@@ -3151,105 +3262,9 @@ fn shift_run<'e>(condition: &'e Expr, body: &'e [Statement]) -> Option<(&'static
     (advances && plain_index(bound, j, dst)).then_some((helper, j.as_str(), bound.as_ref()))
 }
 
-struct SqrtRun<'e> {
-    src: &'e str,
-    s: &'e str,
-    dst: &'e str,
-    d: &'e str,
-    bound: &'e Expr,
-    inclusive: bool,
-    scale: Option<&'e Expr>,
-}
-
-/// `for( s = .., d = ..; s < bound; s++, d++ ) dst[d] = sqrt(src[s]);`, with an
-/// optional `* scale` and with `d` possibly `s` itself: a map RyuJIT runs one
-/// element at a time where gcc emits the packed square root.
-///
-/// The bound and the scale name no array and neither index, so the loop
-/// cannot change them. Where the two arrays overlap is the helper's to settle.
-fn sqrt_run<'e>(
-    init: &'e Statement,
-    condition: &'e Expr,
-    update: &'e Statement,
-    body: &'e [Statement],
-) -> Option<SqrtRun<'e>> {
-    fn parts(stmt: &Statement) -> &[Statement] {
-        match stmt {
-            Statement::Block { body } => body,
-            one => std::slice::from_ref(one),
-        }
-    }
-    fn mentions(e: &Expr, names: &[&str]) -> bool {
-        let mut found = false;
-        streaming::walk_expr(e, &mut |sub| {
-            found |= matches!(sub, Expr::ArrayAccess(..))
-                || matches!(sub, Expr::Var(n) if names.contains(&n.as_str()));
-        });
-        found
-    }
-    let stepped = |stmt: &'e Statement| -> Option<&'e str> {
-        match stmt {
-            Statement::Expr(Expr::PostIncrement(e) | Expr::PreIncrement(e)) => match e.as_ref() {
-                Expr::Var(n) => Some(n.as_str()),
-                _ => None,
-            },
-            Statement::Assign { target: Expr::Var(n), value: Expr::BinOp(l, BinOp::Add, r), .. }
-                if matches!(l.as_ref(), Expr::Var(v) if v == n) && matches!(r.as_ref(), Expr::IntLiteral(1)) =>
-            {
-                Some(n.as_str())
-            }
-            _ => None,
-        }
-    };
-    let [Statement::Assign { target: Expr::ArrayAccess(dst, at), value, compound: false }] = body else {
-        return None;
-    };
-    let (root, scale) = match value {
-        Expr::BinOp(l, BinOp::Mul, r) if matches!(r.as_ref(), Expr::Var(_)) => (l.as_ref(), Some(r.as_ref())),
-        other => (other, None),
-    };
-    let Expr::FuncCall(f, args) = root else { return None };
-    let [Expr::ArrayAccess(src, from)] = args.as_slice() else { return None };
-    let (Expr::Var(d), Expr::Var(s)) = (at.as_ref(), from.as_ref()) else { return None };
-    if !matches!(MathFn::from_name(f), Some(MathFn::Sqrt)) {
-        return None;
-    }
-    let indices: Vec<&str> = if s == d { vec![s.as_str()] } else { vec![s.as_str(), d.as_str()] };
-    let steps: Vec<&str> = parts(update).iter().map(stepped).collect::<Option<_>>()?;
-    let mut starts = Vec::new();
-    for stmt in parts(init) {
-        let Statement::Assign { target: Expr::Var(n), value, compound: false } = stmt else { return None };
-        if mentions(value, &indices) || !is_pure_operand(value) {
-            return None;
-        }
-        starts.push(n.as_str());
-    }
-    let same = |seen: &[&str]| seen.len() == indices.len() && indices.iter().all(|i| seen.contains(i));
-    if !same(&steps) || !same(&starts) {
-        return None;
-    }
-    let Expr::BinOp(idx, cmp @ (BinOp::Less | BinOp::LessEq), bound) = condition else { return None };
-    if !matches!(idx.as_ref(), Expr::Var(n) if n == s)
-        || mentions(bound, &indices)
-        || !is_pure_operand(bound)
-        || scale.is_some_and(|k| mentions(k, &indices))
-    {
-        return None;
-    }
-    Some(SqrtRun {
-        src,
-        s,
-        dst,
-        d,
-        bound,
-        inclusive: matches!(cmp, BinOp::LessEq),
-        scale,
-    })
-}
-
 /// The names [`wide_loop`] asks the body about.
 struct WideKinds<'a> {
-    /// A `double` input span.
+    /// A span of `double` the loop may read.
     input: &'a dyn Fn(&str) -> bool,
     /// A `double` output span.
     output: &'a dyn Fn(&str) -> bool,
@@ -3257,17 +3272,27 @@ struct WideKinds<'a> {
     real: &'a dyn Fn(&str) -> bool,
     /// An `int` scalar.
     int: &'a dyn Fn(&str) -> bool,
-    /// The scalar body renders `l + r` as a fused multiply-add.
-    fuses: &'a dyn Fn(&Expr, &Expr) -> bool,
+    fs: &'a fma::FmaCtx<'a>,
 }
 
-enum WideStore<'e> {
-    /// `out[at] = value`; behind a guard, `0.0` where the guard is `.1`.
-    Map { value: &'e Expr, guard: Option<(&'e Expr, bool)> },
-    /// `sum += value` where the guard holds, if there is one, then `out[at] =
-    /// sum`. A compound add with the sum on the left renders `sum += t`;
-    /// anything else `sum = l + r` in the source's operand order.
-    Sum { sum: &'e str, value: &'e Expr, guard: Option<&'e Expr>, compound: bool, sum_first: bool },
+enum WideStep<'e> {
+    /// A real local set from lanes.
+    Set(&'e str, &'e Expr),
+    /// `outs[.0][at] = .1`; behind the compare `.2`, `0.0` where it is `.3`.
+    Store(usize, &'e Expr, Option<(&'e Expr, bool)>),
+}
+
+/// `sum += value` where the guard holds, if there is one, then `out[at] = sum`.
+/// A compound add with the sum on the left renders `sum += t`; anything else
+/// `sum = l + r` in the source's operand order.
+struct WideSum<'e> {
+    sum: &'e str,
+    value: &'e Expr,
+    /// The add as written, `sum` and `value` in their order.
+    whole: &'e Expr,
+    guard: Option<&'e Expr>,
+    compound: bool,
+    sum_first: bool,
 }
 
 struct WideLoop<'e> {
@@ -3275,118 +3300,235 @@ struct WideLoop<'e> {
     trip: Expr,
     /// Each index the loop moves, by one per pass.
     steps: Vec<(&'e str, i64)>,
-    /// Real scalars set from lanes once per pass, each before any read.
-    locals: Vec<(&'e str, &'e Expr)>,
-    /// `(array, index)` of each input read.
+    /// The pass, in its order, short of the running sum.
+    pass: Vec<WideStep<'e>>,
+    sum: Option<WideSum<'e>>,
+    /// `(array, index)` of each span read.
     reads: Vec<(&'e str, &'e str)>,
-    out: &'e str,
-    at: &'e str,
-    store: WideStore<'e>,
+    /// `(array, index)` of each output stored, a running sum's last.
+    outs: Vec<(&'e str, &'e str)>,
+}
+
+impl WideLoop<'_> {
+    fn local(&self, n: &str) -> bool {
+        self.pass.iter().any(|s| matches!(s, WideStep::Set(t, _) if *t == n))
+    }
+
+    fn sets_locals(&self) -> bool {
+        self.pass.iter().any(|s| matches!(s, WideStep::Set(..)))
+    }
 }
 
 /// A bar loop whose passes share nothing but a running sum, which RyuJIT runs
-/// one bar at a time where four fit a `Vector256`: per pass, real locals set
-/// from lanes, then `out[o] = e` or `s += e; out[o] = s`, the store or the add
-/// possibly behind an ordered compare of lanes, then the index steps. A lane is
-/// an input element at an index the loop moves forward by one, a literal, a
-/// real scalar the loop leaves alone, a local set earlier in the pass, or
-/// `+ - * /` of lanes that the scalar body does not fuse. A guarded store has
-/// `0.0` on one arm.
+/// one bar at a time where a vector holds several: per pass, real locals set
+/// from lanes and stores `out[o] = e`, a store possibly behind an ordered
+/// compare of lanes with `0.0` on one arm; or, last, `s += e; out[o] = s`, the
+/// add possibly behind such a compare; then the index steps. A lane is an
+/// element at an index the loop moves forward by one, a literal, a scalar the
+/// loop leaves alone, a local set earlier in the pass, or [`wide_expr`]'s
+/// operations on lanes.
 ///
 /// Each lane does the scalar pass's operations in its order, so it holds the
-/// scalar's bits, and an ordered compare fails on NaN as the scalar test does.
-/// A vector pass cannot skip: where the guard sends the store to `0.0` it
-/// stores `+0.0`, and where it skips the add it adds `-0.0`, which leaves
-/// every sum as it was, `-0.0` and NaN included.
+/// scalar's bits, and a compare treats NaN as the scalar test does. A vector
+/// pass cannot skip: where the guard sends the store to `0.0` it stores
+/// `+0.0`, and where it skips the add it adds `-0.0`, which leaves every sum
+/// as it was, `-0.0` and NaN included.
+#[allow(clippy::too_many_lines)]
 fn wide_loop<'e>(
     cond: &'e Expr,
     body: &'e [Statement],
     update: Option<&'e Statement>,
     kinds: &WideKinds,
 ) -> Option<WideLoop<'e>> {
-    let mut pass = wide_code(body);
+    let mut code = wide_code(body);
     if let Some(u) = update {
-        pass.extend(match u {
+        code.extend(match u {
             Statement::Block { body } => wide_code(body),
             one => vec![one],
         });
     }
     let mut steps: Vec<(&str, i64)> = Vec::new();
-    while let Some(step) = pass.last().and_then(|s| wide_step(s)) {
+    while let Some(step) = code.last().and_then(|s| wide_step(s)) {
         steps.push(step);
-        pass.pop();
+        code.pop();
     }
-    let (out, at, store) = wide_store(&mut pass, kinds)?;
-    let (at, bumped) = match at {
-        Expr::PostIncrement(v) => (v.as_ref(), true),
-        other => (other, false),
+    let mut outs: Vec<(&str, &str)> = Vec::new();
+    let mut bumped: Option<&str> = None;
+    let index_of = |at: &'e Expr| match at {
+        Expr::PostIncrement(v) => match v.as_ref() {
+            Expr::Var(n) => Some((n.as_str(), true)),
+            _ => None,
+        },
+        Expr::Var(n) => Some((n.as_str(), false)),
+        _ => None,
     };
-    let Expr::Var(at) = at else { return None };
-    if bumped {
-        steps.push((at.as_str(), 1));
+    let summed = wide_sum(&code);
+    if let Some((_, _, s)) = &summed {
+        let Expr::BinOp(l, _, r) = s.whole else { return None };
+        if !(kinds.real)(s.sum) || (!(s.compound && s.sum_first) && wide_fused(l, r, kinds.fs).is_some()) {
+            return None;
+        }
+        code.truncate(code.len() - 2);
     }
-    let mut locals: Vec<(&str, &Expr)> = Vec::new();
-    for s in &pass {
-        let Statement::Assign { target: Expr::Var(t), value, compound: false } = s else { return None };
-        locals.push((t.as_str(), value));
+    let mut pass: Vec<WideStep> = Vec::new();
+    for s in code {
+        if let Statement::Assign { target: Expr::Var(t), value, compound: false } = s {
+            pass.push(WideStep::Set(t.as_str(), value));
+            continue;
+        }
+        let (out, at, value, guard) = wide_store(s)?;
+        let (at, bump) = index_of(at)?;
+        bumped = if bump { Some(at) } else { bumped };
+        outs.push((out, at));
+        pass.push(WideStep::Store(outs.len() - 1, value, guard));
+    }
+    let sum = match summed {
+        Some((out, at, sum)) => {
+            let (at, bump) = index_of(at)?;
+            bumped = if bump { Some(at) } else { bumped };
+            outs.push((out, at));
+            Some(sum)
+        }
+        None => None,
+    };
+    steps.extend(bumped.map(|v| (v, 1)));
+    // An unrolled loop copies well enough, and period 1 is all that copies.
+    if sum.is_none() && pass.iter().all(|s| matches!(s, WideStep::Store(_, Expr::ArrayAccess(..), None))) {
+        return None;
+    }
+    if outs.is_empty() || (sum.is_some() && outs.len() > 1) || (bumped.is_some() && outs.len() > 1) {
+        return None;
     }
 
     let step_of = |v: &str| steps.iter().find(|(n, _)| *n == v).map(|(_, d)| *d);
-    let sum = match &store {
-        WideStore::Sum { sum, .. } => Some(*sum),
-        WideStore::Map { .. } => None,
-    };
-    let names: Vec<&str> =
-        locals.iter().map(|(t, _)| *t).chain(sum).chain(steps.iter().map(|(v, _)| *v)).chain([out]).collect();
+    let mut locals: Vec<&str> = pass.iter().filter_map(|s| if let WideStep::Set(t, _) = s { Some(*t) } else { None }).collect();
+    locals.sort_unstable();
+    locals.dedup();
+    let names: Vec<&str> = locals
+        .iter()
+        .copied()
+        .chain(sum.iter().map(|s| s.sum))
+        .chain(steps.iter().map(|(v, _)| *v))
+        .chain(outs.iter().map(|(o, _)| *o))
+        .collect();
     let mut unique = names.clone();
     unique.sort_unstable();
     unique.dedup();
     if unique.len() != names.len()
-        || step_of(at) != Some(1)
+        || outs.iter().any(|(o, at)| step_of(at) != Some(1) || !(kinds.output)(o))
         || steps.iter().any(|(v, _)| !(kinds.int)(v))
-        || locals.iter().any(|(t, _)| !(kinds.real)(t))
-        || !(kinds.output)(out)
+        || locals.iter().any(|t| !(kinds.real)(t))
     {
         return None;
     }
     let assigned = |n: &str| names.contains(&n);
 
     // `out[o++] = in[o]` would read the stepped `o`.
-    let ok_read = |a: &str, v: &str| (kinds.input)(a) && step_of(v) == Some(1) && !(bumped && v == at);
+    let ok_read = |a: &str, v: &str| (kinds.input)(a) && step_of(v) == Some(1) && bumped != Some(v);
+    let ok_int = |n: &str| !assigned(n) && (kinds.int)(n);
     let mut reads: Vec<(&str, &str)> = Vec::new();
     let mut set_before: Vec<&str> = Vec::new();
-    for (t, value) in &locals {
+    let mut stored = false;
+    for s in &pass {
         let ok_var = |n: &str| set_before.contains(&n) || (!assigned(n) && (kinds.real)(n));
-        if !wide_expr(value, &ok_var, &ok_read, kinds.fuses, &mut reads) {
+        let lanes = WideNames { var: &ok_var, int: &ok_int, read: &ok_read };
+        let (value, guard) = match s {
+            WideStep::Set(_, value) => (*value, None),
+            WideStep::Store(_, value, guard) => (*value, guard.map(|(g, _)| g)),
+        };
+        // Computed in place, a vector store covers inputs the next bars of the
+        // same pass have yet to read, so every load comes first.
+        let mut loads = false;
+        for e in std::iter::once(value).chain(guard) {
+            streaming::walk_expr(e, &mut |x| loads |= matches!(x, Expr::ArrayAccess(..)));
+        }
+        if stored && loads {
             return None;
         }
-        set_before.push(t);
+        stored |= matches!(s, WideStep::Store(..));
+        if !wide_expr(value, &lanes, &mut reads) || !guard.is_none_or(|g| wide_compare(g, &lanes, &mut reads)) {
+            return None;
+        }
+        if let WideStep::Set(t, _) = s {
+            set_before.push(t);
+        }
     }
-    let ok_var = |n: &str| set_before.contains(&n) || (!assigned(n) && (kinds.real)(n));
-    let (value, guard) = match &store {
-        WideStore::Map { value, guard } => (*value, guard.map(|(g, _)| g)),
-        WideStore::Sum { value, guard, .. } => (*value, *guard),
-    };
-    let guard_ok = match guard {
-        Some(Expr::BinOp(l, _, r)) => wide_operands(l, r, &ok_var, &ok_read, kinds.fuses, &mut reads),
-        Some(_) => false,
-        None => true,
-    };
-    // Only a pass with a true divide gains at every length: a cheaper pass
-    // runs out of memory bandwidth once its arrays leave the cache, and there
-    // the scalar loop is faster. A divide by a power of two the JIT already
-    // turns into a multiply.
-    let mut divides = false;
-    for e in locals.iter().map(|(_, v)| *v).chain([value]) {
-        streaming::walk_expr(e, &mut |x| {
-            divides |= matches!(x, Expr::BinOp(_, BinOp::Div, r) if !power_of_two(r));
-        });
+    if let Some(s) = &sum {
+        let ok_var = |n: &str| set_before.contains(&n) || (!assigned(n) && (kinds.real)(n));
+        let lanes = WideNames { var: &ok_var, int: &ok_int, read: &ok_read };
+        if !wide_expr(s.value, &lanes, &mut reads) || !s.guard.is_none_or(|g| wide_compare(g, &lanes, &mut reads)) {
+            return None;
+        }
+        // The adds stay one at a time, so only the divides of the addend gain.
+        let mut divides = false;
+        let mut look = |e: &Expr| {
+            streaming::walk_expr(e, &mut |x| divides |= matches!(x, Expr::BinOp(_, BinOp::Div, r) if exact_inverse(r).is_none()));
+        };
+        look(s.value);
+        for p in &pass {
+            if let WideStep::Set(_, value) = p {
+                look(value);
+            }
+        }
+        if !divides {
+            return None;
+        }
     }
-    if !wide_expr(value, &ok_var, &ok_read, kinds.fuses, &mut reads) || !guard_ok || reads.is_empty() || !divides {
+    if reads.is_empty() {
         return None;
     }
     let trip = wide_trip(cond, &step_of, &assigned)?;
-    Some(WideLoop { trip, steps, locals, reads, out, at, store })
+    Some(WideLoop { trip, steps, pass, sum, reads, outs })
+}
+
+/// `body` with each `in[v++]` read at `v` and `v` stepped at its end, for each
+/// `v` the body names nowhere else; `None` when it has no such read.
+fn steps_after_reads(cond: &Expr, body: &[Statement], update: Option<&Statement>, input: &dyn Fn(&str) -> bool) -> Option<Vec<Statement>> {
+    // Rewritten expression by expression, so what a branch or an inner loop
+    // steps is refused below with every other name in one.
+    let mut bumps: Vec<String> = Vec::new();
+    let mut named: Vec<String> = Vec::new();
+    let mut nested = false;
+    for s in body.iter().chain(update) {
+        let plain = matches!(s, Statement::Assign { .. } | Statement::Expr(_) | Statement::Comment(_));
+        streaming::for_each_stmt(std::slice::from_ref(s), &mut |s| {
+            streaming::walk_stmt_own_exprs(s, &mut |e| {
+                streaming::walk_expr(e, &mut |x| match x {
+                    Expr::Var(n) => named.push(n.clone()),
+                    Expr::ArrayAccess(a, at) if input(a) => {
+                        if let Expr::PostIncrement(v) = at.as_ref() {
+                            if let Expr::Var(v) = v.as_ref() {
+                                nested |= !plain;
+                                bumps.push(v.clone());
+                            }
+                        }
+                    }
+                    _ => {}
+                });
+            });
+        });
+    }
+    if bumps.is_empty() || nested || bumps.iter().any(|b| named.iter().filter(|n| *n == b).count() != 1) {
+        return None;
+    }
+    let mut assigned = false;
+    streaming::walk_expr(cond, &mut |x| assigned |= matches!(x, Expr::PostIncrement(_) | Expr::PreIncrement(_) | Expr::PostDecrement(_) | Expr::PreDecrement(_)));
+    if assigned {
+        return None;
+    }
+    let mut out = streaming::rewrite_stmts(
+        body,
+        &|e| match e {
+            Expr::ArrayAccess(a, at) if input(&a) => match *at {
+                Expr::PostIncrement(v) => Expr::ArrayAccess(a, v),
+                at => Expr::ArrayAccess(a, Box::new(at)),
+            },
+            e => e,
+        },
+        &Some,
+    );
+    out.extend(bumps.into_iter().map(|v| Statement::Expr(Expr::PostIncrement(Box::new(Expr::Var(v))))));
+    Some(out)
 }
 
 fn wide_code(list: &[Statement]) -> Vec<&Statement> {
@@ -3415,36 +3557,31 @@ fn wide_store_of(s: &Statement) -> Option<(&str, &Expr, &Expr)> {
     Some((out.as_str(), at.as_ref(), value))
 }
 
-/// Takes the store of a [`wide_loop`] pass, and the add before it, off the end
-/// of `pass`: the output, its index as written, and what is stored.
-fn wide_store<'e>(pass: &mut Vec<&'e Statement>, kinds: &WideKinds) -> Option<(&'e str, &'e Expr, WideStore<'e>)> {
+/// A store of a [`wide_loop`] pass: the output, its index as written, and what
+/// [`WideStep::Store`] keeps of it.
+#[allow(clippy::type_complexity)]
+fn wide_store(s: &Statement) -> Option<(&str, &Expr, &Expr, Option<(&Expr, bool)>)> {
     let is_zero = |e: &Expr| matches!(e, Expr::Literal(v) if v.to_bits() == 0) || matches!(e, Expr::IntLiteral(0));
-    let ordered = |e: &Expr| matches!(e, Expr::BinOp(_, BinOp::Less | BinOp::LessEq | BinOp::Greater | BinOp::GreaterEq, _));
-    let last = pass.pop()?;
-    let summed = match (wide_store_of(last), pass.last()) {
-        (Some((out, at, Expr::Var(sum))), Some(prev)) => wide_add(prev, sum).map(|a| (out, at, sum.as_str(), a)),
-        _ => None,
-    };
-    if let Some((out, at, sum, (value, whole, guard, compound))) = summed {
-        pass.pop();
-        let Expr::BinOp(l, _, r) = whole else { return None };
-        let sum_first = matches!(l.as_ref(), Expr::Var(n) if n == sum);
-        if !(kinds.real)(sum) || guard.is_some_and(|g| !ordered(g)) || (!(compound && sum_first) && (kinds.fuses)(l, r)) {
-            return None;
-        }
-        return Some((out, at, WideStore::Sum { sum, value, guard, compound, sum_first }));
+    if let Some((out, at, value)) = wide_store_of(s) {
+        return Some((out, at, value, None));
     }
-    if let Some((out, at, value)) = wide_store_of(last) {
-        return Some((out, at, WideStore::Map { value, guard: None }));
-    }
-    let Statement::If { condition, then_body, else_body, .. } = last else { return None };
+    let Statement::If { condition, then_body, else_body, .. } = s else { return None };
     let ([then_s], [else_s]) = (&wide_code(then_body)[..], &wide_code(else_body)[..]) else { return None };
     let ((out, at, x), (out2, at2, y)) = (wide_store_of(then_s)?, wide_store_of(else_s)?);
-    if out != out2 || at != at2 || !ordered(condition) {
+    if out != out2 || at != at2 {
         return None;
     }
     let (value, zero_when) = if is_zero(x) { (y, true) } else if is_zero(y) { (x, false) } else { return None };
-    Some((out, at, WideStore::Map { value, guard: Some((condition, zero_when)) }))
+    Some((out, at, value, Some((condition, zero_when))))
+}
+
+/// The running sum that ends a [`wide_loop`] pass, as its last two statements.
+fn wide_sum<'e>(code: &[&'e Statement]) -> Option<(&'e str, &'e Expr, WideSum<'e>)> {
+    let [.., prev, last] = code else { return None };
+    let (out, at, Expr::Var(sum)) = wide_store_of(last)? else { return None };
+    let (value, whole, guard, compound) = wide_add(prev, sum)?;
+    let sum_first = matches!(whole, Expr::BinOp(l, ..) if matches!(l.as_ref(), Expr::Var(n) if n == sum));
+    Some((out, at, WideSum { sum, value, whole, guard, compound, sum_first }))
 }
 
 /// `sum += e`, `sum = sum + e` or `sum = e + sum`, possibly behind a guard:
@@ -3467,15 +3604,16 @@ fn wide_add<'e>(s: &'e Statement, sum: &str) -> Option<(&'e Expr, &'e Expr, Opti
     (t == sum).then_some((e, whole, guard, *compound))
 }
 
-/// Whether `d` is a literal power of two.
-fn power_of_two(d: &Expr) -> bool {
+/// `1/d` for a literal power of two `d`: a multiply by it is the divide.
+fn exact_inverse(d: &Expr) -> Option<f64> {
     #[allow(clippy::cast_precision_loss)]
     let d = match d {
-        Expr::Literal(v) => v.abs(),
-        Expr::IntLiteral(k) => k.unsigned_abs() as f64,
-        _ => return false,
+        Expr::Literal(v) => *v,
+        Expr::IntLiteral(k) => *k as f64,
+        _ => return None,
     };
-    d.is_normal() && d.to_bits() & ((1u64 << 52) - 1) == 0
+    let inverse = 1.0 / d;
+    (d.is_normal() && inverse.is_normal() && d.to_bits() & ((1u64 << 52) - 1) == 0).then_some(inverse)
 }
 
 /// The passes a [`wide_loop`] condition allows at loop entry, over a counter
@@ -3487,7 +3625,7 @@ fn wide_trip(cond: &Expr, step_of: &dyn Fn(&str) -> Option<i64>, assigned: &dyn 
     streaming::walk_expr(bound, &mut |x| {
         fixed &= match x {
             Expr::Var(n) => !assigned(n),
-            Expr::ArrayAccess(..) | Expr::PointerDeref(_) => false,
+            Expr::ArrayAccess(..) => false,
             _ => true,
         };
     });
@@ -3501,20 +3639,39 @@ fn wide_trip(cond: &Expr, step_of: &dyn Fn(&str) -> Option<i64>, assigned: &dyn 
     }
 }
 
-/// Whether `e` is a lane of [`wide_loop`], recording each input it reads.
-fn wide_expr<'e>(
-    e: &'e Expr,
-    ok_var: &dyn Fn(&str) -> bool,
-    ok_read: &dyn Fn(&str, &str) -> bool,
-    fuses: &dyn Fn(&Expr, &Expr) -> bool,
-    reads: &mut Vec<(&'e str, &'e str)>,
-) -> bool {
+/// What a lane may name.
+struct WideNames<'a> {
+    var: &'a dyn Fn(&str) -> bool,
+    int: &'a dyn Fn(&str) -> bool,
+    read: &'a dyn Fn(&str, &str) -> bool,
+}
+
+/// The operands of the fused multiply-add the scalar body renders `l + r` as,
+/// when it does.
+fn wide_fused<'x>(l: &'x Expr, r: &'x Expr, fs: &fma::FmaCtx) -> Option<(&'x Expr, &'x Expr, &'x Expr)> {
+    if fma::EMIT_FMA { fma::fuse_operands(l, &BinOp::Add, r, fs) } else { None }
+}
+
+/// The vector form of a math function of one lane: `Vector`'s name for it, then
+/// `Vector256`'s and `Vector128`'s.
+fn wide_call(name: &str) -> Option<(&'static str, &'static str)> {
+    match MathFn::from_name(name)? {
+        MathFn::Sqrt => Some(("SquareRoot", "Sqrt")),
+        MathFn::Floor => Some(("Floor", "Floor")),
+        MathFn::Ceil => Some(("Ceiling", "Ceiling")),
+        MathFn::Abs => Some(("Abs", "Abs")),
+        _ => None,
+    }
+}
+
+/// Whether `e` is a lane of [`wide_loop`], recording each element it reads.
+fn wide_expr<'e>(e: &'e Expr, names: &WideNames, reads: &mut Vec<(&'e str, &'e str)>) -> bool {
     match e {
         Expr::Literal(_) => true,
-        Expr::Var(n) => ok_var(n),
+        Expr::Var(n) => (names.var)(n),
         Expr::ArrayAccess(a, i) => {
             let Expr::Var(v) = i.as_ref() else { return false };
-            if !ok_read(a, v) {
+            if !(names.read)(a, v) {
                 return false;
             }
             if !reads.contains(&(a.as_str(), v.as_str())) {
@@ -3522,106 +3679,166 @@ fn wide_expr<'e>(
             }
             true
         }
-        Expr::Cast(VarType::Real, x) => wide_expr(x, ok_var, ok_read, fuses, reads),
-        Expr::BinOp(l, op @ (BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div), r) => {
-            wide_operands(l, r, ok_var, ok_read, fuses, reads) && !(*op == BinOp::Add && fuses(l, r))
-        }
+        Expr::Cast(VarType::Real, x) => wide_expr(x, names, reads),
+        Expr::FuncCall(f, args) => match args.as_slice() {
+            [x] if wide_call(f).is_some() => wide_expr(x, names, reads),
+            _ => false,
+        },
+        Expr::Ternary(c, x, y) => wide_compare(c, names, reads) && wide_operands(x, y, names, reads),
+        Expr::BinOp(l, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div, r) => wide_operands(l, r, names, reads),
         _ => false,
     }
 }
 
-/// Both operands of a binary lane: lanes, or one an integer literal, which
-/// the other being real makes a double.
-fn wide_operands<'e>(
-    l: &'e Expr,
-    r: &'e Expr,
-    ok_var: &dyn Fn(&str) -> bool,
-    ok_read: &dyn Fn(&str, &str) -> bool,
-    fuses: &dyn Fn(&Expr, &Expr) -> bool,
-    reads: &mut Vec<(&'e str, &'e str)>,
-) -> bool {
-    let mut side = |x: &'e Expr| matches!(x, Expr::IntLiteral(_)) || wide_expr(x, ok_var, ok_read, fuses, reads);
-    !matches!((l, r), (Expr::IntLiteral(_), Expr::IntLiteral(_))) && side(l) && side(r)
-}
-
-/// `e`, a lane of `run`, four bars wide at `_vk`.
-fn wide_text(e: &Expr, run: &WideLoop, scalar: &dyn Fn(&Expr) -> String) -> String {
-    match e {
-        Expr::Var(n) if run.locals.iter().any(|(t, _)| t == n) => format!("_v_{n}"),
-        Expr::Literal(_) | Expr::Var(_) => format!("Vector256.Create({})", scalar(e)),
-        Expr::IntLiteral(k) => format!("Vector256.Create((double){k})"),
-        Expr::ArrayAccess(a, i) => {
-            let j = run.reads.iter().position(|(ra, rv)| ra == a && matches!(i.as_ref(), Expr::Var(v) if v == rv));
-            format!("Vector256.Create(_v{}.Slice(_vk, 4))", j.expect("wide_loop records every read"))
-        }
-        Expr::Cast(_, x) => wide_text(x, run, scalar),
-        Expr::BinOp(l, op, r) => {
-            let side = |x: &Expr| {
-                let t = wide_text(x, run, scalar);
-                if matches!(x, Expr::BinOp(..)) { format!("({t})") } else { t }
-            };
-            let op = match op {
-                BinOp::Add => "+",
-                BinOp::Sub => "-",
-                BinOp::Mul => "*",
-                _ => "/",
-            };
-            format!("{} {op} {}", side(l), side(r))
-        }
-        _ => unreachable!("wide_loop admits no other lane"),
-    }
-}
-
-/// One vector pass of `run`, four bars at `_vk`: its locals, then its store
-/// into `_v<slot>`.
-fn wide_pass(run: &WideLoop, scalar: &dyn Fn(&Expr) -> String, slot: usize, pad: &str) -> String {
-    let wide = |e: &Expr| wide_text(e, run, scalar);
-    let mask = |g: &Expr| {
-        let Expr::BinOp(l, op, r) = g else { unreachable!("wide_loop guards are compares") };
-        let compare = match op {
-            BinOp::Less => "LessThan",
-            BinOp::LessEq => "LessThanOrEqual",
-            BinOp::Greater => "GreaterThan",
-            _ => "GreaterThanOrEqual",
-        };
-        format!("Vector256.{compare}({}, {})", wide(l), wide(r))
+/// A compare of two lanes.
+fn wide_compare<'e>(e: &'e Expr, names: &WideNames, reads: &mut Vec<(&'e str, &'e str)>) -> bool {
+    let Expr::BinOp(l, BinOp::Less | BinOp::LessEq | BinOp::Greater | BinOp::GreaterEq | BinOp::Eq | BinOp::NotEq, r) = e else {
+        return false;
     };
-    let mut out = String::new();
-    for (local, value) in &run.locals {
-        let _ = writeln!(out, "{pad}var _v_{local} = {};", wide(value));
-    }
-    match &run.store {
-        WideStore::Map { value, guard } => {
-            let lanes = wide(value);
-            let stored = match guard {
-                None => lanes,
-                Some((g, true)) => format!("Vector256.AndNot({lanes}, {})", mask(g)),
-                Some((g, false)) => format!("Vector256.BitwiseAnd({lanes}, {})", mask(g)),
-            };
-            let _ = writeln!(out, "{pad}Vector256.CopyTo({stored}, _v{slot}.Slice(_vk, 4));");
-        }
-        WideStore::Sum { sum, value, guard, compound, sum_first } => {
-            let lanes = wide(value);
-            let term = match guard {
-                None => lanes,
-                Some(g) => format!("Vector256.ConditionalSelect({}, {lanes}, Vector256.Create(-0.0))", mask(g)),
-            };
-            let _ = writeln!(out, "{pad}var _vt = {term};");
-            let total = scalar(&Expr::Var((*sum).to_string()));
-            for lane in 0..4 {
-                let part = format!("_vt.GetElement({lane})");
-                let add = match (compound, sum_first) {
-                    (true, true) => format!("{total} += {part}"),
-                    (_, true) => format!("{total} = {total} + {part}"),
-                    (_, false) => format!("{total} = {part} + {total}"),
+    wide_operands(l, r, names, reads)
+}
+
+/// Both operands of a binary lane: lanes, or one an integer, which the other
+/// being real makes a double.
+fn wide_operands<'e>(l: &'e Expr, r: &'e Expr, names: &WideNames, reads: &mut Vec<(&'e str, &'e str)>) -> bool {
+    let whole = |x: &Expr| match x {
+        Expr::IntLiteral(_) => true,
+        Expr::Var(n) => (names.int)(n),
+        _ => false,
+    };
+    let mut side = |x: &'e Expr| whole(x) || wide_expr(x, names, reads);
+    !(whole(l) && whole(r)) && side(l) && side(r)
+}
+
+/// Renders the lanes of `run` as `lib`: `Vector`, `Vector256` or `Vector128`.
+struct WideText<'a> {
+    run: &'a WideLoop<'a>,
+    lib: &'static str,
+    scalar: &'a dyn Fn(&Expr) -> String,
+    int: &'a dyn Fn(&str) -> bool,
+    fs: &'a fma::FmaCtx<'a>,
+    /// How many bars a sum's pass writes out.
+    width: usize,
+    /// The scalars the loop leaves alone, each broadcast once ahead of it.
+    fixed: std::cell::RefCell<Vec<String>>,
+}
+
+impl WideText<'_> {
+    fn text(&self, e: &Expr) -> String {
+        let lib = self.lib;
+        match e {
+            Expr::Var(n) if self.run.local(n) => format!("_v_{n}"),
+            Expr::Var(n) => {
+                let v = if (self.int)(n) { format!("(double){}", (self.scalar)(e)) } else { (self.scalar)(e) };
+                let mut fixed = self.fixed.borrow_mut();
+                let k = fixed.iter().position(|f| *f == v).unwrap_or_else(|| {
+                    fixed.push(v);
+                    fixed.len() - 1
+                });
+                format!("_vc{k}")
+            }
+            Expr::Literal(_) => format!("{lib}.Create({})", (self.scalar)(e)),
+            Expr::IntLiteral(k) => format!("{lib}.Create((double){k})"),
+            Expr::ArrayAccess(a, i) => {
+                let j = self.run.reads.iter().position(|(ra, rv)| ra == a && matches!(i.as_ref(), Expr::Var(v) if v == rv));
+                format!("_vr{}[_vk]", j.expect("wide_loop records every read"))
+            }
+            Expr::Cast(_, x) => self.text(x),
+            Expr::FuncCall(f, args) => {
+                let (vector, vector256) = wide_call(f).expect("wide_loop admits no other call");
+                format!("{lib}.{}({})", if lib == "Vector" { vector } else { vector256 }, self.text(&args[0]))
+            }
+            Expr::Ternary(c, x, y) => self.select(c, &self.text(x), &self.text(y)),
+            Expr::BinOp(l, op, r) => {
+                if *op == BinOp::Add {
+                    if let Some((a, b, c)) = wide_fused(l, r, self.fs) {
+                        return format!("{lib}.FusedMultiplyAdd({}, {}, {})", self.text(a), self.text(b), self.text(c));
+                    }
+                }
+                let side = |x: &Expr| {
+                    let mut lanes = x;
+                    while let Expr::Cast(_, y) = lanes {
+                        lanes = y;
+                    }
+                    let one_call = matches!(lanes, Expr::BinOp(one, BinOp::Add, other) if wide_fused(one, other, self.fs).is_some());
+                    let t = self.text(lanes);
+                    if matches!(lanes, Expr::BinOp(..)) && !one_call { format!("({t})") } else { t }
                 };
-                let at = if lane == 0 { "_vk".to_string() } else { format!("_vk + {lane}") };
-                let _ = writeln!(out, "{pad}{add};");
-                let _ = writeln!(out, "{pad}_v{slot}[{at}] = {total};");
+                if let (BinOp::Div, Some(inverse)) = (op, exact_inverse(r)) {
+                    return format!("{} * {}", side(l), self.text(&Expr::Literal(inverse)));
+                }
+                let op = match op {
+                    BinOp::Add => "+",
+                    BinOp::Sub => "-",
+                    BinOp::Mul => "*",
+                    _ => "/",
+                };
+                format!("{} {op} {}", side(l), side(r))
+            }
+            _ => unreachable!("wide_loop admits no other lane"),
+        }
+    }
+
+    /// `held` where the compare `c` holds, `other` elsewhere.
+    fn select(&self, c: &Expr, held: &str, other: &str) -> String {
+        let lib = self.lib;
+        let Expr::BinOp(l, op, r) = c else { unreachable!("wide_loop guards are compares") };
+        let (compare, held, other) = match op {
+            BinOp::Less => ("LessThan", held, other),
+            BinOp::LessEq => ("LessThanOrEqual", held, other),
+            BinOp::Greater => ("GreaterThan", held, other),
+            BinOp::GreaterEq => ("GreaterThanOrEqual", held, other),
+            BinOp::Eq => ("Equals", held, other),
+            // True on NaN, as the scalar test is.
+            _ => ("Equals", other, held),
+        };
+        format!("{lib}.ConditionalSelect({lib}.{compare}({}, {}), {held}, {other})", self.text(l), self.text(r))
+    }
+
+    /// One vector pass at `_vk`.
+    fn pass(&self, pad: &str) -> String {
+        let zero = format!("{}.Create(0.0)", self.lib);
+        let mut out = String::new();
+        let mut set: Vec<&str> = Vec::new();
+        for s in &self.run.pass {
+            match s {
+                WideStep::Set(t, value) => {
+                    let var = if set.contains(t) { "" } else { "var " };
+                    let _ = writeln!(out, "{pad}{var}_v_{t} = {};", self.text(value));
+                    set.push(t);
+                }
+                WideStep::Store(k, value, guard) => {
+                    let lanes = self.text(value);
+                    let stored = match guard {
+                        None => lanes,
+                        Some((g, true)) => self.select(g, &zero, &lanes),
+                        Some((g, false)) => self.select(g, &lanes, &zero),
+                    };
+                    let _ = writeln!(out, "{pad}_vw{k}[_vk] = {stored};");
+                }
             }
         }
+        let Some(s) = &self.run.sum else { return out };
+        let lanes = self.text(s.value);
+        let term = match s.guard {
+            None => lanes,
+            Some(g) => self.select(g, &lanes, &format!("{}.Create(-0.0)", self.lib)),
+        };
+        let _ = writeln!(out, "{pad}var _vt = {term};");
+        let total = (self.scalar)(&Expr::Var(s.sum.to_string()));
+        for lane in 0..self.width {
+            let part = format!("_vt.GetElement({lane})");
+            let add = match (s.compound, s.sum_first) {
+                (true, true) => format!("{total} += {part}"),
+                (_, true) => format!("{total} = {total} + {part}"),
+                (_, false) => format!("{total} = {part} + {total}"),
+            };
+            let at = if lane == 0 { format!("_vk * {}", self.width) } else { format!("_vk * {} + {lane}", self.width) };
+            let _ = writeln!(out, "{pad}{add};");
+            let _ = writeln!(out, "{pad}_vo0[{at}] = {total};");
+        }
+        out
     }
-    out
 }
 
 /// Replaces the array-element operand of each `sqrt`, `floor` and `ceil` in
@@ -3830,6 +4047,10 @@ fn render_func_call(
             return format!("Pick(MaskLt({}, {}), {}, {zero})", r(low), r(high), r(v));
         }
         let [Expr::BinOp(l1, BinOp::Less, h1), v1, Expr::BinOp(l2, BinOp::Less, h2), v2] = args else { panic!("{fname} takes `<`s, each with a value") };
+        // Side by side, the two compares wait on nothing but this bar.
+        if let Expr::Neg(v2) = v2 {
+            return format!("(Pick(MaskLt({}, {}), {}, -0.0) - KeepIfLt({}, {}, {}))", r(l1), r(h1), r(v1), r(l2), r(h2), r(v2));
+        }
         return format!("Pick(MaskLt({}, {}), {}, Pick(MaskLt({}, {}), {}, -0.0))", r(l1), r(h1), r(v1), r(l2), r(h2), r(v2));
     }
     // Check if this is a call to a helper function that can be inlined

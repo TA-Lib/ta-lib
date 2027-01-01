@@ -80,6 +80,7 @@ public partial class Core
       }
       return 0;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode EmaImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<double> inReal,
@@ -207,6 +208,7 @@ public partial class Core
       outNBElement = outIdx;
       return RetCode.Success ;
    }
+   [MethodImpl(MethodImplOptions.NoInlining)]
    internal RetCode EmaImpl( int startIdx,
                              int endIdx,
                              ReadOnlySpan<float> inReal,
@@ -523,12 +525,12 @@ public partial class Core
    /// </remarks>
    public sealed class EmaStream
    {
-      internal double backMA;
-      internal double emaK;
+      internal double held;
       internal double emaBeta2;
       internal double emaBackK;
       internal double cur_outReal;
-      internal double held;
+      internal double emaK;
+      internal double backMA;
       /* The bars before the range ends at the last index in the low 31 bits, below 0 at a
          period of 1: Update's fast path tests this alone. */
       internal int left;

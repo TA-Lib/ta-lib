@@ -132,8 +132,8 @@ export function psoImpl(
   if (optInFastK_Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInFastK_Period <= 30) {
-    sufHighest = pso_sufHighest_slot ?? new Float64Array(30);
+  if (optInFastK_Period <= 256) {
+    sufHighest = pso_sufHighest_slot ?? new Float64Array(256);
     pso_sufHighest_slot = null;
   } else {
     sufHighest = new Float64Array(optInFastK_Period);
@@ -144,8 +144,8 @@ export function psoImpl(
   if (optInFastK_Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInFastK_Period <= 30) {
-    preHighest = pso_preHighest_slot ?? new Float64Array(30);
+  if (optInFastK_Period <= 256) {
+    preHighest = pso_preHighest_slot ?? new Float64Array(256);
     pso_preHighest_slot = null;
   } else {
     preHighest = new Float64Array(optInFastK_Period);
@@ -156,8 +156,8 @@ export function psoImpl(
   if (optInFastK_Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInFastK_Period <= 30) {
-    sufLowest = pso_sufLowest_slot ?? new Float64Array(30);
+  if (optInFastK_Period <= 256) {
+    sufLowest = pso_sufLowest_slot ?? new Float64Array(256);
     pso_sufLowest_slot = null;
   } else {
     sufLowest = new Float64Array(optInFastK_Period);
@@ -168,8 +168,8 @@ export function psoImpl(
   if (optInFastK_Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInFastK_Period <= 30) {
-    preLowest = pso_preLowest_slot ?? new Float64Array(30);
+  if (optInFastK_Period <= 256) {
+    preLowest = pso_preLowest_slot ?? new Float64Array(256);
     pso_preLowest_slot = null;
   } else {
     preLowest = new Float64Array(optInFastK_Period);
@@ -421,16 +421,16 @@ export function psoImpl(
     today = today + nAvail + 1;
     blockStart = blockNext;
   }
-  if (sufHighest.length === 30) {
+  if (sufHighest.length === 256) {
     pso_sufHighest_slot = sufHighest;
   }
-  if (preHighest.length === 30) {
+  if (preHighest.length === 256) {
     pso_preHighest_slot = preHighest;
   }
-  if (sufLowest.length === 30) {
+  if (sufLowest.length === 256) {
     pso_sufLowest_slot = sufLowest;
   }
-  if (preLowest.length === 30) {
+  if (preLowest.length === 256) {
     pso_preLowest_slot = preLowest;
   }
   outNBElement.value = outIdx;

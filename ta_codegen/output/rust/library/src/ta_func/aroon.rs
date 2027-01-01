@@ -450,7 +450,7 @@ impl Core {
         sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
         sp.x_inLow[(sp.today & sp.xMask) as usize] = inLow;
         // Keep track of the lowestIdx
-        tmp = sp.x_inLow[(sp.today & sp.xMask) as usize];
+        tmp = inLow;
         if sp.lowestIdx < sp.trailingIdx {
             sp.lowestIdx = sp.trailingIdx;
             sp.lowest = sp.x_inLow[(sp.lowestIdx & sp.xMask) as usize];
@@ -467,7 +467,7 @@ impl Core {
             sp.lowest = tmp;
         }
         // Keep track of the highestIdx
-        tmp = sp.x_inHigh[(sp.today & sp.xMask) as usize];
+        tmp = inHigh;
         if sp.highestIdx < sp.trailingIdx {
             sp.highestIdx = sp.trailingIdx;
             sp.highest = sp.x_inHigh[(sp.highestIdx & sp.xMask) as usize];
@@ -830,7 +830,7 @@ impl AroonStream {
             pkVal0 = inHigh;
             pkVal1 = inLow;
             // Keep track of the lowestIdx
-            tmp = pkVal1;
+            tmp = inLow;
             if lowestIdx < sp.trailingIdx {
                 lowestIdx = sp.trailingIdx;
                 lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
@@ -852,7 +852,7 @@ impl AroonStream {
                 lowestIdx = sp.today;
             }
             // Keep track of the highestIdx
-            tmp = pkVal0;
+            tmp = inHigh;
             if highestIdx < sp.trailingIdx {
                 highestIdx = sp.trailingIdx;
                 highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };

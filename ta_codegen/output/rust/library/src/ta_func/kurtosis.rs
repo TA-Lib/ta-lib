@@ -629,7 +629,7 @@ impl Core {
         let mut kurt: f64 = 0.0_f64;
         let mut windowStart: usize = 0_usize;
         sp.x_inReal[(sp.i & sp.xMask) as usize] = inReal;
-        dev = sp.x_inReal[(sp.i & sp.xMask) as usize] - sp.shift;
+        dev = inReal - sp.shift;
         dev2 = dev * dev;
         sp.total1 += dev;
         sp.total2 += dev2;
@@ -1638,7 +1638,7 @@ impl KurtosisStream {
             let mut pkVal0: f64 = 0.0_f64;
             pkSlot0 = (sp.i & sp.xMask) as usize;
             pkVal0 = inReal;
-            dev = pkVal0 - shift;
+            dev = inReal - shift;
             dev2 = dev * dev;
             total1 += dev;
             total2 += dev2;

@@ -31,6 +31,8 @@
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  120226 MF,CC  0 once the denominator decays below the smallest normal double
  *                (#633).
+ *  122926 MF,CC  Block-scan the batch window extremes past the warm-up, except
+ *                where smi_ALT1 keeps the rescan.
  */
 
 TA_LIB_API int TA_SMI_Lookback( int optInTimePeriod, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod )
@@ -84,6 +86,14 @@ TA_LIB_API TA_RetCode TA_SMI( int    startIdx,
                               double        outSMI[],
                               double        outSMISignal[] )
 {
+   double local_sufHighest[30];
+   double *sufHighest = &local_sufHighest[0];
+   double local_preHighest[30];
+   double *preHighest = &local_preHighest[0];
+   double local_sufLowest[30];
+   double *sufLowest = &local_sufLowest[0];
+   double local_preLowest[30];
+   double *preLowest = &local_preLowest[0];
    double kSlow;
    double kFast;
    double kSignal;
@@ -119,6 +129,10 @@ TA_LIB_API TA_RetCode TA_SMI( int    startIdx,
    int nBar;
    int nFast;
    int nSignal;
+   int blockStart;
+   int blockNext;
+   int nAvail;
+   int m;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -156,10 +170,6 @@ TA_LIB_API TA_RetCode TA_SMI( int    startIdx,
    if( outSMI == outSMISignal )
       return TA_BAD_PARAM;
 
-   /* Declared Num, Num, Den, Den: the stream state keeps this order, and with
-    * each stage's pair adjacent gcc 13 packs the steps two by two and then
-    * reads 16 bytes across two of its own stores, which cannot be forwarded.
-    */
    lookbackTotal = TA_SMI_Lookback(optInTimePeriod,optInFastPeriod,optInSlowPeriod,optInSignalPeriod);
    if( startIdx < lookbackTotal )
    {
@@ -174,8 +184,8 @@ TA_LIB_API TA_RetCode TA_SMI( int    startIdx,
    *outBegIdx= startIdx;
    /* Blau's pipeline in one pass. A composed form is not available: the
     * streaming producer model carries exactly one intermediate series
-    * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-    * which must be smoothed separately before they are divided.
+    * and SMI has two, the numerator and the denominator, which must be smoothed
+    * separately before they are divided.
     *
     * Each of the three stages seeds the way ema.c does -- by default a simple
     * average of that stage's first 'period' inputs -- so the result
@@ -451,79 +461,180 @@ TA_LIB_API TA_RetCode TA_SMI( int    startIdx,
    outSMI[0] = smiValue;
    outSMISignal[0] = prevSignal;
    outIdx = 1;
-   /* Stable zone. Every stage is a pure recursion from here on. */
-   while( today <= endIdx )
+   /* Stable zone. Every stage is a pure recursion from here on, and the
+    * window extremes come from the Van Herk / Gil-Werman block scan: a fixed
+    * number of comparisons per bar at any period.
+    */
+   if( today <= endIdx )
    {
-      /* Set the lowest low */
-      tmp = inLow[today];
-      if( lowestIdx < trailingIdx )
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(618);
+      if( (int)optInTimePeriod > (int)(sizeof(local_sufHighest)/sizeof(double)) )
       {
-         lowestIdx = trailingIdx;
-         lowest = inLow[lowestIdx];
-         i = lowestIdx;
-         while( ++i <= today )
+         sufHighest = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !sufHighest )
          {
-            tmp = inLow[i];
-            if( tmp < lowest )
-            {
-               lowestIdx = i;
-               lowest = tmp;
-            }
+            return TA_ALLOC_ERR;
          }
-      } else if( tmp <= lowest )
-      {
-         lowestIdx = today;
-         lowest = tmp;
       }
-      /* Set the highest high */
-      tmp = inHigh[today];
-      if( highestIdx < trailingIdx )
+      else
       {
-         highestIdx = trailingIdx;
-         highest = inHigh[highestIdx];
-         i = highestIdx;
-         while( ++i <= today )
+         sufHighest = &local_sufHighest[0];
+      }
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(619);
+      if( (int)optInTimePeriod > (int)(sizeof(local_preHighest)/sizeof(double)) )
+      {
+         preHighest = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !preHighest )
          {
+            if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         preHighest = &local_preHighest[0];
+      }
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(620);
+      if( (int)optInTimePeriod > (int)(sizeof(local_sufLowest)/sizeof(double)) )
+      {
+         sufLowest = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !sufLowest )
+         {
+            if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+            if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         sufLowest = &local_sufLowest[0];
+      }
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(621);
+      if( (int)optInTimePeriod > (int)(sizeof(local_preLowest)/sizeof(double)) )
+      {
+         preLowest = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !preLowest )
+         {
+            if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+            if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+            if( sufLowest != &local_sufLowest[0] ) TA_Free( sufLowest );
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         preLowest = &local_preLowest[0];
+      }
+      blockStart = today - (optInTimePeriod - 1);
+      while( today <= endIdx )
+      {
+         /* Suffix extrema of the block [blockStart, today]. */
+         i = today;
+         highest = inHigh[i];
+         lowest = inLow[i];
+         sufHighest[optInTimePeriod - 1] = highest;
+         sufLowest[optInTimePeriod - 1] = lowest;
+         TA_UNROLL(4)
+         while( i > blockStart )
+         {
+            i -= 1;
             tmp = inHigh[i];
             if( tmp > highest )
             {
-               highestIdx = i;
                highest = tmp;
             }
+            tmp = inLow[i];
+            if( tmp < lowest )
+            {
+               lowest = tmp;
+            }
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
-      } else if( tmp >= highest )
-      {
-         highestIdx = today;
-         highest = tmp;
+         /* Prefix extrema of the next block, stored one slot up: slot 0
+          * repeats the suffix so that bar 'today' runs the same combine.
+          */
+         blockNext = blockStart + optInTimePeriod;
+         nAvail = endIdx + 1 - blockNext;
+         if( nAvail > optInTimePeriod - 1 )
+         {
+            nAvail = optInTimePeriod - 1;
+         }
+         preHighest[0] = sufHighest[0];
+         preLowest[0] = sufLowest[0];
+         if( nAvail > 0 )
+         {
+            i = 1;
+            highest = inHigh[blockNext];
+            lowest = inLow[blockNext];
+            preHighest[1] = highest;
+            preLowest[1] = lowest;
+            TA_UNROLL(4)
+            while( i < nAvail )
+            {
+               tmp = inHigh[blockNext + i];
+               if( tmp > highest )
+               {
+                  highest = tmp;
+               }
+               tmp = inLow[blockNext + i];
+               if( tmp < lowest )
+               {
+                  lowest = tmp;
+               }
+               preHighest[i + 1] = highest;
+               preLowest[i + 1] = lowest;
+               i += 1;
+            }
+         }
+         m = 0;
+         while( m <= nAvail )
+         {
+            highest = sufHighest[m];
+            if( preHighest[m] > highest )
+            {
+               highest = preHighest[m];
+            }
+            lowest = sufLowest[m];
+            if( preLowest[m] < lowest )
+            {
+               lowest = preLowest[m];
+            }
+            den = highest - lowest;
+            num = inClose[today + m] - (highest + lowest) * 0.5;
+            emaSlowNum = fma(betaSlow, emaSlowNum, kSlow * num);
+            emaSlowDen = fma(betaSlow, emaSlowDen, kSlow * den);
+            emaFastNum = fma(betaFast, emaFastNum, kFast * emaSlowNum);
+            emaFastDen = fma(betaFast, emaFastDen, kFast * emaSlowDen);
+            /* A denominator of zero means every range that reached it was zero, and
+             * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+             * (#112) convention. The test is against the smallest normal double, not
+             * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+             * oscillator for any instrument quoted below it (issue #253). Not
+             * against 0 either: in a flat run both EMAs only decay, and on their
+             * subnormal floor the quotient is rounding noise, up to +/-200.
+             */
+            halfDen = 0.5 * emaFastDen;
+            if( halfDen >= 2.2250738585072014e-308 )
+            {
+               smiValue = 100.0 * emaFastNum / halfDen;
+            } else 
+            {
+               smiValue = 0.0;
+            }
+            prevSignal = fma(betaSignal, prevSignal, kSignal * smiValue);
+            outSMI[outIdx] = smiValue;
+            outSMISignal[outIdx] = prevSignal;
+            outIdx = outIdx + 1;
+            m += 1;
+         }
+         blockStart = blockNext;
+         today = blockNext + optInTimePeriod - 1;
       }
-      den = highest - lowest;
-      num = inClose[today] - (highest + lowest) * 0.5;
-      emaSlowNum = fma(betaSlow, emaSlowNum, kSlow * num);
-      emaSlowDen = fma(betaSlow, emaSlowDen, kSlow * den);
-      emaFastNum = fma(betaFast, emaFastNum, kFast * emaSlowNum);
-      emaFastDen = fma(betaFast, emaFastDen, kFast * emaSlowDen);
-      /* A denominator of zero means every range that reached it was zero, and
-       * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
-       * (#112) convention. The test is against the smallest normal double, not
-       * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
-       * oscillator for any instrument quoted below it (issue #253). Not
-       * against 0 either: in a flat run both EMAs only decay, and on their
-       * subnormal floor the quotient is rounding noise, up to +/-200.
-       */
-      halfDen = 0.5 * emaFastDen;
-      if( halfDen >= 2.2250738585072014e-308 )
-      {
-         smiValue = 100.0 * emaFastNum / halfDen;
-      } else 
-      {
-         smiValue = 0.0;
-      }
-      prevSignal = fma(betaSignal, prevSignal, kSignal * smiValue);
-      outSMI[outIdx] = smiValue;
-      outSMISignal[outIdx] = prevSignal;
-      outIdx = outIdx + 1;
-      trailingIdx = trailingIdx + 1;
-      today = today + 1;
+      if( sufHighest != &local_sufHighest[0] ) { TA_Free( sufHighest ); sufHighest = &local_sufHighest[0]; }
+      if( preHighest != &local_preHighest[0] ) { TA_Free( preHighest ); preHighest = &local_preHighest[0]; }
+      if( sufLowest != &local_sufLowest[0] ) { TA_Free( sufLowest ); sufLowest = &local_sufLowest[0]; }
+      if( preLowest != &local_preLowest[0] ) { TA_Free( preLowest ); preLowest = &local_preLowest[0]; }
    }
    *outNBElement= outIdx;
    return TA_SUCCESS;
@@ -544,6 +655,14 @@ TA_RetCode TA_S_SMI( int    startIdx,
                      double        outSMI[],
                      double        outSMISignal[] )
 {
+   double local_sufHighest[30];
+   double *sufHighest = &local_sufHighest[0];
+   double local_preHighest[30];
+   double *preHighest = &local_preHighest[0];
+   double local_sufLowest[30];
+   double *sufLowest = &local_sufLowest[0];
+   double local_preLowest[30];
+   double *preLowest = &local_preLowest[0];
    double kSlow;
    double kFast;
    double kSignal;
@@ -579,6 +698,10 @@ TA_RetCode TA_S_SMI( int    startIdx,
    int nBar;
    int nFast;
    int nSignal;
+   int blockStart;
+   int blockNext;
+   int nAvail;
+   int m;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -867,74 +990,172 @@ TA_RetCode TA_S_SMI( int    startIdx,
    outSMI[0] = smiValue;
    outSMISignal[0] = prevSignal;
    outIdx = 1;
-   while( today <= endIdx )
+   if( today <= endIdx )
    {
-      tmp = (double)inLow[today];
-      if( lowestIdx < trailingIdx )
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(618);
+      if( (int)optInTimePeriod > (int)(sizeof(local_sufHighest)/sizeof(double)) )
       {
-         lowestIdx = trailingIdx;
-         lowest = (double)inLow[lowestIdx];
-         i = lowestIdx;
-         while( ++i <= today )
+         sufHighest = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !sufHighest )
          {
-            tmp = (double)inLow[i];
-            if( tmp < lowest )
-            {
-               lowestIdx = i;
-               lowest = tmp;
-            }
+            return TA_ALLOC_ERR;
          }
-      } else if( tmp <= lowest )
-      {
-         lowestIdx = today;
-         lowest = tmp;
       }
-      tmp = (double)inHigh[today];
-      if( highestIdx < trailingIdx )
+      else
       {
-         highestIdx = trailingIdx;
-         highest = (double)inHigh[highestIdx];
-         i = highestIdx;
-         while( ++i <= today )
+         sufHighest = &local_sufHighest[0];
+      }
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(619);
+      if( (int)optInTimePeriod > (int)(sizeof(local_preHighest)/sizeof(double)) )
+      {
+         preHighest = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !preHighest )
          {
+            if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         preHighest = &local_preHighest[0];
+      }
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(620);
+      if( (int)optInTimePeriod > (int)(sizeof(local_sufLowest)/sizeof(double)) )
+      {
+         sufLowest = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !sufLowest )
+         {
+            if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+            if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         sufLowest = &local_sufLowest[0];
+      }
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(621);
+      if( (int)optInTimePeriod > (int)(sizeof(local_preLowest)/sizeof(double)) )
+      {
+         preLowest = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !preLowest )
+         {
+            if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+            if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+            if( sufLowest != &local_sufLowest[0] ) TA_Free( sufLowest );
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         preLowest = &local_preLowest[0];
+      }
+      blockStart = today - (optInTimePeriod - 1);
+      while( today <= endIdx )
+      {
+         i = today;
+         highest = (double)inHigh[i];
+         lowest = (double)inLow[i];
+         sufHighest[optInTimePeriod - 1] = highest;
+         sufLowest[optInTimePeriod - 1] = lowest;
+         TA_UNROLL(4)
+         while( i > blockStart )
+         {
+            i -= 1;
             tmp = (double)inHigh[i];
             if( tmp > highest )
             {
-               highestIdx = i;
                highest = tmp;
             }
+            tmp = (double)inLow[i];
+            if( tmp < lowest )
+            {
+               lowest = tmp;
+            }
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
-      } else if( tmp >= highest )
-      {
-         highestIdx = today;
-         highest = tmp;
+         blockNext = blockStart + optInTimePeriod;
+         nAvail = endIdx + 1 - blockNext;
+         if( nAvail > optInTimePeriod - 1 )
+         {
+            nAvail = optInTimePeriod - 1;
+         }
+         preHighest[0] = sufHighest[0];
+         preLowest[0] = sufLowest[0];
+         if( nAvail > 0 )
+         {
+            i = 1;
+            highest = (double)inHigh[blockNext];
+            lowest = (double)inLow[blockNext];
+            preHighest[1] = highest;
+            preLowest[1] = lowest;
+            TA_UNROLL(4)
+            while( i < nAvail )
+            {
+               tmp = (double)inHigh[blockNext + i];
+               if( tmp > highest )
+               {
+                  highest = tmp;
+               }
+               tmp = (double)inLow[blockNext + i];
+               if( tmp < lowest )
+               {
+                  lowest = tmp;
+               }
+               preHighest[i + 1] = highest;
+               preLowest[i + 1] = lowest;
+               i += 1;
+            }
+         }
+         m = 0;
+         while( m <= nAvail )
+         {
+            highest = sufHighest[m];
+            if( preHighest[m] > highest )
+            {
+               highest = preHighest[m];
+            }
+            lowest = sufLowest[m];
+            if( preLowest[m] < lowest )
+            {
+               lowest = preLowest[m];
+            }
+            den = highest - lowest;
+            num = (double)inClose[today + m] - (highest + lowest) * 0.5;
+            emaSlowNum = fma(betaSlow, emaSlowNum, kSlow * num);
+            emaSlowDen = fma(betaSlow, emaSlowDen, kSlow * den);
+            emaFastNum = fma(betaFast, emaFastNum, kFast * emaSlowNum);
+            emaFastDen = fma(betaFast, emaFastDen, kFast * emaSlowDen);
+            halfDen = 0.5 * emaFastDen;
+            if( halfDen >= 2.2250738585072014e-308 )
+            {
+               smiValue = 100.0 * emaFastNum / halfDen;
+            } else 
+            {
+               smiValue = 0.0;
+            }
+            prevSignal = fma(betaSignal, prevSignal, kSignal * smiValue);
+            outSMI[outIdx] = smiValue;
+            outSMISignal[outIdx] = prevSignal;
+            outIdx = outIdx + 1;
+            m += 1;
+         }
+         blockStart = blockNext;
+         today = blockNext + optInTimePeriod - 1;
       }
-      den = highest - lowest;
-      num = (double)inClose[today] - (highest + lowest) * 0.5;
-      emaSlowNum = fma(betaSlow, emaSlowNum, kSlow * num);
-      emaSlowDen = fma(betaSlow, emaSlowDen, kSlow * den);
-      emaFastNum = fma(betaFast, emaFastNum, kFast * emaSlowNum);
-      emaFastDen = fma(betaFast, emaFastDen, kFast * emaSlowDen);
-      halfDen = 0.5 * emaFastDen;
-      if( halfDen >= 2.2250738585072014e-308 )
-      {
-         smiValue = 100.0 * emaFastNum / halfDen;
-      } else 
-      {
-         smiValue = 0.0;
-      }
-      prevSignal = fma(betaSignal, prevSignal, kSignal * smiValue);
-      outSMI[outIdx] = smiValue;
-      outSMISignal[outIdx] = prevSignal;
-      outIdx = outIdx + 1;
-      trailingIdx = trailingIdx + 1;
-      today = today + 1;
+      if( sufHighest != &local_sufHighest[0] ) { TA_Free( sufHighest ); sufHighest = &local_sufHighest[0]; }
+      if( preHighest != &local_preHighest[0] ) { TA_Free( preHighest ); preHighest = &local_preHighest[0]; }
+      if( sufLowest != &local_sufLowest[0] ) { TA_Free( sufLowest ); sufLowest = &local_sufLowest[0]; }
+      if( preLowest != &local_preLowest[0] ) { TA_Free( preLowest ); preLowest = &local_preLowest[0]; }
    }
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }
 
 /**** Streaming API *****/
+
+/* Using smi_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_SMI_Stream {
    /* The bars this handle has an output for (see TA_SMI_OutRange). */
@@ -971,7 +1192,6 @@ struct TA_SMI_Stream {
    int xMask;
    double *x_inHigh;
    double *x_inLow;
-   double *x_inClose;
 };
 
 /* Private function, not in public API. */
@@ -980,7 +1200,6 @@ static void TA_SMI_ReleaseImpl( struct TA_SMI_Stream *sp )
    if( !sp ) return;
    if( sp->x_inHigh ) TA_Free( sp->x_inHigh );
    if( sp->x_inLow ) TA_Free( sp->x_inLow );
-   if( sp->x_inClose ) TA_Free( sp->x_inClose );
    TA_Free( sp );
 }
 
@@ -997,9 +1216,8 @@ static TA_FMA_STEP_INLINE void TA_SMI_StepImpl( struct TA_SMI_Stream *sp, double
    prevSignal = sp->prevSignal;
    sp->x_inHigh[sp->today & sp->xMask] = inHigh;
    sp->x_inLow[sp->today & sp->xMask] = inLow;
-   sp->x_inClose[sp->today & sp->xMask] = inClose;
    /* Set the lowest low */
-   tmp = sp->x_inLow[sp->today & sp->xMask];
+   tmp = inLow;
    if( sp->lowestIdx < sp->trailingIdx )
    {
       sp->lowestIdx = sp->trailingIdx;
@@ -1020,7 +1238,7 @@ static TA_FMA_STEP_INLINE void TA_SMI_StepImpl( struct TA_SMI_Stream *sp, double
       sp->lowest = tmp;
    }
    /* Set the highest high */
-   tmp = sp->x_inHigh[sp->today & sp->xMask];
+   tmp = inHigh;
    if( sp->highestIdx < sp->trailingIdx )
    {
       sp->highestIdx = sp->trailingIdx;
@@ -1041,7 +1259,7 @@ static TA_FMA_STEP_INLINE void TA_SMI_StepImpl( struct TA_SMI_Stream *sp, double
       sp->highest = tmp;
    }
    den = sp->highest - sp->lowest;
-   num = sp->x_inClose[sp->today & sp->xMask] - (sp->highest + sp->lowest) * 0.5;
+   num = inClose - (sp->highest + sp->lowest) * 0.5;
    sp->emaSlowNum = fma(sp->betaSlow, sp->emaSlowNum, sp->kSlow * num);
    sp->emaSlowDen = fma(sp->betaSlow, sp->emaSlowDen, sp->kSlow * den);
    sp->emaFastNum = fma(sp->betaFast, sp->emaFastNum, sp->kFast * sp->emaSlowNum);
@@ -1160,8 +1378,8 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SMI_OpenImpl( struct TA_SMI_Stream **str
       *outBegIdx= startIdx;
       /* Blau's pipeline in one pass. A composed form is not available: the
        * streaming producer model carries exactly one intermediate series
-       * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-       * which must be smoothed separately before they are divided.
+       * and SMI has two, the numerator and the denominator, which must be smoothed
+       * separately before they are divided.
        *
        * Each of the three stages seeds the way ema.c does -- by default a simple
        * average of that stage's first 'period' inputs -- so the result
@@ -1548,14 +1766,11 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SMI_OpenImpl( struct TA_SMI_Stream **str
       if( !sp->x_inHigh ) { TA_SMI_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       sp->x_inLow = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
       if( !sp->x_inLow ) { TA_SMI_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      sp->x_inClose = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
-      if( !sp->x_inClose ) { TA_SMI_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       { int fillJ;
         for( fillJ = historyLen - sp->xCap; fillJ < historyLen; fillJ++ )
         {
            sp->x_inHigh[fillJ & sp->xMask] = inHigh[fillJ];
            sp->x_inLow[fillJ & sp->xMask] = inLow[fillJ];
-           sp->x_inClose[fillJ & sp->xMask] = inClose[fillJ];
         }
       }
       sp->outRangeBegIdx = *outBegIdx;
@@ -1672,7 +1887,6 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
    double pkVal1 = 0.0;
-   double pkVal2 = 0.0;
 
    if( !stream || !outSMI || !outSMISignal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
@@ -1691,9 +1905,8 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inHigh;
    pkVal1 = inLow;
-   pkVal2 = inClose;
    /* Set the lowest low */
-   tmp = pkVal1;
+   tmp = inLow;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;
@@ -1723,7 +1936,7 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
       lowest = tmp;
    }
    /* Set the highest high */
-   tmp = pkVal0;
+   tmp = inHigh;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
@@ -1753,7 +1966,7 @@ TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, d
       highest = tmp;
    }
    den = highest - lowest;
-   num = pkVal2 - (highest + lowest) * 0.5;
+   num = inClose - (highest + lowest) * 0.5;
    emaSlowNum = fma(sp->betaSlow, emaSlowNum, sp->kSlow * num);
    emaSlowDen = fma(sp->betaSlow, emaSlowDen, sp->kSlow * den);
    emaFastNum = fma(sp->betaFast, emaFastNum, sp->kFast * emaSlowNum);
@@ -1823,7 +2036,6 @@ TA_LIB_API TA_RetCode TA_SMI_Clone( const TA_SMI_Stream *stream, TA_SMI_Stream *
    *sp = *stream;
    sp->x_inHigh = NULL;
    sp->x_inLow = NULL;
-   sp->x_inClose = NULL;
    if( stream->x_inHigh )
    { size_t copyN = (size_t)(sp->xPhys);
      sp->x_inHigh = (double *)TA_Malloc( sizeof(double) * copyN );
@@ -1834,11 +2046,6 @@ TA_LIB_API TA_RetCode TA_SMI_Clone( const TA_SMI_Stream *stream, TA_SMI_Stream *
      sp->x_inLow = (double *)TA_Malloc( sizeof(double) * copyN );
      if( !sp->x_inLow ) { TA_SMI_Close( sp ); return TA_ALLOC_ERR; }
      memcpy( sp->x_inLow, stream->x_inLow, sizeof(double) * copyN ); }
-   if( stream->x_inClose )
-   { size_t copyN = (size_t)(sp->xPhys);
-     sp->x_inClose = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->x_inClose ) { TA_SMI_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->x_inClose, stream->x_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
 }

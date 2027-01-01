@@ -269,6 +269,14 @@ public sealed partial class Core
         }
     }
 
+    /// <summary>Whether a store at some position of <paramref name="d"/> lands on
+    /// an element of <paramref name="s"/> at a later position.</summary>
+    internal static bool StoresAhead(ReadOnlySpan<double> s, Span<double> d)
+    {
+        nint lead = Unsafe.ByteOffset(ref MemoryMarshal.GetReference(s), ref MemoryMarshal.GetReference(d));
+        return lead > 0 && lead < (nint)s.Length * sizeof(double);
+    }
+
     /* Rules rB6 and rS6: whether two outputs are one buffer. Overlaps is false
      * whenever a side is empty, so one zero-length buffer passed twice is caught
      * by its reference. A null array converts to a span with a null reference,

@@ -975,7 +975,7 @@
          double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
-         tempReal = pkVal0 - shift;
+         tempReal = inReal - shift;
          periodTotal1 += tempReal;
          tempReal *= tempReal;
          periodTotal2 += tempReal;
@@ -1006,7 +1006,7 @@
             meanValue1 = periodTotal1 * sp.invPeriod;
             variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
             if( variance < 0.000001 * (periodTotal2 * sp.invPeriod) ) {
-               shift = pkVal0;
+               shift = inReal;
                periodTotal1 = 0.0;
                periodTotal2 = 0.0;
                for( j = windowStart; j <= sp.today; j += 1 ) {
@@ -1027,7 +1027,7 @@
             periodTotal2 -= tempReal;
          }
          sigma = Math.sqrt(variance);
-         delta = pkVal0 - ((((sp.today - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
+         delta = inReal - ((((sp.today - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
          upValue = (delta > 0.0) ? sigma : 0.0;
          dnValue = (delta < 0.0) ? sigma : 0.0;
          prevUp = Math.fma(sp.wBeta, prevUp, sp.wAlpha * upValue);
@@ -1072,7 +1072,7 @@
       double dnValue;
       double total;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
-      tempReal = sp.x_inReal[sp.today & sp.xMask] - sp.shift;
+      tempReal = inReal - sp.shift;
       sp.periodTotal1 += tempReal;
       tempReal *= tempReal;
       sp.periodTotal2 += tempReal;
@@ -1104,7 +1104,7 @@
          meanValue1 = sp.periodTotal1 * sp.invPeriod;
          variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
          if( variance < 0.000001 * (sp.periodTotal2 * sp.invPeriod) ) {
-            sp.shift = sp.x_inReal[sp.today & sp.xMask];
+            sp.shift = inReal;
             sp.periodTotal1 = 0.0;
             sp.periodTotal2 = 0.0;
             for( sp.j = sp.windowStart; sp.j <= sp.today; sp.j += 1 ) {
@@ -1126,7 +1126,7 @@
          sp.periodTotal2 -= tempReal;
       }
       sigma = Math.sqrt(variance);
-      delta = sp.x_inReal[sp.today & sp.xMask] - sp.x_inReal[(sp.today - 1) & sp.xMask];
+      delta = inReal - sp.x_inReal[(sp.today - 1) & sp.xMask];
       upValue = (delta > 0.0) ? sigma : 0.0;
       dnValue = (delta < 0.0) ? sigma : 0.0;
       sp.prevUp = Math.fma(sp.wBeta, sp.prevUp, sp.wAlpha * upValue);

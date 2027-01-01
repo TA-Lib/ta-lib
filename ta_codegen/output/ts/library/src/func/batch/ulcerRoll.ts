@@ -75,8 +75,8 @@ export function ulcerRollImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  if (optInTimePeriod <= 30) {
-    sqDrawdown = ulcerRoll_sqDrawdown_slot ?? new Float64Array(30);
+  if (optInTimePeriod <= 256) {
+    sqDrawdown = ulcerRoll_sqDrawdown_slot ?? new Float64Array(256);
     ulcerRoll_sqDrawdown_slot = null;
   } else {
     sqDrawdown = new Float64Array(optInTimePeriod);
@@ -140,7 +140,7 @@ export function ulcerRollImpl(
     }
     today += 1;
   }
-  if (sqDrawdown.length === 30) {
+  if (sqDrawdown.length === 256) {
     ulcerRoll_sqDrawdown_slot = sqDrawdown;
   }
   outBegIdx.value = startIdx;

@@ -1029,17 +1029,16 @@ static int sv_steq_TA_ADX( const struct TA_ADX_Stream *a, const struct TA_ADX_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
+   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
+   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
-   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
+   if( sv_xtier_ne(a->kept, b->kept, z) ) { *w = "kept"; return 1; }
    if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
    if( sv_xtier_ne(a->prevMinusDM, b->prevMinusDM, z) ) { *w = "prevMinusDM"; return 1; }
    if( sv_xtier_ne(a->prevPlusDM, b->prevPlusDM, z) ) { *w = "prevPlusDM"; return 1; }
-   if( sv_xtier_ne(a->prevTR, b->prevTR, z) ) { *w = "prevTR"; return 1; }
    if( sv_xtier_ne(a->prevADX, b->prevADX, z) ) { *w = "prevADX"; return 1; }
    return 0;
 }
@@ -1380,7 +1379,7 @@ static int sv_steq_TA_BBW( const struct TA_BBW_Stream *a, const struct TA_BBW_St
 static int sv_steq_TA_BETA( const struct TA_BETA_Stream *a, const struct TA_BETA_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -1391,8 +1390,6 @@ static int sv_steq_TA_BETA( const struct TA_BETA_Stream *a, const struct TA_BETA
    if( sv_xtier_ne(a->S_y, b->S_y, z) ) { *w = "S_y"; return 1; }
    if( sv_xtier_ne(a->last_price_x, b->last_price_x, z) ) { *w = "last_price_x"; return 1; }
    if( sv_xtier_ne(a->last_price_y, b->last_price_y, z) ) { *w = "last_price_y"; return 1; }
-   if( sv_xtier_ne(a->trailing_last_price_x, b->trailing_last_price_x, z) ) { *w = "trailing_last_price_x"; return 1; }
-   if( sv_xtier_ne(a->trailing_last_price_y, b->trailing_last_price_y, z) ) { *w = "trailing_last_price_y"; return 1; }
    if( sv_xtier_ne(a->shift_x, b->shift_x, z) ) { *w = "shift_x"; return 1; }
    if( sv_xtier_ne(a->shift_y, b->shift_y, z) ) { *w = "shift_y"; return 1; }
    if( sv_xtier_ne(a->leaving_xx, b->leaving_xx, z) ) { *w = "leaving_xx"; return 1; }
@@ -1400,24 +1397,13 @@ static int sv_steq_TA_BETA( const struct TA_BETA_Stream *a, const struct TA_BETA
    if( sv_xtier_ne(a->S_yy, b->S_yy, z) ) { *w = "S_yy"; return 1; }
    if( a->barsSinceReseed != b->barsSinceReseed ) { *w = "barsSinceReseed"; return 1; }
    if( sv_xtier_ne(a->n, b->n, z) ) { *w = "n"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
-   if( a->j != b->j ) { *w = "j"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inReal0 == NULL) != (b->x_inReal0 == NULL) ) { *w = "x_inReal0"; return 1; }
-   if( a->x_inReal0 ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inReal0[ix], b->x_inReal0[ix], z) ) { *w = "x_inReal0"; return 1; }
-   }
-   if( (a->x_inReal1 == NULL) != (b->x_inReal1 == NULL) ) { *w = "x_inReal1"; return 1; }
-   if( a->x_inReal1 ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inReal1[ix], b->x_inReal1[ix], z) ) { *w = "x_inReal1"; return 1; }
-   }
+   if( a->ret_Idx != b->ret_Idx ) { *w = "ret_Idx"; return 1; }
+   if( a->maxIdx_ret != b->maxIdx_ret ) { *w = "maxIdx_ret"; return 1; }
+   if( a->cbSize_ret != b->cbSize_ret ) { *w = "cbSize_ret"; return 1; }
+   if( (a->cb_ret_x == NULL) != (b->cb_ret_x == NULL) ) { *w = "cb_ret_x"; return 1; }
+   if( a->cb_ret_x ) for( k = 0; k < a->cbSize_ret; k++ ) if( sv_xtier_ne(a->cb_ret_x[k], b->cb_ret_x[k], z) ) { *w = "cb_ret_x"; return 1; }
+   if( (a->cb_ret_y == NULL) != (b->cb_ret_y == NULL) ) { *w = "cb_ret_y"; return 1; }
+   if( a->cb_ret_y ) for( k = 0; k < a->cbSize_ret; k++ ) if( sv_xtier_ne(a->cb_ret_y[k], b->cb_ret_y[k], z) ) { *w = "cb_ret_y"; return 1; }
    return 0;
 }
 
@@ -3808,14 +3794,14 @@ static int sv_steq_TA_CMO( const struct TA_CMO_Stream *a, const struct TA_CMO_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevValue, b->prevValue, z) ) { *w = "prevValue"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
    if( sv_xtier_ne(a->prevGain, b->prevGain, z) ) { *w = "prevGain"; return 1; }
    if( sv_xtier_ne(a->prevLoss, b->prevLoss, z) ) { *w = "prevLoss"; return 1; }
-   if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
-   if( sv_xtier_ne(a->prevValue, b->prevValue, z) ) { *w = "prevValue"; return 1; }
+   if( sv_xtier_ne(a->kept, b->kept, z) ) { *w = "kept"; return 1; }
    return 0;
 }
 
@@ -4128,6 +4114,7 @@ static int sv_steq_TA_DOSC( const struct TA_DOSC_Stream *a, const struct TA_DOSC
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevValue, b->prevValue, z) ) { *w = "prevValue"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
@@ -4139,10 +4126,9 @@ static int sv_steq_TA_DOSC( const struct TA_DOSC_Stream *a, const struct TA_DOSC
    if( sv_xtier_ne(a->beta1, b->beta1, z) ) { *w = "beta1"; return 1; }
    if( sv_xtier_ne(a->k2, b->k2, z) ) { *w = "k2"; return 1; }
    if( sv_xtier_ne(a->beta2, b->beta2, z) ) { *w = "beta2"; return 1; }
-   if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
    if( sv_xtier_ne(a->prevGain, b->prevGain, z) ) { *w = "prevGain"; return 1; }
    if( sv_xtier_ne(a->prevLoss, b->prevLoss, z) ) { *w = "prevLoss"; return 1; }
-   if( sv_xtier_ne(a->prevValue, b->prevValue, z) ) { *w = "prevValue"; return 1; }
+   if( sv_xtier_ne(a->kept, b->kept, z) ) { *w = "kept"; return 1; }
    if( sv_xtier_ne(a->ema1, b->ema1, z) ) { *w = "ema1"; return 1; }
    if( sv_xtier_ne(a->ema2, b->ema2, z) ) { *w = "ema2"; return 1; }
    if( sv_xtier_ne(a->sumSignal, b->sumSignal, z) ) { *w = "sumSignal"; return 1; }
@@ -4194,17 +4180,15 @@ static int sv_steq_TA_DX( const struct TA_DX_Stream *a, const struct TA_DX_Strea
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
-   if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
+   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
+   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
-   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
-   if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
    if( sv_xtier_ne(a->prevMinusDM, b->prevMinusDM, z) ) { *w = "prevMinusDM"; return 1; }
+   if( sv_xtier_ne(a->kept, b->kept, z) ) { *w = "kept"; return 1; }
    if( sv_xtier_ne(a->prevPlusDM, b->prevPlusDM, z) ) { *w = "prevPlusDM"; return 1; }
-   if( sv_xtier_ne(a->prevTR, b->prevTR, z) ) { *w = "prevTR"; return 1; }
    if( sv_xtier_ne(a->lastOut_outReal, b->lastOut_outReal, z) ) { *w = "lastOut_outReal"; return 1; }
    return 0;
 }
@@ -6113,14 +6097,14 @@ static int sv_steq_TA_MINUS_DI( const struct TA_MINUS_DI_Stream *a, const struct
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
+   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
    if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
-   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
-   if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
+   if( sv_xtier_ne(a->kept, b->kept, z) ) { *w = "kept"; return 1; }
    if( sv_xtier_ne(a->prevMinusDM, b->prevMinusDM, z) ) { *w = "prevMinusDM"; return 1; }
    if( sv_xtier_ne(a->prevTR, b->prevTR, z) ) { *w = "prevTR"; return 1; }
    return 0;
@@ -6130,13 +6114,13 @@ static int sv_steq_TA_MINUS_DM( const struct TA_MINUS_DM_Stream *a, const struct
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
+   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
-   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
-   if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
+   if( sv_xtier_ne(a->kept, b->kept, z) ) { *w = "kept"; return 1; }
    if( sv_xtier_ne(a->prevMinusDM, b->prevMinusDM, z) ) { *w = "prevMinusDM"; return 1; }
    return 0;
 }
@@ -6293,14 +6277,14 @@ static int sv_steq_TA_PLUS_DI( const struct TA_PLUS_DI_Stream *a, const struct T
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
+   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
    if( sv_xtier_ne(a->prevClose, b->prevClose, z) ) { *w = "prevClose"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
-   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
-   if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
+   if( sv_xtier_ne(a->kept, b->kept, z) ) { *w = "kept"; return 1; }
    if( sv_xtier_ne(a->prevPlusDM, b->prevPlusDM, z) ) { *w = "prevPlusDM"; return 1; }
    if( sv_xtier_ne(a->prevTR, b->prevTR, z) ) { *w = "prevTR"; return 1; }
    return 0;
@@ -6310,13 +6294,13 @@ static int sv_steq_TA_PLUS_DM( const struct TA_PLUS_DM_Stream *a, const struct T
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
+   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->prevHigh, b->prevHigh, z) ) { *w = "prevHigh"; return 1; }
-   if( sv_xtier_ne(a->prevLow, b->prevLow, z) ) { *w = "prevLow"; return 1; }
-   if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
+   if( sv_xtier_ne(a->kept, b->kept, z) ) { *w = "kept"; return 1; }
    if( sv_xtier_ne(a->prevPlusDM, b->prevPlusDM, z) ) { *w = "prevPlusDM"; return 1; }
    return 0;
 }
@@ -6396,12 +6380,6 @@ static int sv_steq_TA_PSO( const struct TA_PSO_Stream *a, const struct TA_PSO_St
    {
       ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
       if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
-   }
-   if( (a->x_inClose == NULL) != (b->x_inClose == NULL) ) { *w = "x_inClose"; return 1; }
-   if( a->x_inClose ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inClose[ix], b->x_inClose[ix], z) ) { *w = "x_inClose"; return 1; }
    }
    return 0;
 }
@@ -6659,14 +6637,14 @@ static int sv_steq_TA_RSI( const struct TA_RSI_Stream *a, const struct TA_RSI_St
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
    (void)k; (void)ix; (void)ia; (void)ib;
+   if( sv_xtier_ne(a->prevValue, b->prevValue, z) ) { *w = "prevValue"; return 1; }
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->invPeriod, b->invPeriod, z) ) { *w = "invPeriod"; return 1; }
    if( sv_xtier_ne(a->prevGain, b->prevGain, z) ) { *w = "prevGain"; return 1; }
    if( sv_xtier_ne(a->prevLoss, b->prevLoss, z) ) { *w = "prevLoss"; return 1; }
-   if( sv_xtier_ne(a->prevValue, b->prevValue, z) ) { *w = "prevValue"; return 1; }
+   if( sv_xtier_ne(a->kept, b->kept, z) ) { *w = "kept"; return 1; }
    return 0;
 }
 
@@ -6987,12 +6965,6 @@ static int sv_steq_TA_SMI( const struct TA_SMI_Stream *a, const struct TA_SMI_St
       ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
       if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
    }
-   if( (a->x_inClose == NULL) != (b->x_inClose == NULL) ) { *w = "x_inClose"; return 1; }
-   if( a->x_inClose ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inClose[ix], b->x_inClose[ix], z) ) { *w = "x_inClose"; return 1; }
-   }
    return 0;
 }
 
@@ -7198,12 +7170,6 @@ static int sv_steq_TA_STOCH( const struct TA_STOCH_Stream *a, const struct TA_ST
       ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
       if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
    }
-   if( (a->x_inClose == NULL) != (b->x_inClose == NULL) ) { *w = "x_inClose"; return 1; }
-   if( a->x_inClose ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inClose[ix], b->x_inClose[ix], z) ) { *w = "x_inClose"; return 1; }
-   }
    if( (a->sub0 == NULL) != (b->sub0 == NULL) ) { *w = "sub0"; return 1; }
    if( a->sub0 && sv_steq_TA_MA( a->sub0, b->sub0, w, z ) ) return 1;
    if( (a->sub1 == NULL) != (b->sub1 == NULL) ) { *w = "sub1"; return 1; }
@@ -7243,12 +7209,6 @@ static int sv_steq_TA_STOCHF( const struct TA_STOCHF_Stream *a, const struct TA_
    {
       ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
       if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
-   }
-   if( (a->x_inClose == NULL) != (b->x_inClose == NULL) ) { *w = "x_inClose"; return 1; }
-   if( a->x_inClose ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inClose[ix], b->x_inClose[ix], z) ) { *w = "x_inClose"; return 1; }
    }
    if( (a->sub0 == NULL) != (b->sub0 == NULL) ) { *w = "sub0"; return 1; }
    if( a->sub0 && sv_steq_TA_MA( a->sub0, b->sub0, w, z ) ) return 1;
@@ -7971,12 +7931,6 @@ static int sv_steq_TA_WILLR( const struct TA_WILLR_Stream *a, const struct TA_WI
    {
       ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
       if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
-   }
-   if( (a->x_inClose == NULL) != (b->x_inClose == NULL) ) { *w = "x_inClose"; return 1; }
-   if( a->x_inClose ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inClose[ix], b->x_inClose[ix], z) ) { *w = "x_inClose"; return 1; }
    }
    return 0;
 }
