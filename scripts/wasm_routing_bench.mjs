@@ -201,9 +201,9 @@ const COMPONENTS = [
 const REAL_ORDER = ['close', 'open', 'high', 'low'];
 // An arm's calls take windows of the series in turn: over one short input the CPU
 // learns every branch by heart, which flatters the arm that branches. A Zen 4 still
-// learns some over 65,536 bars, and misses its cache over 262,144.
-const FEED_BARS = 131072;
-// Under 131 bars this shortens the walk, which hardly moves the ratio.
+// does over 32,768 bars, and from 131,072 on memory costs x86-64 time, an Apple M2 little.
+const FEED_BARS = 65536;
+// Under 66 bars this shortens the walk, which hardly moves the ratio.
 const MAX_WINDOWS = 1000;
 const base = series(Math.max(FEED_BARS, bars[bars.length - 1]));
 const windowsOf = (n) => Math.min(MAX_WINDOWS, Math.max(1, Math.floor(FEED_BARS / n)));
