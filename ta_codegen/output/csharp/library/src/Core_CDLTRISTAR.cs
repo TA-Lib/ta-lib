@@ -672,7 +672,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdltristarStream
    {
-      internal double BodyPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag1_inHigh;
@@ -681,12 +680,13 @@ public partial class Core
       internal double lag2_inLow;
       internal double lag1_inClose;
       internal double lag2_inClose;
+      internal double cs_BodyDoji_factor;
       internal int ringPos_BodyTrailingIdx;
       internal int ringCap_BodyTrailingIdx;
       internal double[] ring_BodyTrailingIdx_derived = [];
       internal int cs_BodyDoji_rangeType;
       internal int cs_BodyDoji_avgPeriod;
-      internal double cs_BodyDoji_factor;
+      internal double BodyPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

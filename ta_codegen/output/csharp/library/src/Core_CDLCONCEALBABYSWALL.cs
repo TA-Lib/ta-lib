@@ -784,10 +784,6 @@ public partial class Core
    public sealed class CdlconcealbabyswallStream
    {
       internal double[] ShadowVeryShortPeriodTotal = [];
-      internal double ShadowVeryShortPeriodTotalRange2;
-      internal double ShadowVeryShortPeriodTotalTrailRange2;
-      internal double ShadowVeryShortPeriodTotalRange3;
-      internal double ShadowVeryShortPeriodTotalTrailRange3;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag3_inOpen;
@@ -800,13 +796,17 @@ public partial class Core
       internal double lag1_inClose;
       internal double lag2_inClose;
       internal double lag3_inClose;
+      internal double cs_ShadowVeryShort_factor;
+      internal double ShadowVeryShortPeriodTotalRange2;
+      internal double ShadowVeryShortPeriodTotalTrailRange2;
+      internal double ShadowVeryShortPeriodTotalRange3;
       internal int ringPos_ShadowVeryShortTrailingIdx;
       internal int ringCap_ShadowVeryShortTrailingIdx;
       internal int ringLag_ShadowVeryShortTrailingIdx;
       internal double[] ring_ShadowVeryShortTrailingIdx_derived = [];
       internal int cs_ShadowVeryShort_rangeType;
       internal int cs_ShadowVeryShort_avgPeriod;
-      internal double cs_ShadowVeryShort_factor;
+      internal double ShadowVeryShortPeriodTotalTrailRange3;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

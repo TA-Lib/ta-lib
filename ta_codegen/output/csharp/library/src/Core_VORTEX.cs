@@ -700,15 +700,16 @@ public partial class Core
    {
       internal int optInTimePeriod;
       internal int nullRun;
+      internal double lag1_inHigh;
+      internal double lag1_inLow;
+      internal double lag1_inClose;
+      internal double apart = 0.0;
       internal double prevHigh;
       internal double prevLow;
       internal double prevClose;
       internal double sTR;
       internal double sVMM;
       internal double sVMP;
-      internal double lag1_inHigh;
-      internal double lag1_inLow;
-      internal double lag1_inClose;
       internal int ringPos_trailingIdx;
       internal int ringCap_trailingIdx;
       internal int ringLag_trailingIdx;

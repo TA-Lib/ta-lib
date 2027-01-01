@@ -936,19 +936,19 @@ public partial class Core
    /// </remarks>
    public sealed class SarextStream
    {
+      internal double newHigh;
+      internal double newLow;
+      internal double ep;
       internal double optInOffsetOnReverse;
       internal double optInAccelerationInitLong;
       internal double optInAccelerationLong;
       internal double optInAccelerationMaxLong;
+      internal int isLong;
       internal double optInAccelerationInitShort;
       internal double optInAccelerationShort;
       internal double optInAccelerationMaxShort;
-      internal int isLong;
-      internal double newHigh;
-      internal double newLow;
       internal double afLong;
       internal double afShort;
-      internal double ep;
       internal double sar;
       internal double cur_outReal;
       internal int outRangeBegIdx;

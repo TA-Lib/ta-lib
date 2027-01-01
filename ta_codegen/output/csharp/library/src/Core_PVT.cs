@@ -343,8 +343,9 @@ public partial class Core
    /// </remarks>
    public sealed class PvtStream
    {
-      internal double prevPVT;
       internal double prevClose;
+      internal double apart = 0.0;
+      internal double prevPVT;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;

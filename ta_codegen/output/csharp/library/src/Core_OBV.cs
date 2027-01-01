@@ -334,6 +334,7 @@ public partial class Core
    public sealed class ObvStream
    {
       internal double prevReal;
+      internal double apart = 0.0;
       internal double prevOBV;
       internal double cur_outReal;
       internal int outRangeBegIdx;

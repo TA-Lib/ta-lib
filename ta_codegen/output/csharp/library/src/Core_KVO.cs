@@ -753,14 +753,14 @@ public partial class Core
    /// </remarks>
    public sealed class KvoStream
    {
+      internal double prevHlc;
+      internal double prevDm;
       internal double kFast;
       internal double kSlow;
       internal double kSignal;
       internal double betaFast;
       internal double betaSlow;
       internal double betaSignal;
-      internal double prevHlc;
-      internal double prevDm;
       internal double emaFast;
       internal double emaSlow;
       internal double cm;

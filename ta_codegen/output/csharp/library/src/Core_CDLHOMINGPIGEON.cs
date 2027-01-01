@@ -521,12 +521,12 @@ public partial class Core
    /// </remarks>
    public sealed class CdlhomingpigeonStream
    {
-      internal double BodyShortPeriodTotal;
-      internal double BodyLongPeriodTotal;
       internal double lag1_inOpen;
       internal double lag1_inHigh;
       internal double lag1_inLow;
       internal double lag1_inClose;
+      internal double cs_BodyLong_factor;
+      internal double cs_BodyShort_factor;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal int ringLag_BodyLongTrailingIdx;
@@ -536,10 +536,10 @@ public partial class Core
       internal double[] ring_BodyShortTrailingIdx_derived = [];
       internal int cs_BodyLong_rangeType;
       internal int cs_BodyLong_avgPeriod;
-      internal double cs_BodyLong_factor;
+      internal double BodyShortPeriodTotal;
       internal int cs_BodyShort_rangeType;
       internal int cs_BodyShort_avgPeriod;
-      internal double cs_BodyShort_factor;
+      internal double BodyLongPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

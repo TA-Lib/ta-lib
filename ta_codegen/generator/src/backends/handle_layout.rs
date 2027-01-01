@@ -1,9 +1,10 @@
-//! Which real fields of a plain or dual-mode stream handle Go, C and Rust
+//! Which real fields of a plain or dual-mode stream handle Go, C, C# and Rust
 //! declare apart from the rest. arm64 stores two adjacent reals as one pair,
 //! and a pair waits for its later half: a field `Update` fills from the bar
 //! alone, stored beside a value it computes last, makes the next bar's read of
-//! that field wait for this bar's whole chain. Those backends keep every
-//! [`lead_fields`] member from sitting next to any other real field.
+//! that field wait for this bar's whole chain. Those backends keep a
+//! [`lead_fields`] member from sitting next to a real `Update` stores that is not
+//! one; the C# backend's `part_reals` names its two exceptions.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 

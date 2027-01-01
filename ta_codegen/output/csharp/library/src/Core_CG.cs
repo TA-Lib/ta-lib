@@ -1081,8 +1081,8 @@ public partial class Core
       internal int lookbackTotal;
       internal int limbs;
       internal int stickyBars;
-      internal double num;
-      internal double den;
+      internal double width;
+      internal double ylim;
       internal double periodDouble;
       internal double flatValue;
       internal double width2;
@@ -1091,12 +1091,12 @@ public partial class Core
       internal double ylim3;
       internal double head2;
       internal double head3;
+      internal double num;
+      internal double den;
       internal double scale;
-      internal double width;
       internal double invWidth;
       internal double widthSq;
       internal double invWidthSq;
-      internal double ylim;
       internal double half;
       internal double denA;
       internal double denB;

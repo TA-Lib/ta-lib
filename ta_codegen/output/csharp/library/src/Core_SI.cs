@@ -486,9 +486,9 @@ public partial class Core
    /// </remarks>
    public sealed class SiStream
    {
-      internal double optInLimitMove;
       internal double prevClose;
       internal double prevBody;
+      internal double optInLimitMove;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;

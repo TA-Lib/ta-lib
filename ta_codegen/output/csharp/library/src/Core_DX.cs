@@ -687,8 +687,8 @@ public partial class Core
    {
       internal double prevHigh;
       internal double prevLow;
-      internal double prevMinusDM;
       internal double kept;
+      internal double prevMinusDM;
       internal double prevPlusDM;
       internal double lastOut_outReal;
       internal double cur_outReal;

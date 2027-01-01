@@ -472,6 +472,7 @@ public partial class Core
    public sealed class TrangeStream
    {
       internal double lag1_inClose;
+      internal double apart = 0.0;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;

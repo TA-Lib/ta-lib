@@ -1146,6 +1146,7 @@ public partial class Core
    public sealed class WavetrendStream
    {
       internal int optInSignalPeriod;
+      internal double prevAp;
       internal double k1;
       internal double beta1;
       internal double k2;
@@ -1154,7 +1155,6 @@ public partial class Core
       internal double wt1Sum;
       internal double esa;
       internal double d;
-      internal double prevAp;
       internal double prevEsa;
       internal double sumSignal;
       internal int wtBuffer_Idx;

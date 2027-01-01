@@ -467,9 +467,9 @@ public partial class Core
    /// </remarks>
    public sealed class AsiStream
    {
-      internal double optInLimitMove;
       internal double prevClose;
       internal double prevBody;
+      internal double optInLimitMove;
       internal double sum;
       internal double cur_outReal;
       internal int outRangeBegIdx;

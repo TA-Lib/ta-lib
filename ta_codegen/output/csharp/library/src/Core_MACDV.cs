@@ -1084,10 +1084,7 @@ public partial class Core
    /// </remarks>
    public sealed class MacdvStream
    {
-      internal double prevFast;
-      internal double prevSlow;
-      internal double prevATR;
-      internal double prevSignal;
+      internal double lag1_inClose;
       internal double slowK;
       internal double fastK;
       internal double signalK;
@@ -1097,7 +1094,10 @@ public partial class Core
       internal double wAlpha;
       internal double wBeta;
       internal double periodScale;
-      internal double lag1_inClose;
+      internal double prevFast;
+      internal double prevSlow;
+      internal double prevATR;
+      internal double prevSignal;
       internal double cur_outMACDV;
       internal double cur_outMACDVSignal;
       internal double cur_outMACDVHist;

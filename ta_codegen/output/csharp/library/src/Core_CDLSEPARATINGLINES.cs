@@ -574,13 +574,13 @@ public partial class Core
    /// </remarks>
    public sealed class CdlseparatinglinesStream
    {
-      internal double ShadowVeryShortPeriodTotal;
-      internal double BodyLongPeriodTotal;
-      internal double EqualPeriodTotal;
       internal double lag1_inOpen;
       internal double lag1_inHigh;
       internal double lag1_inLow;
       internal double lag1_inClose;
+      internal double cs_BodyLong_factor;
+      internal double cs_Equal_factor;
+      internal double cs_ShadowVeryShort_factor;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal double[] ring_BodyLongTrailingIdx_derived = [];
@@ -593,13 +593,13 @@ public partial class Core
       internal double[] ring_ShadowVeryShortTrailingIdx_derived = [];
       internal int cs_BodyLong_rangeType;
       internal int cs_BodyLong_avgPeriod;
-      internal double cs_BodyLong_factor;
+      internal double ShadowVeryShortPeriodTotal;
       internal int cs_Equal_rangeType;
       internal int cs_Equal_avgPeriod;
-      internal double cs_Equal_factor;
+      internal double BodyLongPeriodTotal;
       internal int cs_ShadowVeryShort_rangeType;
       internal int cs_ShadowVeryShort_avgPeriod;
-      internal double cs_ShadowVeryShort_factor;
+      internal double EqualPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

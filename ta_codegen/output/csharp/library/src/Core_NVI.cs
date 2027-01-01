@@ -383,9 +383,10 @@ public partial class Core
    /// </remarks>
    public sealed class NviStream
    {
-      internal double prevNVI;
       internal double prevClose;
       internal double prevVolume;
+      internal double apart = 0.0;
+      internal double prevNVI;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;

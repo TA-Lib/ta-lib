@@ -697,13 +697,13 @@ public partial class Core
    /// </remarks>
    public sealed class SarStream
    {
-      internal double optInAcceleration;
-      internal double optInMaximum;
-      internal int isLong;
       internal double newHigh;
       internal double newLow;
-      internal double af;
+      internal int isLong;
       internal double ep;
+      internal double optInAcceleration;
+      internal double optInMaximum;
+      internal double af;
       internal double sar;
       internal double cur_outReal;
       internal int outRangeBegIdx;

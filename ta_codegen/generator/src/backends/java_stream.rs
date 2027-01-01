@@ -495,7 +495,7 @@ pub fn generate(
     }
 
     if leaves {
-        return handle_trim::java_doubles(&countdown::managed(&o, &stream_class_name(func), &countdown::JAVA, countdown::lag_pair_of(&plan).is_some()));
+        return handle_trim::java_doubles(&countdown::managed(&o, &stream_class_name(func), &countdown::JAVA, countdown::lag_pair_of(&plan).is_some(), &BTreeSet::new()));
     }
     let o = match &plan {
         StreamPlan::Dispatch(_) => countdown::java_dispatch(&o, &stream_class_name(func)),

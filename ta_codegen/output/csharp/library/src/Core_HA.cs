@@ -590,12 +590,13 @@ public partial class Core
    /// </remarks>
    public sealed class HaStream
    {
-      internal double haOpen;
       internal double haClose;
+      internal double cur_outHAClose;
+      internal double apart = 0.0;
+      internal double haOpen;
       internal double cur_outHAOpen;
       internal double cur_outHAHigh;
       internal double cur_outHALow;
-      internal double cur_outHAClose;
       internal int outRangeBegIdx;
       internal int outRangeCount;
 

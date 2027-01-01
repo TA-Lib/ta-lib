@@ -646,12 +646,12 @@ public partial class Core
    /// </remarks>
    public sealed class CdldarkcloudcoverStream
    {
-      internal double optInPenetration;
-      internal double BodyLongPeriodTotal;
       internal double lag1_inOpen;
       internal double lag1_inHigh;
       internal double lag1_inLow;
       internal double lag1_inClose;
+      internal double optInPenetration;
+      internal double BodyLongPeriodTotal;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal int ringLag_BodyLongTrailingIdx;

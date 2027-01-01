@@ -1053,6 +1053,7 @@ public partial class Core
    public sealed class DoscStream
    {
       internal int optInSignalPeriod;
+      internal double prevValue;
       internal double k1;
       internal double beta1;
       internal double k2;
@@ -1060,7 +1061,6 @@ public partial class Core
       internal double prevGain;
       internal double prevLoss;
       internal double kept;
-      internal double prevValue;
       internal double ema1;
       internal double ema2;
       internal double sumSignal;

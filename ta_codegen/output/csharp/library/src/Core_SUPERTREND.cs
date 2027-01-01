@@ -672,15 +672,15 @@ public partial class Core
    /// </remarks>
    public sealed class SupertrendStream
    {
-      internal double optInMultiplier;
+      internal double prevClose;
       internal int isUptrend;
+      internal double lag1_inClose;
+      internal double optInMultiplier;
       internal double prevATR;
       internal double wAlpha;
       internal double wBeta;
       internal double finalUpper;
       internal double finalLower;
-      internal double prevClose;
-      internal double lag1_inClose;
       internal double cur_outSupertrend;
       internal int cur_outTrend;
       internal int outRangeBegIdx;

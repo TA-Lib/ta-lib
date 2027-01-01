@@ -567,10 +567,10 @@ public partial class Core
    /// </remarks>
    public sealed class AtrStream
    {
-      internal double prevATR;
+      internal double lag1_inClose;
       internal double wAlpha;
       internal double wBeta;
-      internal double lag1_inClose;
+      internal double prevATR;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;

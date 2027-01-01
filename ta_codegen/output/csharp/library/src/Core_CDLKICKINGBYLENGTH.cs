@@ -626,14 +626,14 @@ public partial class Core
    {
       internal double[] ShadowVeryShortPeriodTotal = [];
       internal double[] BodyLongPeriodTotal = [];
-      internal double BodyLongPeriodTotalRange1;
-      internal double BodyLongPeriodTotalTrailRange1;
-      internal double ShadowVeryShortPeriodTotalRange1;
-      internal double ShadowVeryShortPeriodTotalTrailRange1;
       internal double lag1_inOpen;
       internal double lag1_inHigh;
       internal double lag1_inLow;
       internal double lag1_inClose;
+      internal double cs_BodyLong_factor;
+      internal double cs_ShadowVeryShort_factor;
+      internal double BodyLongPeriodTotalRange1;
+      internal double BodyLongPeriodTotalTrailRange1;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal double[] ring_BodyLongTrailingIdx_derived = [];
@@ -642,10 +642,10 @@ public partial class Core
       internal double[] ring_ShadowVeryShortTrailingIdx_derived = [];
       internal int cs_BodyLong_rangeType;
       internal int cs_BodyLong_avgPeriod;
-      internal double cs_BodyLong_factor;
+      internal double ShadowVeryShortPeriodTotalRange1;
       internal int cs_ShadowVeryShort_rangeType;
       internal int cs_ShadowVeryShort_avgPeriod;
-      internal double cs_ShadowVeryShort_factor;
+      internal double ShadowVeryShortPeriodTotalTrailRange1;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

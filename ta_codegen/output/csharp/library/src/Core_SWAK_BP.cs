@@ -515,11 +515,11 @@ public partial class Core
    /// </remarks>
    public sealed class SwakBpStream
    {
+      internal double x1;
+      internal double x2;
       internal double c0;
       internal double a1;
       internal double a2;
-      internal double x1;
-      internal double x2;
       internal double y1;
       internal double y2;
       internal double cur_outReal;

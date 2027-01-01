@@ -550,10 +550,10 @@ public partial class Core
    /// </remarks>
    public sealed class RsiStream
    {
+      internal double prevValue;
+      internal double kept;
       internal double prevGain;
       internal double prevLoss;
-      internal double kept;
-      internal double prevValue;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;

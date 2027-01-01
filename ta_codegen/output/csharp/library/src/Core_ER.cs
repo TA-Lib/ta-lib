@@ -525,9 +525,10 @@ public partial class Core
    {
       internal int optInTimePeriod;
       internal int nullRun;
-      internal double sumROC1;
-      internal double trailingValue;
       internal double lag1_inReal;
+      internal double trailingValue;
+      internal double apart = 0.0;
+      internal double sumROC1;
       internal int ringPos_trailingIdx;
       internal int ringCap_trailingIdx;
       internal double[] ring_trailingIdx_inReal = [];

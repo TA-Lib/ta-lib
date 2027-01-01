@@ -541,8 +541,6 @@ public partial class Core
    /// </remarks>
    public sealed class Cdl3insideStream
    {
-      internal double BodyShortPeriodTotal;
-      internal double BodyLongPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag1_inHigh;
@@ -551,6 +549,8 @@ public partial class Core
       internal double lag2_inLow;
       internal double lag1_inClose;
       internal double lag2_inClose;
+      internal double cs_BodyLong_factor;
+      internal double cs_BodyShort_factor;
       internal int ringPos_BodyLongTrailingIdx;
       internal int ringCap_BodyLongTrailingIdx;
       internal double[] ring_BodyLongTrailingIdx_derived = [];
@@ -559,10 +559,10 @@ public partial class Core
       internal double[] ring_BodyShortTrailingIdx_derived = [];
       internal int cs_BodyLong_rangeType;
       internal int cs_BodyLong_avgPeriod;
-      internal double cs_BodyLong_factor;
+      internal double BodyShortPeriodTotal;
       internal int cs_BodyShort_rangeType;
       internal int cs_BodyShort_avgPeriod;
-      internal double cs_BodyShort_factor;
+      internal double BodyLongPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

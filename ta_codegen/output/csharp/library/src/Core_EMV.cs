@@ -561,10 +561,10 @@ public partial class Core
    public sealed class EmvStream
    {
       internal int optInTimePeriod;
+      internal double prevMid;
       internal double optInVolumeDivisor;
       internal double periodTotal;
       internal double periodError;
-      internal double prevMid;
       internal int rawBuffer_Idx;
       internal int maxIdx_rawBuffer;
       internal double[] cb_rawBuffer = [];

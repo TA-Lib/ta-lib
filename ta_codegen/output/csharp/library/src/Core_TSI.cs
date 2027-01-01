@@ -710,13 +710,13 @@ public partial class Core
    /// </remarks>
    public sealed class TsiStream
    {
+      internal double prevClose;
       internal double betaFirst;
       internal double betaSecond;
       internal double emaFirstNum;
       internal double emaFirstDen;
       internal double emaSecondNum;
       internal double emaSecondDen;
-      internal double prevClose;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;

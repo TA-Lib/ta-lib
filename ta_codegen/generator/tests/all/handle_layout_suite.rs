@@ -323,6 +323,74 @@ fn a_lag_pair_handle_parts_what_a_bar_stores() {
     }
 }
 
+/// The CLR lays reals out as declared, whatever stands between them in the class, and
+/// RyuJIT stores two neighbours as a pair wherever the step stores either.
+#[test]
+fn a_csharp_handle_keeps_an_input_copy_from_what_a_bar_computes() {
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let real = regex::Regex::new(r"(?m)^      internal double (\w+)(?: = 0\.0)?;$").unwrap();
+    let store = regex::Regex::new(r"\bsp\.(\w+) [-+*/]?= ").unwrap();
+    let (mut led, mut gaps) = (0usize, 0usize);
+    for name in common::discover_indicators() {
+        let (func, enums) = common::load_indicator(&name);
+        let lead: BTreeSet<String> = match name.as_str() {
+            "efi" => ["held", "prevClose"].map(String::from).into(),
+            "ema" | "zlema" => ["held".to_string()].into(),
+            _ => {
+                let Some(members) = c_members(&backends::c::generate(&func, &enums, registry, helpers)) else { continue };
+                c_lead(&name, &members)
+            }
+        };
+        // The next test pins these two, each with its reason.
+        if lead.is_empty() || ["er", "uniosc"].contains(&name.as_str()) {
+            continue;
+        }
+        let src = backends::csharp_stream::generate(&func, &enums, registry, helpers);
+        let class = &src[src.find("   public sealed class ").expect("a handle")..];
+        let reals: Vec<&str> = real.captures_iter(&class[..class.find("Stream(").expect("its constructor")]).map(|c| c.get(1).unwrap().as_str()).collect();
+        let step = &src[src.find("StepImpl( ").expect("a step")..];
+        let step = &step[..step.find("\n   }\n").expect("the step's end")];
+        let stored: BTreeSet<&str> = store.captures_iter(step).map(|c| c.get(1).unwrap().as_str()).collect();
+        for p in reals.windows(2) {
+            let apart = lead.contains(p[0]) == lead.contains(p[1]) || !stored.contains(p[0]) || !stored.contains(p[1]);
+            assert!(apart, "{name}: {p:?} are neighbours in {reals:?}");
+        }
+        led += usize::from(reals.iter().any(|r| lead.contains(*r)));
+        gaps += usize::from(reals.contains(&"apart"));
+    }
+    assert!(common::sweep_filtered() || (led >= 80 && gaps > 0), "{led} C# handles hold input copies, {gaps} a gap");
+}
+
+/// A total and what the step divides it into are a pair whose late half the next
+/// bar's load of the total waits for. An output that is the total itself
+/// is not late; RyuJIT pairs none that a branch or an element comes before, and AO's two
+/// totals with each other. ER's copy of a ring slot sits with its input copy: beside the
+/// output, `Update` took 60% longer on Apple silicon. UNIOSC's constants part its output
+/// history: with `y1` and `y2` side by side, 35% longer.
+#[test]
+fn a_csharp_total_is_no_neighbour_of_the_output_divided_from_it() {
+    let (registry, helpers) = (common::make_registry(), common::make_helpers());
+    let reals = |name: &str| {
+        let (func, enums) = common::load_indicator(name);
+        let src = backends::csharp_stream::generate(&func, &enums, registry, helpers);
+        let class = &src[src.find("   public sealed class ").expect("a handle")..];
+        let class = &class[..class.find("Stream(").expect("its constructor")];
+        class.lines().filter_map(|l| l.strip_prefix("      internal double ")).map(|l| l.trim_end_matches(';').to_string()).collect::<Vec<_>>()
+    };
+    for (name, want) in [
+        ("sma", &["periodTotal", "apartOut = 0.0", "cur_outReal"][..]),
+        ("rsi", &["prevValue", "kept", "prevGain", "prevLoss", "cur_outReal"]),
+        ("ao", &["sumFast", "sumSlow", "cur_outReal"]),
+        ("cumsum", &["total", "cur_outReal"]),
+        ("dpo", &["periodTotal", "cur_outReal"]),
+        ("trange", &["lag1_inClose", "apart = 0.0", "cur_outReal"]),
+        ("er", &["lag1_inReal", "trailingValue", "apart = 0.0", "sumROC1", "cur_outReal"]),
+        ("uniosc", &["y1", "c2", "y2", "c3", "diff1", "c1q", "peak", "x1", "x2", "cur_outReal"]),
+    ] {
+        assert_eq!(reals(name), want, "{name}");
+    }
+}
+
 /// HotSpot puts the first integer in the gap behind the header, then the reals. Some
 /// builds reorder fields of one size, which loses the gain and nothing else.
 #[test]

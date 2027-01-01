@@ -672,9 +672,9 @@ public partial class Core
    /// </remarks>
    public sealed class FramaStream
    {
-      internal double expScale;
       internal double preHigh;
       internal double preLow;
+      internal double expScale;
       internal double prevFRAMA;
       internal int lastSlot;
       internal int slot_Idx;

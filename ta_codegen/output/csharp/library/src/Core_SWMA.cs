@@ -384,6 +384,7 @@ public partial class Core
       internal double lag1_inReal;
       internal double lag2_inReal;
       internal double lag3_inReal;
+      internal double apart = 0.0;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;

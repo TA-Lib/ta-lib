@@ -429,8 +429,9 @@ public partial class Core
    /// </remarks>
    public sealed class WadStream
    {
-      internal double sum;
       internal double prevClose;
+      internal double apart = 0.0;
+      internal double sum;
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;

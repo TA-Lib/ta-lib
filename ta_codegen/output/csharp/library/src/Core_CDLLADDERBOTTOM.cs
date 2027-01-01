@@ -638,7 +638,6 @@ public partial class Core
    /// </remarks>
    public sealed class CdlladderbottomStream
    {
-      internal double ShadowVeryShortPeriodTotal;
       internal double lag1_inOpen;
       internal double lag2_inOpen;
       internal double lag3_inOpen;
@@ -649,13 +648,14 @@ public partial class Core
       internal double lag2_inClose;
       internal double lag3_inClose;
       internal double lag4_inClose;
+      internal double cs_ShadowVeryShort_factor;
       internal int ringPos_ShadowVeryShortTrailingIdx;
       internal int ringCap_ShadowVeryShortTrailingIdx;
       internal int ringLag_ShadowVeryShortTrailingIdx;
       internal double[] ring_ShadowVeryShortTrailingIdx_derived = [];
       internal int cs_ShadowVeryShort_rangeType;
       internal int cs_ShadowVeryShort_avgPeriod;
-      internal double cs_ShadowVeryShort_factor;
+      internal double ShadowVeryShortPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

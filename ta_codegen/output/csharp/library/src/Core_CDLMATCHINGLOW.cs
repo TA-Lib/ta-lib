@@ -593,18 +593,18 @@ public partial class Core
    /// </remarks>
    public sealed class CdlmatchinglowStream
    {
-      internal double EqualPeriodTotal;
       internal double lag1_inOpen;
       internal double lag1_inHigh;
       internal double lag1_inLow;
       internal double lag1_inClose;
+      internal double cs_Equal_factor;
       internal int ringPos_EqualTrailingIdx;
       internal int ringCap_EqualTrailingIdx;
       internal int ringLag_EqualTrailingIdx;
       internal double[] ring_EqualTrailingIdx_derived = [];
       internal int cs_Equal_rangeType;
       internal int cs_Equal_avgPeriod;
-      internal double cs_Equal_factor;
+      internal double EqualPeriodTotal;
       internal int cur_outInteger;
       internal int outRangeBegIdx;
       internal int outRangeCount;

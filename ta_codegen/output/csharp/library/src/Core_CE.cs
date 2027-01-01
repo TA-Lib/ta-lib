@@ -761,16 +761,16 @@ public partial class Core
    /// </remarks>
    public sealed class CeStream
    {
-      internal double optInMultiplier;
+      internal double lag1_inClose;
       internal int lastP;
+      internal double optInMultiplier;
       internal double prevATR;
       internal double wAlpha;
       internal double wBeta;
       internal double hhPre;
-      internal double llPre;
       internal int hhBuf_Idx;
       internal int maxIdx_hhBuf;
-      internal double lag1_inClose;
+      internal double llPre;
       internal double[] cb_hhBuf = [];
       internal double[] cb_llBuf = [];
       internal double cur_outRealLong;

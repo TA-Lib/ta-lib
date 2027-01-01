@@ -671,10 +671,10 @@ public partial class Core
    public sealed class CciStream
    {
       internal int optInTimePeriod;
-      internal double periodTotal;
-      internal double periodPeak;
       internal double prevValue;
       internal double periodReal;
+      internal double periodTotal;
+      internal double periodPeak;
       internal int flatRun;
       internal int circBuffer_Idx;
       internal int maxIdx_circBuffer;

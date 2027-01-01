@@ -639,14 +639,14 @@ public partial class Core
    public sealed class HvStream
    {
       internal int optInTimePeriod;
-      internal double shift;
-      internal double periodTotal1;
-      internal double periodTotal2;
-      internal double peakTotal2;
       internal double prevPrice;
       internal double dPeriod;
       internal double invPeriod;
       internal double sqrtAnnual;
+      internal double shift;
+      internal double periodTotal1;
+      internal double periodTotal2;
+      internal double peakTotal2;
       internal int ringSize;
       internal int barsSinceReseed;
       internal int retRing_Idx;
