@@ -12,9 +12,8 @@
 //! A true range's raises (a local defined as a difference, raised to the
 //! absolute value of a difference) and a true high or low (this bar's high or
 //! low against the previous close) stay branches there: the own-bar term
-//! almost always wins. So do a true range's raises in a stream Update, which
-//! sees consecutive bars, but not in a Peek, whose bar need not follow the
-//! handle's last one.
+//! almost always wins. So do both in a stream Update, which sees consecutive
+//! bars, but not in a Peek, whose bar need not follow the handle's last one.
 //!
 //! An accumulation the rule admits selects its signed addend instead: `acc +
 //! selF2(c1, a, c2, -b, -0.0)`. No select is on the accumulator's chain,
@@ -91,26 +90,29 @@ impl Around {
     }
 }
 
-/// A frame body's picks, keyed by the address of the statement holding each.
+/// A bar a body reads: the one at an index, or the one a stream is given.
+#[derive(Clone, Copy, PartialEq)]
+enum Bar<'e> {
+    At(&'e Expr),
+    Now,
+}
+
+/// The picks of a stream frame or of one iteration of a loop, keyed by the
+/// address of the statement holding each.
 #[derive(Default, Debug)]
 pub(super) struct FrameScan {
     /// Per target, the most picks one pass through the body makes on it.
     pub(super) chains: HashMap<String, usize>,
     pub(super) around: HashMap<usize, Around>,
-    /// In a loop body: the names an iteration reads before it writes them,
-    /// which carry the previous iteration's values.
+    /// The names read before they are written, which carry the previous
+    /// iteration's or call's values.
     pub(super) live_in: BTreeSet<String>,
-    /// In a loop body: every definition of each name, at any depth.
+    /// Every definition of each name, at any depth.
     all_defs: HashMap<String, Vec<Expr>>,
 }
 
 pub(super) fn scan(body: &[Statement]) -> FrameScan {
-    FrameScan { chains: chains(body), around: arounds(body, &has_pick), live_in: BTreeSet::new(), all_defs: HashMap::new() }
-}
-
-/// [`scan`] of a loop body, with the names its iterations carry.
-pub(super) fn scan_loop(body: &[Statement]) -> FrameScan {
-    let mut s = scan(body);
+    let mut s = FrameScan { chains: chains(body), around: arounds(body, &has_pick), ..FrameScan::default() };
     exposed(body, &mut BTreeSet::new(), &mut s.live_in);
     all_defs(body, &mut s.all_defs);
     s
@@ -128,45 +130,48 @@ fn all_defs(block: &[Statement], out: &mut HashMap<String, Vec<Expr>>) {
 }
 
 impl FrameScan {
-    /// A true high or low: `target`, loaded from this bar's high or low, takes
-    /// the previous bar's close it is compared with. That close is loaded at
-    /// the bar index minus one, or carried from the previous iteration, which
-    /// loads it only from this bar's close.
-    pub(super) fn true_extreme(&self, around: &Around, cond: &Expr, t: &Expr, f: &Expr, target: Option<&str>) -> bool {
-        let Some(extreme) = target else { return false };
+    /// A true high or low: this bar's high or low against the previous bar's
+    /// close. That close is loaded at the bar index minus one, or carried from
+    /// the previous iteration or call, which sets it only from this bar's close.
+    pub(super) fn true_extreme(&self, around: &Around, cond: &Expr, t: &Expr, f: &Expr) -> bool {
         let Expr::BinOp(lhs, _, rhs) = bare(strip_unlikely(cond).0) else { return false };
         let (lhs, rhs) = (bare(lhs), bare(rhs));
         if !((lhs == bare(t) && rhs == bare(f)) || (lhs == bare(f) && rhs == bare(t))) {
             return false;
         }
-        let is_extreme = |e: &Expr| matches!(bare(e), Expr::Var(name) if name == extreme);
-        let close = match (is_extreme(t), is_extreme(f)) {
-            (false, true) => t,
-            (true, false) => f,
-            _ => return false,
+        let against = |extreme: &Expr, close: &Expr| {
+            let Expr::Var(extreme) = extreme else { return false };
+            let Some(bar) = around.defs.get(extreme).and_then(|e| self.bar_value(e, &["inHigh", "inLow"])) else { return false };
+            self.previous_close(around, close, bar)
         };
-        let Some(Expr::ArrayAccess(arr, idx)) = around.defs.get(extreme).map(bare) else { return false };
-        if arr != "inHigh" && arr != "inLow" {
-            return false;
-        }
-        let Expr::Var(close) = bare(close) else { return false };
-        let at = |e: &Expr, back: bool| match bare(e) {
-            Expr::ArrayAccess(arr, at_idx) if arr == "inClose" => {
-                if back {
-                    matches!(bare(at_idx), Expr::BinOp(base, BinOp::Sub, one) if bare(base) == bare(idx) && matches!(bare(one), Expr::IntLiteral(1)))
-                } else {
-                    bare(at_idx) == bare(idx)
-                }
+        against(lhs, rhs) || against(rhs, lhs)
+    }
+
+    /// The bar whose value of one of `series` `e` is, directly or through a name
+    /// set from nothing else.
+    fn bar_value<'e>(&'e self, e: &'e Expr, series: &[&str]) -> Option<Bar<'e>> {
+        match bare(e) {
+            Expr::ArrayAccess(arr, at) if series.contains(&arr.as_str()) => Some(Bar::At(bare(at))),
+            Expr::Var(n) if series.contains(&n.as_str()) => Some(Bar::Now),
+            Expr::Var(n) => {
+                let mut bars = self.all_defs.get(n)?.iter().map(|d| match bare(d) {
+                    Expr::Var(_) if !matches!(bare(d), Expr::Var(m) if series.contains(&m.as_str())) => None,
+                    d => self.bar_value(d, series),
+                });
+                let first = bars.next()??;
+                bars.all(|b| b == Some(first)).then_some(first)
             }
-            _ => false,
-        };
-        if around.defs.get(close).is_some_and(|e| at(e, true)) {
+            _ => None,
+        }
+    }
+
+    fn previous_close(&self, around: &Around, close: &Expr, bar: Bar) -> bool {
+        let Expr::Var(close) = close else { return false };
+        let back = |e: &Expr| matches!(bare(e), Expr::ArrayAccess(arr, at) if arr == "inClose" && matches!(bare(at), Expr::BinOp(base, BinOp::Sub, one) if Bar::At(bare(base)) == bar && matches!(bare(one), Expr::IntLiteral(1))));
+        if around.defs.get(close).is_some_and(back) {
             return true;
         }
-        let this_close = |e: &Expr| {
-            at(e, false) || matches!(bare(e), Expr::Var(n) if self.all_defs.get(n).is_some_and(|d| d.iter().all(|e| at(e, false))))
-        };
-        self.live_in.contains(close) && self.all_defs.get(close).is_some_and(|d| !d.is_empty() && d.iter().all(this_close))
+        self.live_in.contains(close) && self.all_defs.get(close).is_some_and(|d| !d.is_empty() && d.iter().all(|e| self.bar_value(e, &["inClose"]) == Some(bar)))
     }
 }
 

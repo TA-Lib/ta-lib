@@ -2186,7 +2186,7 @@ fn sink_filled(text: &str) -> Option<String> {
     let pairs: Vec<(&str, &str)> = written.iter().map(|l| l.split_once(" = this.")).collect::<Option<_>>()?;
 
     let event = text[end..].find("UpdateEvent(sp: ").map(|i| end + i)?;
-    let fill: String = pairs.iter().map(|(to, field)| format!("  {to} = sp.{field};\n")).collect();
+    let fill = pairs.iter().map(|(to, field)| format!("  {to} = sp.{field};\n")).collect::<Vec<_>>().concat();
     let made = |this: &str, pad: &str| format!("{pad}{no_sink}\n{pad}  {new_sink};\n{pad}}}\n{pad}{step}({this}, {bars}, out);\n");
     let stepped = event + text[event..].find(&format!("  {step}(sp, {bars});\n"))?;
     let after = stepped + text[stepped..].find('\n')? + 1;

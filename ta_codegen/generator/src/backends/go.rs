@@ -1479,7 +1479,7 @@ impl<'a> Ctx<'a> {
         let outer_scan = match body {
             Some(b) if in_loop && self.loop_selects.get() && self.loop_depth.get() == 0 => {
                 self.loop_out.set(super::go_select::stores_output(b));
-                Some(self.scan.replace(super::go_select::scan_loop(b)))
+                Some(self.scan.replace(super::go_select::scan(b)))
             }
             _ => None,
         };
@@ -1522,7 +1522,7 @@ impl<'a> Ctx<'a> {
         let scan = self.scan.borrow();
         let around = scan.around.get(&self.cur_stmt.get());
         if around.is_some_and(|a| {
-            a.guard(cond, t, f, target) || a.retest(cond, frame) || (bar_loop && scan.true_extreme(a, cond, t, f, target)) || ((bar_loop || (frame && self.update_frame.get())) && a.true_range(cond, t, f, target))
+            a.guard(cond, t, f, target) || a.retest(cond, frame) || ((bar_loop || self.update_frame.get()) && (scan.true_extreme(a, cond, t, f) || a.true_range(cond, t, f, target)))
         }) {
             return false;
         }
@@ -2154,7 +2154,7 @@ impl<'a> Ctx<'a> {
         let outermost = self.loop_selects.get() && self.loop_depth.get() == 1;
         let outer_scan = outermost.then(|| {
             self.loop_out.set(super::go_select::stores_output(&lock.plan.pass));
-            self.scan.replace(super::go_select::scan_loop(&lock.plan.pass))
+            self.scan.replace(super::go_select::scan(&lock.plan.pass))
         });
         let live = self.live_after.borrow().get(&super::go_select::addr(s)).cloned();
         // Keyed by the addresses of the pass's own statements, so they go with it.

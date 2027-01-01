@@ -109,67 +109,6 @@ func (c *Core) dmiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	prevClose = inClose[today]
 	i = optInTimePeriod - 1
 	for {
-		_C0 := i > 0
-		i--
-		if !_C0 {
-			break
-		}
-		today += 1
-		price = inHigh[today]
-		diffP = price - prevHigh
-		prevHigh = price
-		price = inLow[today]
-		diffM = prevLow - price
-		prevLow = price
-		up = selF(diffP > 0.0, diffP, 0.0)
-		down = selF(diffM > 0.0, diffM, 0.0)
-		minusDM1 = selF(diffM > up, diffM, 0.0)
-		plusDM1 = selF(diffP > down, diffP, 0.0)
-		prevMinusDM += minusDM1
-		prevPlusDM += plusDM1
-		top = selF(prevClose > prevHigh, prevClose, prevHigh)
-		bottom = selF(prevClose < prevLow, prevClose, prevLow)
-		tempReal = top - bottom
-		prevTR += tempReal
-		prevClose = inClose[today]
-	}
-	sumDX = 0.0
-	i = optInADXPeriod
-	for {
-		_C1 := i > 0
-		i--
-		if !_C1 {
-			break
-		}
-		today += 1
-		price = inHigh[today]
-		diffP = price - prevHigh
-		prevHigh = price
-		price = inLow[today]
-		diffM = prevLow - price
-		prevLow = price
-		up = selF(diffP > 0.0, diffP, 0.0)
-		down = selF(diffM > 0.0, diffM, 0.0)
-		minusDM1 = selF(diffM > up, diffM, 0.0)
-		plusDM1 = selF(diffP > down, diffP, 0.0)
-		heldMinusDM = float64(prevMinusDM * kept)
-		prevMinusDM = heldMinusDM + minusDM1
-		heldPlusDM = float64(prevPlusDM * kept)
-		prevPlusDM = heldPlusDM + plusDM1
-		top = selF(prevClose > prevHigh, prevClose, prevHigh)
-		bottom = selF(prevClose < prevLow, prevClose, prevLow)
-		tempReal = top - bottom
-		heldTR = float64(prevTR * kept)
-		prevTR = heldTR + tempReal
-		prevClose = inClose[today]
-		tempReal = prevMinusDM + prevPlusDM
-		if tempReal >= 2.2250738585072014e-308 {
-			sumDX += float64(100.0 * (math.Abs(prevMinusDM-prevPlusDM) / tempReal))
-		}
-	}
-	prevADX = sumDX / float64(optInADXPeriod)
-	i = lookbackTotal - (optInTimePeriod + optInADXPeriod - 1)
-	for {
 		_C2 := i > 0
 		i--
 		if !_C2 {
@@ -186,12 +125,109 @@ func (c *Core) dmiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 		down = selF(diffM > 0.0, diffM, 0.0)
 		minusDM1 = selF(diffM > up, diffM, 0.0)
 		plusDM1 = selF(diffP > down, diffP, 0.0)
+		prevMinusDM += minusDM1
+		prevPlusDM += plusDM1
+		var _T0 float64
+		if prevClose > prevHigh {
+			_T0 = prevClose
+		} else {
+			_T0 = prevHigh
+		}
+		top = _T0
+		var _T1 float64
+		if prevClose < prevLow {
+			_T1 = prevClose
+		} else {
+			_T1 = prevLow
+		}
+		bottom = _T1
+		tempReal = top - bottom
+		prevTR += tempReal
+		prevClose = inClose[today]
+	}
+	sumDX = 0.0
+	i = optInADXPeriod
+	for {
+		_C5 := i > 0
+		i--
+		if !_C5 {
+			break
+		}
+		today += 1
+		price = inHigh[today]
+		diffP = price - prevHigh
+		prevHigh = price
+		price = inLow[today]
+		diffM = prevLow - price
+		prevLow = price
+		up = selF(diffP > 0.0, diffP, 0.0)
+		down = selF(diffM > 0.0, diffM, 0.0)
+		minusDM1 = selF(diffM > up, diffM, 0.0)
+		plusDM1 = selF(diffP > down, diffP, 0.0)
 		heldMinusDM = float64(prevMinusDM * kept)
 		prevMinusDM = heldMinusDM + minusDM1
 		heldPlusDM = float64(prevPlusDM * kept)
 		prevPlusDM = heldPlusDM + plusDM1
-		top = selF(prevClose > prevHigh, prevClose, prevHigh)
-		bottom = selF(prevClose < prevLow, prevClose, prevLow)
+		var _T3 float64
+		if prevClose > prevHigh {
+			_T3 = prevClose
+		} else {
+			_T3 = prevHigh
+		}
+		top = _T3
+		var _T4 float64
+		if prevClose < prevLow {
+			_T4 = prevClose
+		} else {
+			_T4 = prevLow
+		}
+		bottom = _T4
+		tempReal = top - bottom
+		heldTR = float64(prevTR * kept)
+		prevTR = heldTR + tempReal
+		prevClose = inClose[today]
+		tempReal = prevMinusDM + prevPlusDM
+		if tempReal >= 2.2250738585072014e-308 {
+			sumDX += float64(100.0 * (math.Abs(prevMinusDM-prevPlusDM) / tempReal))
+		}
+	}
+	prevADX = sumDX / float64(optInADXPeriod)
+	i = lookbackTotal - (optInTimePeriod + optInADXPeriod - 1)
+	for {
+		_C8 := i > 0
+		i--
+		if !_C8 {
+			break
+		}
+		today += 1
+		price = inHigh[today]
+		diffP = price - prevHigh
+		prevHigh = price
+		price = inLow[today]
+		diffM = prevLow - price
+		prevLow = price
+		up = selF(diffP > 0.0, diffP, 0.0)
+		down = selF(diffM > 0.0, diffM, 0.0)
+		minusDM1 = selF(diffM > up, diffM, 0.0)
+		plusDM1 = selF(diffP > down, diffP, 0.0)
+		heldMinusDM = float64(prevMinusDM * kept)
+		prevMinusDM = heldMinusDM + minusDM1
+		heldPlusDM = float64(prevPlusDM * kept)
+		prevPlusDM = heldPlusDM + plusDM1
+		var _T6 float64
+		if prevClose > prevHigh {
+			_T6 = prevClose
+		} else {
+			_T6 = prevHigh
+		}
+		top = _T6
+		var _T7 float64
+		if prevClose < prevLow {
+			_T7 = prevClose
+		} else {
+			_T7 = prevLow
+		}
+		bottom = _T7
 		tempReal = top - bottom
 		heldTR = float64(prevTR * kept)
 		prevTR = heldTR + tempReal
@@ -212,18 +248,18 @@ func (c *Core) dmiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	outMinusDI[0] = minusDI
 	outADX[0] = prevADX
 	outIdx = 1
-	if _n3 := int(endIdx) - int(today); _n3 > 0 {
-		_r5 := inHigh[today+1:][:_n3]
-		_r6 := inLow[today+1:][:_n3]
-		_r7 := inClose[today+1:][:_n3]
-		_r8 := outPlusDI[outIdx:][:_n3]
-		_r9 := outMinusDI[outIdx:][:_n3]
-		_r10 := outADX[outIdx:][:_n3]
-		for _k4 := range _r5 {
-			price = _r5[_k4]
+	if _n9 := int(endIdx) - int(today); _n9 > 0 {
+		_r11 := inHigh[today+1:][:_n9]
+		_r12 := inLow[today+1:][:_n9]
+		_r13 := inClose[today+1:][:_n9]
+		_r14 := outPlusDI[outIdx:][:_n9]
+		_r15 := outMinusDI[outIdx:][:_n9]
+		_r16 := outADX[outIdx:][:_n9]
+		for _k10 := range _r11 {
+			price = _r11[_k10]
 			diffP = price - prevHigh
 			prevHigh = price
-			price = _r6[_k4]
+			price = _r12[_k10]
 			diffM = prevLow - price
 			prevLow = price
 			up = selF(diffP > 0.0, diffP, 0.0)
@@ -234,12 +270,24 @@ func (c *Core) dmiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 			prevMinusDM = heldMinusDM + minusDM1
 			heldPlusDM = float64(prevPlusDM * kept)
 			prevPlusDM = heldPlusDM + plusDM1
-			top = selF(prevClose > prevHigh, prevClose, prevHigh)
-			bottom = selF(prevClose < prevLow, prevClose, prevLow)
+			var _T17 float64
+			if prevClose > prevHigh {
+				_T17 = prevClose
+			} else {
+				_T17 = prevHigh
+			}
+			top = _T17
+			var _T18 float64
+			if prevClose < prevLow {
+				_T18 = prevClose
+			} else {
+				_T18 = prevLow
+			}
+			bottom = _T18
 			tempReal = top - bottom
 			heldTR = float64(prevTR * kept)
 			prevTR = heldTR + tempReal
-			prevClose = _r7[_k4]
+			prevClose = _r13[_k10]
 			tempReal = prevMinusDM + prevPlusDM
 			if tempReal >= 2.2250738585072014e-308 {
 				tempReal = float64(100.0 * (math.Abs(prevMinusDM-prevPlusDM) / tempReal))
@@ -251,11 +299,11 @@ func (c *Core) dmiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 				plusDI = float64(100.0 * (prevPlusDM / prevTR))
 				minusDI = float64(100.0 * (prevMinusDM / prevTR))
 			}
-			_r8[_k4] = plusDI
-			_r9[_k4] = minusDI
-			_r10[_k4] = prevADX
+			_r14[_k10] = plusDI
+			_r15[_k10] = minusDI
+			_r16[_k10] = prevADX
 		}
-		outIdx += int32(_n3)
+		outIdx += int32(_n9)
 	}
 	*outNBElement = outIdx
 	return Success
@@ -462,8 +510,20 @@ func (sp *DMIStream) Update(inHigh, inLow, inClose float64) (float64, float64, f
 	sp.prevMinusDM = heldMinusDM + minusDM1
 	heldPlusDM = float64(sp.prevPlusDM * sp.kept)
 	sp.prevPlusDM = heldPlusDM + plusDM1
-	top = selF(sp.prevClose > sp.prevHigh, sp.prevClose, sp.prevHigh)
-	bottom = selF(sp.prevClose < sp.prevLow, sp.prevClose, sp.prevLow)
+	var _T0 float64
+	if sp.prevClose > sp.prevHigh {
+		_T0 = sp.prevClose
+	} else {
+		_T0 = sp.prevHigh
+	}
+	top = _T0
+	var _T1 float64
+	if sp.prevClose < sp.prevLow {
+		_T1 = sp.prevClose
+	} else {
+		_T1 = sp.prevLow
+	}
+	bottom = _T1
 	tempReal = top - bottom
 	heldTR = float64(sp.prevTR * sp.kept)
 	sp.prevTR = heldTR + tempReal
@@ -640,9 +700,9 @@ func (c *Core) dmiOpenImpl(sp *DMIStream, inHigh, inLow, inClose []float64, star
 	prevClose = inClose[today]
 	i = optInTimePeriod - 1
 	for {
-		_C0 := i > 0
+		_C4 := i > 0
 		i--
-		if !_C0 {
+		if !_C4 {
 			break
 		}
 		today += 1
@@ -658,8 +718,20 @@ func (c *Core) dmiOpenImpl(sp *DMIStream, inHigh, inLow, inClose []float64, star
 		plusDM1 = selF(diffP > down, diffP, 0.0)
 		prevMinusDM += minusDM1
 		prevPlusDM += plusDM1
-		top = selF(prevClose > prevHigh, prevClose, prevHigh)
-		bottom = selF(prevClose < prevLow, prevClose, prevLow)
+		var _T2 float64
+		if prevClose > prevHigh {
+			_T2 = prevClose
+		} else {
+			_T2 = prevHigh
+		}
+		top = _T2
+		var _T3 float64
+		if prevClose < prevLow {
+			_T3 = prevClose
+		} else {
+			_T3 = prevLow
+		}
+		bottom = _T3
 		tempReal = top - bottom
 		prevTR += tempReal
 		prevClose = inClose[today]
@@ -667,9 +739,9 @@ func (c *Core) dmiOpenImpl(sp *DMIStream, inHigh, inLow, inClose []float64, star
 	sumDX = 0.0
 	i = optInADXPeriod
 	for {
-		_C1 := i > 0
+		_C7 := i > 0
 		i--
-		if !_C1 {
+		if !_C7 {
 			break
 		}
 		today += 1
@@ -687,8 +759,20 @@ func (c *Core) dmiOpenImpl(sp *DMIStream, inHigh, inLow, inClose []float64, star
 		prevMinusDM = heldMinusDM + minusDM1
 		heldPlusDM = float64(prevPlusDM * kept)
 		prevPlusDM = heldPlusDM + plusDM1
-		top = selF(prevClose > prevHigh, prevClose, prevHigh)
-		bottom = selF(prevClose < prevLow, prevClose, prevLow)
+		var _T5 float64
+		if prevClose > prevHigh {
+			_T5 = prevClose
+		} else {
+			_T5 = prevHigh
+		}
+		top = _T5
+		var _T6 float64
+		if prevClose < prevLow {
+			_T6 = prevClose
+		} else {
+			_T6 = prevLow
+		}
+		bottom = _T6
 		tempReal = top - bottom
 		heldTR = float64(prevTR * kept)
 		prevTR = heldTR + tempReal
@@ -701,9 +785,9 @@ func (c *Core) dmiOpenImpl(sp *DMIStream, inHigh, inLow, inClose []float64, star
 	prevADX = sumDX / float64(optInADXPeriod)
 	i = lookbackTotal - (optInTimePeriod + optInADXPeriod - 1)
 	for {
-		_C2 := i > 0
+		_C10 := i > 0
 		i--
-		if !_C2 {
+		if !_C10 {
 			break
 		}
 		today += 1
@@ -721,8 +805,20 @@ func (c *Core) dmiOpenImpl(sp *DMIStream, inHigh, inLow, inClose []float64, star
 		prevMinusDM = heldMinusDM + minusDM1
 		heldPlusDM = float64(prevPlusDM * kept)
 		prevPlusDM = heldPlusDM + plusDM1
-		top = selF(prevClose > prevHigh, prevClose, prevHigh)
-		bottom = selF(prevClose < prevLow, prevClose, prevLow)
+		var _T8 float64
+		if prevClose > prevHigh {
+			_T8 = prevClose
+		} else {
+			_T8 = prevHigh
+		}
+		top = _T8
+		var _T9 float64
+		if prevClose < prevLow {
+			_T9 = prevClose
+		} else {
+			_T9 = prevLow
+		}
+		bottom = _T9
 		tempReal = top - bottom
 		heldTR = float64(prevTR * kept)
 		prevTR = heldTR + tempReal
@@ -759,8 +855,20 @@ func (c *Core) dmiOpenImpl(sp *DMIStream, inHigh, inLow, inClose []float64, star
 		prevMinusDM = heldMinusDM + minusDM1
 		heldPlusDM = float64(prevPlusDM * kept)
 		prevPlusDM = heldPlusDM + plusDM1
-		top = selF(prevClose > prevHigh, prevClose, prevHigh)
-		bottom = selF(prevClose < prevLow, prevClose, prevLow)
+		var _T11 float64
+		if prevClose > prevHigh {
+			_T11 = prevClose
+		} else {
+			_T11 = prevHigh
+		}
+		top = _T11
+		var _T12 float64
+		if prevClose < prevLow {
+			_T12 = prevClose
+		} else {
+			_T12 = prevLow
+		}
+		bottom = _T12
 		tempReal = top - bottom
 		heldTR = float64(prevTR * kept)
 		prevTR = heldTR + tempReal

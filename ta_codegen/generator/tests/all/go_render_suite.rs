@@ -122,7 +122,8 @@ fn a_go_split_open_internal_calls_its_sink_frame() {
 }
 
 /// A batch body's real picks are selects only in its outermost loops, the bars;
-/// a true range's raises stay branches there and in Update, not in Peek.
+/// a true range's raises and a true high or low stay branches there and in
+/// Update, not in Peek.
 #[test]
 fn go_batch_bodies_select_only_in_bar_loops() {
     let colour = regex::Regex::new(r"selF\([^,]*[Cc]lose[^,]* >= [^,]*[Oo]pen").unwrap();
@@ -148,18 +149,29 @@ fn go_batch_bodies_select_only_in_bar_loops() {
                 }
             }
         }
-        if name == "rsi" || name == "atr" {
+        if matches!(name.as_str(), "atr" | "dmi" | "rsi" | "wad") {
             named.push((name, src));
         }
     }
     if !common::sweep_filtered() {
         named.sort();
-        let [(_, atr), (_, rsi)] = &named[..] else { panic!("no ATR or RSI") };
+        let [(_, atr), (_, dmi), (_, rsi), (_, wad)] = &named[..] else { panic!("no ATR, DMI, RSI or WAD") };
         assert!(go_body(rsi, "func (c *Core) rsiImpl(").contains("gainDelta = selF(tempValue2 > 0.0"), "RSI's gain pick is a branch");
         let count = |decl: &str| go_body(atr, decl).matches("selF(").count();
         assert_eq!(count("func (c *Core) atrImpl("), 0, "ATR's batch true range selects");
         assert_eq!(count("func (sp *ATRStream) Update("), 0, "ATR's Update true range selects");
         assert_eq!(count("func (sp *ATRStream) Peek("), 2, "ATR's Peek true range branches");
+        let extreme = regex::Regex::new(r"selF\((sp\.)?prevClose [<>]").unwrap();
+        for (src, decl, picks) in [
+            (dmi, "func (c *Core) dmiImpl(", 0),
+            (dmi, "func (sp *DMIStream) Update(", 0),
+            (dmi, "func (sp *DMIStream) Peek(", 2),
+            (wad, "func (c *Core) wadImpl(", 0),
+            (wad, "func (sp *WADStream) Update(", 0),
+            (wad, "func (sp *WADStream) Peek(", 2),
+        ] {
+            assert_eq!(extreme.find_iter(go_body(src, decl)).count(), picks, "{decl}: selects of a true high or low");
+        }
     }
     assert!(common::sweep_filtered() || bar_loop >= 110, "only {bar_loop} selects in bar loops");
 }
