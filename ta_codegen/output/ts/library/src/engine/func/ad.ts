@@ -8,13 +8,13 @@ import { adLookbackPositional, adOptionsOf } from '../../func/shared/ad.ts';
 import type { AdOptions, AdResult } from '../../func/shared/ad.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/ad.ts';
 export * from '../../func/batch/ad.ts';
 
-const WASM_FROM_BARS = 2500;
-const WASM_TO_BARS = 10000;
+const WASM_FROM_BARS = 500;
+const WASM_TO_BARS = ARM64 ? Infinity : 100000;
 
 /** @internal */
 export function ad(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: AdOptions): AdResult {

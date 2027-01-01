@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/adxr.ts';
 export * from '../../func/batch/adxr.ts';
 
-const WASM_FROM_BARS = 10000;
+const WASM_FROM_BARS = 60;
 
 /** @internal */
 export function adxr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AdxrOptions): AdxrResult {

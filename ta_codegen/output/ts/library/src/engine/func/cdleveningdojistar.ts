@@ -8,12 +8,12 @@ import { cdleveningdojistarLookbackPositional, cdleveningdojistarOptionsOf } fro
 import type { CdleveningdojistarOptions, CdleveningdojistarResult } from '../../func/shared/cdleveningdojistar.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/cdleveningdojistar.ts';
 export * from '../../func/batch/cdleveningdojistar.ts';
 
-const WASM_FROM_BARS = 125;
+const WASM_FROM_BARS = ARM64 ? 30 : 125;
 
 /** @internal */
 export function cdleveningdojistar(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdleveningdojistarOptions): CdleveningdojistarResult {

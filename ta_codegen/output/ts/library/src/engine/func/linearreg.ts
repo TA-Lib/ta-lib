@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/linearreg.ts';
 export * from '../../func/batch/linearreg.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function linearreg(real: ArrayLike<number>, options?: LinearregOptions): LinearregResult {

@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/correl.ts';
 export * from '../../func/batch/correl.ts';
 
+const WASM_FROM_BARS = 500;
+
 /** @internal */
 export function correl(real0: ArrayLike<number>, real1: ArrayLike<number>, options?: CorrelOptions): CorrelResult {
-  if (engineRoute.mode !== 0) {
-    let routed: CorrelResult | null;
-    try {
-      routed = correlWasm(real0, real1, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('CORREL', correlJs(real0, real1, options));
-    }
+  let routed: CorrelResult | null;
+  try {
+    routed = correlWasm(real0, real1, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('CORREL', correlJs(real0, real1, options));
   }
   return correlJs(real0, real1, options);
 }
@@ -42,19 +42,17 @@ export function correlPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = correlPositionalWasm(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('CORREL', correlPositionalJs(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = correlPositionalWasm(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('CORREL', correlPositionalJs(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outReal, core));
   }
   return correlPositionalJs(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outReal, core);
 }
@@ -63,6 +61,9 @@ function correlWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options:
   const n = seriesLength(real0);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -101,6 +102,9 @@ function correlWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options:
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return correlBuffered(first, last, lo, lookback, n, real0, real1, optInTimePeriod, outReal);
   }
@@ -164,6 +168,9 @@ function correlPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLi
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -190,6 +197,9 @@ function correlPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLi
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal0, inReal1], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

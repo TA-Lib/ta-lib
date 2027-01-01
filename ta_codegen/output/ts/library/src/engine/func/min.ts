@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/min.ts';
 export * from '../../func/batch/min.ts';
 
-const WASM_FROM_BARS = 500;
+const WASM_FROM_BARS = 60;
 
 /** @internal */
 export function min(real: ArrayLike<number>, options?: MinOptions): MinResult {

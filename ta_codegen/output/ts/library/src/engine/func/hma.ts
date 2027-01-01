@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/hma.ts';
 export * from '../../func/batch/hma.ts';
 
-const WASM_FROM_BARS = 5000;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function hma(real: ArrayLike<number>, options?: HmaOptions): HmaResult {

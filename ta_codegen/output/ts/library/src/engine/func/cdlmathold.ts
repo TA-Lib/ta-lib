@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdlmathold.ts';
 export * from '../../func/batch/cdlmathold.ts';
 
-const WASM_FROM_BARS = 500;
+const WASM_FROM_BARS = 60;
 
 /** @internal */
 export function cdlmathold(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlmatholdOptions): CdlmatholdResult {

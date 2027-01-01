@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/vhf.ts';
 export * from '../../func/batch/vhf.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = 60;
 
 /** @internal */
 export function vhf(real: ArrayLike<number>, options?: VhfOptions): VhfResult {

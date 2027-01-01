@@ -13,8 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/swma.ts';
 export * from '../../func/batch/swma.ts';
 
-const WASM_FROM_BARS = 2500;
-const WASM_TO_BARS = 10000;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function swma(real: ArrayLike<number>, options?: SwmaOptions): SwmaResult {
@@ -93,7 +92,7 @@ function swmaWasm(real: ArrayLike<number>, options: SwmaOptions | undefined): Sw
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
@@ -177,7 +176,7 @@ function swmaPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);

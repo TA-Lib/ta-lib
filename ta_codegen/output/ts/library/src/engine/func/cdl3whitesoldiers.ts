@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdl3whitesoldiers.ts';
 export * from '../../func/batch/cdl3whitesoldiers.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = 30;
 
 /** @internal */
 export function cdl3whitesoldiers(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: Cdl3whitesoldiersOptions): Cdl3whitesoldiersResult {

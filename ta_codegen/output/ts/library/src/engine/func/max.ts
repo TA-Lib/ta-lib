@@ -8,12 +8,12 @@ import { maxLookbackPositional, maxOptionsOf } from '../../func/shared/max.ts';
 import type { MaxOptions, MaxResult } from '../../func/shared/max.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/max.ts';
 export * from '../../func/batch/max.ts';
 
-const WASM_FROM_BARS = 500;
+const WASM_FROM_BARS = ARM64 ? 125 : 60;
 
 /** @internal */
 export function max(real: ArrayLike<number>, options?: MaxOptions): MaxResult {

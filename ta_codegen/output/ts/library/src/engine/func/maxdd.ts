@@ -8,12 +8,12 @@ import { maxddLookbackPositional, maxddOptionsOf } from '../../func/shared/maxdd
 import type { MaxddOptions, MaxddResult } from '../../func/shared/maxdd.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/maxdd.ts';
 export * from '../../func/batch/maxdd.ts';
 
-const WASM_FROM_BARS = 500;
+const WASM_FROM_BARS = ARM64 ? 60 : 125;
 
 /** @internal */
 export function maxdd(real: ArrayLike<number>, options?: MaxddOptions): MaxddResult {

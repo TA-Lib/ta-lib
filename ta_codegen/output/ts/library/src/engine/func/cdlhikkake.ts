@@ -8,13 +8,12 @@ import { cdlhikkakeLookbackPositional, cdlhikkakeOptionsOf } from '../../func/sh
 import type { CdlhikkakeOptions, CdlhikkakeResult } from '../../func/shared/cdlhikkake.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/cdlhikkake.ts';
 export * from '../../func/batch/cdlhikkake.ts';
 
-const WASM_FROM_BARS = 1000;
-const WASM_TO_BARS = 5000;
+const WASM_FROM_BARS = ARM64 ? 200000 : Infinity;
 
 /** @internal */
 export function cdlhikkake(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlhikkakeOptions): CdlhikkakeResult {
@@ -106,7 +105,7 @@ function cdlhikkakeWasm(prices: { open: ArrayLike<number>; high: ArrayLike<numbe
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outInteger !== undefined) {
@@ -211,7 +210,7 @@ function cdlhikkakePositionalWasm(startIdx: number, endIdx: number, inOpen: Arra
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inOpen, inHigh, inLow, inClose], [outInteger], [Int32Array]);

@@ -8,12 +8,13 @@ import { momLookbackPositional, momOptionsOf } from '../../func/shared/mom.ts';
 import type { MomOptions, MomResult } from '../../func/shared/mom.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/mom.ts';
 export * from '../../func/batch/mom.ts';
 
-const WASM_FROM_BARS = 1000;
+const WASM_FROM_BARS = ARM64 ? 500 : 1000;
+const WASM_TO_BARS = ARM64 ? Infinity : 10000;
 
 /** @internal */
 export function mom(real: ArrayLike<number>, options?: MomOptions): MomResult {
@@ -98,7 +99,7 @@ function momWasm(real: ArrayLike<number>, options: MomOptions | undefined): MomR
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   if (outReal !== undefined) {
@@ -185,7 +186,7 @@ function momPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);

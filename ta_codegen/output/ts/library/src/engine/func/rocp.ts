@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/rocp.ts';
 export * from '../../func/batch/rocp.ts';
 
-const WASM_FROM_BARS = 1000;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function rocp(real: ArrayLike<number>, options?: RocpOptions): RocpResult {

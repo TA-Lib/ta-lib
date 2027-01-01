@@ -13,8 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/ha.ts';
 export * from '../../func/batch/ha.ts';
 
-const WASM_FROM_BARS = 5000;
-const WASM_TO_BARS = 10000;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: HaOptions): HaResult {
@@ -112,7 +111,7 @@ function haWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low:
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outHAOpen !== undefined || outHAHigh !== undefined || outHALow !== undefined || outHAClose !== undefined) {
@@ -224,7 +223,7 @@ function haPositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayLike<nu
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inOpen, inHigh, inLow, inClose], [outHAOpen, outHAHigh, outHALow, outHAClose], [Float64Array, Float64Array, Float64Array, Float64Array]);

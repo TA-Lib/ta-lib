@@ -8,13 +8,13 @@ import { bopLookbackPositional, bopOptionsOf } from '../../func/shared/bop.ts';
 import type { BopOptions, BopResult } from '../../func/shared/bop.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/bop.ts';
 export * from '../../func/batch/bop.ts';
 
-const WASM_FROM_BARS = 2500;
-const WASM_TO_BARS = 10000;
+const WASM_FROM_BARS = ARM64 ? 250 : 500;
+const WASM_TO_BARS = ARM64 ? Infinity : 50000;
 
 /** @internal */
 export function bop(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: BopOptions): BopResult {

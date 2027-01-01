@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/ema.ts';
 export * from '../../func/batch/ema.ts';
 
-const WASM_FROM_BARS = 250;
-
 /** @internal */
 export function ema(real: ArrayLike<number>, options?: EmaOptions): EmaResult {
-  let routed: EmaResult | null;
-  try {
-    routed = emaWasm(real, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('EMA', emaJs(real, options));
+  if (engineRoute.mode !== 0) {
+    let routed: EmaResult | null;
+    try {
+      routed = emaWasm(real, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('EMA', emaJs(real, options));
+    }
   }
   return emaJs(real, options);
 }
@@ -41,17 +41,19 @@ export function emaPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = emaPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('EMA', emaPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = emaPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('EMA', emaPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
+    }
   }
   return emaPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
 }
@@ -60,9 +62,6 @@ function emaWasm(real: ArrayLike<number>, options: EmaOptions | undefined): EmaR
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -98,9 +97,6 @@ function emaWasm(real: ArrayLike<number>, options: EmaOptions | undefined): EmaR
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return emaBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal, core);
   }
@@ -162,9 +158,6 @@ function emaPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -188,9 +181,6 @@ function emaPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

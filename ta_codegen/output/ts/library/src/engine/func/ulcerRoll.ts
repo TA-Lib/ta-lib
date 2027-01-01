@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/ulcerRoll.ts';
 export * from '../../func/batch/ulcerRoll.ts';
 
-const WASM_FROM_BARS = 500;
+const WASM_FROM_BARS = 125;
 
 /** @internal */
 export function ulcerRoll(real: ArrayLike<number>, options?: UlcerRollOptions): UlcerRollResult {

@@ -8,12 +8,12 @@ import { cdlinvertedhammerLookbackPositional, cdlinvertedhammerOptionsOf } from 
 import type { CdlinvertedhammerOptions, CdlinvertedhammerResult } from '../../func/shared/cdlinvertedhammer.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/cdlinvertedhammer.ts';
 export * from '../../func/batch/cdlinvertedhammer.ts';
 
-const WASM_FROM_BARS = 60;
+const WASM_FROM_BARS = ARM64 ? 30 : 60;
 
 /** @internal */
 export function cdlinvertedhammer(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlinvertedhammerOptions): CdlinvertedhammerResult {

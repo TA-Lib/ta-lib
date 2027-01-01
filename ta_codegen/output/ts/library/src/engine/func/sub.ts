@@ -8,26 +8,26 @@ import { subLookbackPositional, subOptionsOf } from '../../func/shared/sub.ts';
 import type { SubOptions, SubResult } from '../../func/shared/sub.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/sub.ts';
 export * from '../../func/batch/sub.ts';
 
+const WASM_FROM_BARS = ARM64 ? 1000 : Infinity;
+
 /** @internal */
 export function sub(real0: ArrayLike<number>, real1: ArrayLike<number>, options?: SubOptions): SubResult {
-  if (engineRoute.mode !== 0) {
-    let routed: SubResult | null;
-    try {
-      routed = subWasm(real0, real1, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('SUB', subJs(real0, real1, options));
-    }
+  let routed: SubResult | null;
+  try {
+    routed = subWasm(real0, real1, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('SUB', subJs(real0, real1, options));
   }
   return subJs(real0, real1, options);
 }
@@ -41,19 +41,17 @@ export function subPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = subPositionalWasm(startIdx, endIdx, inReal0, inReal1, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('SUB', subPositionalJs(startIdx, endIdx, inReal0, inReal1, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = subPositionalWasm(startIdx, endIdx, inReal0, inReal1, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('SUB', subPositionalJs(startIdx, endIdx, inReal0, inReal1, outReal, core));
   }
   return subPositionalJs(startIdx, endIdx, inReal0, inReal1, outReal, core);
 }
@@ -62,6 +60,9 @@ function subWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: Su
   const n = seriesLength(real0);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -95,6 +96,9 @@ function subWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: Su
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return subBuffered(first, last, lo, lookback, n, real0, real1, outReal);
   }
@@ -158,6 +162,9 @@ function subPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike<
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -181,6 +188,9 @@ function subPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal0, inReal1], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

@@ -9,26 +9,27 @@ import type { MaenvOptions, MaenvResult } from '../../func/shared/maenv.ts';
 import type { MAType } from '../../enums.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/maenv.ts';
 export * from '../../func/batch/maenv.ts';
 
+const WASM_FROM_BARS = ARM64 ? 500 : 1000;
+const WASM_TO_BARS = ARM64 ? Infinity : 50000;
+
 /** @internal */
 export function maenv(real: ArrayLike<number>, options?: MaenvOptions): MaenvResult {
-  if (engineRoute.mode !== 0) {
-    let routed: MaenvResult | null;
-    try {
-      routed = maenvWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('MAENV', maenvJs(real, options));
-    }
+  let routed: MaenvResult | null;
+  try {
+    routed = maenvWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('MAENV', maenvJs(real, options));
   }
   return maenvJs(real, options);
 }
@@ -47,19 +48,17 @@ export function maenvPositional(
   outRealLowerBand: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = maenvPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('MAENV', maenvPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = maenvPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('MAENV', maenvPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core));
   }
   return maenvPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
 }
@@ -68,6 +67,9 @@ function maenvWasm(real: ArrayLike<number>, options: MaenvOptions | undefined): 
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -114,6 +116,9 @@ function maenvWasm(real: ArrayLike<number>, options: MaenvOptions | undefined): 
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   if (outRealUpperBand !== undefined || outRealMiddleBand !== undefined || outRealLowerBand !== undefined) {
     return maenvBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
   }
@@ -180,6 +185,9 @@ function maenvPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -206,6 +214,9 @@ function maenvPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outRealUpperBand, outRealMiddleBand, outRealLowerBand], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

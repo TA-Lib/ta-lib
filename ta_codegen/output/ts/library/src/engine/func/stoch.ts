@@ -14,8 +14,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/stoch.ts';
 export * from '../../func/batch/stoch.ts';
 
-const WASM_FROM_BARS = 250;
-const WASM_TO_BARS = 10000;
+const WASM_FROM_BARS = 30;
 
 /** @internal */
 export function stoch(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: StochOptions): StochResult {
@@ -128,7 +127,7 @@ function stochWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outSlowK !== undefined || outSlowD !== undefined) {
@@ -237,7 +236,7 @@ function stochPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outSlowK, outSlowD], [Float64Array, Float64Array]);

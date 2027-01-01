@@ -8,12 +8,12 @@ import { marketfiLookbackPositional, marketfiOptionsOf } from '../../func/shared
 import type { MarketfiOptions, MarketfiResult } from '../../func/shared/marketfi.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/marketfi.ts';
 export * from '../../func/batch/marketfi.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = ARM64 ? 125 : 250;
 
 /** @internal */
 export function marketfi(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: MarketfiOptions): MarketfiResult {

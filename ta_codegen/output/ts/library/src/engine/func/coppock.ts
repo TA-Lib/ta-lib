@@ -8,12 +8,12 @@ import { coppockLookbackPositional, coppockOptionsOf } from '../../func/shared/c
 import type { CoppockOptions, CoppockResult } from '../../func/shared/coppock.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/coppock.ts';
 export * from '../../func/batch/coppock.ts';
 
-const WASM_FROM_BARS = 1000;
+const WASM_FROM_BARS = ARM64 ? 125 : 250;
 
 /** @internal */
 export function coppock(real: ArrayLike<number>, options?: CoppockOptions): CoppockResult {

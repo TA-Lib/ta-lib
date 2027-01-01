@@ -13,21 +13,21 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/efi.ts';
 export * from '../../func/batch/efi.ts';
 
-const WASM_FROM_BARS = 250;
-
 /** @internal */
 export function efi(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: EfiOptions): EfiResult {
-  let routed: EfiResult | null;
-  try {
-    routed = efiWasm(prices, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('EFI', efiJs(prices, options));
+  if (engineRoute.mode !== 0) {
+    let routed: EfiResult | null;
+    try {
+      routed = efiWasm(prices, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('EFI', efiJs(prices, options));
+    }
   }
   return efiJs(prices, options);
 }
@@ -42,17 +42,19 @@ export function efiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = efiPositionalWasm(startIdx, endIdx, inClose, inVolume, optInTimePeriod, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('EFI', efiPositionalJs(startIdx, endIdx, inClose, inVolume, optInTimePeriod, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = efiPositionalWasm(startIdx, endIdx, inClose, inVolume, optInTimePeriod, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('EFI', efiPositionalJs(startIdx, endIdx, inClose, inVolume, optInTimePeriod, outReal, core));
+    }
   }
   return efiPositionalJs(startIdx, endIdx, inClose, inVolume, optInTimePeriod, outReal, core);
 }
@@ -66,9 +68,6 @@ function efiWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
   const n = seriesLength(inCloseArg);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -107,9 +106,6 @@ function efiWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return efiBuffered(first, last, lo, lookback, n, inCloseArg, inVolumeArg, optInTimePeriod, outReal, core);
   }
@@ -176,9 +172,6 @@ function efiPositionalWasm(startIdx: number, endIdx: number, inClose: ArrayLike<
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -205,9 +198,6 @@ function efiPositionalWasm(startIdx: number, endIdx: number, inClose: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inClose, inVolume], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

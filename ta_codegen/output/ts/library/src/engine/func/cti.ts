@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, o
 export * from '../../func/shared/cti.ts';
 export * from '../../func/batch/cti.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function cti(real: ArrayLike<number>, options?: CtiOptions): CtiResult {

@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cdlseparatinglines.ts';
 export * from '../../func/batch/cdlseparatinglines.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = 30;
 
 /** @internal */
 export function cdlseparatinglines(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlseparatinglinesOptions): CdlseparatinglinesResult {

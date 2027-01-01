@@ -8,12 +8,12 @@ import { stddevLookbackPositional, stddevOptionsOf } from '../../func/shared/std
 import type { StddevOptions, StddevResult } from '../../func/shared/stddev.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, isReal, optionalInt32, optionalReal, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/stddev.ts';
 export * from '../../func/batch/stddev.ts';
 
-const WASM_FROM_BARS = 500;
+const WASM_FROM_BARS = ARM64 ? 60 : 125;
 
 /** @internal */
 export function stddev(real: ArrayLike<number>, options?: StddevOptions): StddevResult {

@@ -13,7 +13,7 @@ import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCor
 export * from '../../func/shared/cg.ts';
 export * from '../../func/batch/cg.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function cg(real: ArrayLike<number>, options?: CgOptions): CgResult {

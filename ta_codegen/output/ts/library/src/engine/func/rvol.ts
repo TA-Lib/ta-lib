@@ -8,26 +8,26 @@ import { rvolLookbackPositional, rvolOptionsOf } from '../../func/shared/rvol.ts
 import type { RvolOptions, RvolResult } from '../../func/shared/rvol.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32, outputRoom, refused, routedSeries, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/rvol.ts';
 export * from '../../func/batch/rvol.ts';
 
+const WASM_FROM_BARS = ARM64 ? 250 : Infinity;
+
 /** @internal */
 export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: RvolOptions): RvolResult {
-  if (engineRoute.mode !== 0) {
-    let routed: RvolResult | null;
-    try {
-      routed = rvolWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('RVOL', rvolJs(prices, options));
-    }
+  let routed: RvolResult | null;
+  try {
+    routed = rvolWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('RVOL', rvolJs(prices, options));
   }
   return rvolJs(prices, options);
 }
@@ -41,19 +41,17 @@ export function rvolPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = rvolPositionalWasm(startIdx, endIdx, inVolume, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('RVOL', rvolPositionalJs(startIdx, endIdx, inVolume, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = rvolPositionalWasm(startIdx, endIdx, inVolume, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('RVOL', rvolPositionalJs(startIdx, endIdx, inVolume, optInTimePeriod, outReal, core));
   }
   return rvolPositionalJs(startIdx, endIdx, inVolume, optInTimePeriod, outReal, core);
 }
@@ -66,6 +64,9 @@ function rvolWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLi
   const n = seriesLength(inVolumeArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -101,6 +102,9 @@ function rvolWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLi
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return rvolBuffered(first, last, lo, lookback, n, inVolumeArg, optInTimePeriod, outReal);
   }
@@ -159,6 +163,9 @@ function rvolPositionalWasm(startIdx: number, endIdx: number, inVolume: ArrayLik
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -182,6 +189,9 @@ function rvolPositionalWasm(startIdx: number, endIdx: number, inVolume: ArrayLik
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inVolume], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

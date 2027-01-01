@@ -8,12 +8,12 @@ import { psyLookbackPositional, psyOptionsOf } from '../../func/shared/psy.ts';
 import type { PsyOptions, PsyResult } from '../../func/shared/psy.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/psy.ts';
 export * from '../../func/batch/psy.ts';
 
-const WASM_FROM_BARS = 1000;
+const WASM_FROM_BARS = ARM64 ? 250 : 1000;
 
 /** @internal */
 export function psy(real: ArrayLike<number>, options?: PsyOptions): PsyResult {
