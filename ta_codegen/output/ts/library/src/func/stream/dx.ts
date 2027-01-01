@@ -96,11 +96,9 @@ export class DxStream {
     this.prevHigh = high;
     const diffM = this.prevLow - low;
     this.prevLow = low;
-    const minusDM1: number = diffM > diffP && diffM > 0.0 ? diffM : 0.0;
-    const plusDM1: number = diffP > diffM && diffP > 0.0 ? diffP : 0.0;
-    const prevMinusDM = this.prevMinusDM * this.kept + minusDM1;
+    const prevMinusDM = this.prevMinusDM * this.kept + diffM * (+(diffM > diffP) & +(diffM > 0.0));
     this.prevMinusDM = prevMinusDM;
-    const prevPlusDM = this.prevPlusDM * this.kept + plusDM1;
+    const prevPlusDM = this.prevPlusDM * this.kept + diffP * (+(diffP > diffM) & +(diffP > 0.0));
     this.prevPlusDM = prevPlusDM;
     const tempReal = prevMinusDM + prevPlusDM;
     if (tempReal >= 2.2250738585072014e-308) {
@@ -214,8 +212,8 @@ function dxStepImpl(sp: DxStream, inHigh: number, inLow: number, _inClose: numbe
   sp.prevHigh = inHigh;
   const diffM = sp.prevLow - inLow;
   sp.prevLow = inLow;
-  const minusDM1: number = diffM > diffP && diffM > 0.0 ? diffM : 0.0;
-  const plusDM1: number = diffP > diffM && diffP > 0.0 ? diffP : 0.0;
+  const minusDM1 = diffM * (+(diffM > diffP) & +(diffM > 0.0));
+  const plusDM1 = diffP * (+(diffP > diffM) & +(diffP > 0.0));
   const prevMinusDM = sp.prevMinusDM * sp.kept + minusDM1;
   sp.prevMinusDM = prevMinusDM;
   const prevPlusDM = sp.prevPlusDM * sp.kept + plusDM1;

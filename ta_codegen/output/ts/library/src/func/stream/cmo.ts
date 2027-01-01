@@ -87,7 +87,7 @@ export class CmoStream {
     }
     const tempValue2 = real - this.prevValue;
     this.prevValue = real;
-    const gainDelta: number = tempValue2 > 0.0 ? tempValue2 : 0.0;
+    const gainDelta = tempValue2 * +(tempValue2 > 0.0);
     const prevGain = this.prevGain * this.kept + gainDelta;
     this.prevGain = prevGain;
     const prevLoss = this.prevLoss * this.kept + (gainDelta - tempValue2);
@@ -179,7 +179,7 @@ function cmoUpdateEvent(sp: CmoStream, real: number): number {
 function cmoStepImpl(sp: CmoStream, inReal: number): void {
   const tempValue2 = inReal - sp.prevValue;
   sp.prevValue = inReal;
-  const gainDelta: number = tempValue2 > 0.0 ? tempValue2 : 0.0;
+  const gainDelta = tempValue2 * +(tempValue2 > 0.0);
   const prevGain = sp.prevGain * sp.kept + gainDelta;
   sp.prevGain = prevGain;
   const prevLoss = sp.prevLoss * sp.kept + (gainDelta - tempValue2);

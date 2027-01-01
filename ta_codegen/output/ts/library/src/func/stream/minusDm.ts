@@ -96,8 +96,7 @@ export class MinusDmStream {
     this.prevHigh = high;
     const diffM = this.prevLow - low;
     this.prevLow = low;
-    const minusDM1: number = diffM > diffP && diffM > 0.0 ? diffM : 0.0;
-    const prevMinusDM_ = this.prevMinusDM * this.kept + minusDM1;
+    const prevMinusDM_ = this.prevMinusDM * this.kept + diffM * (+(diffM > diffP) & +(diffM > 0.0));
     this.prevMinusDM = prevMinusDM_;
     this.cur_outReal = prevMinusDM_;
     this.left = left - 1;

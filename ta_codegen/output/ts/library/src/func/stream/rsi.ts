@@ -86,7 +86,7 @@ export class RsiStream {
       return +rsiUpdateEvent(this, real);
     }
     const tempValue2 = real - this.prevValue;
-    const gainDelta: number = tempValue2 > 0.0 ? tempValue2 : 0.0;
+    const gainDelta = tempValue2 * +(tempValue2 > 0.0);
     this.prevValue = real;
     const prevGain = this.prevGain * this.kept + gainDelta;
     this.prevGain = prevGain;
@@ -102,7 +102,7 @@ export class RsiStream {
   /** @internal */
   step(real: number): number {
     const tempValue2 = real - this.prevValue;
-    const gainDelta: number = tempValue2 > 0.0 ? tempValue2 : 0.0;
+    const gainDelta = tempValue2 * +(tempValue2 > 0.0);
     this.prevValue = real;
     const prevGain = this.prevGain * this.kept + gainDelta;
     this.prevGain = prevGain;
@@ -193,7 +193,7 @@ function rsiUpdateEvent(sp: RsiStream, real: number): number {
 
 function rsiStepImpl(sp: RsiStream, inReal: number): void {
   const tempValue2 = inReal - sp.prevValue;
-  const gainDelta: number = tempValue2 > 0.0 ? tempValue2 : 0.0;
+  const gainDelta = tempValue2 * +(tempValue2 > 0.0);
   sp.prevValue = inReal;
   const prevGain = sp.prevGain * sp.kept + gainDelta;
   sp.prevGain = prevGain;

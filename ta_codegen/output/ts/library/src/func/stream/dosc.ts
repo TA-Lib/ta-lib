@@ -309,7 +309,7 @@ function doscRefresh(sp: DoscStream): number {
 function doscStepImpl(sp: DoscStream, inReal: number): void {
   const tempValue2 = inReal - sp.prevValue;
   sp.prevValue = inReal;
-  const gainDelta: number = tempValue2 > 0.0 ? tempValue2 : 0.0;
+  const gainDelta = tempValue2 * +(tempValue2 > 0.0);
   const prevGain = sp.prevGain * sp.kept + gainDelta;
   sp.prevGain = prevGain;
   const prevLoss = sp.prevLoss * sp.kept + (gainDelta - tempValue2);

@@ -1748,9 +1748,10 @@ fn step_body(signature: &str, body: &str) -> Option<String> {
     each_expr_mut(&mut list, &mut |e| compared_apart(e));
     merge_selects(&mut list);
     merge_clamps(&mut list);
+    let multiplied = choices_multiplied(&mut list);
     // Small enough to be inlined either way: then what it runs counts, not its bytes.
     let lighter = !loops && size(&list) <= FOLDED && field_accesses(&list) < touched;
-    if size(&list) >= before && !lighter {
+    if size(&list) >= before && !lighter && !multiplied {
         return None;
     }
     let mut out = String::new();
@@ -1959,17 +1960,9 @@ fn read_in(list: &[S], name: &str) -> bool {
     hit
 }
 
-/// The largest of `high - low`, `|high - close|` and `|low - close|` as
-/// `max(high, close) - min(low, close)`, which is another value on a bar whose high is
-/// below its low: whoever runs `list` tests for one first. It is also `0` where the
-/// other is `-0`, so it stands only where the range is added or compared, in this bar or the next.
-fn true_range_of_a_bar(list: &mut Vec<S>, bar: [&str; 2], taken: &HashSet<String>) -> bool {
-    let named = |e: &E, n: &str| matches!(e, E::Name(x) if x == n);
-    let found = (0..list.len()).find_map(|i| Some((i, true_range(&list[i..])?)));
-    let Some((i, (range, [high, low, mut close], used))) = found.filter(|(_, (_, [h, l, _], _))| named(h, bar[0]) && named(l, bar[1])) else { return false };
-    // A price may be `-0`, and so may what is computed from one: the bar's, the close the
-    // range is taken from, and what the step is given.
-    let mut bare: HashSet<String> = bar.iter().map(ToString::to_string).collect();
+/// The names of `list` that may be `-0` by themselves, `apart` left out: a price may be, so
+/// `bare` and what the step is given are, and what is computed from one.
+fn may_be_bare(list: &[S], mut bare: HashSet<String>, apart: &str) -> HashSet<String> {
     each_in(list, &mut |e| {
         if let E::Name(n) = e {
             if !is_field(n) && !declares(list, n) {
@@ -1977,9 +1970,6 @@ fn true_range_of_a_bar(list: &mut Vec<S>, bar: [&str; 2], taken: &HashSet<String
             }
         }
     });
-    if let E::Name(n) = &close {
-        bare.insert(n.clone());
-    }
     loop {
         let known = bare.len();
         each_stmt(list, &mut |s| {
@@ -1991,14 +1981,63 @@ fn true_range_of_a_bar(list: &mut Vec<S>, bar: [&str; 2], taken: &HashSet<String
                 },
                 _ => return,
             };
-            if *name != range && is_bare(value, &bare) {
+            if *name != apart && is_bare(value, &bare) {
                 bare.insert(name.clone());
             }
         });
         if bare.len() == known {
-            break;
+            return bare;
         }
     }
+}
+
+/// `const m = a > b ? a : 0` as `a * +(a > b)`: V8 compiles the choice to a jump, which
+/// the sign of a price move has mispredicted every other bar. The product is `-0` where
+/// the choice is `0` and `a` is under it, so it stands only where no answer shows that,
+/// and a move too large for a double, which would make it NaN, is outside the domain.
+fn choices_multiplied(list: &mut [S]) -> bool {
+    fn moves(test: &E, of: &str) -> Option<E> {
+        match test {
+            E::Bin(op, a, b) if op == "&&" => Some(E::Bin("&".into(), Box::new(moves(a, of)?), Box::new(moves(b, of)?))),
+            E::Bin(op, a, b) if (op == ">" || op == "<") && is_local_or_number(a) && is_local_or_number(b) && mentions(test, of) => {
+                Some(E::Un("+".into(), Box::new(test.clone())))
+            }
+            _ => None,
+        }
+    }
+    let mut any = false;
+    for i in 0..list.len() {
+        let S::Let { name, init: E::Tern(test, arm, zero), .. } = &list[i] else { continue };
+        let E::Name(of) = &**arm else { continue };
+        if !is_zero(zero) || is_field(of) {
+            continue;
+        }
+        let Some(factor) = moves(test, of) else { continue };
+        let name = name.clone();
+        let bare = may_be_bare(list, HashSet::new(), &name);
+        if calls_cold(list) || writes_name(list, &name) || !zero_sign_is_lost(&list[..i], &list[i + 1..], &name, &bare) {
+            continue;
+        }
+        let product = E::Bin("*".into(), arm.clone(), Box::new(factor));
+        list[i] = S::Let { name, ty: None, init: product };
+        any = true;
+    }
+    any
+}
+
+/// The largest of `high - low`, `|high - close|` and `|low - close|` as
+/// `max(high, close) - min(low, close)`, which is another value on a bar whose high is
+/// below its low: whoever runs `list` tests for one first. It is also `0` where the
+/// other is `-0`, so it stands only where the range is added or compared, in this bar or the next.
+fn true_range_of_a_bar(list: &mut Vec<S>, bar: [&str; 2], taken: &HashSet<String>) -> bool {
+    let named = |e: &E, n: &str| matches!(e, E::Name(x) if x == n);
+    let found = (0..list.len()).find_map(|i| Some((i, true_range(&list[i..])?)));
+    let Some((i, (range, [high, low, mut close], used))) = found.filter(|(_, (_, [h, l, _], _))| named(h, bar[0]) && named(l, bar[1])) else { return false };
+    let mut bare: HashSet<String> = bar.iter().map(ToString::to_string).collect();
+    if let E::Name(n) = &close {
+        bare.insert(n.clone());
+    }
+    let bare = may_be_bare(list, bare, &range);
     // What a cold block does with the range is not seen here.
     if calls_cold(list) || !zero_sign_is_lost(&list[..i], &list[i + used..], &range, &bare) {
         return false;
@@ -2549,8 +2588,29 @@ mod tests {
     fn two_tests_of_one_move_are_made_as_one() {
         let body = |zero: &str| format!("  const d = inReal - inLow > {zero} ? inReal : 0;\n  const m = inReal > {zero} ? d : 0;\n  sp.a = sp.a - sp.a * m;\n  sp.b = sp.a;\n");
         let out = step("a b", &body("0.0"));
-        assert!(out.contains("inReal > inLow && inReal > 0.0 ? inReal : 0"), "{out}");
+        assert!(out.contains("inReal * (+(inReal > inLow) & +(inReal > 0.0))"), "{out}");
         assert!(step("a b", &body("1.0")).contains("inReal - inLow > 1.0"), "only a test against 0 loses its difference");
+    }
+
+    #[test]
+    fn a_choice_by_the_sign_of_a_move_is_multiplied_where_its_zero_loses_its_sign() {
+        let out = |choice: &str, answer: &str| step("a b", &format!("  const d = inReal - inLow;\n  const m = {choice};\n  sp.a = {answer};\n  sp.b = sp.a;\n"));
+        let sum = "sp.a * sp.b + m";
+        assert!(out("d > 0.0 ? d : 0.0", sum).contains("d * +(d > 0.0)"));
+        assert!(out("d > inReal && d > 0.0 ? d : 0.0", sum).contains("d * (+(d > inReal) & +(d > 0.0))"));
+        for (choice, answer) in [
+            // The answer shows a `-0`.
+            ("d > 0.0 ? d : 0.0", "m"),
+            ("d > 0.0 ? d : 0.0", "m * sp.b"),
+            ("d > 0.0 ? d : 0.0", "m + inReal"),
+            // Another value than 0, and a test that is not on the move.
+            ("d > 0.0 ? d : 1.0", sum),
+            ("inReal > 0.0 ? d : 0.0", sum),
+            ("d >= 0.0 ? d : 0.0", sum),
+        ] {
+            assert!(!out(choice, answer).contains("* +("), "{choice}, {answer}");
+        }
+        assert!(!step("a b", "  const d = inReal - inLow;\n  const m = d > 0.0 ? d : 0.0;\n  sp.a = sp.a * sp.b + m;\n  xCold0(sp);\n").contains("* +("), "a cold block may read what it is in");
     }
 
     #[test]
@@ -2574,7 +2634,8 @@ mod tests {
             body("kept", "0.0").replace("  const next", "  sp.b = d;\n  const next"),
         ];
         for other in others {
-            assert!(step("a b c", &other).matches('?').count() == 2, "{other}");
+            let out = step("a b c", &other);
+            assert!(out.contains("> next ?") && out.matches('?').count() + out.matches("* +(").count() == 2, "{other}");
         }
     }
 

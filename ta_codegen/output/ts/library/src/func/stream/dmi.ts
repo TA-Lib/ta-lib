@@ -142,22 +142,12 @@ export class DmiStream {
     const diffP = high - sp.prevHigh;
     const diffM = sp.prevLow - low;
     const kept = sp.kept;
-    const prevMinusDM = sp.prevMinusDM * kept + (diffM > 0.0 ? (diffM - diffP > 0.0 ? diffM : 0.0) : 0.0);
-    const prevPlusDM = sp.prevPlusDM * kept + (diffP > 0.0 ? (diffP - diffM > 0.0 ? diffP : 0.0) : 0.0);
-    let range_0 = high - low;
-    const abs = Math.abs;
-    const tmp_0 = abs(high - prevClose);
-    if (tmp_0 > range_0) {
-      range_0 = tmp_0;
-    }
-    const tmp_0_2 = abs(low - prevClose);
-    if (tmp_0_2 > range_0) {
-      range_0 = tmp_0_2;
-    }
-    const prevTR = sp.prevTR * kept + range_0;
+    const prevMinusDM = sp.prevMinusDM * kept + (diffM > (diffP > 0.0 ? diffP : 0.0) ? diffM : 0.0);
+    const prevPlusDM = sp.prevPlusDM * kept + (diffP > (diffM > 0.0 ? diffM : 0.0) ? diffP : 0.0);
+    const prevTR = sp.prevTR * kept + ((prevClose > high ? prevClose : high) - (prevClose < low ? prevClose : low));
     let tempReal = prevMinusDM + prevPlusDM;
     if (tempReal >= 2.2250738585072014e-308) {
-      tempReal = 100.0 * (abs(prevMinusDM - prevPlusDM) / tempReal);
+      tempReal = 100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal);
       prevADX = prevADX - (prevADX - tempReal) * sp.invADXPeriod;
     }
     let plusDI = 0.0;
@@ -265,29 +255,24 @@ function dmiStepImpl(sp: DmiStream, inHigh: number, inLow: number, inClose: numb
   sp.prevHigh = inHigh;
   const diffM = sp.prevLow - inLow;
   sp.prevLow = inLow;
-  const minusDM1: number = diffM > diffP && diffM > 0.0 ? diffM : 0.0;
-  const plusDM1: number = diffP > diffM && diffP > 0.0 ? diffP : 0.0;
+  const up = diffP * +(diffP > 0.0);
+  const down = diffM * +(diffM > 0.0);
+  const minusDM1 = diffM * +(diffM > up);
+  const plusDM1 = diffP * +(diffP > down);
   const kept = sp.kept;
   const prevMinusDM = sp.prevMinusDM * kept + minusDM1;
   sp.prevMinusDM = prevMinusDM;
   const prevPlusDM = sp.prevPlusDM * kept + plusDM1;
   sp.prevPlusDM = prevPlusDM;
-  let range_1 = inHigh - inLow;
-  const abs = Math.abs;
-  const tmp_1 = abs(inHigh - sp.prevClose);
-  if (tmp_1 > range_1) {
-    range_1 = tmp_1;
-  }
-  const tmp_1_2 = abs(inLow - sp.prevClose);
-  if (tmp_1_2 > range_1) {
-    range_1 = tmp_1_2;
-  }
-  const prevTR = sp.prevTR * kept + range_1;
+  const prevClose = sp.prevClose;
+  const top = prevClose > inHigh ? prevClose : inHigh;
+  const bottom = prevClose < inLow ? prevClose : inLow;
+  const prevTR = sp.prevTR * kept + (top - bottom);
   sp.prevTR = prevTR;
   sp.prevClose = inClose;
   let tempReal = prevMinusDM + prevPlusDM;
   if (tempReal >= 2.2250738585072014e-308) {
-    tempReal = 100.0 * (abs(prevMinusDM - prevPlusDM) / tempReal);
+    tempReal = 100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal);
     const prevADX = sp.prevADX;
     sp.prevADX = prevADX - (prevADX - tempReal) * sp.invADXPeriod;
   }
@@ -333,10 +318,12 @@ function dmiOpenImpl(
   let tempReal = 0;
   let diffP = 0;
   let diffM = 0;
-  let minusSel = 0;
-  let plusSel = 0;
+  let up = 0;
+  let down = 0;
   let minusDM1 = 0;
   let plusDM1 = 0;
+  let top = 0;
+  let bottom = 0;
   let sumDX = 0;
   let prevADX = 0;
   let plusDI = 0;
@@ -403,28 +390,17 @@ function dmiOpenImpl(
     diffM = prevLow - price;
     /* Minus Delta */
     prevLow = price;
-    /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
-     * directly, or testing the sign first, lets gcc thread the selects back into
-     * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
-     */
-    minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-    plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-    minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-    plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+    /* A move counts only above 0 and above the other one. */
+    up = (diffP > 0.0) ? diffP : 0.0;
+    down = (diffM > 0.0) ? diffM : 0.0;
+    minusDM1 = (diffM > up) ? diffM : 0.0;
+    plusDM1 = (diffP > down) ? diffP : 0.0;
     prevMinusDM += minusDM1;
     prevPlusDM += plusDM1;
-    let _true_range_2 = 0;
-    let range_2 = prevHigh - prevLow;
-    let tmp_2 = Math.abs(prevHigh - prevClose);
-    if (tmp_2 > range_2) {
-      range_2 = tmp_2;
-    }
-    tmp_2 = Math.abs(prevLow - prevClose);
-    if (tmp_2 > range_2) {
-      range_2 = tmp_2;
-    }
-    _true_range_2 = range_2;
-    tempReal = _true_range_2;
+    /* The true range of a bar, from its span with the previous close. */
+    top = (prevClose > prevHigh) ? prevClose : prevHigh;
+    bottom = (prevClose < prevLow) ? prevClose : prevLow;
+    tempReal = top - bottom;
     prevTR += tempReal;
     prevClose = inClose[today];
   }
@@ -441,26 +417,17 @@ function dmiOpenImpl(
     diffM = prevLow - price;
     /* Minus Delta */
     prevLow = price;
-    minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-    plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-    minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-    plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+    up = (diffP > 0.0) ? diffP : 0.0;
+    down = (diffM > 0.0) ? diffM : 0.0;
+    minusDM1 = (diffM > up) ? diffM : 0.0;
+    plusDM1 = (diffP > down) ? diffP : 0.0;
     heldMinusDM = prevMinusDM * kept;
     prevMinusDM = heldMinusDM + minusDM1;
     heldPlusDM = prevPlusDM * kept;
     prevPlusDM = heldPlusDM + plusDM1;
-    let _true_range_3 = 0;
-    let range_3 = prevHigh - prevLow;
-    let tmp_3 = Math.abs(prevHigh - prevClose);
-    if (tmp_3 > range_3) {
-      range_3 = tmp_3;
-    }
-    tmp_3 = Math.abs(prevLow - prevClose);
-    if (tmp_3 > range_3) {
-      range_3 = tmp_3;
-    }
-    _true_range_3 = range_3;
-    tempReal = _true_range_3;
+    top = (prevClose > prevHigh) ? prevClose : prevHigh;
+    bottom = (prevClose < prevLow) ? prevClose : prevLow;
+    tempReal = top - bottom;
     heldTR = prevTR * kept;
     prevTR = heldTR + tempReal;
     prevClose = inClose[today];
@@ -487,26 +454,17 @@ function dmiOpenImpl(
     diffM = prevLow - price;
     /* Minus Delta */
     prevLow = price;
-    minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-    plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-    minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-    plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+    up = (diffP > 0.0) ? diffP : 0.0;
+    down = (diffM > 0.0) ? diffM : 0.0;
+    minusDM1 = (diffM > up) ? diffM : 0.0;
+    plusDM1 = (diffP > down) ? diffP : 0.0;
     heldMinusDM = prevMinusDM * kept;
     prevMinusDM = heldMinusDM + minusDM1;
     heldPlusDM = prevPlusDM * kept;
     prevPlusDM = heldPlusDM + plusDM1;
-    let _true_range_4 = 0;
-    let range_4 = prevHigh - prevLow;
-    let tmp_4 = Math.abs(prevHigh - prevClose);
-    if (tmp_4 > range_4) {
-      range_4 = tmp_4;
-    }
-    tmp_4 = Math.abs(prevLow - prevClose);
-    if (tmp_4 > range_4) {
-      range_4 = tmp_4;
-    }
-    _true_range_4 = range_4;
-    tempReal = _true_range_4;
+    top = (prevClose > prevHigh) ? prevClose : prevHigh;
+    bottom = (prevClose < prevLow) ? prevClose : prevLow;
+    tempReal = top - bottom;
     heldTR = prevTR * kept;
     prevTR = heldTR + tempReal;
     prevClose = inClose[today];
@@ -539,26 +497,17 @@ function dmiOpenImpl(
     diffM = prevLow - price;
     /* Minus Delta */
     prevLow = price;
-    minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
-    plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
-    minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
-    plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+    up = (diffP > 0.0) ? diffP : 0.0;
+    down = (diffM > 0.0) ? diffM : 0.0;
+    minusDM1 = (diffM > up) ? diffM : 0.0;
+    plusDM1 = (diffP > down) ? diffP : 0.0;
     heldMinusDM = prevMinusDM * kept;
     prevMinusDM = heldMinusDM + minusDM1;
     heldPlusDM = prevPlusDM * kept;
     prevPlusDM = heldPlusDM + plusDM1;
-    let _true_range_5 = 0;
-    let range_5 = prevHigh - prevLow;
-    let tmp_5 = Math.abs(prevHigh - prevClose);
-    if (tmp_5 > range_5) {
-      range_5 = tmp_5;
-    }
-    tmp_5 = Math.abs(prevLow - prevClose);
-    if (tmp_5 > range_5) {
-      range_5 = tmp_5;
-    }
-    _true_range_5 = range_5;
-    tempReal = _true_range_5;
+    top = (prevClose > prevHigh) ? prevClose : prevHigh;
+    bottom = (prevClose < prevLow) ? prevClose : prevLow;
+    tempReal = top - bottom;
     heldTR = prevTR * kept;
     prevTR = heldTR + tempReal;
     prevClose = inClose[today];
