@@ -369,7 +369,7 @@ function dmiOpenImpl(
     return RetCode.INSUFFICIENT_HISTORY;
   }
   /* Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
-   * equal periods and the same first bar, each output has their bits.
+   * equal periods and sums started on the same bar, each output has their bits.
    */
   lookbackTotal = dmiLookbackPositional(optInTimePeriod, optInADXPeriod, core);
   /* Adjust startIdx to account for the lookback period. */

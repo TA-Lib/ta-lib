@@ -24,10 +24,10 @@ The first ADX is the mean of the first `adxPeriod` DX, then ADX = ( prevADX × (
 
 - Wilder's original integer rounding is not applied.
 - The outputs are in the order +DI, -DI, ADX. Some platforms return ADX first.
-- With equal periods, and from the first bar of the series, the three lines are the values of `PLUS_DI`, `MINUS_DI` and `ADX`. All three start where ADX does, so the earlier bars `PLUS_DI` and `MINUS_DI` can answer are not returned.
+- With equal periods, and from the first bar of the series, the three lines are the values of `PLUS_DI`, `MINUS_DI` and `ADX`. They share one start, so the earlier bars `PLUS_DI` and `MINUS_DI` can answer are not returned.
 - When `startIdx` is further into the series, +DI and -DI start their sums earlier than `PLUS_DI` and `MINUS_DI` do, because ADX needs those bars. The difference fades as the smoothing advances.
 - The unstable periods are those of `PLUS_DI`, `MINUS_DI` and `ADX`, and the output starts where the last of the three would.
-- When neither direction moved, DX is undefined and ADX keeps its previous value.
+- While both smoothed directional movements are 0, DX is undefined and ADX keeps its previous value.
 
 ## Inputs
 

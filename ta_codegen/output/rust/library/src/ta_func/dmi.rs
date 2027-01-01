@@ -177,7 +177,7 @@ impl Core {
         let mut heldTR: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         // Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
-        // equal periods and the same first bar, each output has their bits.
+        // equal periods and sums started on the same bar, each output has their bits.
         lookbackTotal = self.dmi_lookback(optInTimePeriod, optInADXPeriod).unwrap_or(usize::MAX);
         // Adjust startIdx to account for the lookback period.
         if startIdx < lookbackTotal {
@@ -466,7 +466,7 @@ impl Core {
         let mut heldTR: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         // Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
-        // equal periods and the same first bar, each output has their bits.
+        // equal periods and sums started on the same bar, each output has their bits.
         lookbackTotal = self.dmi_lookback(optInTimePeriod, optInADXPeriod).unwrap_or(usize::MAX);
         // Adjust startIdx to account for the lookback period.
         if startIdx < lookbackTotal {
@@ -1126,7 +1126,7 @@ impl Core {
         let mut heldTR: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         // Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
-        // equal periods and the same first bar, each output has their bits.
+        // equal periods and sums started on the same bar, each output has their bits.
         lookbackTotal = self.dmi_lookback(optInTimePeriod, optInADXPeriod)?;
         // Adjust startIdx to account for the lookback period.
         if startIdx < lookbackTotal {

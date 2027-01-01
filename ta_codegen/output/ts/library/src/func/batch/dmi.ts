@@ -91,7 +91,7 @@ export function dmiImpl(
     return RetCode.BAD_PARAM;
   }
   /* Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
-   * equal periods and the same first bar, each output has their bits.
+   * equal periods and sums started on the same bar, each output has their bits.
    */
   lookbackTotal = dmiLookbackPositional(optInTimePeriod, optInADXPeriod, core);
   /* Adjust startIdx to account for the lookback period. */
@@ -462,15 +462,15 @@ export function dmiPositional(
  * - Wilder's original integer rounding is not applied.
  * - The outputs are in the order +DI, -DI, ADX. Some platforms return ADX first.
  * - With equal periods, and from the first bar of the series, the three lines are
- *   the values of `PLUS_DI`, `MINUS_DI` and `ADX`. All three start where ADX does,
- *   so the earlier bars `PLUS_DI` and `MINUS_DI` can answer are not returned.
+ *   the values of `PLUS_DI`, `MINUS_DI` and `ADX`. They share one start, so the
+ *   earlier bars `PLUS_DI` and `MINUS_DI` can answer are not returned.
  * - When `startIdx` is further into the series, +DI and -DI start their sums
  *   earlier than `PLUS_DI` and `MINUS_DI` do, because ADX needs those bars. The
  *   difference fades as the smoothing advances.
  * - The unstable periods are those of `PLUS_DI`, `MINUS_DI` and `ADX`, and the
  *   output starts where the last of the three would.
- * - When neither direction moved, DX is undefined and ADX keeps its previous
- *   value.
+ * - While both smoothed directional movements are 0, DX is undefined and ADX keeps
+ *   its previous value.
  *
  * `outPlusDi[k]` is the value at input bar `begIdx + k`; every output is exactly
  * as long as the number of values written, and nothing is padded. A range that

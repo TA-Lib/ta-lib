@@ -144,7 +144,7 @@
          return RetCode.BAD_PARAM ;
       }
       /* Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
-       * equal periods and the same first bar, each output has their bits.
+       * equal periods and sums started on the same bar, each output has their bits.
        */
       lookbackTotal = dmiLookback(optInTimePeriod, optInADXPeriod);
       /* Adjust startIdx to account for the lookback period. */
@@ -614,10 +614,10 @@
     * <ul>
     * <li>Wilder's original integer rounding is not applied.</li>
     * <li>The outputs are in the order +DI, -DI, ADX. Some platforms return ADX first.</li>
-    * <li>With equal periods, and from the first bar of the series, the three lines are the values of {@code PLUS_DI}, {@code MINUS_DI} and {@code ADX}. All three start where ADX does, so the earlier bars {@code PLUS_DI} and {@code MINUS_DI} can answer are not returned.</li>
+    * <li>With equal periods, and from the first bar of the series, the three lines are the values of {@code PLUS_DI}, {@code MINUS_DI} and {@code ADX}. They share one start, so the earlier bars {@code PLUS_DI} and {@code MINUS_DI} can answer are not returned.</li>
     * <li>When {@code startIdx} is further into the series, +DI and -DI start their sums earlier than {@code PLUS_DI} and {@code MINUS_DI} do, because ADX needs those bars. The difference fades as the smoothing advances.</li>
     * <li>The unstable periods are those of {@code PLUS_DI}, {@code MINUS_DI} and {@code ADX}, and the output starts where the last of the three would.</li>
-    * <li>When neither direction moved, DX is undefined and ADX keeps its previous value.</li>
+    * <li>While both smoothed directional movements are 0, DX is undefined and ADX keeps its previous value.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -707,10 +707,10 @@
     * <ul>
     * <li>Wilder's original integer rounding is not applied.</li>
     * <li>The outputs are in the order +DI, -DI, ADX. Some platforms return ADX first.</li>
-    * <li>With equal periods, and from the first bar of the series, the three lines are the values of {@code PLUS_DI}, {@code MINUS_DI} and {@code ADX}. All three start where ADX does, so the earlier bars {@code PLUS_DI} and {@code MINUS_DI} can answer are not returned.</li>
+    * <li>With equal periods, and from the first bar of the series, the three lines are the values of {@code PLUS_DI}, {@code MINUS_DI} and {@code ADX}. They share one start, so the earlier bars {@code PLUS_DI} and {@code MINUS_DI} can answer are not returned.</li>
     * <li>When {@code startIdx} is further into the series, +DI and -DI start their sums earlier than {@code PLUS_DI} and {@code MINUS_DI} do, because ADX needs those bars. The difference fades as the smoothing advances.</li>
     * <li>The unstable periods are those of {@code PLUS_DI}, {@code MINUS_DI} and {@code ADX}, and the output starts where the last of the three would.</li>
-    * <li>When neither direction moved, DX is undefined and ADX keeps its previous value.</li>
+    * <li>While both smoothed directional movements are 0, DX is undefined and ADX keeps its previous value.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -1156,7 +1156,7 @@
          return RetCode.INSUFFICIENT_HISTORY;
       }
       /* Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
-       * equal periods and the same first bar, each output has their bits.
+       * equal periods and sums started on the same bar, each output has their bits.
        */
       lookbackTotal = dmiLookback(optInTimePeriod, optInADXPeriod);
       /* Adjust startIdx to account for the lookback period. */

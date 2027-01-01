@@ -55,7 +55,7 @@ TA_RetCode dmi(int startIdx, int endIdx,
    int i;
 
    /* Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
-    * equal periods and the same first bar, each output has their bits.
+    * equal periods and sums started on the same bar, each output has their bits.
     */
    lookbackTotal = dmi_lookback( optInTimePeriod, optInADXPeriod );
 

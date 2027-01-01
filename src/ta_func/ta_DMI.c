@@ -144,7 +144,7 @@ TA_LIB_API TA_RetCode TA_DMI( int    startIdx,
       return TA_BAD_PARAM;
 
    /* Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
-    * equal periods and the same first bar, each output has their bits.
+    * equal periods and sums started on the same bar, each output has their bits.
     */
    lookbackTotal = TA_DMI_Lookback(optInTimePeriod,optInADXPeriod);
    /* Adjust startIdx to account for the lookback period. */
@@ -787,7 +787,7 @@ static TA_OPEN_INLINE TA_RetCode TA_DMI_OpenBody( struct TA_DMI_Stream **stream,
       double heldTR;
       int i;
       /* Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
-       * equal periods and the same first bar, each output has their bits.
+       * equal periods and sums started on the same bar, each output has their bits.
        */
       lookbackTotal = TA_DMI_Lookback(optInTimePeriod,optInADXPeriod);
       /* Adjust startIdx to account for the lookback period. */
