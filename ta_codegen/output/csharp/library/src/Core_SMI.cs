@@ -7,6 +7,8 @@
 
 using System;
 
+/* Using smi_ALT1 for TA_ALT={BATCH,CSHARP} */
+
 namespace TALib;
 
 public partial class Core
@@ -29,6 +31,8 @@ public partial class Core
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     *  120226 MF,CC  0 once the denominator decays below the smallest normal double
     *                (#633).
+    *  122926 MF,CC  Block-scan the batch window extremes past the warm-up, except
+    *                where smi_ALT1 keeps the rescan.
     */
    /// <summary>
    /// Number of leading input bars <c>Smi</c> consumes before it can produce its
@@ -206,8 +210,8 @@ public partial class Core
       outBegIdx = startIdx;
       /* Blau's pipeline in one pass. A composed form is not available: the
        * streaming producer model carries exactly one intermediate series
-       * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-       * which must be smoothed separately before they are divided.
+       * and SMI has two, the numerator and the denominator, which must be smoothed
+       * separately before they are divided.
        *
        * Each of the three stages seeds the way ema.c does -- by default a simple
        * average of that stage's first 'period' inputs -- so the result
@@ -1082,6 +1086,8 @@ public partial class Core
    }
    /**** Streaming API *****/
 
+   /* Using smi_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
    /// <summary>One <c>SMI</c> output set, in batch output order.</summary>
    /// <remarks>
    /// <para>Equality is the compiler-generated record-struct equality, which compares
@@ -1527,8 +1533,8 @@ public partial class Core
       outBegIdx = startIdx;
       /* Blau's pipeline in one pass. A composed form is not available: the
        * streaming producer model carries exactly one intermediate series
-       * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-       * which must be smoothed separately before they are divided.
+       * and SMI has two, the numerator and the denominator, which must be smoothed
+       * separately before they are divided.
        *
        * Each of the three stages seeds the way ema.c does -- by default a simple
        * average of that stage's first 'period' inputs -- so the result

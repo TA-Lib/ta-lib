@@ -41,6 +41,8 @@ public partial class Core
     *               range that the guard still called "not flat".
     *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
+    *  122926 MF,CC Block-scan the batch Fast-K window extremes, as STOCH does; the
+    *               stream and the batch of the languages it slows keep stochf_ALT1.
     */
    /// <summary>
    /// Number of leading input bars <c>Stochf</c> consumes before it can produce
@@ -130,14 +132,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
+      double[] sufHighest;
+      double[] preHighest;
+      double[] sufLowest;
+      double[] preLowest;
       RetCode retCode;
       double lowest;
       double highest;
       double tmp;
       Span<double> tempBuffer;
       int outIdx;
-      int lowestIdx;
-      int highestIdx;
       int lookbackTotal;
       int lookbackK;
       int lookbackFastD;
@@ -145,6 +149,10 @@ public partial class Core
       int today;
       int i;
       int fastDIdx;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -174,7 +182,6 @@ public partial class Core
          return RetCode.BadParam ;
       }
       double[]? _rent_tempBuffer = null;
-      i = 0;
       /* With stochastic, there is a total of 4 different lines that
        * are defined: FASTK, FASTD, SLOWK and SLOWD.
        *
@@ -252,17 +259,22 @@ public partial class Core
          fastDIdx = lookbackFastD;
       }
       today = trailingIdx + lookbackK;
-      highestIdx = -1;
-      lowestIdx = highestIdx;
-      lowest = 0.0;
-      highest = lowest;
+      if( optInFastK_Period < 1 ) return RetCode.InternalError;
+      sufHighest = new double[optInFastK_Period];
+      if( optInFastK_Period < 1 ) return RetCode.InternalError;
+      preHighest = new double[optInFastK_Period];
+      if( optInFastK_Period < 1 ) return RetCode.InternalError;
+      sufLowest = new double[optInFastK_Period];
+      if( optInFastK_Period < 1 ) return RetCode.InternalError;
+      preLowest = new double[optInFastK_Period];
       /* Allocate a temporary buffer large enough to
        * store the K.
        *
        * When outFastK aliases a price input the caller buffer doubles as the
-       * scratch, saving one allocation: the K writes trail the min/max window
-       * reads, and the final memmove is overlap-safe. outFastD must NOT be
-       * elected: the %D ma() below would then run in place over the raw K
+       * scratch, saving one allocation. That is safe because the K of bar b is
+       * stored at an index no higher than b-lookbackK, below every bar the block
+       * scan reads afterwards. The final memmove is overlap-safe. outFastD must
+       * NOT be elected: the %D ma() below would then run in place over the raw K
        * that the memmove into outFastK still needs (issue #130).
        */
       bufferIsAllocated = 0;
@@ -273,44 +285,36 @@ public partial class Core
          _rent_tempBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - today + 1) * 1));
          tempBuffer = _rent_tempBuffer.AsSpan(0, (int)((endIdx - today + 1) * 1));
       }
-      /* Do the K calculation */
+      /* Van Herk / Gil-Werman block scan: one backward pass builds the older
+       * block's suffix extrema, one forward pass the newer block's prefix
+       * extrema, and a third combines them into the K of every bar whose window
+       * spans the boundary. The extremes take no data-dependent branch, and the
+       * work per bar does not grow with the period.
+       *
+       * A whole block at a time cannot be a per-bar automaton, so the streaming
+       * tier runs stochf_ALT1 below.
+       */
+      blockStart = trailingIdx;
       while( today <= endIdx ) {
-         /* Set the lowest low */
-         tmp = inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
-               }
-            }
-         } else {
-            var _pk0 = MaskLe(tmp, lowest);
-            lowestIdx = Pick(_pk0, today, lowestIdx);
-            lowest = Pick(_pk0, tmp, lowest);
+         /* Keep the incumbent on a tie, in all three passes: that is what lets
+          * each select compile to a single min/max instruction.
+          */
+         i = blockStart + optInFastK_Period - 1;
+         highest = inHigh[i];
+         lowest = inLow[i];
+         sufHighest[optInFastK_Period - 1] = highest;
+         sufLowest[optInFastK_Period - 1] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmp = inHigh[i];
+            highest = MaxGt(tmp, highest);
+            tmp = inLow[i];
+            lowest = MinLt(tmp, lowest);
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
-         /* Set the highest high */
-         tmp = inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
-               }
-            }
-         } else {
-            var _pk1 = MaskLe(highest, tmp);
-            highestIdx = Pick(_pk1, today, highestIdx);
-            highest = Pick(_pk1, tmp, highest);
-         }
+         highest = sufHighest[0];
+         lowest = sufLowest[0];
          /* Divide by the range itself and scale after: the guard has to test the
           * very expression the division uses, or a scaling step can carry a
           * guarded-non-zero into a zero divisor.
@@ -326,15 +330,52 @@ public partial class Core
          } else {
             tempBuffer[outIdx++] = 50.0;
          }
-         trailingIdx += 1;
          today += 1;
+         if( today <= endIdx ) {
+            /* Prefix extrema of the next block, clamped to what remains. */
+            blockNext = blockStart + optInFastK_Period;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInFastK_Period - 1 ) {
+               nAvail = optInFastK_Period - 1;
+            }
+            highest = inHigh[blockNext];
+            lowest = inLow[blockNext];
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmp = inHigh[blockNext + i];
+               highest = MaxGt(tmp, highest);
+               tmp = inLow[blockNext + i];
+               lowest = MinLt(tmp, lowest);
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            /* The bar emitted for offset m is today+m-1. */
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               highest = MaxGt(preHighest[m - 1], highest);
+               lowest = sufLowest[m];
+               lowest = MinLt(preLowest[m - 1], lowest);
+               if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
+                  tempBuffer[outIdx++] = (inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
+               } else {
+                  tempBuffer[outIdx++] = 50.0;
+               }
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInFastK_Period;
       }
       /* Fast-K calculation completed. This K calculation is returned
        * to the caller. It is smoothed to become Fast-D.
        */
-      OutRange _xr2 = Ma(fastDIdx, outIdx - 1, tempBuffer, optInFastD_Period, optInFastD_MAType, outFastD);
-      outBegIdx = _xr2.BegIdx;
-      outNBElement = _xr2.Count;
+      OutRange _xr0 = Ma(fastDIdx, outIdx - 1, tempBuffer, optInFastD_Period, optInFastD_MAType, outFastD);
+      outBegIdx = _xr0.BegIdx;
+      outNBElement = _xr0.Count;
       retCode = RetCode.Success;
       if( outNBElement == 0 ) {
          if( (bufferIsAllocated) != 0 ) {
@@ -378,14 +419,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
+      double[] sufHighest;
+      double[] preHighest;
+      double[] sufLowest;
+      double[] preLowest;
       RetCode retCode;
       double lowest;
       double highest;
       double tmp;
       Span<double> tempBuffer;
       int outIdx;
-      int lowestIdx;
-      int highestIdx;
       int lookbackTotal;
       int lookbackK;
       int lookbackFastD;
@@ -393,6 +436,10 @@ public partial class Core
       int today;
       int i;
       int fastDIdx;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -422,7 +469,6 @@ public partial class Core
          return RetCode.BadParam ;
       }
       double[]? _rent_tempBuffer = null;
-      i = 0;
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = MaLookback(optInFastD_Period, optInFastD_MAType);
       lookbackTotal = lookbackK + lookbackFastD;
@@ -443,60 +489,82 @@ public partial class Core
          fastDIdx = lookbackFastD;
       }
       today = trailingIdx + lookbackK;
-      highestIdx = -1;
-      lowestIdx = highestIdx;
-      lowest = 0.0;
-      highest = lowest;
+      if( optInFastK_Period < 1 ) return RetCode.InternalError;
+      sufHighest = new double[optInFastK_Period];
+      if( optInFastK_Period < 1 ) return RetCode.InternalError;
+      preHighest = new double[optInFastK_Period];
+      if( optInFastK_Period < 1 ) return RetCode.InternalError;
+      sufLowest = new double[optInFastK_Period];
+      if( optInFastK_Period < 1 ) return RetCode.InternalError;
+      preLowest = new double[optInFastK_Period];
       bufferIsAllocated = 0;
       bufferIsAllocated = 1;
       _rent_tempBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - today + 1) * 1));
       tempBuffer = _rent_tempBuffer.AsSpan(0, (int)((endIdx - today + 1) * 1));
+      blockStart = trailingIdx;
       while( today <= endIdx ) {
-         tmp = (double)inLow[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = (double)inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = (double)inLow[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
-               }
-            }
-         } else {
-            var _pk0 = MaskLe(tmp, lowest);
-            lowestIdx = Pick(_pk0, today, lowestIdx);
-            lowest = Pick(_pk0, tmp, lowest);
+         i = blockStart + optInFastK_Period - 1;
+         highest = (double)inHigh[i];
+         lowest = (double)inLow[i];
+         sufHighest[optInFastK_Period - 1] = highest;
+         sufLowest[optInFastK_Period - 1] = lowest;
+         while( i > blockStart ) {
+            i -= 1;
+            tmp = (double)inHigh[i];
+            highest = MaxGt(tmp, highest);
+            tmp = (double)inLow[i];
+            lowest = MinLt(tmp, lowest);
+            sufHighest[i - blockStart] = highest;
+            sufLowest[i - blockStart] = lowest;
          }
-         tmp = (double)inHigh[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = (double)inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmp = (double)inHigh[i];
-               if( tmp > highest ) {
-                  highestIdx = i;
-                  highest = tmp;
-               }
-            }
-         } else {
-            var _pk1 = MaskLe(highest, tmp);
-            highestIdx = Pick(_pk1, today, highestIdx);
-            highest = Pick(_pk1, tmp, highest);
-         }
+         highest = sufHighest[0];
+         lowest = sufLowest[0];
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
             tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
          } else {
             tempBuffer[outIdx++] = 50.0;
          }
-         trailingIdx += 1;
          today += 1;
+         if( today <= endIdx ) {
+            blockNext = blockStart + optInFastK_Period;
+            nAvail = endIdx - blockNext + 1;
+            if( nAvail > optInFastK_Period - 1 ) {
+               nAvail = optInFastK_Period - 1;
+            }
+            highest = (double)inHigh[blockNext];
+            lowest = (double)inLow[blockNext];
+            preHighest[0] = highest;
+            preLowest[0] = lowest;
+            i = 1;
+            while( i < nAvail ) {
+               tmp = (double)inHigh[blockNext + i];
+               highest = MaxGt(tmp, highest);
+               tmp = (double)inLow[blockNext + i];
+               lowest = MinLt(tmp, lowest);
+               preHighest[i] = highest;
+               preLowest[i] = lowest;
+               i += 1;
+            }
+            m = 1;
+            while( m <= nAvail ) {
+               highest = sufHighest[m];
+               highest = MaxGt(preHighest[m - 1], highest);
+               lowest = sufLowest[m];
+               lowest = MinLt(preLowest[m - 1], lowest);
+               if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
+                  tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
+               } else {
+                  tempBuffer[outIdx++] = 50.0;
+               }
+               m += 1;
+            }
+            today = today + nAvail;
+         }
+         blockStart = blockStart + optInFastK_Period;
       }
-      OutRange _xr2 = Ma(fastDIdx, outIdx - 1, tempBuffer, optInFastD_Period, optInFastD_MAType, outFastD);
-      outBegIdx = _xr2.BegIdx;
-      outNBElement = _xr2.Count;
+      OutRange _xr0 = Ma(fastDIdx, outIdx - 1, tempBuffer, optInFastD_Period, optInFastD_MAType, outFastD);
+      outBegIdx = _xr0.BegIdx;
+      outNBElement = _xr0.Count;
       retCode = RetCode.Success;
       if( outNBElement == 0 ) {
          if( (bufferIsAllocated) != 0 ) {
@@ -720,6 +788,8 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /**** Streaming API *****/
+
+   /* Using stochf_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
    /// <summary>One <c>STOCHF</c> output set, in batch output order.</summary>
    /// <remarks>
@@ -1091,36 +1161,6 @@ public partial class Core
       Span<double> sc_outFastK = outStride == 1 ? outFastK : new double[historyLen];
       Span<double> sc_outFastD = outStride == 1 ? outFastD : new double[historyLen];
       i = 0;
-      /* With stochastic, there is a total of 4 different lines that
-       * are defined: FASTK, FASTD, SLOWK and SLOWD.
-       *
-       * The D is the signal line usually drawn over its
-       * corresponding K function.
-       *
-       *                    (Today's Close - LowestLow)
-       *  FASTK(Kperiod) =  --------------------------- * 100
-       *                     (HighestHigh - LowestLow)
-       *
-       *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-       *
-       *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-       *
-       *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-       *
-       * The HighestHigh and LowestLow are the extreme values among the
-       * last 'Kperiod'.
-       *
-       * SLOWK and FASTD are equivalent when using the same period.
-       *
-       * The following shows how these four lines are made available in TA-LIB:
-       *
-       *  TA_STOCH  : Returns the SLOWK and SLOWD
-       *  TA_STOCHF : Returns the FASTK and FASTD
-       *
-       * The TA_STOCH function correspond to the more widely implemented version
-       * found in many software/charting package. The TA_STOCHF is more rarely
-       * used because its higher volatility cause often whipsaws.
-       */
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = MaLookback(optInFastD_Period, optInFastD_MAType);

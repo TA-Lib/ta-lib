@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using smi_ALT1 for TA_ALT={BATCH,GO}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -537,6 +539,8 @@ func (c *Core) SMI(startIdx, endIdx int, inHigh, inLow, inClose []float64, optIn
 	}
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
+
+// Using smi_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
 
 // SMIStream is a live SMI over a growing series: [SMIStream.Update] takes each
 // new closed bar and returns the values [Core.SMI] computes at that bar over

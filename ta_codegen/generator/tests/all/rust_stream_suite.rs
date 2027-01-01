@@ -982,11 +982,11 @@ fn apo_family_period_swap_is_a_write_bound_precondition() {
 /// step and peek, holding the same pair, keep their branches.
 #[test]
 fn a_running_extreme_pair_selects_in_batch_alone() {
-    let (func, enums) = load_indicator("stochf");
+    let (func, enums) = load_indicator("smi");
     let full = backends::rust_lang::generate(&func, &enums, common::make_registry(), common::make_helpers());
     let picks = |body: String| body.matches("= std::hint::select_unpredictable(").count();
-    assert_eq!(picks(body_of(&full, "    pub(crate) fn stochf_impl(")), 4, "the batch pass selects both extremes and their indices");
-    assert_eq!(picks(body_of(&full, "    fn stochf_step_impl(")), 0, "the step keeps its branches");
+    assert_eq!(picks(body_of(&full, "    fn smi_impl_scalar(")), 8, "each warm-up pass selects both extremes and their indices");
+    assert_eq!(picks(body_of(&full, "    fn smi_step_impl(")), 0, "the step keeps its branches");
     assert_eq!(picks(body_of(&full, "    pub fn peek(")), 0, "peek keeps its branches");
 }
 

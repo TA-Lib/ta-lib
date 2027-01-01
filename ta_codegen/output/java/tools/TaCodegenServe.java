@@ -230209,7 +230209,11 @@ class Core {
      *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
      *  120226 MF,CC  0 once the denominator decays below the smallest normal double
      *                (#633).
+     *  122926 MF,CC  Block-scan the batch window extremes past the warm-up, except
+     *                where smi_ALT1 keeps the rescan.
      */
+
+    /* Using smi_ALT1 for TA_ALT={BATCH,JAVA} */
 
        /**
         * Number of leading input bars {@link Core#smi} consumes before it can
@@ -230385,8 +230389,8 @@ class Core {
           outBegIdx.value = startIdx;
           /* Blau's pipeline in one pass. A composed form is not available: the
            * streaming producer model carries exactly one intermediate series
-           * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-           * which must be smoothed separately before they are divided.
+           * and SMI has two, the numerator and the denominator, which must be smoothed
+           * separately before they are divided.
            *
            * Each of the three stages seeds the way ema.c does -- by default a simple
            * average of that stage's first 'period' inputs -- so the result
@@ -231209,6 +231213,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using smi_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
        /**
         * A live SMI stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#smi} over the same series.
@@ -231659,8 +231665,8 @@ class Core {
           outBegIdx.value = startIdx;
           /* Blau's pipeline in one pass. A composed form is not available: the
            * streaming producer model carries exactly one intermediate series
-           * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-           * which must be smoothed separately before they are divided.
+           * and SMI has two, the numerator and the denominator, which must be smoothed
+           * separately before they are divided.
            *
            * Each of the three stages seeds the way ema.c does -- by default a simple
            * average of that stage's first 'period' inputs -- so the result
@@ -241027,7 +241033,11 @@ class Core {
      *               range that the guard still called "not flat".
      *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
      *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
+     *  122926 MF,CC Block-scan the batch Fast-K window extremes, as STOCH does; the
+     *               stream and the batch of the languages it slows keep stochf_ALT1.
      */
+
+    /* Using stochf_ALT1 for TA_ALT={BATCH,JAVA} */
 
        /**
         * Number of leading input bars {@link Core#stochf} consumes before it can
@@ -241156,36 +241166,6 @@ class Core {
              return RetCode.BAD_PARAM ;
           }
           i = 0;
-          /* With stochastic, there is a total of 4 different lines that
-           * are defined: FASTK, FASTD, SLOWK and SLOWD.
-           *
-           * The D is the signal line usually drawn over its
-           * corresponding K function.
-           *
-           *                    (Today's Close - LowestLow)
-           *  FASTK(Kperiod) =  --------------------------- * 100
-           *                     (HighestHigh - LowestLow)
-           *
-           *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-           *
-           *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-           *
-           *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-           *
-           * The HighestHigh and LowestLow are the extreme values among the
-           * last 'Kperiod'.
-           *
-           * SLOWK and FASTD are equivalent when using the same period.
-           *
-           * The following shows how these four lines are made available in TA-LIB:
-           *
-           *  TA_STOCH  : Returns the SLOWK and SLOWD
-           *  TA_STOCHF : Returns the FASTK and FASTD
-           *
-           * The TA_STOCH function correspond to the more widely implemented version
-           * found in many software/charting package. The TA_STOCHF is more rarely
-           * used because its higher volatility cause often whipsaws.
-           */
           /* Identify the lookback needed. */
           lookbackK = optInFastK_Period - 1;
           lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
@@ -241645,6 +241625,8 @@ class Core {
        }
     /**** Streaming API *****/
 
+    /* Using stochf_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
        /**
         * A live STOCHF stream (unrelated to {@code java.util.stream}): one value per
         * closed bar, bit-identical to {@link Core#stochf} over the same series.
@@ -242051,36 +242033,6 @@ class Core {
           double[] sc_outFastK = outStride == 1 ? outFastK : new double[historyLen];
           double[] sc_outFastD = outStride == 1 ? outFastD : new double[historyLen];
           i = 0;
-          /* With stochastic, there is a total of 4 different lines that
-           * are defined: FASTK, FASTD, SLOWK and SLOWD.
-           *
-           * The D is the signal line usually drawn over its
-           * corresponding K function.
-           *
-           *                    (Today's Close - LowestLow)
-           *  FASTK(Kperiod) =  --------------------------- * 100
-           *                     (HighestHigh - LowestLow)
-           *
-           *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-           *
-           *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-           *
-           *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-           *
-           * The HighestHigh and LowestLow are the extreme values among the
-           * last 'Kperiod'.
-           *
-           * SLOWK and FASTD are equivalent when using the same period.
-           *
-           * The following shows how these four lines are made available in TA-LIB:
-           *
-           *  TA_STOCH  : Returns the SLOWK and SLOWD
-           *  TA_STOCHF : Returns the FASTK and FASTD
-           *
-           * The TA_STOCH function correspond to the more widely implemented version
-           * found in many software/charting package. The TA_STOCHF is more rarely
-           * used because its higher volatility cause often whipsaws.
-           */
           /* Identify the lookback needed. */
           lookbackK = optInFastK_Period - 1;
           lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
@@ -279246,7 +279198,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "15abf0410f97a66e";
+    static final String SPLICED_GENCODE_DIGEST = "7b4ab159047e83bc";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

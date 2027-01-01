@@ -41,6 +41,8 @@
  *               range that the guard still called "not flat".
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  *  122426 MF,CC #763. A flat window answers the neutral 50, not 0.
+ *  122926 MF,CC Block-scan the batch Fast-K window extremes, as STOCH does; the
+ *               stream and the batch of the languages it slows keep stochf_ALT1.
  */
 
 // Import types from parent module
@@ -164,14 +166,24 @@ impl Core {
             return RetCode::BadParam;
         }
         let mut startIdx = startIdx;
+        let mut local_sufHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufHighest: Vec<f64> = Vec::new();
+        let mut sufHighest: &mut [f64] = &mut [];
+        let mut local_preHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preHighest: Vec<f64> = Vec::new();
+        let mut preHighest: &mut [f64] = &mut [];
+        let mut local_sufLowest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufLowest: Vec<f64> = Vec::new();
+        let mut sufLowest: &mut [f64] = &mut [];
+        let mut local_preLowest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preLowest: Vec<f64> = Vec::new();
+        let mut preLowest: &mut [f64] = &mut [];
         let mut retCode: RetCode = RetCode::Success;
         let mut lowest: f64 = 0.0_f64;
         let mut highest: f64 = 0.0_f64;
         let mut tmp: f64 = 0.0_f64;
         let mut tempBuffer: Vec<f64> = Vec::new();
         let mut outIdx: usize = 0_usize;
-        let mut lowestIdx: i32 = 0_i32;
-        let mut highestIdx: i32 = 0_i32;
         let mut lookbackTotal: usize = 0_usize;
         let mut lookbackK: usize = 0_usize;
         let mut lookbackFastD: usize = 0_usize;
@@ -179,7 +191,10 @@ impl Core {
         let mut today: usize = 0_usize;
         let mut i: usize = 0_usize;
         let mut fastDIdx: usize = 0_usize;
-        i = 0;
+        let mut blockStart: usize = 0_usize;
+        let mut nAvail: usize = 0_usize;
+        let mut m: usize = 0_usize;
+        let mut blockNext: usize = 0_usize;
         // With stochastic, there is a total of 4 different lines that
         // are defined: FASTK, FASTD, SLOWK and SLOWD.
         //
@@ -254,59 +269,83 @@ impl Core {
             fastDIdx = lookbackFastD;
         }
         today = trailingIdx + lookbackK;
-        highestIdx = -1;
-        lowestIdx = highestIdx;
-        lowest = 0.0;
-        highest = lowest;
+        if optInFastK_Period < 1 { return RetCode::InternalError; }
+        if optInFastK_Period as usize <= 30usize {
+            sufHighest = &mut local_sufHighest[..optInFastK_Period as usize];
+        } else {
+            heap_sufHighest = vec![0.0_f64; (optInFastK_Period) as usize];
+            sufHighest = &mut heap_sufHighest;
+        }
+        if optInFastK_Period < 1 { return RetCode::InternalError; }
+        if optInFastK_Period as usize <= 30usize {
+            preHighest = &mut local_preHighest[..optInFastK_Period as usize];
+        } else {
+            heap_preHighest = vec![0.0_f64; (optInFastK_Period) as usize];
+            preHighest = &mut heap_preHighest;
+        }
+        if optInFastK_Period < 1 { return RetCode::InternalError; }
+        if optInFastK_Period as usize <= 30usize {
+            sufLowest = &mut local_sufLowest[..optInFastK_Period as usize];
+        } else {
+            heap_sufLowest = vec![0.0_f64; (optInFastK_Period) as usize];
+            sufLowest = &mut heap_sufLowest;
+        }
+        if optInFastK_Period < 1 { return RetCode::InternalError; }
+        if optInFastK_Period as usize <= 30usize {
+            preLowest = &mut local_preLowest[..optInFastK_Period as usize];
+        } else {
+            heap_preLowest = vec![0.0_f64; (optInFastK_Period) as usize];
+            preLowest = &mut heap_preLowest;
+        }
         // Allocate a temporary buffer large enough to
         // store the K.
         //
         // When outFastK aliases a price input the caller buffer doubles as the
-        // scratch, saving one allocation: the K writes trail the min/max window
-        // reads, and the final memmove is overlap-safe. outFastD must NOT be
-        // elected: the %D ma() below would then run in place over the raw K
+        // scratch, saving one allocation. That is safe because the K of bar b is
+        // stored at an index no higher than b-lookbackK, below every bar the block
+        // scan reads afterwards. The final memmove is overlap-safe. outFastD must
+        // NOT be elected: the %D ma() below would then run in place over the raw K
         // that the memmove into outFastK still needs (issue #130).
         if outFastK.as_ptr() == inHigh.as_ptr() || outFastK.as_ptr() == inLow.as_ptr() || outFastK.as_ptr() == inClose.as_ptr() {
             tempBuffer = outFastK.to_vec();
         } else {
             tempBuffer = vec![0.0_f64; ((endIdx - today + 1) * 1) as usize];
         }
-        // Do the K calculation
+        // Van Herk / Gil-Werman block scan: one backward pass builds the older
+        // block's suffix extrema, one forward pass the newer block's prefix
+        // extrema, and a third combines them into the K of every bar whose window
+        // spans the boundary. The extremes take no data-dependent branch, and the
+        // work per bar does not grow with the period.
+        //
+        // A whole block at a time cannot be a per-bar automaton, so the streaming
+        // tier runs stochf_ALT1 below.
+        blockStart = trailingIdx;
         while today <= endIdx {
-            // Set the lowest low
-            tmp = inLow[today];
-            if lowestIdx < (trailingIdx as i32) {
-                lowestIdx = trailingIdx as i32;
-                lowest = inLow[lowestIdx as usize];
-                i = lowestIdx as usize;
-                while { i += 1; i } <= today {
-                    tmp = inLow[i];
-                    if tmp < lowest {
-                        lowestIdx = i as i32;
-                        lowest = tmp;
-                    }
+            // Keep the incumbent on a tie, in all three passes: that is what lets
+            // each select compile to a single min/max instruction.
+            i = blockStart + (optInFastK_Period as usize) - 1;
+            highest = inHigh[i];
+            lowest = inLow[i];
+            sufHighest[(optInFastK_Period - 1) as usize] = highest;
+            sufLowest[(optInFastK_Period - 1) as usize] = lowest;
+            if i > blockStart {
+                let _wn: usize = i - blockStart;
+                let _w0 = &inHigh[i - _wn..][.._wn];
+                let _w1 = &inLow[i - _wn..][.._wn];
+                let _w2 = &mut sufHighest[i - _wn - blockStart..][.._wn];
+                let _w3 = &mut sufLowest[i - _wn - blockStart..][.._wn];
+                for _wk in (0.._wn).rev() {
+                    i -= 1;
+                    tmp = _w0[_wk];
+                    highest = c_max(tmp, highest);
+                    tmp = _w1[_wk];
+                    lowest = c_min(tmp, lowest);
+                    _w2[_wk] = highest;
+                    _w3[_wk] = lowest;
                 }
-            } else {
-                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
-                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
             }
-            // Set the highest high
-            tmp = inHigh[today];
-            if highestIdx < (trailingIdx as i32) {
-                highestIdx = trailingIdx as i32;
-                highest = inHigh[highestIdx as usize];
-                i = highestIdx as usize;
-                while { i += 1; i } <= today {
-                    tmp = inHigh[i];
-                    if tmp > highest {
-                        highestIdx = i as i32;
-                        highest = tmp;
-                    }
-                }
-            } else {
-                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
-                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
-            }
+            highest = sufHighest[0];
+            lowest = sufLowest[0];
             // Divide by the range itself and scale after: the guard has to test the
             // very expression the division uses, or a scaling step can carry a
             // guarded-non-zero into a zero divisor.
@@ -323,8 +362,54 @@ impl Core {
                 tempBuffer[outIdx] = 50.0;
                 outIdx += 1;
             }
-            trailingIdx += 1;
             today += 1;
+            if today <= endIdx {
+                // Prefix extrema of the next block, clamped to what remains.
+                blockNext = blockStart + (optInFastK_Period as usize);
+                nAvail = endIdx - blockNext + 1;
+                if nAvail > ((optInFastK_Period - 1) as usize) {
+                    nAvail = (optInFastK_Period - 1) as usize;
+                }
+                highest = inHigh[blockNext];
+                lowest = inLow[blockNext];
+                preHighest[0] = highest;
+                preLowest[0] = lowest;
+                i = 1;
+                if i < nAvail {
+                    let _wn: usize = nAvail - i;
+                    let _w0 = &inHigh[blockNext + i..][.._wn];
+                    let _w1 = &inLow[blockNext + i..][.._wn];
+                    let _w2 = &mut preHighest[i..][.._wn];
+                    let _w3 = &mut preLowest[i..][.._wn];
+                    for _wk in 0.._wn {
+                        tmp = _w0[_wk];
+                        highest = c_max(tmp, highest);
+                        tmp = _w1[_wk];
+                        lowest = c_min(tmp, lowest);
+                        _w2[_wk] = highest;
+                        _w3[_wk] = lowest;
+                        i += 1;
+                    }
+                }
+                // The bar emitted for offset m is today+m-1.
+                m = 1;
+                while m <= nAvail {
+                    highest = sufHighest[m];
+                    highest = c_max(preHighest[m - 1], highest);
+                    lowest = sufLowest[m];
+                    lowest = c_min(preLowest[m - 1], lowest);
+                    if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
+                        tempBuffer[outIdx] = (inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
+                        outIdx += 1;
+                    } else {
+                        tempBuffer[outIdx] = 50.0;
+                        outIdx += 1;
+                    }
+                    m += 1;
+                }
+                today = today + nAvail;
+            }
+            blockStart = blockStart + (optInFastK_Period as usize);
         }
         // Fast-K calculation completed. This K calculation is returned
         // to the caller. It is smoothed to become Fast-D.
@@ -505,6 +590,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using stochf_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /// Live STOCHF stream: one value per closed bar, bit-identical to [`Core::stochf`]
 /// over the same series. Open with [`Core::stochf_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -684,35 +771,6 @@ impl Core {
         let mut i: usize = 0_usize;
         let mut fastDIdx: usize = 0_usize;
         i = 0;
-        // With stochastic, there is a total of 4 different lines that
-        // are defined: FASTK, FASTD, SLOWK and SLOWD.
-        //
-        // The D is the signal line usually drawn over its
-        // corresponding K function.
-        //
-        //                    (Today's Close - LowestLow)
-        //  FASTK(Kperiod) =  --------------------------- * 100
-        //                     (HighestHigh - LowestLow)
-        //
-        //  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-        //
-        //  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-        //
-        //  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-        //
-        // The HighestHigh and LowestLow are the extreme values among the
-        // last 'Kperiod'.
-        //
-        // SLOWK and FASTD are equivalent when using the same period.
-        //
-        // The following shows how these four lines are made available in TA-LIB:
-        //
-        //  TA_STOCH  : Returns the SLOWK and SLOWD
-        //  TA_STOCHF : Returns the FASTK and FASTD
-        //
-        // The TA_STOCH function correspond to the more widely implemented version
-        // found in many software/charting package. The TA_STOCHF is more rarely
-        // used because its higher volatility cause often whipsaws.
         // Identify the lookback needed.
         lookbackK = (optInFastK_Period - 1) as usize;
         lookbackFastD = self.ma_lookback(optInFastD_Period, optInFastD_MAType)?;

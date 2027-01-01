@@ -15,6 +15,8 @@ import type { smi } from '../batch/smi.ts';
 
 /**** Streaming API *****/
 
+/* Using smi_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live SMI stream: one value per closed bar, bit-identical to {@link smi} over
  * the same series. Open it with {@link smiOpen} or {@link smiOpenAndFill}; there
@@ -619,8 +621,8 @@ function smiOpenImpl(
   outBegIdx.value = startIdx;
   /* Blau's pipeline in one pass. A composed form is not available: the
    * streaming producer model carries exactly one intermediate series
-   * (streaming.rs:2076) and SMI has two, the numerator and the denominator,
-   * which must be smoothed separately before they are divided.
+   * and SMI has two, the numerator and the denominator, which must be smoothed
+   * separately before they are divided.
    *
    * Each of the three stages seeds the way ema.c does -- by default a simple
    * average of that stage's first 'period' inputs -- so the result

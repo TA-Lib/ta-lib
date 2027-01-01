@@ -1227,7 +1227,7 @@ fn stoch_derives_composed_plan() {
 
 #[test]
 fn stochf_derives_composed_plan() {
-    let f = load("stochf");
+    let f = load("stochf").resolved_for(ir::Lang::C).into_owned();
     assert!(f.streaming, "stochf.yaml must carry the stream flag");
     let plan = streaming::validate_streamable(&f, lookup()).expect("STOCHF derives a plan");
     let streaming::StreamPlan::Composed(cp) = plan else {
@@ -4219,7 +4219,7 @@ fn source_variant(name: &str, from: &str, to: &str) -> FuncDef {
 fn an_ema_variation_arm_is_proved_under_each_setting() {
     let first_bar = "TA_GetEMAVariation() == TA_EMAVariation_FIRST_BAR_SEED";
     // SMI's window cursor and start are set in each arm.
-    assert!(streaming::validate_streamable(&load("smi"), lookup()).is_ok());
+    assert!(streaming::validate_streamable(&load("smi").resolved_for(ir::Lang::C), lookup()).is_ok());
     let joined = source_variant("smi", first_bar, "optInTimePeriod > 50");
     let Err(err) = streaming::validate_streamable(&joined, lookup()) else { panic!("a joined walk proved SMI") };
     assert!(err.to_string().contains("not proved to stay at or after"), "{err}");

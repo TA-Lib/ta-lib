@@ -8,6 +8,8 @@ package talib
 
 import "math"
 
+// Using stochf_ALT1 for TA_ALT={BATCH,GO}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -299,6 +301,8 @@ func (c *Core) STOCHF(startIdx, endIdx int, inHigh, inLow, inClose []float64, op
 	}
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
+
+// Using stochf_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
 
 // STOCHFStream is a live STOCHF over a growing series: [STOCHFStream.Update]
 // takes each new closed bar and returns the values [Core.STOCHF] computes at

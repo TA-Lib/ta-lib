@@ -15,6 +15,8 @@ import type { stochf } from '../batch/stochf.ts';
 
 /**** Streaming API *****/
 
+/* Using stochf_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live STOCHF stream: one value per closed bar, bit-identical to {@link stochf}
  * over the same series. Open it with {@link stochfOpen} or
@@ -391,36 +393,6 @@ function stochfOpenImpl(
   const sc_outFastK = outStride === 1 ? outFastK : new Float64Array(historyLen);
   const sc_outFastD = outStride === 1 ? outFastD : new Float64Array(historyLen);
   i = 0;
-  /* With stochastic, there is a total of 4 different lines that
-   * are defined: FASTK, FASTD, SLOWK and SLOWD.
-   *
-   * The D is the signal line usually drawn over its
-   * corresponding K function.
-   *
-   *                    (Today's Close - LowestLow)
-   *  FASTK(Kperiod) =  --------------------------- * 100
-   *                     (HighestHigh - LowestLow)
-   *
-   *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-   *
-   *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-   *
-   *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-   *
-   * The HighestHigh and LowestLow are the extreme values among the
-   * last 'Kperiod'.
-   *
-   * SLOWK and FASTD are equivalent when using the same period.
-   *
-   * The following shows how these four lines are made available in TA-LIB:
-   *
-   *  TA_STOCH  : Returns the SLOWK and SLOWD
-   *  TA_STOCHF : Returns the FASTK and FASTD
-   *
-   * The TA_STOCH function correspond to the more widely implemented version
-   * found in many software/charting package. The TA_STOCHF is more rarely
-   * used because its higher volatility cause often whipsaws.
-   */
   /* Identify the lookback needed. */
   lookbackK = optInFastK_Period - 1;
   lookbackFastD = maLookbackPositional(optInFastD_Period, (optInFastD_MAType as MAType), core);
