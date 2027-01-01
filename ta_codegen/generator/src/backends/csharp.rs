@@ -2039,6 +2039,28 @@ impl CsStmt<'_> {
         out
     }
 
+    /// The whole vectors of a [`count_below`] loop, ahead of the loop, which
+    /// counts the elements left.
+    fn wide_count(&self, condition: &Expr, body: &[Statement], update: &Statement, indent: usize) -> Option<String> {
+        let win = self.ctx.windows?;
+        if !self.ctx.batch || self.ctx.single_precision {
+            return None;
+        }
+        let c = count_below(condition, body, update)?;
+        if ![c.n, c.end, c.count].iter().all(|v| win.ints.contains(*v)) || !win.spans.contains(c.array) || win.ints.contains(c.pivot) {
+            return None;
+        }
+        let pad = " ".repeat(indent);
+        let CountBelow { n, end, count, array, pivot } = c;
+        Some(format!(
+            "{pad}if( Vector.IsHardwareAccelerated && {n} >= Vector<double>.Count ) {{\n\
+             {pad}   int _vn = {n} & -Vector<double>.Count;\n\
+             {pad}   {count} += CountBelow({array}.Slice({end} - {n}, _vn), {pivot});\n\
+             {pad}   {n} -= _vn;\n\
+             {pad}}}\n"
+        ))
+    }
+
     /// The vector passes of a [`wide_loop`], ahead of the loop as it renders
     /// without them, which runs the passes left, and all of them where vectors
     /// are not accelerated. With locals, the last pass is always left to it, so
@@ -2597,6 +2619,9 @@ impl StatementEmitter for CsStmt<'_> {
         body: &[Statement],
         indent: usize,
     ) -> String {
+        if let Some(lanes) = self.wide_count(condition, body, update, indent) {
+            return self.walk_stmt(init, indent) + &lanes + &self.plain_for_c(None, condition, update, body, indent);
+        }
         if let Some(lanes) = self.wide_run(condition, body, Some(update), indent) {
             let mut out: String = match init {
                 Statement::Block { body } => body.iter().map(|s| self.walk_stmt(s, indent)).collect(),
@@ -3260,6 +3285,36 @@ fn shift_run<'e>(condition: &'e Expr, body: &'e [Statement]) -> Option<(&'static
         _ => false,
     };
     (advances && plain_index(bound, j, dst)).then_some((helper, j.as_str(), bound.as_ref()))
+}
+
+/// The names of a [`count_below`] loop.
+struct CountBelow<'e> {
+    n: &'e str,
+    end: &'e str,
+    count: &'e str,
+    array: &'e str,
+    pivot: &'e str,
+}
+
+/// `for( ; n >= 1; n-- ) if( array[end - n] < pivot ) count++;`, a count RyuJIT
+/// keeps one element at a time.
+fn count_below<'e>(condition: &'e Expr, body: &'e [Statement], update: &'e Statement) -> Option<CountBelow<'e>> {
+    fn var(e: &Expr) -> Option<&str> {
+        if let Expr::Var(v) = e { Some(v) } else { None }
+    }
+    let Expr::BinOp(n, BinOp::GreaterEq, one) = condition else { return None };
+    let n = var(n).filter(|_| matches!(one.as_ref(), Expr::IntLiteral(1)))?;
+    let [Statement::If { condition: Expr::BinOp(element, BinOp::Less, pivot), then_body, else_body, .. }] = wide_code(body)[..] else {
+        return None;
+    };
+    let Expr::ArrayAccess(array, at) = element.as_ref() else { return None };
+    let Expr::BinOp(end, BinOp::Sub, back) = at.as_ref() else { return None };
+    let [step] = wide_code(then_body)[..] else { return None };
+    let (count, 1) = wide_step(step)? else { return None };
+    let (end, pivot) = (var(end)?, var(pivot)?);
+    let apart = count != n && [end, pivot].iter().all(|v| *v != n && *v != count);
+    (else_body.is_empty() && wide_step(update) == Some((n, -1)) && var(back) == Some(n) && apart)
+        .then_some(CountBelow { n, end, count, array, pivot })
 }
 
 /// The names [`wide_loop`] asks the body about.
@@ -4115,6 +4170,7 @@ fn render_func_call(
                 }
                 "/* ARRAY_COPY: bad args */".to_string()
             }
+            SpecialBuiltin::SignBit => panic!("SIGN_BIT: only Go renders it"),
             SpecialBuiltin::PerToK => {
                 if let Some(arg) = args.first() {
                     let x = render_expr(arg, ctx, registry, helpers);

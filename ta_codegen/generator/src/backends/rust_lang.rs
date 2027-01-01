@@ -6221,6 +6221,7 @@ fn render_func_call(
                 }
                 "/* ARRAY_COPY: bad args */".to_string()
             }
+            SpecialBuiltin::SignBit => panic!("SIGN_BIT: only Go renders it"),
             SpecialBuiltin::PerToK => {
                 if let Some(arg) = args.first() {
                     let x = render_expr(arg, ctx, opt_real_params, registry, helpers);

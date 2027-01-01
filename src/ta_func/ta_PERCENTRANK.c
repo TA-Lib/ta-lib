@@ -25,6 +25,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#369).
+ *  123126 MF,CC  Java and Go batch: four bars a pass.
  */
 
 TA_LIB_API int TA_PERCENTRANK_Lookback( int optInTimePeriod )

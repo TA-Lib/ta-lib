@@ -398,7 +398,7 @@ impl<'a> TypeEnv<'a> {
                 SpecialBuiltin::IsZero | SpecialBuiltin::IsZeroScaled | SpecialBuiltin::IsZeroOrNeg | SpecialBuiltin::IsFinite => {
                     CType::Bool
                 }
-                SpecialBuiltin::UnstablePeriod | SpecialBuiltin::UnstableAuto | SpecialBuiltin::EmaVariation => {
+                SpecialBuiltin::UnstablePeriod | SpecialBuiltin::UnstableAuto | SpecialBuiltin::EmaVariation | SpecialBuiltin::SignBit => {
                     CType::Int32
                 }
                 SpecialBuiltin::PerToK => CType::Real,

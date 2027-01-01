@@ -1209,6 +1209,10 @@ impl<'a> Ctx<'a> {
                     let n = self.lower_as(count, CType::Int32, sc);
                     (copy_call(d, doff, s, soff, n), CType::Int32)
                 }
+                SpecialBuiltin::SignBit => {
+                    let [x] = args else { self.fail("SIGN_BIT takes one real") };
+                    (GExpr::call("signBit", vec![self.lower_as(x, CType::Real, sc)]), CType::Int32)
+                }
                 SpecialBuiltin::PerToK => {
                     let mut x = self.lower_as(&args[0], CType::Real, sc);
                     if is_const(&args[0]) {

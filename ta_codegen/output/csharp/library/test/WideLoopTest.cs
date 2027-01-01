@@ -35,9 +35,8 @@ namespace TALib.Test;
 /// The cases are every shipped function in the generator's wide-loop firing
 /// set: a function it gains needs a case here. The inputs of <see cref="Cases"/> mix NaN,
 /// signed zeros, infinities and subnormals into ordinary prices, so each guard goes both
-/// ways and fails on NaN. A <see cref="Windowed"/> function's vector loop runs over
-/// buffers it filled itself, so the case holds the in-place results to the separate
-/// ones, which the cross-language gate holds to C.
+/// ways and fails on NaN. A <see cref="Windowed"/> case holds the in-place results to the
+/// separate ones only: the cross-language gate holds those to C.
 /// </remarks>
 public static class WideLoopTest
 {
@@ -91,6 +90,7 @@ public static class WideLoopTest
         new("MACDEXT", 1, 3, (c, s, e, x, o) => c.Macdext(s, e, x[0], 2, MAType.SMA, 4, MAType.SMA, 3, MAType.SMA, o[0], o[1], o[2])),
         new("MAENV", 1, 3, (c, s, e, x, o) => c.Maenv(s, e, x[0], 3, 2.5, 1.5, MAType.SMA, o[0], o[1], o[2])),
         new("MOM", 1, 1, (c, s, e, x, o) => c.Mom(s, e, x[0], 3, o[0])),
+        new("PERCENTRANK", 1, 1, (c, s, e, x, o) => c.Percentrank(s, e, x[0], 11, o[0])),
         new("ROC", 1, 1, (c, s, e, x, o) => c.Roc(s, e, x[0], 3, o[0])),
         new("ROCP", 1, 1, (c, s, e, x, o) => c.Rocp(s, e, x[0], 3, o[0])),
         new("ROCR", 1, 1, (c, s, e, x, o) => c.Rocr(s, e, x[0], 3, o[0])),

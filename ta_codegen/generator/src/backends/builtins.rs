@@ -114,6 +114,9 @@ pub enum SpecialBuiltin {
     IsFinite,
     ArrayCopy,
     PerToK,
+    /// `SIGN_BIT(x)`: 1 where the sign bit of a real is set, `-0.0` included, else 0.
+    /// Go alone renders it: only an alternate that claims just Go may use it.
+    SignBit,
     /// `UNLIKELY(c)`: `c`, asserted rarely true.
     Unlikely,
 }
@@ -131,6 +134,7 @@ impl SpecialBuiltin {
             "IS_FINITE" => Self::IsFinite,
             "ARRAY_COPY" => Self::ArrayCopy,
             "PER_TO_K" => Self::PerToK,
+            "SIGN_BIT" => Self::SignBit,
             UNLIKELY => Self::Unlikely,
             _ => return None,
         })

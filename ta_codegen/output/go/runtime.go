@@ -102,6 +102,11 @@ func isFinite(x float64) bool {
 	return !math.IsNaN(x) && !math.IsInf(x, 0)
 }
 
+// signBit is 1 where x's sign bit is set, -0 included, else 0.
+func signBit(x float64) int32 {
+	return int32(math.Float64bits(x) >> 63)
+}
+
 // candleRange is ta_utility.h's TA_CANDLERANGE_OF, term for term.
 func candleRange(rangeType int32, open, high, low, close float64) float64 {
 	switch rangeType {

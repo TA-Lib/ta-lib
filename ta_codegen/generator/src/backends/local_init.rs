@@ -458,6 +458,7 @@ fn is_pure_call(n: &str) -> bool {
                     | SpecialBuiltin::IsZeroOrNeg
                     | SpecialBuiltin::IsFinite
                     | SpecialBuiltin::PerToK
+                    | SpecialBuiltin::SignBit
                     | SpecialBuiltin::Unlikely
             )
         )

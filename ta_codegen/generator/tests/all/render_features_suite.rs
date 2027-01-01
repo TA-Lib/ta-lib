@@ -1506,6 +1506,72 @@ TA_RetCode max( int    startIdx,
     }
 }
 
+/// C# counts the elements below a pivot a vector at a time, in PERCENTRANK's
+/// batch body over doubles alone, and leaves a count by any other test to the
+/// loop: the helper knows only `<`.
+#[test]
+fn csharp_counts_below_a_pivot_a_vector_at_a_time() {
+    let (registry, helpers) = (make_registry(), make_helpers());
+    let needle = "i = optInTimePeriod; if( Vector.IsHardwareAccelerated && i >= Vector<double>.Count ) { int _vn = i & -Vector<double>.Count; \
+                  count += CountBelow(inReal.Slice(today - i, _vn), current); i -= _vn; } \
+                  for( ; i >= 1; i -= 1 ) { count += (inReal[today - i] < current) ? 1 : 0; }";
+    let mut fired = Vec::new();
+    for name in common::all_indicators() {
+        let (func, enums) = load_indicator(&name);
+        let cs = backends::csharp::generate(&func, &enums, registry, helpers);
+        let sites = cs.matches("CountBelow(").count();
+        if sites > 0 {
+            let flat: String = cs.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert!(flat.contains(needle), "{name}:\n{cs}");
+            fired.push((name, sites));
+        }
+    }
+    assert_eq!(fired, [("percentrank".to_string(), 1)]);
+
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../input/percentrank/percentrank.c");
+    let source = std::fs::read_to_string(path).unwrap();
+    for (from, to) in [
+        ("inReal[today-i] < current", "inReal[today-i] <= current"),
+        ("inReal[today-i] < current", "inReal[today-i] > current"),
+        ("inReal[today-i] < current", "inReal[today+i] < current"),
+        ("            count++;", "            count += 2;"),
+        ("i >= 1; i--", "i >= 2; i--"),
+    ] {
+        let other = source.replace(from, to);
+        assert_ne!(other, source);
+        let (func, enums) = load_indicator_with_source("percentrank", &other);
+        let cs = backends::csharp::generate(&func, &enums, registry, helpers);
+        assert!(!cs.contains("CountBelow("), "{to} is not a count below a pivot:\n{cs}");
+    }
+}
+
+/// PERCENTRANK's batch body takes four bars a pass in Go and Java alone. Go reads
+/// the order of two values off a sign, of a difference from `0.0`: a negated zero
+/// pivot would count an equal zero as below it. Java compares: on Zen 4 the sign
+/// form is slower there than the base body.
+#[test]
+fn percentrank_takes_four_bars_a_pass_in_go_and_java_only() {
+    let (func, enums) = load_indicator("percentrank");
+    let (registry, helpers) = (make_registry(), make_helpers());
+    let java = backends::java::generate(&func, &enums, registry, helpers);
+    let go = backends::go::generate(&func, &enums, registry, helpers);
+    for k in 0..4 {
+        let compare = format!("count{k} += (value < current{k}) ? 1 : 0;");
+        assert!(java.contains(&compare), "missing `{compare}`:\n{java}");
+        let sign = format!("count{k} += signBit(value + minus{k})");
+        assert!(go.contains(&sign), "missing `{sign}`:\n{go}");
+    }
+    assert!(go.contains("minus0 = 0.0 - inReal[today]"), "{go}");
+    for (lang, text) in [
+        ("C", backends::c::generate(&func, &enums, registry, helpers)),
+        ("Rust", backends::rust_lang::generate(&func, &enums, registry, helpers)),
+        ("C#", backends::csharp::generate(&func, &enums, registry, helpers)),
+        ("TypeScript", backends::ts::generate(&func, &enums, registry, helpers)),
+    ] {
+        assert!(!text.contains("count0"), "{lang} must keep the base body:\n{text}");
+    }
+}
+
 /// The scalar tail keeps its parentheses, so a lane that drops them differs from
 /// it silently.
 #[test]
@@ -1669,7 +1735,7 @@ fn csharp_wide_loops_fire_on_exactly_these_functions() {
     // that loads after it stores, which in place a vector would cover.
     let mut want: Vec<&str> = [
         "ad", "add", "adr", "avgprice", "bbands", "bop", "ceil", "div", "eri", "floor", "kc", "kdj", "macdext", "maenv",
-        "marketfi", "medprice", "mom", "mult", "qstick", "roc", "rocp", "rocr", "rocr100", "rvir", "sqrt", "stddev", "sub", "typprice", "wclprice",
+        "marketfi", "medprice", "mom", "mult", "percentrank", "qstick", "roc", "rocp", "rocr", "rocr100", "rvir", "sqrt", "stddev", "sub", "typprice", "wclprice",
     ]
     .into_iter().filter(|n| common::swept(n)).collect();
     want.sort_unstable();

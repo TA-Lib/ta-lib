@@ -6,6 +6,8 @@
 
 package talib
 
+// Using percentrank_ALT1 for TA_ALT={BATCH,GO}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -25,7 +27,16 @@ func (c *Core) percentrankImpl(startIdx, endIdx int32, inReal []float64, optInTi
 	var lookbackTotal int32
 	var i int32
 	var count int32
+	var count0 int32
+	var count1 int32
+	var count2 int32
+	var count3 int32
 	var current float64
+	var value float64
+	var minus0 float64
+	var minus1 float64
+	var minus2 float64
+	var minus3 float64
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -48,20 +59,65 @@ func (c *Core) percentrankImpl(startIdx, endIdx int32, inReal []float64, optInTi
 	}
 	outIdx = 0
 	today = startIdx
-	if _n0 := int(endIdx) - int(today) + 1; _n0 > 0 {
-		_r2 := inReal[today:][:_n0]
-		_r3 := outReal[outIdx:][:_n0]
-		for _k1 := range _r2 {
-			current = _r2[_k1]
+	if optInTimePeriod >= 4 {
+		for today+3 <= endIdx {
+			minus0 = 0.0 - inReal[today]
+			minus1 = 0.0 - inReal[today+1]
+			minus2 = 0.0 - inReal[today+2]
+			minus3 = 0.0 - inReal[today+3]
+			count0 = 0
+			count1 = 0
+			count2 = 0
+			count3 = 0
+			i = today - optInTimePeriod + 3
+			if _n0 := int(today) - int(i); _n0 > 0 {
+				_r2 := inReal[i:][:_n0]
+				for _k1 := range _r2 {
+					value = _r2[_k1]
+					count0 += signBit(value + minus0)
+					count1 += signBit(value + minus1)
+					count2 += signBit(value + minus2)
+					count3 += signBit(value + minus3)
+				}
+			}
+			count0 += signBit(inReal[today-optInTimePeriod] + minus0)
+			value = inReal[today-optInTimePeriod+1]
+			count0 += signBit(value + minus0)
+			count1 += signBit(value + minus1)
+			value = inReal[today-optInTimePeriod+2]
+			count0 += signBit(value + minus0)
+			count1 += signBit(value + minus1)
+			count2 += signBit(value + minus2)
+			value = inReal[today]
+			count1 += signBit(value + minus1)
+			count2 += signBit(value + minus2)
+			count3 += signBit(value + minus3)
+			value = inReal[today+1]
+			count2 += signBit(value + minus2)
+			count3 += signBit(value + minus3)
+			count3 += signBit(inReal[today+2] + minus3)
+			outReal[outIdx] = float64(float64(count0) / float64(optInTimePeriod) * 100.0)
+			outReal[outIdx+1] = float64(float64(count1) / float64(optInTimePeriod) * 100.0)
+			outReal[outIdx+2] = float64(float64(count2) / float64(optInTimePeriod) * 100.0)
+			outReal[outIdx+3] = float64(float64(count3) / float64(optInTimePeriod) * 100.0)
+			outIdx += 4
+			today += 4
+		}
+	}
+	if _n3 := int(endIdx) - int(today) + 1; _n3 > 0 {
+		_r5 := inReal[today:][:_n3]
+		_r6 := outReal[outIdx:][:_n3]
+		for _k4 := range _r5 {
+			current = _r5[_k4]
 			count = 0
 			for i = optInTimePeriod; i >= 1; i -= 1 {
-				if inReal[today+int32(_k1)-i] < current {
+				if inReal[today+int32(_k4)-i] < current {
 					count += 1
 				}
 			}
-			_r3[_k1] = float64(float64(count) / float64(optInTimePeriod) * 100.0)
+			_r6[_k4] = float64(float64(count) / float64(optInTimePeriod) * 100.0)
 		}
-		outIdx += int32(_n0)
+		outIdx += int32(_n3)
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx

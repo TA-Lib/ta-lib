@@ -2766,6 +2766,7 @@ fn render_func_call(
                 }
                 "/* ARRAY_COPY: bad args */".to_string()
             }
+            SpecialBuiltin::SignBit => panic!("SIGN_BIT: only Go renders it"),
             SpecialBuiltin::PerToK => {
                 // PER_TO_K(period) -> (2.0 / ((double)(period) + 1.0))
                 if let Some(arg) = args.first() {

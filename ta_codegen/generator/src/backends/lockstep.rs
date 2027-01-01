@@ -138,6 +138,7 @@ pub(crate) fn eager_call(name: &str) -> bool {
                     | SpecialBuiltin::IsZeroScaled
                     | SpecialBuiltin::IsZeroOrNeg
                     | SpecialBuiltin::IsFinite
+                    | SpecialBuiltin::SignBit
                     | SpecialBuiltin::Unlikely
             )
         )

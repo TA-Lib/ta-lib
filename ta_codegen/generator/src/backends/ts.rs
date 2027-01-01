@@ -2925,6 +2925,7 @@ fn render_func_call(fname: &str, args: &[Expr], ctx: &TsCtx) -> String {
                 let (so, n) = (r(src_off), r(count));
                 format!("{}.set({}.subarray({so}, ({so}) + ({n})), {})", ctx.expr(dst), ctx.expr(src), r(dst_off))
             }
+            SpecialBuiltin::SignBit => panic!("SIGN_BIT: only Go renders it"),
             SpecialBuiltin::PerToK => format!("(2.0 / ({} + 1.0))", wrap_inlined(r(&args[0]), &args[0])),
         };
     }

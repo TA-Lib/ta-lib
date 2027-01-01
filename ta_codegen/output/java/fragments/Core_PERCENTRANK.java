@@ -10,7 +10,10 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  090426 MF,CC  Initial version (#369).
+ *  123126 MF,CC  Java and Go batch: four bars a pass.
  */
+
+/* Using percentrank_ALT2 for TA_ALT={BATCH,JAVA} */
 
    /**
     * Number of leading input bars {@link Core#percentrank} consumes before it
@@ -70,7 +73,16 @@
       int lookbackTotal;
       int i;
       int count;
+      int count0;
+      int count1;
+      int count2;
+      int count3;
       double current;
+      double value;
+      double current0;
+      double current1;
+      double current2;
+      double current3;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -94,6 +106,51 @@
       }
       outIdx = 0;
       today = startIdx;
+      /* 4 bars a pass over the bars their windows share, then the 3 each window
+       * has of its own. A pass reads its windows before it writes their outputs,
+       * and the next pass reads past them, so outReal may alias inReal.
+       */
+      if( optInTimePeriod >= 4 ) {
+         while( today + 3 <= endIdx ) {
+            current0 = inReal[today];
+            current1 = inReal[today + 1];
+            current2 = inReal[today + 2];
+            current3 = inReal[today + 3];
+            count0 = 0;
+            count1 = 0;
+            count2 = 0;
+            count3 = 0;
+            for( i = today - optInTimePeriod + 3; i < today; i += 1 ) {
+               value = inReal[i];
+               count0 += (value < current0) ? 1 : 0;
+               count1 += (value < current1) ? 1 : 0;
+               count2 += (value < current2) ? 1 : 0;
+               count3 += (value < current3) ? 1 : 0;
+            }
+            count0 += (inReal[today - optInTimePeriod] < current0) ? 1 : 0;
+            value = inReal[today - optInTimePeriod + 1];
+            count0 += (value < current0) ? 1 : 0;
+            count1 += (value < current1) ? 1 : 0;
+            value = inReal[today - optInTimePeriod + 2];
+            count0 += (value < current0) ? 1 : 0;
+            count1 += (value < current1) ? 1 : 0;
+            count2 += (value < current2) ? 1 : 0;
+            value = inReal[today];
+            count1 += (value < current1) ? 1 : 0;
+            count2 += (value < current2) ? 1 : 0;
+            count3 += (value < current3) ? 1 : 0;
+            value = inReal[today + 1];
+            count2 += (value < current2) ? 1 : 0;
+            count3 += (value < current3) ? 1 : 0;
+            count3 += (inReal[today + 2] < current3) ? 1 : 0;
+            outReal[outIdx] = (double)count0 / (double)optInTimePeriod * 100.0;
+            outReal[outIdx + 1] = (double)count1 / (double)optInTimePeriod * 100.0;
+            outReal[outIdx + 2] = (double)count2 / (double)optInTimePeriod * 100.0;
+            outReal[outIdx + 3] = (double)count3 / (double)optInTimePeriod * 100.0;
+            outIdx += 4;
+            today += 4;
+         }
+      }
       while( today <= endIdx ) {
          current = inReal[today];
          count = 0;
@@ -102,9 +159,7 @@
                count += 1;
             }
          }
-         /* Divide, then scale. (count/N)*100 and 100*count/N are different
-          * doubles and the reference implementations round the first way.
-          */
+         /* Divide, then scale: 100*count/N rounds differently. */
          outReal[outIdx] = (double)count / (double)optInTimePeriod * 100.0;
          outIdx += 1;
          today += 1;
@@ -126,7 +181,16 @@
       int lookbackTotal;
       int i;
       int count;
+      int count0;
+      int count1;
+      int count2;
+      int count3;
       double current;
+      double value;
+      double current0;
+      double current1;
+      double current2;
+      double current3;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -149,6 +213,47 @@
       }
       outIdx = 0;
       today = startIdx;
+      if( optInTimePeriod >= 4 ) {
+         while( today + 3 <= endIdx ) {
+            current0 = (double)inReal[today];
+            current1 = (double)inReal[today + 1];
+            current2 = (double)inReal[today + 2];
+            current3 = (double)inReal[today + 3];
+            count0 = 0;
+            count1 = 0;
+            count2 = 0;
+            count3 = 0;
+            for( i = today - optInTimePeriod + 3; i < today; i += 1 ) {
+               value = (double)inReal[i];
+               count0 += (value < current0) ? 1 : 0;
+               count1 += (value < current1) ? 1 : 0;
+               count2 += (value < current2) ? 1 : 0;
+               count3 += (value < current3) ? 1 : 0;
+            }
+            count0 += ((double)inReal[today - optInTimePeriod] < current0) ? 1 : 0;
+            value = (double)inReal[today - optInTimePeriod + 1];
+            count0 += (value < current0) ? 1 : 0;
+            count1 += (value < current1) ? 1 : 0;
+            value = (double)inReal[today - optInTimePeriod + 2];
+            count0 += (value < current0) ? 1 : 0;
+            count1 += (value < current1) ? 1 : 0;
+            count2 += (value < current2) ? 1 : 0;
+            value = (double)inReal[today];
+            count1 += (value < current1) ? 1 : 0;
+            count2 += (value < current2) ? 1 : 0;
+            count3 += (value < current3) ? 1 : 0;
+            value = (double)inReal[today + 1];
+            count2 += (value < current2) ? 1 : 0;
+            count3 += (value < current3) ? 1 : 0;
+            count3 += ((double)inReal[today + 2] < current3) ? 1 : 0;
+            outReal[outIdx] = (double)count0 / (double)optInTimePeriod * 100.0;
+            outReal[outIdx + 1] = (double)count1 / (double)optInTimePeriod * 100.0;
+            outReal[outIdx + 2] = (double)count2 / (double)optInTimePeriod * 100.0;
+            outReal[outIdx + 3] = (double)count3 / (double)optInTimePeriod * 100.0;
+            outIdx += 4;
+            today += 4;
+         }
+      }
       while( today <= endIdx ) {
          current = (double)inReal[today];
          count = 0;
