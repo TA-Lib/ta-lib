@@ -471,3 +471,19 @@ pub(crate) fn on_x86_64() -> bool {
     let inf = core::hint::black_box(f64::INFINITY);
     (inf - inf).is_sign_negative()
 }
+
+/// [`c_max`], as a vector where `LANES`.
+#[cfg(all(ta_lib_npm, target_arch = "wasm32", target_feature = "simd128"))]
+#[inline(always)]
+pub(crate) fn c_max_on<const LANES: bool>(a: f64, b: f64) -> f64 {
+    use core::arch::wasm32::{f64x2_extract_lane, f64x2_pmax, f64x2_splat};
+    if LANES { f64x2_extract_lane::<0>(f64x2_pmax(f64x2_splat(b), f64x2_splat(a))) } else { c_max(a, b) }
+}
+
+/// [`c_min`], as a vector where `LANES`.
+#[cfg(all(ta_lib_npm, target_arch = "wasm32", target_feature = "simd128"))]
+#[inline(always)]
+pub(crate) fn c_min_on<const LANES: bool>(a: f64, b: f64) -> f64 {
+    use core::arch::wasm32::{f64x2_extract_lane, f64x2_pmin, f64x2_splat};
+    if LANES { f64x2_extract_lane::<0>(f64x2_pmin(f64x2_splat(b), f64x2_splat(a))) } else { c_min(a, b) }
+}

@@ -62,6 +62,7 @@ impl Core {
     /// C-shaped body behind [`Core::ha`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn ha_impl(
         &self,
         startIdx: usize,
@@ -204,6 +205,28 @@ impl Core {
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
         return RetCode::Success;
+    }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn ha_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inOpen: &[f64],
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outHAOpen: &mut [f64],
+        outHAHigh: &mut [f64],
+        outHALow: &mut [f64],
+        outHAClose: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.ha_impl_on::<true>(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose)
+        } else {
+            self.ha_impl_on::<false>(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose)
+        }
     }
     /// Heikin-Ashi candles: an OHLC-to-OHLC transform that replaces each bar with a smoothed
     /// synthetic candle. The synthetic close is the bar's four-price average, the synthetic open is
@@ -373,7 +396,150 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn ha_impl_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inOpen: &[f64],
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outHAOpen: &mut [f64],
+        outHAHigh: &mut [f64],
+        outHALow: &mut [f64],
+        outHAClose: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        let _assertLb = self.ha_lookback().unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inOpen.len());
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx < inClose.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outHAOpen.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outHAHigh.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outHALow.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outHAClose.len());
+        if (outHAOpen.as_ptr() == outHAHigh.as_ptr()) || (outHAOpen.as_ptr() == outHALow.as_ptr()) || (outHAOpen.as_ptr() == outHAClose.as_ptr()) || (outHAHigh.as_ptr() == outHALow.as_ptr()) || (outHAHigh.as_ptr() == outHAClose.as_ptr()) || (outHALow.as_ptr() == outHAClose.as_ptr()) {
+            return RetCode::BadParam;
+        }
+        let mut startIdx = startIdx;
+        let mut i: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut haOpen: f64 = 0.0_f64;
+        let mut haClose: f64 = 0.0_f64;
+        let mut haHigh: f64 = 0.0_f64;
+        let mut haLow: f64 = 0.0_f64;
+        let mut tempOpen: f64 = 0.0_f64;
+        let mut tempHigh: f64 = 0.0_f64;
+        let mut tempLow: f64 = 0.0_f64;
+        let mut tempClose: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.ha_lookback().unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inOpen = &inOpen[..=endIdx];
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        let inClose = &inClose[..=endIdx];
+        // The summation order ((O+H)+L)+C is the bit-exactness contract with every
+        // external implementation of this indicator. TA_AVGPRICE is documented as
+        // the same quantity but sums ((H+L)+C)+O, which is a different double on
+        // some bars; the two are deliberately not unified.
+        today = startIdx - lookbackTotal;
+        haOpen = (inOpen[today] + inClose[today]) / 2.0;
+        haClose = (inOpen[today] + inHigh[today] + inLow[today] + inClose[today]) / 4.0;
+        today += 1;
+        // Skip the unstable period.
+        i = lookbackTotal;
+        if i != 0 {
+            let _wn: usize = i;
+            let _w0 = &inClose[today..][.._wn];
+            let _w1 = &inHigh[today..][.._wn];
+            let _w2 = &inLow[today..][.._wn];
+            let _w3 = &inOpen[today..][.._wn];
+            for _wk in 0.._wn {
+                // haOpen consumes the PREVIOUS candle on both sides of the midpoint, so
+                // it must advance before haClose is overwritten. Swapping these two
+                // still yields a plausible smoothed series.
+                haOpen = (haOpen + haClose) / 2.0;
+                haClose = (_w3[_wk] + _w1[_wk] + _w2[_wk] + _w0[_wk]) / 4.0;
+                haClose = core::hint::black_box(haClose);
+                today += 1;
+            }
+        }
+        tempHigh = inHigh[startIdx];
+        tempLow = inLow[startIdx];
+        // The three-way extremum is spelled with plain comparisons, never the
+        // max/min builtins: C's macros return their SECOND operand on a tie and
+        // Rust's and Java's builtins do not, so a bar of signed zeros
+        // emits different bytes per backend and the cross-language gate compares
+        // bytes. Measured on (O,H,L,C) = (-0.0, +0.0, -0.0, -0.0).
+        haHigh = tempHigh;
+        haHigh = c_max(haOpen, haHigh);
+        haHigh = c_max(haClose, haHigh);
+        haLow = tempLow;
+        haLow = c_min(haOpen, haLow);
+        haLow = c_min(haClose, haLow);
+        outHAOpen[0] = haOpen;
+        outHAHigh[0] = haHigh;
+        outHALow[0] = haLow;
+        outHAClose[0] = haClose;
+        outIdx = 1;
+        if today <= endIdx {
+            let _wn: usize = endIdx - today + 1;
+            let _w0 = &inClose[today..][.._wn];
+            let _w1 = &inHigh[today..][.._wn];
+            let _w2 = &inLow[today..][.._wn];
+            let _w3 = &inOpen[today..][.._wn];
+            let _w4 = &mut outHAClose[outIdx..][.._wn];
+            let _w5 = &mut outHAHigh[outIdx..][.._wn];
+            let _w6 = &mut outHALow[outIdx..][.._wn];
+            let _w7 = &mut outHAOpen[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                // Every price of the bar is read into a local before any output is
+                // written, which is what lets an output alias any input: at startIdx 0
+                // the store lands on the very slot the high and low were just read from.
+                tempOpen = _w3[_wk];
+                tempHigh = _w1[_wk];
+                tempLow = _w2[_wk];
+                tempClose = _w0[_wk];
+                haOpen = (haOpen + haClose) / 2.0;
+                haClose = (tempOpen + tempHigh + tempLow + tempClose) / 4.0;
+                haClose = core::hint::black_box(haClose);
+                haHigh = tempHigh;
+                haHigh = c_max_on::<LANES>(haOpen, haHigh);
+                haHigh = c_max_on::<LANES>(haClose, haHigh);
+                haLow = tempLow;
+                haLow = c_min_on::<LANES>(haOpen, haLow);
+                haLow = c_min_on::<LANES>(haClose, haLow);
+                _w7[_wk] = haOpen;
+                _w5[_wk] = haHigh;
+                _w6[_wk] = haLow;
+                _w4[_wk] = haClose;
+                outIdx += 1;
+            }
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

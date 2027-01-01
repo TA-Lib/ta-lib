@@ -99,6 +99,7 @@ impl Core {
     /// C-shaped body behind [`Core::fractal`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn fractal_impl(
         &self,
         startIdx: usize,
@@ -202,6 +203,26 @@ impl Core {
         *outBegIdx = startIdx;
         *outNBElement = outIdx;
         return RetCode::Success;
+    }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn fractal_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        optInLeftBars: i32,
+        optInRightBars: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outSwingHigh: &mut [i32],
+        outSwingLow: &mut [i32],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.fractal_impl_on::<true>(startIdx, endIdx, inHigh, inLow, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow)
+        } else {
+            self.fractal_impl_on::<false>(startIdx, endIdx, inHigh, inLow, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow)
+        }
     }
     /// Williams Fractal: a causal swing-pivot detector. A bar is a swing high when its high
     /// strictly exceeds the highs of the `optInLeftBars` bars before it and the `optInRightBars`
@@ -354,7 +375,111 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn fractal_impl_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        mut optInLeftBars: i32,
+        mut optInRightBars: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outSwingHigh: &mut [i32],
+        outSwingLow: &mut [i32],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInLeftBars == i32::MIN {
+            optInLeftBars = 2;
+        } else if optInLeftBars < 1 || optInLeftBars > 100000 {
+            return RetCode::BadParam;
+        }
+        if optInRightBars == i32::MIN {
+            optInRightBars = 2;
+        } else if optInRightBars < 1 || optInRightBars > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.fractal_lookback(optInLeftBars, optInRightBars).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outSwingHigh.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outSwingLow.len());
+        if outSwingHigh.as_ptr() == outSwingLow.as_ptr() {
+            return RetCode::BadParam;
+        }
+        let mut startIdx = startIdx;
+        let mut today: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut pivotHigh: f64 = 0.0_f64;
+        let mut pivotLow: f64 = 0.0_f64;
+        let mut otherHigh: f64 = 0.0_f64;
+        let mut otherLow: f64 = 0.0_f64;
+        let mut tempHigh: f64 = 0.0_f64;
+        let mut tempLow: f64 = 0.0_f64;
+        *outBegIdx = 0;
+        *outNBElement = 0;
+        lookbackTotal = self.fractal_lookback(optInLeftBars, optInRightBars).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        outIdx = 0;
+        today = startIdx;
+        while today <= endIdx {
+            // optInLeftBars is at least 1, so the oldest bar of the window is never
+            // the pivot.
+            otherHigh = inHigh[today - lookbackTotal];
+            otherLow = inLow[today - lookbackTotal];
+            i = lookbackTotal - 1;
+            if i > (optInRightBars as usize) {
+                let _wn: usize = i - (optInRightBars as usize);
+                let _w0 = &inHigh[today - i..][.._wn];
+                let _w1 = &inLow[today - i..][.._wn];
+                for _wk in 0.._wn {
+                    tempHigh = _w0[_wk];
+                    tempLow = _w1[_wk];
+                    otherHigh = c_max_on::<LANES>(tempHigh, otherHigh);
+                    otherLow = c_min_on::<LANES>(tempLow, otherLow);
+                }
+            }
+            i = (optInRightBars - 1) as usize;
+            {
+                let _wn: usize = i + 1;
+                let _w0 = &inHigh[today - i..][.._wn];
+                let _w1 = &inLow[today - i..][.._wn];
+                for _wk in 0.._wn {
+                    tempHigh = _w0[_wk];
+                    tempLow = _w1[_wk];
+                    otherHigh = c_max_on::<LANES>(tempHigh, otherHigh);
+                    otherLow = c_min_on::<LANES>(tempLow, otherLow);
+                }
+                i = 0;
+            }
+            pivotHigh = inHigh[(today - (optInRightBars as usize)) as usize];
+            pivotLow = inLow[(today - (optInRightBars as usize)) as usize];
+            outSwingHigh[outIdx] = if pivotHigh > otherHigh { 100 } else { 0 };
+            outSwingLow[outIdx] = if pivotLow < otherLow { 100 } else { 0 };
+            outIdx += 1;
+            today += 1;
+        }
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

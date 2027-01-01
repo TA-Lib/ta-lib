@@ -80,6 +80,7 @@ impl Core {
     /// C-shaped body behind [`Core::donchian`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn donchian_impl(
         &self,
         startIdx: usize,
@@ -339,6 +340,26 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn donchian_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outRealUpperBand: &mut [f64],
+        outRealMiddleBand: &mut [f64],
+        outRealLowerBand: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.donchian_impl_on::<true>(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand)
+        } else {
+            self.donchian_impl_on::<false>(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand)
+        }
+    }
     /// Donchian Channels: three overlap lines built from rolling price extrema. The upper band is
     /// the highest high and the lower band the lowest low over the period; the middle line is their
     /// midpoint. Richard Donchian's original four-week rule — generally credited as the first
@@ -474,7 +495,266 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn donchian_impl_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outRealUpperBand: &mut [f64],
+        outRealMiddleBand: &mut [f64],
+        outRealLowerBand: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 20;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.donchian_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outRealUpperBand.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outRealMiddleBand.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outRealLowerBand.len());
+        if (outRealUpperBand.as_ptr() == outRealMiddleBand.as_ptr()) || (outRealUpperBand.as_ptr() == outRealLowerBand.as_ptr()) || (outRealMiddleBand.as_ptr() == outRealLowerBand.as_ptr()) {
+            return RetCode::BadParam;
+        }
+        let mut startIdx = startIdx;
+        let mut local_sufHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufHighest: Vec<f64> = Vec::new();
+        let mut sufHighest: &mut [f64] = &mut [];
+        let mut local_preHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preHighest: Vec<f64> = Vec::new();
+        let mut preHighest: &mut [f64] = &mut [];
+        let mut local_sufLowest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufLowest: Vec<f64> = Vec::new();
+        let mut sufLowest: &mut [f64] = &mut [];
+        let mut local_preLowest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preLowest: Vec<f64> = Vec::new();
+        let mut preLowest: &mut [f64] = &mut [];
+        let mut lowest: f64 = 0.0_f64;
+        let mut highest: f64 = 0.0_f64;
+        let mut tmpLow: f64 = 0.0_f64;
+        let mut tmpHigh: f64 = 0.0_f64;
+        let mut outIdx: usize = 0_usize;
+        let mut nbInitialElementNeeded: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut blockStart: usize = 0_usize;
+        let mut nAvail: usize = 0_usize;
+        let mut nbSuffix: usize = 0_usize;
+        let mut m: usize = 0_usize;
+        let mut blockNext: usize = 0_usize;
+        // Donchian Channels over the optInTimePeriod bars ending at the current
+        // bar:
+        //
+        //    Upper  = Highest High of the window
+        //    Lower  = Lowest  Low  of the window
+        //    Middle = (Upper + Lower) / 2
+        //
+        // The window includes the current bar, matching every other library and
+        // charting platform. A breakout rule compares the current bar against the
+        // PREVIOUS bar's band, which is where the one-bar offset belongs.
+        //
+        // Upper/Middle/Lower are bit-identical to MAX(high,N)/MIDPRICE(N)/MIN(low,N).
+        // Identify the minimum number of price bar needed
+        // to identify at least one output over the specified
+        // period.
+        nbInitialElementNeeded = (optInTimePeriod - 1) as usize;
+        // Move up the start index if there is not
+        // enough initial data.
+        if startIdx < nbInitialElementNeeded {
+            startIdx = nbInitialElementNeeded;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        // Proceed with the calculation for the requested range.
+        // Same block scan as MIDPRICE: every scratch array holds copies, so input
+        // and output may alias.
+        outIdx = 0;
+        today = startIdx;
+        // A short window, or one bar, costs less rescanned.
+        if optInTimePeriod < 5 || startIdx == endIdx {
+            while today <= endIdx {
+                i = today;
+                highest = inHigh[i];
+                lowest = inLow[i];
+                if i > today - nbInitialElementNeeded {
+                    let _wn: usize = i - (today - nbInitialElementNeeded);
+                    let _w0 = &inHigh[i - _wn..][.._wn];
+                    let _w1 = &inLow[i - _wn..][.._wn];
+                    for _wk in (0.._wn).rev() {
+                        i -= 1;
+                        tmpHigh = _w0[_wk];
+                        highest = c_max_on::<LANES>(tmpHigh, highest);
+                        tmpLow = _w1[_wk];
+                        lowest = c_min_on::<LANES>(tmpLow, lowest);
+                    }
+                }
+                outRealUpperBand[outIdx] = highest;
+                outRealLowerBand[outIdx] = lowest;
+                outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+                outIdx += 1;
+                today += 1;
+            }
+            *outBegIdx = startIdx;
+            *outNBElement = outIdx;
+            return RetCode::Success;
+        }
+        // A suffix is read by a later bar of the block only: a call of few bars
+        // needs few, and no allocation.
+        nbSuffix = endIdx - startIdx;
+        if nbSuffix > nbInitialElementNeeded {
+            nbSuffix = nbInitialElementNeeded;
+        }
+        if nbSuffix + 1 < 1 { return RetCode::InternalError; }
+        if (nbSuffix + 1) as usize <= 30usize {
+            sufHighest = &mut local_sufHighest[..(nbSuffix + 1) as usize];
+        } else {
+            heap_sufHighest = vec![0.0_f64; (nbSuffix + 1) as usize];
+            sufHighest = &mut heap_sufHighest;
+        }
+        if nbSuffix + 1 < 1 { return RetCode::InternalError; }
+        if (nbSuffix + 1) as usize <= 30usize {
+            preHighest = &mut local_preHighest[..(nbSuffix + 1) as usize];
+        } else {
+            heap_preHighest = vec![0.0_f64; (nbSuffix + 1) as usize];
+            preHighest = &mut heap_preHighest;
+        }
+        if nbSuffix + 1 < 1 { return RetCode::InternalError; }
+        if (nbSuffix + 1) as usize <= 30usize {
+            sufLowest = &mut local_sufLowest[..(nbSuffix + 1) as usize];
+        } else {
+            heap_sufLowest = vec![0.0_f64; (nbSuffix + 1) as usize];
+            sufLowest = &mut heap_sufLowest;
+        }
+        if nbSuffix + 1 < 1 { return RetCode::InternalError; }
+        if (nbSuffix + 1) as usize <= 30usize {
+            preLowest = &mut local_preLowest[..(nbSuffix + 1) as usize];
+        } else {
+            heap_preLowest = vec![0.0_f64; (nbSuffix + 1) as usize];
+            preLowest = &mut heap_preLowest;
+        }
+        blockStart = startIdx - nbInitialElementNeeded;
+        while today <= endIdx {
+            i = blockStart + (optInTimePeriod as usize) - 1;
+            highest = inHigh[i];
+            lowest = inLow[i];
+            nbSuffix = endIdx - today;
+            if nbSuffix > nbInitialElementNeeded {
+                nbSuffix = nbInitialElementNeeded;
+            }
+            if i > blockStart + nbSuffix {
+                let _wn: usize = i - (blockStart + nbSuffix);
+                let _w0 = &inHigh[i - _wn..][.._wn];
+                let _w1 = &inLow[i - _wn..][.._wn];
+                for _wk in (0.._wn).rev() {
+                    i -= 1;
+                    tmpHigh = _w0[_wk];
+                    highest = c_max_on::<LANES>(tmpHigh, highest);
+                    tmpLow = _w1[_wk];
+                    lowest = c_min_on::<LANES>(tmpLow, lowest);
+                }
+            }
+            sufHighest[nbSuffix] = highest;
+            sufLowest[nbSuffix] = lowest;
+            if i > blockStart {
+                let _wn: usize = i - blockStart;
+                let _w0 = &inHigh[i - _wn..][.._wn];
+                let _w1 = &inLow[i - _wn..][.._wn];
+                let _w2 = &mut sufHighest[i - _wn - blockStart..][.._wn];
+                let _w3 = &mut sufLowest[i - _wn - blockStart..][.._wn];
+                for _wk in (0.._wn).rev() {
+                    i -= 1;
+                    tmpHigh = _w0[_wk];
+                    highest = c_max_on::<LANES>(tmpHigh, highest);
+                    tmpLow = _w1[_wk];
+                    lowest = c_min_on::<LANES>(tmpLow, lowest);
+                    _w2[_wk] = highest;
+                    _w3[_wk] = lowest;
+                }
+            }
+            outRealUpperBand[outIdx] = highest;
+            outRealLowerBand[outIdx] = lowest;
+            outRealMiddleBand[outIdx] = (highest + lowest) / 2.0;
+            outIdx += 1;
+            today += 1;
+            if today <= endIdx {
+                blockNext = blockStart + (optInTimePeriod as usize);
+                nAvail = endIdx - blockNext + 1;
+                if nAvail > ((optInTimePeriod - 1) as usize) {
+                    nAvail = (optInTimePeriod - 1) as usize;
+                }
+                highest = inHigh[blockNext];
+                lowest = inLow[blockNext];
+                preHighest[0] = highest;
+                preLowest[0] = lowest;
+                i = 1;
+                if i < nAvail {
+                    let _wn: usize = nAvail - i;
+                    let _w0 = &inHigh[blockNext + i..][.._wn];
+                    let _w1 = &inLow[blockNext + i..][.._wn];
+                    let _w2 = &mut preHighest[i..][.._wn];
+                    let _w3 = &mut preLowest[i..][.._wn];
+                    for _wk in 0.._wn {
+                        tmpHigh = _w0[_wk];
+                        highest = c_max_on::<LANES>(tmpHigh, highest);
+                        tmpLow = _w1[_wk];
+                        lowest = c_min_on::<LANES>(tmpLow, lowest);
+                        _w2[_wk] = highest;
+                        _w3[_wk] = lowest;
+                        i += 1;
+                    }
+                }
+                m = 1;
+                if m <= nAvail {
+                    let _wn: usize = nAvail - m + 1;
+                    let _w0 = &mut outRealLowerBand[outIdx..][.._wn];
+                    let _w1 = &mut outRealMiddleBand[outIdx..][.._wn];
+                    let _w2 = &mut outRealUpperBand[outIdx..][.._wn];
+                    let _w3 = &preHighest[m - 1..][.._wn];
+                    let _w4 = &preLowest[m - 1..][.._wn];
+                    let _w5 = &sufHighest[m..][.._wn];
+                    let _w6 = &sufLowest[m..][.._wn];
+                    for _wk in 0.._wn {
+                        highest = _w5[_wk];
+                        highest = c_max(_w3[_wk], highest);
+                        lowest = _w6[_wk];
+                        lowest = c_min(_w4[_wk], lowest);
+                        _w2[_wk] = highest;
+                        _w0[_wk] = lowest;
+                        _w1[_wk] = (highest + lowest) / 2.0;
+                        outIdx += 1;
+                        m += 1;
+                    }
+                }
+                today = today + nAvail;
+            }
+            blockStart = blockStart + (optInTimePeriod as usize);
+        }
+        // Keep the outBegIdx relative to the
+        // caller input before returning.
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

@@ -136,6 +136,7 @@ impl Core {
     ) -> RetCode {
         self.stc_impl_scalar(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal)
     }
+    #[cfg(not(ta_lib_npm))]
     #[inline(always)]
     fn stc_impl_scalar(
         &self,
@@ -590,6 +591,26 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    #[inline(always)]
+    fn stc_impl_scalar(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        optInFastPeriod: i32,
+        optInSlowPeriod: i32,
+        optInCyclePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.stc_impl_scalar_on::<true>(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal)
+        } else {
+            self.stc_impl_scalar_on::<false>(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outReal)
+        }
+    }
     /// Schaff Trend Cycle (Doug Schaff): a MACD line passed twice through a stochastic, each pass
     /// smoothed by half. Bounded 0 to 100, read against 25 and 75: turning up from below 25 is
     /// bullish, turning down from above 75 bearish.
@@ -704,7 +725,460 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn stc_impl_scalar_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInFastPeriod: i32,
+        mut optInSlowPeriod: i32,
+        mut optInCyclePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInFastPeriod == i32::MIN {
+            optInFastPeriod = 23;
+        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        if optInSlowPeriod == i32::MIN {
+            optInSlowPeriod = 50;
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        if optInCyclePeriod == i32::MIN {
+            optInCyclePeriod = 10;
+        } else if optInCyclePeriod < 2 || optInCyclePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.stc_lookback(optInFastPeriod, optInSlowPeriod, optInCyclePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut local_lineRing: [f64; 30] = [0.0_f64; 30];
+        let mut heap_lineRing: Vec<f64> = Vec::new();
+        let mut lineRing: &mut [f64] = &mut [];
+        let mut lineRing_Idx: usize = 0;
+        let mut local_lineSufHi: [f64; 30] = [0.0_f64; 30];
+        let mut heap_lineSufHi: Vec<f64> = Vec::new();
+        let mut lineSufHi: &mut [f64] = &mut [];
+        let mut local_lineSufLo: [f64; 30] = [0.0_f64; 30];
+        let mut heap_lineSufLo: Vec<f64> = Vec::new();
+        let mut lineSufLo: &mut [f64] = &mut [];
+        let mut local_pfRing: [f64; 30] = [0.0_f64; 30];
+        let mut heap_pfRing: Vec<f64> = Vec::new();
+        let mut pfRing: &mut [f64] = &mut [];
+        let mut pfRing_Idx: usize = 0;
+        let mut local_pfSufHi: [f64; 30] = [0.0_f64; 30];
+        let mut heap_pfSufHi: Vec<f64> = Vec::new();
+        let mut pfSufHi: &mut [f64] = &mut [];
+        let mut local_pfSufLo: [f64; 30] = [0.0_f64; 30];
+        let mut heap_pfSufLo: Vec<f64> = Vec::new();
+        let mut pfSufLo: &mut [f64] = &mut [];
+        let mut prevFast: f64 = 0.0_f64;
+        let mut prevSlow: f64 = 0.0_f64;
+        let mut fastK: f64 = 0.0_f64;
+        let mut slowK: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut lineValue: f64 = 0.0_f64;
+        let mut fastBeta: f64 = 0.0_f64;
+        let mut slowBeta: f64 = 0.0_f64;
+        let mut lowest: f64 = 0.0_f64;
+        let mut highest: f64 = 0.0_f64;
+        let mut range: f64 = 0.0_f64;
+        let mut frac1: f64 = 0.0_f64;
+        let mut frac2: f64 = 0.0_f64;
+        let mut pf: f64 = 0.0_f64;
+        let mut pff: f64 = 0.0_f64;
+        let mut lineHi: f64 = 0.0_f64;
+        let mut lineLo: f64 = 0.0_f64;
+        let mut pfHi: f64 = 0.0_f64;
+        let mut pfLo: f64 = 0.0_f64;
+        let mut sufHi: f64 = 0.0_f64;
+        let mut sufLo: f64 = 0.0_f64;
+        let mut i: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut fastToday: usize = 0_usize;
+        let mut lineStart: usize = 0_usize;
+        let mut outIdx: usize = 0_usize;
+        let mut tempInteger: usize = 0_usize;
+        let mut lookbackTotal: usize = 0_usize;
+        let mut lookbackSlow: usize = 0_usize;
+        let mut lastIdx: usize = 0_usize;
+        let mut nLine: usize = 0_usize;
+        let mut nPF: usize = 0_usize;
+        if optInSlowPeriod < optInFastPeriod {
+            tempInteger = optInSlowPeriod as usize;
+            optInSlowPeriod = optInFastPeriod;
+            optInFastPeriod = tempInteger as i32;
+        }
+        lookbackTotal = self.stc_lookback(optInFastPeriod, optInSlowPeriod, optInCyclePeriod).unwrap_or(usize::MAX);
+        if startIdx < lookbackTotal {
+            startIdx = lookbackTotal;
+        }
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        *outBegIdx = startIdx;
+        fastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
+        fastK = 1.0 - fastBeta;
+        if fastBeta < 0.5 {
+            guard_arm!();
+            fastBeta = 1.0 - fastK;
+        }
+        slowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
+        slowK = 1.0 - slowBeta;
+        if slowBeta < 0.5 {
+            guard_arm!();
+            slowBeta = 1.0 - slowK;
+        }
+        // Rolling extrema, van Herk / Gil-Werman: the window ending in slot j is
+        // the current block's prefix extremum joined with the previous block's
+        // suffix extremum from slot j+1. The extrema are exact, so the output must
+        // stay bit-identical to a full rescan of each window.
+        if optInCyclePeriod < 1 { return RetCode::InternalError; }
+        if optInCyclePeriod as usize <= 30usize {
+            lineRing = &mut local_lineRing[..optInCyclePeriod as usize];
+        } else {
+            heap_lineRing = vec![0.0_f64; (optInCyclePeriod) as usize];
+            lineRing = &mut heap_lineRing;
+        }
+        lineRing_Idx = 0;
+        if optInCyclePeriod < 1 { return RetCode::InternalError; }
+        if optInCyclePeriod as usize <= 30usize {
+            lineSufHi = &mut local_lineSufHi[..optInCyclePeriod as usize];
+        } else {
+            heap_lineSufHi = vec![0.0_f64; (optInCyclePeriod) as usize];
+            lineSufHi = &mut heap_lineSufHi;
+        }
+        if optInCyclePeriod < 1 { return RetCode::InternalError; }
+        if optInCyclePeriod as usize <= 30usize {
+            lineSufLo = &mut local_lineSufLo[..optInCyclePeriod as usize];
+        } else {
+            heap_lineSufLo = vec![0.0_f64; (optInCyclePeriod) as usize];
+            lineSufLo = &mut heap_lineSufLo;
+        }
+        if optInCyclePeriod < 1 { return RetCode::InternalError; }
+        if optInCyclePeriod as usize <= 30usize {
+            pfRing = &mut local_pfRing[..optInCyclePeriod as usize];
+        } else {
+            heap_pfRing = vec![0.0_f64; (optInCyclePeriod) as usize];
+            pfRing = &mut heap_pfRing;
+        }
+        pfRing_Idx = 0;
+        if optInCyclePeriod < 1 { return RetCode::InternalError; }
+        if optInCyclePeriod as usize <= 30usize {
+            pfSufHi = &mut local_pfSufHi[..optInCyclePeriod as usize];
+        } else {
+            heap_pfSufHi = vec![0.0_f64; (optInCyclePeriod) as usize];
+            pfSufHi = &mut heap_pfSufHi;
+        }
+        if optInCyclePeriod < 1 { return RetCode::InternalError; }
+        if optInCyclePeriod as usize <= 30usize {
+            pfSufLo = &mut local_pfSufLo[..optInCyclePeriod as usize];
+        } else {
+            heap_pfSufLo = vec![0.0_f64; (optInCyclePeriod) as usize];
+            pfSufLo = &mut heap_pfSufLo;
+        }
+        lastIdx = (optInCyclePeriod - 1) as usize;
+        // The line is TA_MACD's: each SMA seed placed by its own EMA lookback, then
+        // both EMAs advanced to lineStart, so that from lineStart on it is
+        // TA_EMA(fast) - TA_EMA(slow), to rounding. That placement reads out of
+        // bounds or skips bars unless ema_lookback(n) - n never decreases as n
+        // grows. The chain is fed from
+        // lineStart, not from the EMA seed: TA_FUNC_UNST_EMA then reaches only the
+        // line, while TA_FUNC_UNST_STC moves the whole chain back and so warms the
+        // line and both smoothers.
+        lookbackSlow = self.ema_lookback(optInSlowPeriod).unwrap_or(usize::MAX);
+        lineStart = startIdx - (lookbackTotal - lookbackSlow);
+        // The first-bar seed does not move with startIdx: both EMA start on
+        // inReal[0]. The chain still starts at lineStart.
+        if self.ema_variation == EMAVariation::FirstBarSeed {
+            prevSlow = inReal[0];
+            prevFast = inReal[0];
+            today = 1;
+        } else {
+            today = startIdx - lookbackTotal;
+            tempReal = 0.0;
+            i = optInSlowPeriod as usize;
+            while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
+                tempReal += inReal[{ let _v = today; today += 1; _v }];
+            }
+            prevSlow = tempReal / (optInSlowPeriod as f64);
+            fastToday = startIdx - lookbackTotal + (lookbackSlow - self.ema_lookback(optInFastPeriod).unwrap_or(usize::MAX));
+            prevFast = 0.0;
+            i = optInFastPeriod as usize;
+            while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
+                prevFast += inReal[{ let _v = fastToday; fastToday += 1; _v }];
+            }
+            prevFast = prevFast / (optInFastPeriod as f64);
+            carry!(let prevSlow_c = prevSlow);
+            while today < fastToday {
+                tempReal = inReal[{ let _v = today; today += 1; _v }];
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
+            }
+        }
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        while today <= lineStart {
+            tempReal = inReal[{ let _v = today; today += 1; _v }];
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
+        }
+        // A zero range holds the previous fraction (0.0 before any), and the test
+        // is exact: in a sustained trend PF saturates at 100 and the second
+        // range reaches exactly 0 while the output must stay at 100.
+        frac1 = 0.0;
+        frac2 = 0.0;
+        pf = 0.0;
+        pff = 0.0;
+        pfHi = 0.0;
+        pfLo = 0.0;
+        nPF = 0;
+        lineValue = prevFast - prevSlow;
+        lineRing[lineRing_Idx] = lineValue;
+        lineRing_Idx += 1;
+        if lineRing_Idx >= lineRing.len() { lineRing_Idx = 0; }
+        lineHi = lineValue;
+        lineLo = lineValue;
+        nLine = 1;
+        // Warm-up, through startIdx inclusive. Each stage starts once its
+        // window is full, and each smoother is seeded on its first input.
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        while today <= startIdx {
+            tempReal = inReal[today];
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
+            lineValue = prevFast - prevSlow;
+            nLine = nLine + 1;
+            lineRing[lineRing_Idx] = lineValue;
+            if lineRing_Idx == 0 {
+                lineHi = lineValue;
+                lineLo = lineValue;
+            } else {
+                lineHi = c_max_on::<LANES>(lineValue, lineHi);
+                lineLo = c_min_on::<LANES>(lineValue, lineLo);
+            }
+            highest = lineHi;
+            lowest = lineLo;
+            if nLine >= (optInCyclePeriod as usize) && lineRing_Idx < lastIdx {
+                tempReal = lineSufHi[lineRing_Idx + 1];
+                highest = c_max_on::<LANES>(tempReal, highest);
+                tempReal = lineSufLo[lineRing_Idx + 1];
+                lowest = c_min_on::<LANES>(tempReal, lowest);
+            }
+            lineRing_Idx += 1;
+            if lineRing_Idx >= lineRing.len() { lineRing_Idx = 0; }
+            if lineRing_Idx == 0 {
+                sufHi = lineRing[lastIdx];
+                sufLo = sufHi;
+                lineSufHi[lastIdx] = sufHi;
+                lineSufLo[lastIdx] = sufLo;
+                i = lastIdx;
+                if i > 0 {
+                    let _wn: usize = i;
+                    let _w0 = &lineRing[i - _wn..][.._wn];
+                    let _w1 = &mut lineSufHi[i - _wn..][.._wn];
+                    let _w2 = &mut lineSufLo[i - _wn..][.._wn];
+                    for _wk in (0.._wn).rev() {
+                        i -= 1;
+                        tempReal = _w0[_wk];
+                        sufHi = c_max_on::<LANES>(tempReal, sufHi);
+                        sufLo = c_min_on::<LANES>(tempReal, sufLo);
+                        _w1[_wk] = sufHi;
+                        _w2[_wk] = sufLo;
+                    }
+                }
+            }
+            if nLine >= (optInCyclePeriod as usize) {
+                range = highest - lowest;
+                if range > 0.0 {
+                    frac1 = (lineValue - lowest) / range * 100.0;
+                } else {
+                    cold_arm();
+                }
+                if nPF == 0 {
+                    pf = frac1;
+                } else {
+                    pf = fmadd!(0.5 as f64, frac1 - pf, pf);
+                }
+                nPF = nPF + 1;
+                pfRing[pfRing_Idx] = pf;
+                if pfRing_Idx == 0 {
+                    pfHi = pf;
+                    pfLo = pf;
+                } else {
+                    pfHi = c_max_on::<LANES>(pf, pfHi);
+                    pfLo = c_min_on::<LANES>(pf, pfLo);
+                }
+                highest = pfHi;
+                lowest = pfLo;
+                if nPF >= (optInCyclePeriod as usize) && pfRing_Idx < lastIdx {
+                    tempReal = pfSufHi[pfRing_Idx + 1];
+                    highest = c_max_on::<LANES>(tempReal, highest);
+                    tempReal = pfSufLo[pfRing_Idx + 1];
+                    lowest = c_min_on::<LANES>(tempReal, lowest);
+                }
+                pfRing_Idx += 1;
+                if pfRing_Idx >= pfRing.len() { pfRing_Idx = 0; }
+                if pfRing_Idx == 0 {
+                    sufHi = pfRing[lastIdx];
+                    sufLo = sufHi;
+                    pfSufHi[lastIdx] = sufHi;
+                    pfSufLo[lastIdx] = sufLo;
+                    i = lastIdx;
+                    if i > 0 {
+                        let _wn: usize = i;
+                        let _w0 = &pfRing[i - _wn..][.._wn];
+                        let _w1 = &mut pfSufHi[i - _wn..][.._wn];
+                        let _w2 = &mut pfSufLo[i - _wn..][.._wn];
+                        for _wk in (0.._wn).rev() {
+                            i -= 1;
+                            tempReal = _w0[_wk];
+                            sufHi = c_max_on::<LANES>(tempReal, sufHi);
+                            sufLo = c_min_on::<LANES>(tempReal, sufLo);
+                            _w1[_wk] = sufHi;
+                            _w2[_wk] = sufLo;
+                        }
+                    }
+                }
+                if nPF >= (optInCyclePeriod as usize) {
+                    range = highest - lowest;
+                    if range > 0.0 {
+                        frac2 = (pf - lowest) / range * 100.0;
+                    } else {
+                        cold_arm();
+                    }
+                    if nPF == (optInCyclePeriod as usize) {
+                        pff = frac2;
+                    } else {
+                        pff = fmadd!(0.5 as f64, frac2 - pff, pff);
+                    }
+                }
+            }
+            today = today + 1;
+        }
+        outReal[0] = pff;
+        outIdx = 1;
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        while today <= endIdx {
+            tempReal = inReal[today];
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
+            lineValue = prevFast - prevSlow;
+            lineRing[lineRing_Idx] = lineValue;
+            if lineRing_Idx == 0 {
+                lineHi = lineValue;
+                lineLo = lineValue;
+            } else {
+                lineHi = c_max_on::<LANES>(lineValue, lineHi);
+                lineLo = c_min_on::<LANES>(lineValue, lineLo);
+            }
+            highest = lineHi;
+            lowest = lineLo;
+            if lineRing_Idx < lastIdx {
+                tempReal = lineSufHi[lineRing_Idx + 1];
+                highest = c_max_on::<LANES>(tempReal, highest);
+                tempReal = lineSufLo[lineRing_Idx + 1];
+                lowest = c_min_on::<LANES>(tempReal, lowest);
+            }
+            lineRing_Idx += 1;
+            if lineRing_Idx >= lineRing.len() { lineRing_Idx = 0; }
+            if lineRing_Idx == 0 {
+                sufHi = lineRing[lastIdx];
+                sufLo = sufHi;
+                lineSufHi[lastIdx] = sufHi;
+                lineSufLo[lastIdx] = sufLo;
+                i = lastIdx;
+                if i > 0 {
+                    let _wn: usize = i;
+                    let _w0 = &lineRing[i - _wn..][.._wn];
+                    let _w1 = &mut lineSufHi[i - _wn..][.._wn];
+                    let _w2 = &mut lineSufLo[i - _wn..][.._wn];
+                    for _wk in (0.._wn).rev() {
+                        i -= 1;
+                        tempReal = _w0[_wk];
+                        sufHi = c_max_on::<LANES>(tempReal, sufHi);
+                        sufLo = c_min_on::<LANES>(tempReal, sufLo);
+                        _w1[_wk] = sufHi;
+                        _w2[_wk] = sufLo;
+                    }
+                }
+            }
+            range = highest - lowest;
+            if range > 0.0 {
+                frac1 = (lineValue - lowest) / range * 100.0;
+            } else {
+                cold_arm();
+            }
+            pf = fmadd!(0.5 as f64, frac1 - pf, pf);
+            pfRing[pfRing_Idx] = pf;
+            if pfRing_Idx == 0 {
+                pfHi = pf;
+                pfLo = pf;
+            } else {
+                pfHi = c_max_on::<LANES>(pf, pfHi);
+                pfLo = c_min_on::<LANES>(pf, pfLo);
+            }
+            highest = pfHi;
+            lowest = pfLo;
+            if pfRing_Idx < lastIdx {
+                tempReal = pfSufHi[pfRing_Idx + 1];
+                highest = c_max_on::<LANES>(tempReal, highest);
+                tempReal = pfSufLo[pfRing_Idx + 1];
+                lowest = c_min_on::<LANES>(tempReal, lowest);
+            }
+            pfRing_Idx += 1;
+            if pfRing_Idx >= pfRing.len() { pfRing_Idx = 0; }
+            if pfRing_Idx == 0 {
+                sufHi = pfRing[lastIdx];
+                sufLo = sufHi;
+                pfSufHi[lastIdx] = sufHi;
+                pfSufLo[lastIdx] = sufLo;
+                i = lastIdx;
+                if i > 0 {
+                    let _wn: usize = i;
+                    let _w0 = &pfRing[i - _wn..][.._wn];
+                    let _w1 = &mut pfSufHi[i - _wn..][.._wn];
+                    let _w2 = &mut pfSufLo[i - _wn..][.._wn];
+                    for _wk in (0.._wn).rev() {
+                        i -= 1;
+                        tempReal = _w0[_wk];
+                        sufHi = c_max_on::<LANES>(tempReal, sufHi);
+                        sufLo = c_min_on::<LANES>(tempReal, sufLo);
+                        _w1[_wk] = sufHi;
+                        _w2[_wk] = sufLo;
+                    }
+                }
+            }
+            range = highest - lowest;
+            if range > 0.0 {
+                frac2 = (pf - lowest) / range * 100.0;
+            } else {
+                cold_arm();
+            }
+            pff = fmadd!(0.5 as f64, frac2 - pff, pff);
+            outReal[outIdx] = pff;
+            outIdx += 1;
+            today = today + 1;
+        }
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

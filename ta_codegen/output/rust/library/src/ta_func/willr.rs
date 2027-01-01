@@ -83,6 +83,7 @@ impl Core {
     /// C-shaped body behind [`Core::willr`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn willr_impl(
         &self,
         startIdx: usize,
@@ -330,6 +331,25 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn willr_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.willr_impl_on::<true>(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        } else {
+            self.willr_impl_on::<false>(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        }
+    }
     /// Williams' %R momentum oscillator over a rolling period, bounded in \[-100, 0]. Measures
     /// where the current close sits relative to the high-low range of the last N bars. Near 0 =
     /// close at period high (overbought); near -100 = close at period low (oversold).
@@ -457,7 +477,254 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn willr_impl_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 14;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.willr_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inHigh.len());
+        assert!(_assertStart > endIdx || endIdx < inLow.len());
+        assert!(_assertStart > endIdx || endIdx < inClose.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut local_sufHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufHighest: Vec<f64> = Vec::new();
+        let mut sufHighest: &mut [f64] = &mut [];
+        let mut local_preHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preHighest: Vec<f64> = Vec::new();
+        let mut preHighest: &mut [f64] = &mut [];
+        let mut local_sufLowest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufLowest: Vec<f64> = Vec::new();
+        let mut sufLowest: &mut [f64] = &mut [];
+        let mut local_preLowest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preLowest: Vec<f64> = Vec::new();
+        let mut preLowest: &mut [f64] = &mut [];
+        let mut lowest: f64 = 0.0_f64;
+        let mut highest: f64 = 0.0_f64;
+        let mut tmp: f64 = 0.0_f64;
+        let mut tempReal: f64 = 0.0_f64;
+        let mut outIdx: usize = 0_usize;
+        let mut nbInitialElementNeeded: usize = 0_usize;
+        let mut trailingIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut blockStart: usize = 0_usize;
+        let mut nAvail: usize = 0_usize;
+        let mut m: usize = 0_usize;
+        let mut blockNext: usize = 0_usize;
+        // Identify the minimum number of price bar needed
+        // to identify at least one output over the specified
+        // period.
+        nbInitialElementNeeded = (optInTimePeriod - 1) as usize;
+        // Move up the start index if there is not
+        // enough initial data.
+        if startIdx < nbInitialElementNeeded {
+            startIdx = nbInitialElementNeeded;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inHigh = &inHigh[..=endIdx];
+        let inLow = &inLow[..=endIdx];
+        let inClose = &inClose[..=endIdx];
+        // Proceed with the calculation for the requested range.
+        // Note that this algorithm allows the input and
+        // output to be the same buffer.
+        //
+        // Van Herk / Gil-Werman block scan, block-batched form. The p outputs
+        // belonging to one block boundary are produced together: one backward
+        // pass builds the older block's suffix extrema, one forward pass builds
+        // the newer block's prefix extrema, and a third pass combines them.
+        // Both extrema travel in the same passes.
+        // All the loops are straight-line with no data-dependent branching,
+        // which is what lets a compiler vectorize them, and the work per bar is
+        // a fixed number of comparisons regardless of period. Every scratch
+        // array holds COPIES, so input and output may alias.
+        //
+        // Producing a whole block at a time is also why this cannot be turned
+        // into a per-bar automaton, so the streaming tier runs willr_ALT1
+        // below. See issue #147.
+        outIdx = 0;
+        today = startIdx;
+        trailingIdx = startIdx - nbInitialElementNeeded;
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            sufHighest = &mut local_sufHighest[..optInTimePeriod as usize];
+        } else {
+            heap_sufHighest = vec![0.0_f64; (optInTimePeriod) as usize];
+            sufHighest = &mut heap_sufHighest;
+        }
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            preHighest = &mut local_preHighest[..optInTimePeriod as usize];
+        } else {
+            heap_preHighest = vec![0.0_f64; (optInTimePeriod) as usize];
+            preHighest = &mut heap_preHighest;
+        }
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            sufLowest = &mut local_sufLowest[..optInTimePeriod as usize];
+        } else {
+            heap_sufLowest = vec![0.0_f64; (optInTimePeriod) as usize];
+            sufLowest = &mut heap_sufLowest;
+        }
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            preLowest = &mut local_preLowest[..optInTimePeriod as usize];
+        } else {
+            heap_preLowest = vec![0.0_f64; (optInTimePeriod) as usize];
+            preLowest = &mut heap_preLowest;
+        }
+        blockStart = trailingIdx;
+        while today <= endIdx {
+            // Suffix extrema of the block [blockStart, blockStart+p-1], which
+            // is fully available here: today == blockStart+p-1 <= endIdx.
+            // Scanning backward while keeping the incumbent on a tie
+            // leaves the later element holding a tie, which is what lets this
+            // compile to a single min/max instruction.
+            i = blockStart + (optInTimePeriod as usize) - 1;
+            highest = inHigh[i];
+            lowest = inLow[i];
+            sufHighest[(optInTimePeriod - 1) as usize] = highest;
+            sufLowest[(optInTimePeriod - 1) as usize] = lowest;
+            if i > blockStart {
+                let _wn: usize = i - blockStart;
+                let _w0 = &inHigh[i - _wn..][.._wn];
+                let _w1 = &inLow[i - _wn..][.._wn];
+                let _w2 = &mut sufHighest[i - _wn - blockStart..][.._wn];
+                let _w3 = &mut sufLowest[i - _wn - blockStart..][.._wn];
+                for _wk in (0.._wn).rev() {
+                    i -= 1;
+                    tmp = _w0[_wk];
+                    highest = c_max_on::<LANES>(tmp, highest);
+                    tmp = _w1[_wk];
+                    lowest = c_min_on::<LANES>(tmp, lowest);
+                    _w2[_wk] = highest;
+                    _w3[_wk] = lowest;
+                }
+            }
+            highest = sufHighest[0];
+            lowest = sufLowest[0];
+            // Divide by the range itself and scale after: the guard has to test the
+            // very expression the division uses, or a scaling step can carry a
+            // guarded-non-zero into a zero divisor. It is also what puts a close on
+            // the period low at exactly -100.
+            //
+            // The band is the range against ITS OWN two extremes, not a fixed
+            // constant: the range carries the quote unit, so a constant answers
+            // "flat" for every window of an instrument quoted below it (issue #253).
+            // It absorbs the machine-flat window an exact test would divide into
+            // [-100,0] noise (issue #107 / STOCH).
+            //
+            // The clamp is unreachable while lowest <= close <= highest -- the
+            // quotient is <= 1 under any rounding mode. Its domain is the close
+            // outside its own bar, which nothing here validates.
+            if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
+                tempReal = (highest - inClose[today]) / (highest - lowest) * -100.0;
+                if tempReal > 0.0 {
+                    tempReal = 0.0;
+                } else if tempReal < -100.0 {
+                    tempReal = -100.0;
+                }
+                outReal[outIdx] = tempReal;
+                outIdx += 1;
+            } else {
+                outReal[outIdx] = -50.0;
+                outIdx += 1;
+            }
+            trailingIdx += 1;
+            today += 1;
+            if today > endIdx {
+                blockStart = blockStart + (optInTimePeriod as usize);
+            } else {
+                // Prefix extrema of the next block, clamped to what remains.
+                // Forward, keeping the incumbent on a tie: earliest wins again.
+                blockNext = blockStart + (optInTimePeriod as usize);
+                nAvail = endIdx - blockNext + 1;
+                if nAvail > ((optInTimePeriod - 1) as usize) {
+                    nAvail = (optInTimePeriod - 1) as usize;
+                }
+                highest = inHigh[blockNext];
+                lowest = inLow[blockNext];
+                preHighest[0] = highest;
+                preLowest[0] = lowest;
+                i = 1;
+                if i < nAvail {
+                    let _wn: usize = nAvail - i;
+                    let _w0 = &inHigh[blockNext + i..][.._wn];
+                    let _w1 = &inLow[blockNext + i..][.._wn];
+                    let _w2 = &mut preHighest[i..][.._wn];
+                    let _w3 = &mut preLowest[i..][.._wn];
+                    for _wk in 0.._wn {
+                        tmp = _w0[_wk];
+                        highest = c_max_on::<LANES>(tmp, highest);
+                        tmp = _w1[_wk];
+                        lowest = c_min_on::<LANES>(tmp, lowest);
+                        _w2[_wk] = highest;
+                        _w3[_wk] = lowest;
+                        i += 1;
+                    }
+                }
+                // Combine and emit. The suffix half is the older one, so
+                // preferring it on a tie keeps the earliest-wins rule. The
+                // bar being emitted for offset m is today+m-1: 'today' was
+                // advanced once above and is not touched inside this loop.
+                m = 1;
+                while m <= nAvail {
+                    highest = sufHighest[m];
+                    highest = c_max_on::<LANES>(preHighest[m - 1], highest);
+                    lowest = sufLowest[m];
+                    lowest = c_min_on::<LANES>(preLowest[m - 1], lowest);
+                    if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
+                        tempReal = (highest - inClose[today + m - 1]) / (highest - lowest) * -100.0;
+                        if tempReal > 0.0 {
+                            tempReal = 0.0;
+                        } else if tempReal < -100.0 {
+                            tempReal = -100.0;
+                        }
+                        outReal[outIdx] = tempReal;
+                        outIdx += 1;
+                    } else {
+                        outReal[outIdx] = -50.0;
+                        outIdx += 1;
+                    }
+                    m += 1;
+                }
+                trailingIdx = trailingIdx + nAvail;
+                today = today + nAvail;
+                blockStart = blockStart + (optInTimePeriod as usize);
+            }
+        }
+        // Keep the outBegIdx relative to the
+        // caller input before returning.
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

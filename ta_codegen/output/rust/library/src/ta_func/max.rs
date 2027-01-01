@@ -79,6 +79,7 @@ impl Core {
     /// C-shaped body behind [`Core::max`]: a `RetCode` plus two out-params,
     /// which is what the transcribed body is written against. Since #267 its only
     /// callers are that wrapper and the phantom-I/O sweep.
+    #[cfg(not(ta_lib_npm))]
     pub(crate) fn max_impl(
         &self,
         startIdx: usize,
@@ -246,6 +247,23 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
+    #[cfg(ta_lib_npm)]
+    pub(crate) fn max_impl(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.max_impl_on::<true>(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        } else {
+            self.max_impl_on::<false>(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal)
+        }
+    }
     /// Highest input value over a rolling window of the last optInTimePeriod bars. A moving-window
     /// maximum.
     ///
@@ -345,7 +363,174 @@ impl Core {
             e => Err(e),
         }
     }
-
+    #[cfg(ta_lib_npm)]
+    fn max_impl_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inReal: &[f64],
+        mut optInTimePeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outReal: &mut [f64],
+    ) -> RetCode {
+        if startIdx > Self::INDEX_MAX {
+            return RetCode::OutOfRangeStartIndex;
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return RetCode::OutOfRangeEndIndex;
+        }
+        if optInTimePeriod == i32::MIN {
+            optInTimePeriod = 30;
+        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+            return RetCode::BadParam;
+        }
+        let _assertLb = self.max_lookback(optInTimePeriod).unwrap_or(usize::MAX);
+        let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
+        assert!(_assertStart > endIdx || endIdx < inReal.len());
+        assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut startIdx = startIdx;
+        let mut local_sufHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufHighest: Vec<f64> = Vec::new();
+        let mut sufHighest: &mut [f64] = &mut [];
+        let mut local_preHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preHighest: Vec<f64> = Vec::new();
+        let mut preHighest: &mut [f64] = &mut [];
+        let mut highest: f64 = 0.0_f64;
+        let mut tmp: f64 = 0.0_f64;
+        let mut outIdx: usize = 0_usize;
+        let mut nbInitialElementNeeded: usize = 0_usize;
+        let mut trailingIdx: usize = 0_usize;
+        let mut today: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut blockStart: usize = 0_usize;
+        let mut nAvail: usize = 0_usize;
+        let mut m: usize = 0_usize;
+        // Identify the minimum number of price bar needed
+        // to identify at least one output over the specified
+        // period.
+        nbInitialElementNeeded = (optInTimePeriod - 1) as usize;
+        // Move up the start index if there is not
+        // enough initial data.
+        if startIdx < nbInitialElementNeeded {
+            startIdx = nbInitialElementNeeded;
+        }
+        // Make sure there is still something to evaluate.
+        if startIdx > endIdx {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return RetCode::Success;
+        }
+        let inReal = &inReal[..=endIdx];
+        // Proceed with the calculation for the requested range.
+        // Note that this algorithm allows the input and
+        // output to be the same buffer.
+        //
+        // Van Herk / Gil-Werman block scan, block-batched form. The p outputs
+        // belonging to one block boundary are produced together: one backward
+        // pass builds the older block's suffix extrema, one forward pass builds
+        // the newer block's prefix extrema, and a third pass combines them.
+        // All the loops are straight-line with no data-dependent branching,
+        // which is what lets a compiler vectorize them, and the work per bar is
+        // a fixed number of comparisons regardless of period. Every scratch
+        // array holds COPIES, so input and output may alias.
+        //
+        // Producing a whole block at a time is also why this cannot be turned
+        // into a per-bar automaton, so the streaming tier runs max_ALT1
+        // below. See issue #147.
+        outIdx = 0;
+        today = startIdx;
+        trailingIdx = startIdx - nbInitialElementNeeded;
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            sufHighest = &mut local_sufHighest[..optInTimePeriod as usize];
+        } else {
+            heap_sufHighest = vec![0.0_f64; (optInTimePeriod) as usize];
+            sufHighest = &mut heap_sufHighest;
+        }
+        if optInTimePeriod < 1 { return RetCode::InternalError; }
+        if optInTimePeriod as usize <= 30usize {
+            preHighest = &mut local_preHighest[..optInTimePeriod as usize];
+        } else {
+            heap_preHighest = vec![0.0_f64; (optInTimePeriod) as usize];
+            preHighest = &mut heap_preHighest;
+        }
+        blockStart = trailingIdx;
+        while today <= endIdx {
+            // Suffix extrema of the block [blockStart, blockStart+p-1], which
+            // is fully available here: today == blockStart+p-1 <= endIdx.
+            // Scanning backward while keeping the incumbent on a tie
+            // leaves the later element holding a tie, which is what lets this
+            // compile to a single max instruction.
+            i = blockStart + (optInTimePeriod as usize) - 1;
+            highest = inReal[i];
+            sufHighest[(optInTimePeriod - 1) as usize] = highest;
+            if i > blockStart {
+                let _wn: usize = i - blockStart;
+                let _w0 = &inReal[i - _wn..][.._wn];
+                let _w1 = &mut sufHighest[i - _wn - blockStart..][.._wn];
+                for _wk in (0.._wn).rev() {
+                    i -= 1;
+                    tmp = _w0[_wk];
+                    highest = c_max_on::<LANES>(tmp, highest);
+                    _w1[_wk] = highest;
+                }
+            }
+            highest = sufHighest[0];
+            outReal[outIdx] = highest;
+            outIdx += 1;
+            trailingIdx += 1;
+            today += 1;
+            if today > endIdx {
+                blockStart = blockStart + (optInTimePeriod as usize);
+            } else {
+                // Prefix extrema of the next block, clamped to what remains.
+                // Forward, keeping the incumbent on a tie: earliest wins again.
+                nAvail = endIdx - (blockStart + (optInTimePeriod as usize)) + 1;
+                if nAvail > ((optInTimePeriod - 1) as usize) {
+                    nAvail = (optInTimePeriod - 1) as usize;
+                }
+                highest = inReal[(blockStart + (optInTimePeriod as usize)) as usize];
+                preHighest[0] = highest;
+                i = 1;
+                if i < nAvail {
+                    let _wn: usize = nAvail - i;
+                    let _w0 = &inReal[(blockStart + (optInTimePeriod as usize) + i) as usize..][.._wn];
+                    let _w1 = &mut preHighest[i..][.._wn];
+                    for _wk in 0.._wn {
+                        tmp = _w0[_wk];
+                        highest = c_max_on::<LANES>(tmp, highest);
+                        _w1[_wk] = highest;
+                        i += 1;
+                    }
+                }
+                // Combine. The suffix half is the older one, so preferring it
+                // on a tie keeps the earliest-wins rule.
+                m = 1;
+                if m <= nAvail {
+                    let _wn: usize = nAvail - m + 1;
+                    let _w0 = &mut outReal[outIdx..][.._wn];
+                    let _w1 = &preHighest[m - 1..][.._wn];
+                    let _w2 = &sufHighest[m..][.._wn];
+                    for _wk in 0.._wn {
+                        highest = _w2[_wk];
+                        highest = c_max(_w1[_wk], highest);
+                        _w0[_wk] = highest;
+                        outIdx += 1;
+                        m += 1;
+                    }
+                }
+                trailingIdx = trailingIdx + nAvail;
+                today = today + nAvail;
+                blockStart = blockStart + (optInTimePeriod as usize);
+            }
+        }
+        // Keep the outBegIdx relative to the
+        // caller input before returning.
+        *outBegIdx = startIdx;
+        *outNBElement = outIdx;
+        return RetCode::Success;
+    }
 }
 /**** Streaming API *****/
 

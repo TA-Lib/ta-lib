@@ -444,10 +444,19 @@ pub fn generate(
 ) -> String {
     let file = |f: &FuncDef| super::rust_prune::tidy(&generate_untidied(f, enums, registry, helpers));
     let text = file(func);
+    // The engine has no export that would call it.
+    if super::wasm::is_transcendental(func) {
+        return text;
+    }
     let one_bar = func.for_wasm(false).unwrap_or_else(|| func.claimed_for_wasm());
     let plain = respelled(&one_bar.resolved_for(crate::ir::Lang::Rust), registry, helpers).1.pairs.is_empty();
     let own = if plain { func.for_wasm(true) } else { Some(one_bar) };
-    own.map_or_else(|| text.clone(), |w| super::rust_npm::merge(&text, &file(&w)))
+    let wasm = own.as_ref().map_or_else(|| file(&func.claimed_for_wasm()), &file);
+    // A candlestick's long body would double for a few percent.
+    if own.is_none() && (func.is_candlestick() || !super::rust_npm::picks_by_cpu(&wasm)) {
+        return text;
+    }
+    super::rust_npm::merge(&text, &wasm)
 }
 
 /// [`generate`] before its locals are tidied: what a test of an emitter sees

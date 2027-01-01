@@ -666,6 +666,181 @@ impl Core {
         inHigh: &[f64],
         inLow: &[f64],
         inClose: &[f64],
+        optInTimePeriod: i32,
+        optInFastPeriod: i32,
+        optInSlowPeriod: i32,
+        optInSignalPeriod: i32,
+        outBegIdx: &mut usize,
+        outNBElement: &mut usize,
+        outSMI: &mut [f64],
+        outSMISignal: &mut [f64],
+    ) -> RetCode {
+        if on_x86_64() {
+            self.smi_impl_scalar_on::<true>(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal)
+        } else {
+            self.smi_impl_scalar_on::<false>(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal)
+        }
+    }
+    /// Stochastic Momentum Index: where the close sits relative to the **midpoint** of the recent
+    /// high/low range, double-smoothed. Lane's stochastic measures the close against the bottom of
+    /// the range; Blau measures it against the middle, then smooths numerator and denominator
+    /// separately with two exponential averages before dividing, which is what buys the low-lag,
+    /// smooth-contoured curve. The result runs -100 to +100 rather than 0 to 100, so the zero line
+    /// is the reference: positive means the close is above the midpoint of its range, negative
+    /// below. Extreme readings mark overbought and oversold conditions, and crossings of the signal
+    /// line are the usual trade trigger.
+    ///
+    /// Formula and more info at [ta-lib.org/functions/smi](https://ta-lib.org/functions/smi).
+    ///
+    /// # Arguments
+    ///
+    /// * `startIdx` — Start index of the requested calculation range.
+    /// * `endIdx` — End index of the requested calculation range (inclusive).
+    /// * `inHigh` — High price series.
+    /// * `inLow` — Low price series.
+    /// * `inClose` — Close price series.
+    /// * `optInTimePeriod` — Period of the high/low range (default 13, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the second smoothing, applied to the first (default 2,
+    ///   range 2..=100000)
+    /// * `optInSlowPeriod` — Period of the first smoothing, applied to the raw momentum (default
+    ///   25, range 2..=100000)
+    /// * `optInSignalPeriod` — Smoothing period of the signal line (default 9, range 2..=100000)
+    /// * `outSMI` — Stochastic Momentum Index, -100 to +100.
+    /// * `outSMISignal` — Exponential average of the SMI line.
+    ///
+    /// Integer parameters accept [`Core::INTEGER_DEFAULT`] to select their default value.
+    ///
+    /// # Returns
+    ///
+    /// On success, an [`OutRange`]: `beg_idx` is the index of the first value written, in the input
+    /// series' coordinates, and `count` is how many were written. A range that ends before the
+    /// lookback succeeds with `count == 0`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Err`] carrying [`RetCode::OutOfRangeStartIndex`] when `startIdx` exceeds
+    /// [`Core::INDEX_MAX`], [`RetCode::OutOfRangeEndIndex`] when `endIdx` exceeds it or is below
+    /// `startIdx`, and [`RetCode::BadParam`] when an optional parameter is outside its documented
+    /// range. A range that ends before the lookback is not an error: it is [`Ok`] with a zero
+    /// [`OutRange::count`].
+    ///
+    /// Also [`RetCode::BadParam`] when a slice is too short: every input must cover
+    /// `startIdx..=endIdx`, and every output must hold the number of values produced for that
+    /// range. An empty output slice is refused on every range, one that produces nothing included.
+    /// Sizing every output slice to the input length is always sufficient.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ta_lib::Core;
+    ///
+    /// let high = vec![0.0; 252]; // your data, oldest first
+    /// # let high: Vec<f64> = (0..252)
+    /// #     .map(|i| 92.0 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) as f64 / 20.0)
+    /// #     .collect();
+    /// let low = vec![0.0; 252]; // your data, oldest first
+    /// # let low: Vec<f64> = (0..252)
+    /// #     .map(|i| 88.0 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) as f64 / 20.0)
+    /// #     .collect();
+    /// let close = vec![0.0; 252]; // your data, oldest first
+    /// # let close: Vec<f64> = (0..252)
+    /// #     .map(|i| 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) as f64 / 20.0)
+    /// #     .collect();
+    /// let mut smi = vec![0.0; 252];
+    /// let mut smi_signal = vec![0.0; 252];
+    ///
+    /// let core = Core::new();
+    /// let range = core.smi(0, high.len() - 1, &high, &low, &close, 13, 2, 25, 9,
+    ///                      &mut smi, &mut smi_signal)?;
+    /// # assert!(range.count > 2);
+    /// println!("{} values from bar {}:", range.count, range.beg_idx);
+    /// println!("smi = [{:.4}, ..., {:.4}]", smi[0], smi[range.count - 1]);
+    /// println!("smi_signal = [{:.4}, ..., {:.4}]", smi_signal[0], smi_signal[range.count - 1]);
+    /// # assert!(smi[..range.count].iter().all(|v| v.is_finite()));
+    /// # Ok::<(), ta_lib::RetCode>(())
+    /// ```
+    ///
+    /// # See also
+    ///
+    /// [`STOCH`](Core::stoch) · [`STOCHRSI`](Core::stochrsi) · [`WILLR`](Core::willr) ·
+    /// [`MACD`](Core::macd)
+    ///
+    /// # References
+    ///
+    /// * William Blau, "Stochastic Momentum", *Technical Analysis of Stocks & Commodities*, v11:1
+    ///   (January 1993), pp. 11-18
+    /// * William Blau, *Momentum, Direction and Divergence*, Wiley 1995 (ISBN 0471027294)
+    #[doc(alias = "TA_SMI")]
+    #[doc(alias = "stochasticmomentumindex")]
+    #[doc(alias = "Blaustochasticmomentum")]
+    pub fn smi(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
+        optInTimePeriod: i32,
+        optInFastPeriod: i32,
+        optInSlowPeriod: i32,
+        optInSignalPeriod: i32,
+        outSMI: &mut [f64],
+        outSMISignal: &mut [f64],
+    ) -> Result<OutRange, RetCode> {
+        if startIdx > Self::INDEX_MAX {
+            return Err(RetCode::OutOfRangeStartIndex);
+        }
+        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
+            return Err(RetCode::OutOfRangeEndIndex);
+        }
+        let _guardLb = self.smi_lookback(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod)?;
+        let _guardStart = if startIdx > _guardLb { startIdx } else { _guardLb };
+        if inHigh.len() < endIdx + 1 {
+            return Err(RetCode::BadParam);
+        }
+        if inLow.len() < endIdx + 1 {
+            return Err(RetCode::BadParam);
+        }
+        if inClose.len() < endIdx + 1 {
+            return Err(RetCode::BadParam);
+        }
+        let _guardOutLen = if _guardStart > endIdx { 0 } else { endIdx - _guardStart + 1 };
+        if outSMI.is_empty() || outSMI.len() < _guardOutLen {
+            return Err(RetCode::BadParam);
+        }
+        if outSMISignal.is_empty() || outSMISignal.len() < _guardOutLen {
+            return Err(RetCode::BadParam);
+        }
+        let mut outBegIdx: usize = 0;
+        let mut outNBElement: usize = 0;
+        let retCode = self.smi_impl(
+            startIdx,
+            endIdx,
+            inHigh,
+            inLow,
+            inClose,
+            optInTimePeriod,
+            optInFastPeriod,
+            optInSlowPeriod,
+            optInSignalPeriod,
+            &mut outBegIdx,
+            &mut outNBElement,
+            outSMI,
+            outSMISignal,
+        );
+        match retCode {
+            RetCode::Success => Ok(OutRange { beg_idx: outBegIdx, count: outNBElement }),
+            e => Err(e),
+        }
+    }
+    #[cfg(ta_lib_npm)]
+    fn smi_impl_scalar_on<const LANES: bool>(
+        &self,
+        startIdx: usize,
+        endIdx: usize,
+        inHigh: &[f64],
+        inLow: &[f64],
+        inClose: &[f64],
         mut optInTimePeriod: i32,
         mut optInFastPeriod: i32,
         mut optInSlowPeriod: i32,
@@ -712,6 +887,18 @@ impl Core {
             return RetCode::BadParam;
         }
         let mut startIdx = startIdx;
+        let mut local_sufHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufHighest: Vec<f64> = Vec::new();
+        let mut sufHighest: &mut [f64] = &mut [];
+        let mut local_preHighest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preHighest: Vec<f64> = Vec::new();
+        let mut preHighest: &mut [f64] = &mut [];
+        let mut local_sufLowest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_sufLowest: Vec<f64> = Vec::new();
+        let mut sufLowest: &mut [f64] = &mut [];
+        let mut local_preLowest: [f64; 30] = [0.0_f64; 30];
+        let mut heap_preLowest: Vec<f64> = Vec::new();
+        let mut preLowest: &mut [f64] = &mut [];
         let mut kSlow: f64 = 0.0_f64;
         let mut kFast: f64 = 0.0_f64;
         let mut kSignal: f64 = 0.0_f64;
@@ -747,9 +934,10 @@ impl Core {
         let mut nBar: usize = 0_usize;
         let mut nFast: usize = 0_usize;
         let mut nSignal: usize = 0_usize;
-        // Declared Num, Num, Den, Den: the stream state keeps this order, and with
-        // each stage's pair adjacent gcc 13 packs the steps two by two and then
-        // reads 16 bytes across two of its own stores, which cannot be forwarded.
+        let mut blockStart: usize = 0_usize;
+        let mut blockNext: usize = 0_usize;
+        let mut nAvail: usize = 0_usize;
+        let mut m: usize = 0_usize;
         lookbackTotal = self.smi_lookback(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod).unwrap_or(usize::MAX);
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -1015,227 +1203,136 @@ impl Core {
         outSMI[0] = smiValue;
         outSMISignal[0] = prevSignal;
         outIdx = 1;
-        // Stable zone. Every stage is a pure recursion from here on.
-        carry!(let emaSlowNum_c = emaSlowNum);
-        carry!(let emaSlowDen_c = emaSlowDen);
-        carry!(let emaFastNum_c = emaFastNum);
-        carry!(let emaFastDen_c = emaFastDen);
-        carry!(let prevSignal_c = prevSignal);
-        while today <= endIdx {
-            // Set the lowest low
-            tmp = inLow[today];
-            if lowestIdx < (trailingIdx as i32) {
-                lowestIdx = trailingIdx as i32;
-                lowest = inLow[lowestIdx as usize];
-                i = lowestIdx as usize;
-                while { i += 1; i } <= today {
-                    tmp = inLow[i];
-                    if tmp < lowest {
-                        lowestIdx = i as i32;
-                        lowest = tmp;
+        // Stable zone. Every stage is a pure recursion from here on, and the
+        // window extremes come from the Van Herk / Gil-Werman block scan: a fixed
+        // number of comparisons per bar at any period.
+        if today <= endIdx {
+            if optInTimePeriod < 1 { return RetCode::InternalError; }
+            if optInTimePeriod as usize <= 30usize {
+                sufHighest = &mut local_sufHighest[..optInTimePeriod as usize];
+            } else {
+                heap_sufHighest = vec![0.0_f64; (optInTimePeriod) as usize];
+                sufHighest = &mut heap_sufHighest;
+            }
+            if optInTimePeriod < 1 { return RetCode::InternalError; }
+            if optInTimePeriod as usize <= 30usize {
+                preHighest = &mut local_preHighest[..optInTimePeriod as usize];
+            } else {
+                heap_preHighest = vec![0.0_f64; (optInTimePeriod) as usize];
+                preHighest = &mut heap_preHighest;
+            }
+            if optInTimePeriod < 1 { return RetCode::InternalError; }
+            if optInTimePeriod as usize <= 30usize {
+                sufLowest = &mut local_sufLowest[..optInTimePeriod as usize];
+            } else {
+                heap_sufLowest = vec![0.0_f64; (optInTimePeriod) as usize];
+                sufLowest = &mut heap_sufLowest;
+            }
+            if optInTimePeriod < 1 { return RetCode::InternalError; }
+            if optInTimePeriod as usize <= 30usize {
+                preLowest = &mut local_preLowest[..optInTimePeriod as usize];
+            } else {
+                heap_preLowest = vec![0.0_f64; (optInTimePeriod) as usize];
+                preLowest = &mut heap_preLowest;
+            }
+            blockStart = today - ((optInTimePeriod - 1) as usize);
+            while today <= endIdx {
+                // Suffix extrema of the block [blockStart, today].
+                i = today;
+                highest = inHigh[i];
+                lowest = inLow[i];
+                sufHighest[(optInTimePeriod - 1) as usize] = highest;
+                sufLowest[(optInTimePeriod - 1) as usize] = lowest;
+                if i > blockStart {
+                    let _wn: usize = i - blockStart;
+                    let _w0 = &inHigh[i - _wn..][.._wn];
+                    let _w1 = &inLow[i - _wn..][.._wn];
+                    let _w2 = &mut sufHighest[i - _wn - blockStart..][.._wn];
+                    let _w3 = &mut sufLowest[i - _wn - blockStart..][.._wn];
+                    for _wk in (0.._wn).rev() {
+                        i -= 1;
+                        tmp = _w0[_wk];
+                        highest = c_max_on::<LANES>(tmp, highest);
+                        tmp = _w1[_wk];
+                        lowest = c_min_on::<LANES>(tmp, lowest);
+                        _w2[_wk] = highest;
+                        _w3[_wk] = lowest;
                     }
                 }
-            } else {
-                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
-                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
-            }
-            // Set the highest high
-            tmp = inHigh[today];
-            if highestIdx < (trailingIdx as i32) {
-                highestIdx = trailingIdx as i32;
-                highest = inHigh[highestIdx as usize];
-                i = highestIdx as usize;
-                while { i += 1; i } <= today {
-                    tmp = inHigh[i];
-                    if tmp > highest {
-                        highestIdx = i as i32;
-                        highest = tmp;
+                // Prefix extrema of the next block, stored one slot up: slot 0
+                // repeats the suffix so that bar 'today' runs the same combine.
+                blockNext = blockStart + (optInTimePeriod as usize);
+                nAvail = endIdx + 1 - blockNext;
+                if nAvail > ((optInTimePeriod - 1) as usize) {
+                    nAvail = (optInTimePeriod - 1) as usize;
+                }
+                preHighest[0] = sufHighest[0];
+                preLowest[0] = sufLowest[0];
+                if nAvail > 0 {
+                    i = 1;
+                    highest = inHigh[blockNext];
+                    lowest = inLow[blockNext];
+                    preHighest[1] = highest;
+                    preLowest[1] = lowest;
+                    if i < nAvail {
+                        let _wn: usize = nAvail - i;
+                        let _w0 = &inHigh[blockNext + i..][.._wn];
+                        let _w1 = &inLow[blockNext + i..][.._wn];
+                        let _w2 = &mut preHighest[i + 1..][.._wn];
+                        let _w3 = &mut preLowest[i + 1..][.._wn];
+                        for _wk in 0.._wn {
+                            tmp = _w0[_wk];
+                            highest = c_max_on::<LANES>(tmp, highest);
+                            tmp = _w1[_wk];
+                            lowest = c_min_on::<LANES>(tmp, lowest);
+                            _w2[_wk] = highest;
+                            _w3[_wk] = lowest;
+                            i += 1;
+                        }
                     }
                 }
-            } else {
-                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
-                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
+                m = 0;
+                carry!(let emaSlowNum_c = emaSlowNum);
+                carry!(let emaSlowDen_c = emaSlowDen);
+                carry!(let emaFastNum_c = emaFastNum);
+                carry!(let emaFastDen_c = emaFastDen);
+                carry!(let prevSignal_c = prevSignal);
+                while m <= nAvail {
+                    highest = sufHighest[m];
+                    highest = c_max_on::<LANES>(preHighest[m], highest);
+                    lowest = sufLowest[m];
+                    lowest = c_min_on::<LANES>(preLowest[m], lowest);
+                    den = highest - lowest;
+                    num = inClose[today + m] - (highest + lowest) * 0.5;
+                    emaSlowNum = fmadd!(betaSlow, emaSlowNum @ emaSlowNum_c, kSlow * num);
+                    emaSlowDen = fmadd!(betaSlow, emaSlowDen @ emaSlowDen_c, kSlow * den);
+                    emaFastNum = fmadd!(betaFast, emaFastNum @ emaFastNum_c, kFast * emaSlowNum);
+                    emaFastDen = fmadd!(betaFast, emaFastDen @ emaFastDen_c, kFast * emaSlowDen);
+                    // A denominator of zero means every range that reached it was zero, and
+                    // so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+                    // (#112) convention. The test is against the smallest normal double, not
+                    // a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+                    // oscillator for any instrument quoted below it (issue #253). Not
+                    // against 0 either: in a flat run both EMAs only decay, and on their
+                    // subnormal floor the quotient is rounding noise, up to +/-200.
+                    halfDen = 0.5 * emaFastDen;
+                    if halfDen >= 2.2250738585072014e-308 {
+                        smiValue = 100.0 * emaFastNum / halfDen;
+                    } else {
+                        smiValue = 0.0;
+                    }
+                    prevSignal = fmadd!(betaSignal, prevSignal @ prevSignal_c, kSignal * smiValue);
+                    outSMI[outIdx] = smiValue;
+                    outSMISignal[outIdx] = prevSignal;
+                    outIdx = outIdx + 1;
+                    m += 1;
+                }
+                blockStart = blockNext;
+                today = blockNext + (optInTimePeriod as usize) - 1;
             }
-            den = highest - lowest;
-            num = inClose[today] - (highest + lowest) * 0.5;
-            emaSlowNum = fmadd!(betaSlow, emaSlowNum @ emaSlowNum_c, kSlow * num);
-            emaSlowDen = fmadd!(betaSlow, emaSlowDen @ emaSlowDen_c, kSlow * den);
-            emaFastNum = fmadd!(betaFast, emaFastNum @ emaFastNum_c, kFast * emaSlowNum);
-            emaFastDen = fmadd!(betaFast, emaFastDen @ emaFastDen_c, kFast * emaSlowDen);
-            // A denominator of zero means every range that reached it was zero, and
-            // so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
-            // (#112) convention. The test is against the smallest normal double, not
-            // a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
-            // oscillator for any instrument quoted below it (issue #253). Not
-            // against 0 either: in a flat run both EMAs only decay, and on their
-            // subnormal floor the quotient is rounding noise, up to +/-200.
-            halfDen = 0.5 * emaFastDen;
-            if halfDen >= 2.2250738585072014e-308 {
-                smiValue = 100.0 * emaFastNum / halfDen;
-            } else {
-                smiValue = 0.0;
-            }
-            prevSignal = fmadd!(betaSignal, prevSignal @ prevSignal_c, kSignal * smiValue);
-            outSMI[outIdx] = smiValue;
-            outSMISignal[outIdx] = prevSignal;
-            outIdx = outIdx + 1;
-            trailingIdx = trailingIdx + 1;
-            today = today + 1;
         }
         *outNBElement = outIdx;
         return RetCode::Success;
-    }
-    /// Stochastic Momentum Index: where the close sits relative to the **midpoint** of the recent
-    /// high/low range, double-smoothed. Lane's stochastic measures the close against the bottom of
-    /// the range; Blau measures it against the middle, then smooths numerator and denominator
-    /// separately with two exponential averages before dividing, which is what buys the low-lag,
-    /// smooth-contoured curve. The result runs -100 to +100 rather than 0 to 100, so the zero line
-    /// is the reference: positive means the close is above the midpoint of its range, negative
-    /// below. Extreme readings mark overbought and oversold conditions, and crossings of the signal
-    /// line are the usual trade trigger.
-    ///
-    /// Formula and more info at [ta-lib.org/functions/smi](https://ta-lib.org/functions/smi).
-    ///
-    /// # Arguments
-    ///
-    /// * `startIdx` — Start index of the requested calculation range.
-    /// * `endIdx` — End index of the requested calculation range (inclusive).
-    /// * `inHigh` — High price series.
-    /// * `inLow` — Low price series.
-    /// * `inClose` — Close price series.
-    /// * `optInTimePeriod` — Period of the high/low range (default 13, range 2..=100000)
-    /// * `optInFastPeriod` — Period of the second smoothing, applied to the first (default 2,
-    ///   range 2..=100000)
-    /// * `optInSlowPeriod` — Period of the first smoothing, applied to the raw momentum (default
-    ///   25, range 2..=100000)
-    /// * `optInSignalPeriod` — Smoothing period of the signal line (default 9, range 2..=100000)
-    /// * `outSMI` — Stochastic Momentum Index, -100 to +100.
-    /// * `outSMISignal` — Exponential average of the SMI line.
-    ///
-    /// Integer parameters accept [`Core::INTEGER_DEFAULT`] to select their default value.
-    ///
-    /// # Returns
-    ///
-    /// On success, an [`OutRange`]: `beg_idx` is the index of the first value written, in the input
-    /// series' coordinates, and `count` is how many were written. A range that ends before the
-    /// lookback succeeds with `count == 0`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Err`] carrying [`RetCode::OutOfRangeStartIndex`] when `startIdx` exceeds
-    /// [`Core::INDEX_MAX`], [`RetCode::OutOfRangeEndIndex`] when `endIdx` exceeds it or is below
-    /// `startIdx`, and [`RetCode::BadParam`] when an optional parameter is outside its documented
-    /// range. A range that ends before the lookback is not an error: it is [`Ok`] with a zero
-    /// [`OutRange::count`].
-    ///
-    /// Also [`RetCode::BadParam`] when a slice is too short: every input must cover
-    /// `startIdx..=endIdx`, and every output must hold the number of values produced for that
-    /// range. An empty output slice is refused on every range, one that produces nothing included.
-    /// Sizing every output slice to the input length is always sufficient.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ta_lib::Core;
-    ///
-    /// let high = vec![0.0; 252]; // your data, oldest first
-    /// # let high: Vec<f64> = (0..252)
-    /// #     .map(|i| 92.0 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) as f64 / 20.0)
-    /// #     .collect();
-    /// let low = vec![0.0; 252]; // your data, oldest first
-    /// # let low: Vec<f64> = (0..252)
-    /// #     .map(|i| 88.0 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) as f64 / 20.0)
-    /// #     .collect();
-    /// let close = vec![0.0; 252]; // your data, oldest first
-    /// # let close: Vec<f64> = (0..252)
-    /// #     .map(|i| 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) as f64 / 20.0)
-    /// #     .collect();
-    /// let mut smi = vec![0.0; 252];
-    /// let mut smi_signal = vec![0.0; 252];
-    ///
-    /// let core = Core::new();
-    /// let range = core.smi(0, high.len() - 1, &high, &low, &close, 13, 2, 25, 9,
-    ///                      &mut smi, &mut smi_signal)?;
-    /// # assert!(range.count > 2);
-    /// println!("{} values from bar {}:", range.count, range.beg_idx);
-    /// println!("smi = [{:.4}, ..., {:.4}]", smi[0], smi[range.count - 1]);
-    /// println!("smi_signal = [{:.4}, ..., {:.4}]", smi_signal[0], smi_signal[range.count - 1]);
-    /// # assert!(smi[..range.count].iter().all(|v| v.is_finite()));
-    /// # Ok::<(), ta_lib::RetCode>(())
-    /// ```
-    ///
-    /// # See also
-    ///
-    /// [`STOCH`](Core::stoch) · [`STOCHRSI`](Core::stochrsi) · [`WILLR`](Core::willr) ·
-    /// [`MACD`](Core::macd)
-    ///
-    /// # References
-    ///
-    /// * William Blau, "Stochastic Momentum", *Technical Analysis of Stocks & Commodities*, v11:1
-    ///   (January 1993), pp. 11-18
-    /// * William Blau, *Momentum, Direction and Divergence*, Wiley 1995 (ISBN 0471027294)
-    #[doc(alias = "TA_SMI")]
-    #[doc(alias = "stochasticmomentumindex")]
-    #[doc(alias = "Blaustochasticmomentum")]
-    pub fn smi(
-        &self,
-        startIdx: usize,
-        endIdx: usize,
-        inHigh: &[f64],
-        inLow: &[f64],
-        inClose: &[f64],
-        optInTimePeriod: i32,
-        optInFastPeriod: i32,
-        optInSlowPeriod: i32,
-        optInSignalPeriod: i32,
-        outSMI: &mut [f64],
-        outSMISignal: &mut [f64],
-    ) -> Result<OutRange, RetCode> {
-        if startIdx > Self::INDEX_MAX {
-            return Err(RetCode::OutOfRangeStartIndex);
-        }
-        if endIdx > Self::INDEX_MAX || endIdx < startIdx {
-            return Err(RetCode::OutOfRangeEndIndex);
-        }
-        let _guardLb = self.smi_lookback(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod)?;
-        let _guardStart = if startIdx > _guardLb { startIdx } else { _guardLb };
-        if inHigh.len() < endIdx + 1 {
-            return Err(RetCode::BadParam);
-        }
-        if inLow.len() < endIdx + 1 {
-            return Err(RetCode::BadParam);
-        }
-        if inClose.len() < endIdx + 1 {
-            return Err(RetCode::BadParam);
-        }
-        let _guardOutLen = if _guardStart > endIdx { 0 } else { endIdx - _guardStart + 1 };
-        if outSMI.is_empty() || outSMI.len() < _guardOutLen {
-            return Err(RetCode::BadParam);
-        }
-        if outSMISignal.is_empty() || outSMISignal.len() < _guardOutLen {
-            return Err(RetCode::BadParam);
-        }
-        let mut outBegIdx: usize = 0;
-        let mut outNBElement: usize = 0;
-        let retCode = self.smi_impl(
-            startIdx,
-            endIdx,
-            inHigh,
-            inLow,
-            inClose,
-            optInTimePeriod,
-            optInFastPeriod,
-            optInSlowPeriod,
-            optInSignalPeriod,
-            &mut outBegIdx,
-            &mut outNBElement,
-            outSMI,
-            outSMISignal,
-        );
-        match retCode {
-            RetCode::Success => Ok(OutRange { beg_idx: outBegIdx, count: outNBElement }),
-            e => Err(e),
-        }
     }
 }
 /**** Streaming API *****/
