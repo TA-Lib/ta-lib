@@ -326,16 +326,15 @@ func (c *Core) WILLR(startIdx, endIdx int, inHigh, inLow, inClose []float64, opt
 //
 // A stream belongs to one goroutine; [WILLRStream.Clone] forks it.
 type WILLRStream struct {
-	lowest         float64
-	highest        float64
-	trailingIdx    int32
-	lowestIdx      int32
-	highestIdx     int32
-	i              int32
-	today          int32
-	xMask          int32
-	x_inHigh       []float64
-	x_inLow        []float64
+	hhPre          float64
+	hhRest         float64
+	llPre          float64
+	llRest         float64
+	lastP          int32
+	hhBuf_Idx      int32
+	maxIdx_hhBuf   int32
+	cb_hhBuf       []float64
+	cb_llBuf       []float64
 	cur_outReal    float64
 	outRangeBegIdx int32
 	outRangeCount  int32
@@ -370,83 +369,26 @@ func (sp *WILLRStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var tmp float64
-	var tempReal float64
-	var i int32
+	var preHi float64
+	var preLo float64
 	var lowest float64
-	var lowestIdx int32
-	var today int32
-	var xMask int32
-	var x_inLow []float64
 	var highest float64
-	var highestIdx int32
-	var x_inHigh []float64
-	sp.x_inHigh[sp.today&sp.xMask] = inHigh
-	sp.x_inLow[sp.today&sp.xMask] = inLow
-	tmp = inLow
-	if sp.lowestIdx < sp.trailingIdx {
-		sp.lowestIdx = sp.trailingIdx
-		sp.lowest = sp.x_inLow[sp.lowestIdx&sp.xMask]
-		sp.i = sp.lowestIdx
-		i = sp.i
-		lowest = sp.lowest
-		lowestIdx = sp.lowestIdx
-		today = sp.today
-		xMask = sp.xMask
-		x_inLow = sp.x_inLow
-		i++
-	scan2:
-		if i <= today {
-			tmp = x_inLow[i&xMask]
-			if tmp < lowest {
-				lowestIdx = i
-				lowest = tmp
-				i++
-				goto scan2
-			}
-			i++
-			goto scan2
-		}
-		sp.i = i
-		sp.lowest = lowest
-		sp.lowestIdx = lowestIdx
-	} else if tmp <= sp.lowest {
-		sp.lowestIdx = sp.today
-		sp.lowest = tmp
-	}
-	tmp = inHigh
-	if sp.highestIdx < sp.trailingIdx {
-		sp.highestIdx = sp.trailingIdx
-		sp.highest = sp.x_inHigh[sp.highestIdx&sp.xMask]
-		sp.i = sp.highestIdx
-		highest = sp.highest
-		highestIdx = sp.highestIdx
-		i = sp.i
-		today = sp.today
-		xMask = sp.xMask
-		x_inHigh = sp.x_inHigh
-		i++
-	scan3:
-		if i <= today {
-			tmp = x_inHigh[i&xMask]
-			if tmp > highest {
-				highestIdx = i
-				highest = tmp
-				i++
-				goto scan3
-			}
-			i++
-			goto scan3
-		}
-		sp.highest = highest
-		sp.highestIdx = highestIdx
-		sp.i = i
-	} else if tmp >= sp.highest {
-		sp.highestIdx = sp.today
-		sp.highest = tmp
-	}
-	if !isZeroScaled(sp.highest-sp.lowest, math.Abs(sp.highest)+math.Abs(sp.lowest)) {
-		tempReal = float64((sp.highest - inClose) / (sp.highest - sp.lowest) * -100.0)
+	var tempReal float64
+	var sufHi float64
+	var sufLo float64
+	var tempHT float64
+	var tempLT float64
+	var ip int32
+	var cb_hhBuf []float64
+	var cb_llBuf []float64
+	tempHT = inHigh
+	tempLT = inLow
+	highest = sp.hhRest
+	highest = max(tempHT, highest)
+	lowest = sp.llRest
+	lowest = min(tempLT, lowest)
+	if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
+		tempReal = float64((highest - inClose) / (highest - lowest) * -100.0)
 		if tempReal > 0.0 {
 			tempReal = 0.0
 		} else if tempReal < -100.0 {
@@ -456,8 +398,49 @@ func (sp *WILLRStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 	} else {
 		sp.cur_outReal = -50.0
 	}
-	sp.trailingIdx += 1
-	sp.today += 1
+	preHi = sp.hhPre
+	preHi = max(tempHT, preHi)
+	preLo = sp.llPre
+	preLo = min(tempLT, preLo)
+	sp.hhPre = preHi
+	sp.llPre = preLo
+	sp.cb_hhBuf[sp.hhBuf_Idx] = tempHT
+	sp.cb_llBuf[sp.hhBuf_Idx] = tempLT
+	sp.hhBuf_Idx = sp.hhBuf_Idx + 1
+	if sp.hhBuf_Idx > sp.maxIdx_hhBuf {
+		sp.hhBuf_Idx = 0
+	}
+	var _T0 int32
+	if sp.hhBuf_Idx < sp.lastP {
+		_T0 = sp.hhBuf_Idx + 1
+	} else {
+		_T0 = 0
+	}
+	ip = _T0
+	sufHi = sp.cb_hhBuf[ip]
+	sufHi = max(preHi, sufHi)
+	sufLo = sp.cb_llBuf[ip]
+	sufLo = min(preLo, sufLo)
+	if sp.hhBuf_Idx == 0 {
+		sufHi = sp.cb_hhBuf[sp.lastP]
+		sufLo = sp.cb_llBuf[sp.lastP]
+		ip = sp.lastP
+		cb_hhBuf = sp.cb_hhBuf
+		cb_llBuf = sp.cb_llBuf
+		for ip > 1 {
+			ip -= 1
+			tempReal = cb_hhBuf[ip]
+			sufHi = max(tempReal, sufHi)
+			cb_hhBuf[ip] = sufHi
+			tempReal = cb_llBuf[ip]
+			sufLo = min(tempReal, sufLo)
+			cb_llBuf[ip] = sufLo
+		}
+		sp.hhPre = -1.7976931348623157e308
+		sp.llPre = 1.7976931348623157e308
+	}
+	sp.hhRest = sufHi
+	sp.llRest = sufLo
 	return sp.cur_outReal, nil
 }
 
@@ -468,96 +451,18 @@ func (sp *WILLRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	if (inHigh-inHigh)+(inLow-inLow)+(inClose-inClose) != 0 {
 		return 0, BadParam
 	}
-	var tmp float64
+	var lowest float64
+	var highest float64
 	var tempReal float64
-	var today int32
-	var xMask int32
-	var x_inLow []float64
-	var x_inHigh []float64
+	var tempHT float64
+	var tempLT float64
 	var cur_outReal float64
-	highest := sp.highest
-	highestIdx := sp.highestIdx
-	var i int32
-	lowest := sp.lowest
-	lowestIdx := sp.lowestIdx
-	var pkSlot0 int32
-	var pkVal0 float64
-	var pkVal1 float64
-	pkSlot0 = sp.today & sp.xMask
-	pkVal0 = inHigh
-	pkVal1 = inLow
-	tmp = inLow
-	if lowestIdx < sp.trailingIdx {
-		lowestIdx = sp.trailingIdx
-		var _T0 float64
-		if lowestIdx&sp.xMask != pkSlot0 {
-			_T0 = sp.x_inLow[lowestIdx&sp.xMask]
-		} else {
-			_T0 = pkVal1
-		}
-		lowest = _T0
-		i = lowestIdx
-		today = sp.today
-		xMask = sp.xMask
-		x_inLow = sp.x_inLow
-		i++
-	scan0:
-		if i < today {
-			tmp = x_inLow[i&xMask]
-			if tmp < lowest {
-				lowestIdx = i
-				lowest = tmp
-				i++
-				goto scan0
-			}
-			i++
-			goto scan0
-		}
-		if i <= sp.today {
-			tmp = pkVal1
-			if tmp < lowest {
-				lowest = tmp
-			}
-		}
-	} else if tmp <= lowest {
-		lowest = tmp
-	}
-	tmp = inHigh
-	if highestIdx < sp.trailingIdx {
-		highestIdx = sp.trailingIdx
-		var _T1 float64
-		if highestIdx&sp.xMask != pkSlot0 {
-			_T1 = sp.x_inHigh[highestIdx&sp.xMask]
-		} else {
-			_T1 = pkVal0
-		}
-		highest = _T1
-		i = highestIdx
-		today = sp.today
-		xMask = sp.xMask
-		x_inHigh = sp.x_inHigh
-		i++
-	scan1:
-		if i < today {
-			tmp = x_inHigh[i&xMask]
-			if tmp > highest {
-				highestIdx = i
-				highest = tmp
-				i++
-				goto scan1
-			}
-			i++
-			goto scan1
-		}
-		if i <= sp.today {
-			tmp = pkVal0
-			if tmp > highest {
-				highest = tmp
-			}
-		}
-	} else if tmp >= highest {
-		highest = tmp
-	}
+	tempHT = inHigh
+	tempLT = inLow
+	highest = sp.hhRest
+	highest = max(tempHT, highest)
+	lowest = sp.llRest
+	lowest = min(tempLT, lowest)
 	if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
 		tempReal = float64((highest - inClose) / (highest - lowest) * -100.0)
 		if tempReal > 0.0 {
@@ -581,23 +486,35 @@ func (sp *WILLRStream) Value() float64 {
 // evolve separately and share only the [Core].
 func (sp *WILLRStream) Clone() *WILLRStream {
 	cl := *sp
-	cl.x_inHigh = append(sp.x_inHigh[:0:0], sp.x_inHigh...)
-	cl.x_inLow = append(sp.x_inLow[:0:0], sp.x_inLow...)
+	cl.cb_hhBuf = append(sp.cb_hhBuf[:0:0], sp.cb_hhBuf...)
+	cl.cb_llBuf = append(sp.cb_llBuf[:0:0], sp.cb_llBuf...)
 	return &cl
 }
 
 func (c *Core) willrOpenImpl(sp *WILLRStream, inHigh, inLow, inClose []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
+	var hhBuf []float64
+	var hhBuf_Idx int32
+	var maxIdx_hhBuf int32
+	var llBuf []float64
+	var maxIdx_llBuf int32
+	var preHi float64
+	var preLo float64
 	var lowest float64
 	var highest float64
-	var tmp float64
 	var tempReal float64
+	var hhPre float64
+	var hhRest float64
+	var sufHi float64
+	var llPre float64
+	var llRest float64
+	var sufLo float64
+	var tempHT float64
+	var tempLT float64
 	var outIdx int32
 	var nbInitialElementNeeded int32
-	var trailingIdx int32
-	var lowestIdx int32
-	var highestIdx int32
 	var today int32
-	var i int32
+	var ip int32
+	var lastP int32
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -627,56 +544,43 @@ func (c *Core) willrOpenImpl(sp *WILLRStream, inHigh, inLow, inClose []float64, 
 	}
 	outIdx = 0
 	today = startIdx
-	trailingIdx = startIdx - nbInitialElementNeeded
-	highestIdx = -1
-	lowestIdx = highestIdx
 	lowest = 0.0
 	highest = lowest
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	hhBuf = make([]float64, optInTimePeriod)
+	maxIdx_hhBuf = optInTimePeriod - 1
+	hhBuf_Idx = 0
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	llBuf = make([]float64, optInTimePeriod)
+	maxIdx_llBuf = optInTimePeriod - 1
+	lastP = optInTimePeriod - 1
+	hhPre = -1.7976931348623157e308
+	llPre = 1.7976931348623157e308
+	sufHi = inHigh[today-1]
+	sufLo = inLow[today-1]
+	ip = lastP
+	for ip > 0 {
+		tempReal = inHigh[today+ip-1-lastP]
+		sufHi = max(tempReal, sufHi)
+		hhBuf[ip] = sufHi
+		tempReal = inLow[today+ip-1-lastP]
+		sufLo = min(tempReal, sufLo)
+		llBuf[ip] = sufLo
+		ip -= 1
+	}
+	hhRest = sufHi
+	llRest = sufLo
 	for today <= endIdx {
-		tmp = inLow[today]
-		if lowestIdx < trailingIdx {
-			lowestIdx = trailingIdx
-			lowest = inLow[lowestIdx]
-			i = lowestIdx
-			i++
-		scan4:
-			if i <= today {
-				tmp = inLow[i]
-				if tmp < lowest {
-					lowestIdx = i
-					lowest = tmp
-					i++
-					goto scan4
-				}
-				i++
-				goto scan4
-			}
-		} else if tmp <= lowest {
-			lowestIdx = today
-			lowest = tmp
-		}
-		tmp = inHigh[today]
-		if highestIdx < trailingIdx {
-			highestIdx = trailingIdx
-			highest = inHigh[highestIdx]
-			i = highestIdx
-			i++
-		scan5:
-			if i <= today {
-				tmp = inHigh[i]
-				if tmp > highest {
-					highestIdx = i
-					highest = tmp
-					i++
-					goto scan5
-				}
-				i++
-				goto scan5
-			}
-		} else if tmp >= highest {
-			highestIdx = today
-			highest = tmp
-		}
+		tempHT = inHigh[today]
+		tempLT = inLow[today]
+		highest = hhRest
+		highest = max(tempHT, highest)
+		lowest = llRest
+		lowest = min(tempLT, lowest)
 		if !isZeroScaled(highest-lowest, math.Abs(highest)+math.Abs(lowest)) {
 			tempReal = float64((highest - inClose[today]) / (highest - lowest) * -100.0)
 			if tempReal > 0.0 {
@@ -690,35 +594,68 @@ func (c *Core) willrOpenImpl(sp *WILLRStream, inHigh, inLow, inClose []float64, 
 			outReal[outIdx*outStride] = -50.0
 			outIdx++
 		}
-		trailingIdx += 1
+		preHi = hhPre
+		preHi = max(tempHT, preHi)
+		preLo = llPre
+		preLo = min(tempLT, preLo)
+		hhPre = preHi
+		llPre = preLo
+		hhBuf[hhBuf_Idx] = tempHT
+		llBuf[hhBuf_Idx] = tempLT
+		hhBuf_Idx++
+		if hhBuf_Idx > maxIdx_hhBuf {
+			hhBuf_Idx = 0
+		}
+		var _T1 int32
+		if hhBuf_Idx < lastP {
+			_T1 = hhBuf_Idx + 1
+		} else {
+			_T1 = 0
+		}
+		ip = _T1
+		sufHi = hhBuf[ip]
+		sufHi = max(preHi, sufHi)
+		sufLo = llBuf[ip]
+		sufLo = min(preLo, sufLo)
+		if hhBuf_Idx == 0 {
+			sufHi = hhBuf[lastP]
+			sufLo = llBuf[lastP]
+			ip = lastP
+			for ip > 1 {
+				ip -= 1
+				tempReal = hhBuf[ip]
+				sufHi = max(tempReal, sufHi)
+				hhBuf[ip] = sufHi
+				tempReal = llBuf[ip]
+				sufLo = min(tempReal, sufLo)
+				llBuf[ip] = sufLo
+			}
+			hhPre = -1.7976931348623157e308
+			llPre = 1.7976931348623157e308
+		}
+		hhRest = sufHi
+		llRest = sufLo
 		today += 1
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	capX := today - trailingIdx + 1
-	if capX < 1 || capX > historyLen {
+	capCb_hhBuf := maxIdx_hhBuf + 1
+	if capCb_hhBuf > historyLen+1 {
 		return InternalError
 	}
-	physX := int32(1)
-	for physX < capX {
-		physX <<= 1
+	capCb_llBuf := maxIdx_llBuf + 1
+	if capCb_llBuf > historyLen+1 {
+		return InternalError
 	}
-	capX_inHigh := make([]float64, physX)
-	capX_inLow := make([]float64, physX)
-	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
-		capX_inHigh[fillJ&(physX-1)] = inHigh[fillJ]
-		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
-	}
-	sp.lowest = lowest
-	sp.highest = highest
-	sp.trailingIdx = trailingIdx
-	sp.lowestIdx = lowestIdx
-	sp.highestIdx = highestIdx
-	sp.i = i
-	sp.today = today
-	sp.xMask = physX - 1
-	sp.x_inHigh = capX_inHigh
-	sp.x_inLow = capX_inLow
+	sp.hhPre = hhPre
+	sp.hhRest = hhRest
+	sp.llPre = llPre
+	sp.llRest = llRest
+	sp.lastP = lastP
+	sp.hhBuf_Idx = hhBuf_Idx
+	sp.maxIdx_hhBuf = maxIdx_hhBuf
+	sp.cb_hhBuf = hhBuf
+	sp.cb_llBuf = llBuf
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
 }

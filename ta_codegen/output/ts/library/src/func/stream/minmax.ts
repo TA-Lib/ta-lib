@@ -12,7 +12,7 @@ import type { minmax } from '../batch/minmax.ts';
 
 /**** Streaming API *****/
 
-/* Using minmax_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+/* Using minmax_ALT2 for TA_ALT={STREAM,TS} */
 
 const finite = Number.isFinite;
 
@@ -392,9 +392,6 @@ function minmaxOpenImpl(
    * oldest bar for the whole leg (and the reverse on the way down). A flat
    * stretch pins both. Random-walk input is the favourable case, where
    * rescans are rare.
-   *
-   * Slower than the block scan the batch tier runs; it is here because one
-   * bar at a time is exactly what the streaming tier needs. See issue #147.
    */
   outIdx = 0;
   today = startIdx;

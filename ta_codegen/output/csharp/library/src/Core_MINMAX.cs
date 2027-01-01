@@ -145,8 +145,8 @@ public partial class Core
        * array holds COPIES, so input and output may alias.
        *
        * Producing a whole block at a time is also why this cannot be turned
-       * into a per-bar automaton, so the streaming tier runs minmax_ALT1
-       * below. See issue #147.
+       * into a per-bar automaton, so the streaming tier runs
+       * an alternate. See issue #147.
        */
       outIdx = 0;
       today = startIdx;
@@ -568,15 +568,15 @@ public partial class Core
    /// </remarks>
    public sealed class MinmaxStream
    {
-      internal double highest;
-      internal double lowest;
-      internal int trailingIdx;
-      internal int highestIdx;
-      internal int lowestIdx;
-      internal int i;
-      internal int today;
-      internal int xMask;
-      internal double[] x_inReal = [];
+      internal double hhPre;
+      internal double hhRest;
+      internal double llPre;
+      internal double llRest;
+      internal int lastP;
+      internal int hhBuf_Idx;
+      internal int maxIdx_hhBuf;
+      internal double[] cb_hhBuf = [];
+      internal double[] cb_llBuf = [];
       internal double cur_outMin;
       internal double cur_outMax;
       internal int outRangeBegIdx;
@@ -619,16 +619,17 @@ public partial class Core
 
       internal MinmaxStream( MinmaxStream other )
       {
-         this.highest = other.highest;
-         this.lowest = other.lowest;
-         this.trailingIdx = other.trailingIdx;
-         this.highestIdx = other.highestIdx;
-         this.lowestIdx = other.lowestIdx;
-         this.i = other.i;
-         this.today = other.today;
-         this.xMask = other.xMask;
-         this.x_inReal = new double[other.x_inReal.Length];
-         Array.Copy( other.x_inReal, this.x_inReal, other.x_inReal.Length );
+         this.hhPre = other.hhPre;
+         this.hhRest = other.hhRest;
+         this.llPre = other.llPre;
+         this.llRest = other.llRest;
+         this.lastP = other.lastP;
+         this.hhBuf_Idx = other.hhBuf_Idx;
+         this.maxIdx_hhBuf = other.maxIdx_hhBuf;
+         this.cb_hhBuf = new double[other.cb_hhBuf.Length];
+         Array.Copy( other.cb_hhBuf, this.cb_hhBuf, other.cb_hhBuf.Length );
+         this.cb_llBuf = new double[other.cb_llBuf.Length];
+         Array.Copy( other.cb_llBuf, this.cb_llBuf, other.cb_llBuf.Length );
          this.cur_outMin = other.cur_outMin;
          this.cur_outMax = other.cur_outMax;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -679,61 +680,18 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MINMAX", "peek", nameof(inReal));
          MinmaxStream sp = this;
-         double tmpHigh;
-         double tmpLow;
+         double highest;
+         double lowest;
+         double tempHT;
+         double tempLT;
          double cur_outMax;
          double cur_outMin;
-         double highest = sp.highest;
-         int highestIdx = sp.highestIdx;
-         int i;
-         double lowest = sp.lowest;
-         int lowestIdx = sp.lowestIdx;
-         int pkSlot0;
-         double pkVal0;
-         pkSlot0 = sp.today & sp.xMask;
-         pkVal0 = inReal;
-         tmpHigh = inReal;
-         tmpLow = tmpHigh;
-         if( highestIdx < sp.trailingIdx ) {
-            highestIdx = sp.trailingIdx;
-            highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[highestIdx & sp.xMask] : pkVal0;
-            i = highestIdx;
-            while( ++i < sp.today ) {
-               tmpHigh = sp.x_inReal[i & sp.xMask];
-               if( tmpHigh > highest ) {
-                  highestIdx = i;
-                  highest = tmpHigh;
-               }
-            }
-            if( i <= sp.today ) {
-               tmpHigh = pkVal0;
-               if( tmpHigh > highest ) {
-                  highest = tmpHigh;
-               }
-            }
-         } else if( tmpHigh >= highest ) {
-            highest = tmpHigh;
-         }
-         if( lowestIdx < sp.trailingIdx ) {
-            lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
-            i = lowestIdx;
-            while( ++i < sp.today ) {
-               tmpLow = sp.x_inReal[i & sp.xMask];
-               if( tmpLow < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmpLow;
-               }
-            }
-            if( i <= sp.today ) {
-               tmpLow = pkVal0;
-               if( tmpLow < lowest ) {
-                  lowest = tmpLow;
-               }
-            }
-         } else if( tmpLow <= lowest ) {
-            lowest = tmpLow;
-         }
+         tempHT = inReal;
+         tempLT = inReal;
+         highest = sp.hhRest;
+         highest = MaxGt(tempHT, highest);
+         lowest = sp.llRest;
+         lowest = MinLt(tempLT, lowest);
          cur_outMax = highest;
          cur_outMin = lowest;
          return new MinmaxValue(cur_outMin, cur_outMax);
@@ -758,62 +716,88 @@ public partial class Core
 
    private static void MinmaxStepImpl( MinmaxStream sp, double inReal )
    {
-      double tmpHigh;
-      double tmpLow;
-      sp.x_inReal[sp.today & sp.xMask] = inReal;
-      tmpHigh = inReal;
-      tmpLow = tmpHigh;
-      if( sp.highestIdx < sp.trailingIdx ) {
-         sp.highestIdx = sp.trailingIdx;
-         sp.highest = sp.x_inReal[sp.highestIdx & sp.xMask];
-         sp.i = sp.highestIdx;
-         while( ++sp.i <= sp.today ) {
-            tmpHigh = sp.x_inReal[sp.i & sp.xMask];
-            if( tmpHigh > sp.highest ) {
-               sp.highestIdx = sp.i;
-               sp.highest = tmpHigh;
-            }
-         }
-      } else if( tmpHigh >= sp.highest ) {
-         sp.highestIdx = sp.today;
-         sp.highest = tmpHigh;
+      double preHi;
+      double preLo;
+      double highest;
+      double lowest;
+      double tempReal;
+      double sufHi;
+      double sufLo;
+      double tempHT;
+      double tempLT;
+      int ip;
+      tempHT = inReal;
+      tempLT = inReal;
+      highest = sp.hhRest;
+      highest = MaxGt(tempHT, highest);
+      lowest = sp.llRest;
+      lowest = MinLt(tempLT, lowest);
+      sp.cur_outMax = highest;
+      sp.cur_outMin = lowest;
+      preHi = sp.hhPre;
+      preHi = MaxGt(tempHT, preHi);
+      preLo = sp.llPre;
+      preLo = MinLt(tempLT, preLo);
+      sp.hhPre = preHi;
+      sp.llPre = preLo;
+      sp.cb_hhBuf[sp.hhBuf_Idx] = tempHT;
+      sp.cb_llBuf[sp.hhBuf_Idx] = tempLT;
+      sp.hhBuf_Idx = sp.hhBuf_Idx + 1;
+      if( sp.hhBuf_Idx > sp.maxIdx_hhBuf ) {
+         sp.hhBuf_Idx = 0;
       }
-      if( sp.lowestIdx < sp.trailingIdx ) {
-         sp.lowestIdx = sp.trailingIdx;
-         sp.lowest = sp.x_inReal[sp.lowestIdx & sp.xMask];
-         sp.i = sp.lowestIdx;
-         while( ++sp.i <= sp.today ) {
-            tmpLow = sp.x_inReal[sp.i & sp.xMask];
-            if( tmpLow < sp.lowest ) {
-               sp.lowestIdx = sp.i;
-               sp.lowest = tmpLow;
-            }
+      ip = (sp.hhBuf_Idx < sp.lastP) ? sp.hhBuf_Idx + 1 : 0;
+      sufHi = sp.cb_hhBuf[ip];
+      sufHi = MaxGt(preHi, sufHi);
+      sufLo = sp.cb_llBuf[ip];
+      sufLo = MinLt(preLo, sufLo);
+      if( sp.hhBuf_Idx == 0 ) {
+         sufHi = sp.cb_hhBuf[sp.lastP];
+         sufLo = sp.cb_llBuf[sp.lastP];
+         ip = sp.lastP;
+         while( ip > 1 ) {
+            ip -= 1;
+            tempReal = sp.cb_hhBuf[ip];
+            sufHi = MaxGt(tempReal, sufHi);
+            sp.cb_hhBuf[ip] = sufHi;
+            tempReal = sp.cb_llBuf[ip];
+            sufLo = MinLt(tempReal, sufLo);
+            sp.cb_llBuf[ip] = sufLo;
          }
-      } else if( tmpLow <= sp.lowest ) {
-         sp.lowestIdx = sp.today;
-         sp.lowest = tmpLow;
+         sp.hhPre = -1.7976931348623157e308;
+         sp.llPre = 1.7976931348623157e308;
       }
-      sp.cur_outMax = sp.highest;
-      sp.cur_outMin = sp.lowest;
-      sp.trailingIdx += 1;
-      sp.today += 1;
+      sp.hhRest = sufHi;
+      sp.llRest = sufLo;
    }
 
    private RetCode MinmaxOpenImpl( MinmaxStream sp, ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outMin, Span<double> outMax, int outStride )
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double highest;
-      double lowest;
-      double tmpHigh = 0;
-      double tmpLow = 0;
+      double[] hhBuf = [];
+      int hhBuf_Idx = 0;
+      int maxIdx_hhBuf = 0;
+      double[] llBuf = [];
+      int maxIdx_llBuf = 0;
+      double preHi = 0;
+      double preLo = 0;
+      double highest = 0;
+      double lowest = 0;
+      double tempReal = 0;
+      double hhPre;
+      double hhRest;
+      double sufHi;
+      double llPre;
+      double llRest;
+      double sufLo;
+      double tempHT = 0;
+      double tempLT = 0;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx;
       int today;
-      int i = 0;
-      int highestIdx;
-      int lowestIdx;
+      int ip;
+      int lastP;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -846,71 +830,82 @@ public partial class Core
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer.
-       *
-       * The highest and lowest values of the window are cached with their
-       * indices; the window is rescanned only when a cached extremum drops out
-       * of it. That is O(1)
-       * per bar while the extremum sits away from the trailing edge, but it is
-       * not amortized O(1): an extremum on the oldest in-window bar drops out
-       * on the very next bar, so the rescan repeats and the cost stays
-       * O(period) per bar for as long as that persists.
-       *
-       * Tracking both extrema keeps that state going through a trend: while
-       * the high is refreshed by each new bar, the low stays pinned at the
-       * oldest bar for the whole leg (and the reverse on the way down). A flat
-       * stretch pins both. Random-walk input is the favourable case, where
-       * rescans are rare.
-       *
-       * Slower than the block scan the batch tier runs; it is here because one
-       * bar at a time is exactly what the streaming tier needs. See issue #147.
-       */
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      highestIdx = -1;
-      highest = 0.0;
-      lowestIdx = -1;
-      lowest = 0.0;
+      /* Two pieces per window, both in the ring: the slots still to be replaced
+       * hold the extreme of everything from that bar to the end of its block, and
+       * the running extreme covers the bars of the block in progress. Each bar
+       * leaves the extreme of the next window less its newest bar, which is all
+       * the next output needs. The ring starts on a block boundary, holding the
+       * bars before the first.
+       */
+      if( optInTimePeriod < 1 ) return RetCode.InternalError;
+      hhBuf = new double[optInTimePeriod];
+      maxIdx_hhBuf = (optInTimePeriod)-1;
+      hhBuf_Idx = 0;
+      if( optInTimePeriod < 1 ) return RetCode.InternalError;
+      llBuf = new double[optInTimePeriod];
+      maxIdx_llBuf = (optInTimePeriod)-1;
+      lastP = optInTimePeriod - 1;
+      hhPre = -1.7976931348623157e308;
+      llPre = 1.7976931348623157e308;
+      sufHi = inReal[today - 1];
+      sufLo = inReal[today - 1];
+      ip = lastP;
+      while( ip > 0 ) {
+         tempReal = inReal[today + ip - 1 - lastP];
+         sufHi = MaxGt(tempReal, sufHi);
+         hhBuf[ip] = sufHi;
+         tempReal = inReal[today + ip - 1 - lastP];
+         sufLo = MinLt(tempReal, sufLo);
+         llBuf[ip] = sufLo;
+         ip -= 1;
+      }
+      hhRest = sufHi;
+      llRest = sufLo;
       while( today <= endIdx ) {
-         tmpHigh = inReal[today];
-         tmpLow = tmpHigh;
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inReal[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmpHigh = inReal[i];
-               if( tmpHigh > highest ) {
-                  highestIdx = i;
-                  highest = tmpHigh;
-               }
-            }
-         } else if( tmpHigh >= highest ) {
-            highestIdx = today;
-            highest = tmpHigh;
-         }
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inReal[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmpLow = inReal[i];
-               if( tmpLow < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmpLow;
-               }
-            }
-         } else if( tmpLow <= lowest ) {
-            lowestIdx = today;
-            lowest = tmpLow;
-         }
+         tempHT = inReal[today];
+         tempLT = inReal[today];
+         highest = hhRest;
+         highest = MaxGt(tempHT, highest);
+         lowest = llRest;
+         lowest = MinLt(tempLT, lowest);
          outMax[outIdx * outStride] = highest;
          outMin[outIdx * outStride] = lowest;
          outIdx += 1;
-         trailingIdx += 1;
+         preHi = hhPre;
+         preHi = MaxGt(tempHT, preHi);
+         preLo = llPre;
+         preLo = MinLt(tempLT, preLo);
+         hhPre = preHi;
+         llPre = preLo;
+         hhBuf[hhBuf_Idx] = tempHT;
+         llBuf[hhBuf_Idx] = tempLT;
+         hhBuf_Idx++;
+         if( hhBuf_Idx > maxIdx_hhBuf ) { hhBuf_Idx = 0; }
+         ip = (hhBuf_Idx < lastP) ? hhBuf_Idx + 1 : 0;
+         sufHi = hhBuf[ip];
+         sufHi = MaxGt(preHi, sufHi);
+         sufLo = llBuf[ip];
+         sufLo = MinLt(preLo, sufLo);
+         if( hhBuf_Idx == 0 ) {
+            sufHi = hhBuf[lastP];
+            sufLo = llBuf[lastP];
+            ip = lastP;
+            while( ip > 1 ) {
+               ip -= 1;
+               tempReal = hhBuf[ip];
+               sufHi = MaxGt(tempReal, sufHi);
+               hhBuf[ip] = sufHi;
+               tempReal = llBuf[ip];
+               sufLo = MinLt(tempReal, sufLo);
+               llBuf[ip] = sufLo;
+            }
+            hhPre = -1.7976931348623157e308;
+            llPre = 1.7976931348623157e308;
+         }
+         hhRest = sufHi;
+         llRest = sufLo;
          today += 1;
       }
       /* Keep the outBegIdx relative to the
@@ -919,27 +914,23 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      int capX = today - trailingIdx + 1;
-      if( capX < 1 || capX > historyLen ) {
+      int capCb_hhBuf = maxIdx_hhBuf + 1;
+      if( capCb_hhBuf > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      int physX = 1;
-      while( physX < capX ) {
-         physX <<= 1;
+      int capCb_llBuf = maxIdx_llBuf + 1;
+      if( capCb_llBuf > historyLen + 1 ) {
+         return RetCode.InternalError;
       }
-      double[] capX_inReal = new double[physX];
-      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
-         capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
-      }
-      sp.highest = highest;
-      sp.lowest = lowest;
-      sp.trailingIdx = trailingIdx;
-      sp.highestIdx = highestIdx;
-      sp.lowestIdx = lowestIdx;
-      sp.i = i;
-      sp.today = today;
-      sp.xMask = physX - 1;
-      sp.x_inReal = capX_inReal;
+      sp.hhPre = hhPre;
+      sp.hhRest = hhRest;
+      sp.llPre = llPre;
+      sp.llRest = llRest;
+      sp.lastP = lastP;
+      sp.hhBuf_Idx = hhBuf_Idx;
+      sp.maxIdx_hhBuf = maxIdx_hhBuf;
+      sp.cb_hhBuf = hhBuf;
+      sp.cb_llBuf = llBuf;
       sp.cur_outMin = outMin[(outNBElement - 1) * outStride];
       sp.cur_outMax = outMax[(outNBElement - 1) * outStride];
       return RetCode.Success;

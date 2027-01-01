@@ -785,9 +785,9 @@ fn go_stream_update_scans_take_their_own_back_edge() {
         backends::go::generate(&func, &enums, common::make_registry(), common::make_helpers())
     };
     let cases: [(&str, &str, &[&str]); 3] = [
-        ("max", "func (sp *MAXStream) Update(", &["if tmp > highest {"]),
-        ("max", "func (sp *MAXStream) Peek(", &["if tmp > highest {"]),
-        ("willr", "func (sp *WILLRStream) Update(", &["if tmp < lowest {", "if tmp > highest {"]),
+        ("maxindex", "func (sp *MAXINDEXStream) Update(", &["if tmp >= highest {"]),
+        ("maxindex", "func (sp *MAXINDEXStream) Peek(", &["if tmp >= highest {"]),
+        ("stochf", "func (sp *STOCHFStream) Update(", &["if tmp < lowest {", "if tmp > highest {"]),
     ];
     for (name, decl, compares) in cases {
         let src = source(name);
@@ -819,7 +819,7 @@ fn go_stream_update_scans_take_their_own_back_edge() {
         }
         rewritten += scans.len();
     }
-    assert!(rewritten >= 94, "only {rewritten} stream rescans take their own back edge");
+    assert!(rewritten >= 56, "only {rewritten} stream rescans take their own back edge");
 }
 
 /// A composed frame's rescan runs on locals as a plain frame's does: STOCH's
@@ -869,7 +869,9 @@ fn go_an_update_scan_rendered_with_a_select_steps_in_its_loop() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ta_codegen/input/max/max.c");
     let anchor = "   outIdx = 0;\n   today       = startIdx;\n   trailingIdx = startIdx-nbInitialElementNeeded;\n";
     let scan = "   i = trailingIdx;\n   highest = inReal[i];\n   while( ++i<today )\n   {\n      tmp = inReal[i];\n      outReal[0] = tmp;\n      if( tmp > highest )\n      {\n         highest = tmp;\n      }\n   }\n";
-    let base = std::fs::read_to_string(path).unwrap();
+    let rescan = "/* PRAGMA TA_ALT={STREAM,JAVA} */\n";
+    let base = std::fs::read_to_string(path).unwrap().replacen(rescan, &format!("{rescan}{}", rescan.replace("JAVA", "GO")), 1);
+    assert!(base.contains("TA_ALT={STREAM,GO}"), "max.c moved its rescan's claims");
     let at = base.rfind(anchor).expect("max.c moved its anchor") + anchor.len();
     let source = format!("{}{scan}{}", &base[..at], &base[at..]);
     let (mut func, enums) = common::load_indicator_with_source("max", &source);

@@ -1759,6 +1759,7 @@ fn peek_frame_arm_named(
     .ok()?;
     let bufs = streaming::transition_buffers(model, names);
     let (locals, body_ir) = localize_state_writes(func, &pt.body, &[], &bufs)?;
+    let body_ir = super::block_extremes::compared(body_ir);
     // The transition's own early exit — the param-degenerate identity
     // short-circuit — is valueless, because a step returns `void`. Inline in
     // `peek` it exits a method that answers a value.

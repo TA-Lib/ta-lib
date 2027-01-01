@@ -150,11 +150,11 @@ public partial class Core
       }
       lookbackTotal = optInTimePeriod - 1;
       unstablePeriod = nbInitialElementNeeded - lookbackTotal;
-      /* Same values as fisher_ALT1 below, which carries the formula. Only the
+      /* Same values as fisher_ALT2 below, which carries the formula. Only the
        * channel differs: a Van Herk / Gil-Werman block scan (WILLR's, issue
        * #147) over the midpoints, so the cost per bar does not depend on the
        * period or on the shape of the input, where the cached extremum of
-       * fisher_ALT1 rescans its whole window on every bar of a flat or
+       * fisher_ALT2 rescans its whole window on every bar of a flat or
        * trending stretch. Every scratch array holds copies, so an output may
        * alias an input.
        */
@@ -645,18 +645,17 @@ public partial class Core
    /// </remarks>
    public sealed class FisherStream
    {
-      internal double highest;
-      internal double lowest;
       internal double smoothed;
       internal double prevFish;
-      internal int trailingIdx;
-      internal int highestIdx;
-      internal int lowestIdx;
-      internal int i;
-      internal int today;
-      internal int xMask;
-      internal double[] x_inHigh = [];
-      internal double[] x_inLow = [];
+      internal double hhPre;
+      internal double hhRest;
+      internal double llPre;
+      internal double llRest;
+      internal int lastP;
+      internal int hhBuf_Idx;
+      internal int maxIdx_hhBuf;
+      internal double[] cb_hhBuf = [];
+      internal double[] cb_llBuf = [];
       internal double cur_outFisher;
       internal double cur_outTrigger;
       internal int outRangeBegIdx;
@@ -699,20 +698,19 @@ public partial class Core
 
       internal FisherStream( FisherStream other )
       {
-         this.highest = other.highest;
-         this.lowest = other.lowest;
          this.smoothed = other.smoothed;
          this.prevFish = other.prevFish;
-         this.trailingIdx = other.trailingIdx;
-         this.highestIdx = other.highestIdx;
-         this.lowestIdx = other.lowestIdx;
-         this.i = other.i;
-         this.today = other.today;
-         this.xMask = other.xMask;
-         this.x_inHigh = new double[other.x_inHigh.Length];
-         Array.Copy( other.x_inHigh, this.x_inHigh, other.x_inHigh.Length );
-         this.x_inLow = new double[other.x_inLow.Length];
-         Array.Copy( other.x_inLow, this.x_inLow, other.x_inLow.Length );
+         this.hhPre = other.hhPre;
+         this.hhRest = other.hhRest;
+         this.llPre = other.llPre;
+         this.llRest = other.llRest;
+         this.lastP = other.lastP;
+         this.hhBuf_Idx = other.hhBuf_Idx;
+         this.maxIdx_hhBuf = other.maxIdx_hhBuf;
+         this.cb_hhBuf = new double[other.cb_hhBuf.Length];
+         Array.Copy( other.cb_hhBuf, this.cb_hhBuf, other.cb_hhBuf.Length );
+         this.cb_llBuf = new double[other.cb_llBuf.Length];
+         Array.Copy( other.cb_llBuf, this.cb_llBuf, other.cb_llBuf.Length );
          this.cur_outFisher = other.cur_outFisher;
          this.cur_outTrigger = other.cur_outTrigger;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -766,84 +764,23 @@ public partial class Core
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("FISHER", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          FisherStream sp = this;
          double price;
+         double highest;
+         double lowest;
          double ratio;
          double fish;
          double tempReal;
-         double tempHigh;
-         double tempLow;
          double cur_outFisher;
          double cur_outTrigger;
-         double highest = sp.highest;
-         int highestIdx = sp.highestIdx;
-         int i;
-         double lowest = sp.lowest;
-         int lowestIdx = sp.lowestIdx;
          double smoothed = sp.smoothed;
-         int pkSlot0;
-         double pkVal0;
-         double pkVal1;
-         pkSlot0 = sp.today & sp.xMask;
-         pkVal0 = inHigh;
-         pkVal1 = inLow;
          /* The channel, over the midpoints rather than over the highs and the
           * lows separately: this indicator reads one series, which happens to be
-          * (H+L)/2, so both extremes come from that same series. STOCH's shape,
-          * with the midpoint recomputed on the rare rescan rather than held in a
-          * buffer the caller would have to own.
+          * (H+L)/2, so both extremes come from that same series.
           */
          price = (inHigh + inLow) / 2.0;
-         if( highestIdx < sp.trailingIdx ) {
-            highestIdx = sp.trailingIdx;
-            tempHigh = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-            tempLow = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[highestIdx & sp.xMask] : pkVal1;
-            highest = (tempHigh + tempLow) / 2.0;
-            i = highestIdx;
-            while( ++i < sp.today ) {
-               tempHigh = sp.x_inHigh[i & sp.xMask];
-               tempLow = sp.x_inLow[i & sp.xMask];
-               tempReal = (tempHigh + tempLow) / 2.0;
-               if( tempReal > highest ) {
-                  highestIdx = i;
-                  highest = tempReal;
-               }
-            }
-            if( i <= sp.today ) {
-               tempHigh = pkVal0;
-               tempLow = pkVal1;
-               tempReal = (tempHigh + tempLow) / 2.0;
-               if( tempReal > highest ) {
-                  highest = tempReal;
-               }
-            }
-         } else if( price >= highest ) {
-            highest = price;
-         }
-         if( lowestIdx < sp.trailingIdx ) {
-            lowestIdx = sp.trailingIdx;
-            tempHigh = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[lowestIdx & sp.xMask] : pkVal0;
-            tempLow = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-            lowest = (tempHigh + tempLow) / 2.0;
-            i = lowestIdx;
-            while( ++i < sp.today ) {
-               tempHigh = sp.x_inHigh[i & sp.xMask];
-               tempLow = sp.x_inLow[i & sp.xMask];
-               tempReal = (tempHigh + tempLow) / 2.0;
-               if( tempReal < lowest ) {
-                  lowestIdx = i;
-                  lowest = tempReal;
-               }
-            }
-            if( i <= sp.today ) {
-               tempHigh = pkVal0;
-               tempLow = pkVal1;
-               tempReal = (tempHigh + tempLow) / 2.0;
-               if( tempReal < lowest ) {
-                  lowest = tempReal;
-               }
-            }
-         } else if( price <= lowest ) {
-            lowest = price;
-         }
+         highest = sp.hhRest;
+         highest = MaxGt(price, highest);
+         lowest = sp.llRest;
+         lowest = MinLt(price, lowest);
          /* A flat window answers the neutral position rather than dividing by
           * its own zero range. The band is the range against its own two
           * extremes, STOCH's test: a fixed constant answers "flat" for every
@@ -900,59 +837,26 @@ public partial class Core
 
    private static void FisherStepImpl( FisherStream sp, double inHigh, double inLow )
    {
+      double preHi;
+      double preLo;
       double price;
+      double highest;
+      double lowest;
       double ratio;
       double fish;
       double tempReal;
-      double tempHigh;
-      double tempLow;
-      sp.x_inHigh[sp.today & sp.xMask] = inHigh;
-      sp.x_inLow[sp.today & sp.xMask] = inLow;
+      double sufHi;
+      double sufLo;
+      int ip;
       /* The channel, over the midpoints rather than over the highs and the
        * lows separately: this indicator reads one series, which happens to be
-       * (H+L)/2, so both extremes come from that same series. STOCH's shape,
-       * with the midpoint recomputed on the rare rescan rather than held in a
-       * buffer the caller would have to own.
+       * (H+L)/2, so both extremes come from that same series.
        */
       price = (inHigh + inLow) / 2.0;
-      if( sp.highestIdx < sp.trailingIdx ) {
-         sp.highestIdx = sp.trailingIdx;
-         tempHigh = sp.x_inHigh[sp.highestIdx & sp.xMask];
-         tempLow = sp.x_inLow[sp.highestIdx & sp.xMask];
-         sp.highest = (tempHigh + tempLow) / 2.0;
-         sp.i = sp.highestIdx;
-         while( ++sp.i <= sp.today ) {
-            tempHigh = sp.x_inHigh[sp.i & sp.xMask];
-            tempLow = sp.x_inLow[sp.i & sp.xMask];
-            tempReal = (tempHigh + tempLow) / 2.0;
-            if( tempReal > sp.highest ) {
-               sp.highestIdx = sp.i;
-               sp.highest = tempReal;
-            }
-         }
-      } else if( price >= sp.highest ) {
-         sp.highestIdx = sp.today;
-         sp.highest = price;
-      }
-      if( sp.lowestIdx < sp.trailingIdx ) {
-         sp.lowestIdx = sp.trailingIdx;
-         tempHigh = sp.x_inHigh[sp.lowestIdx & sp.xMask];
-         tempLow = sp.x_inLow[sp.lowestIdx & sp.xMask];
-         sp.lowest = (tempHigh + tempLow) / 2.0;
-         sp.i = sp.lowestIdx;
-         while( ++sp.i <= sp.today ) {
-            tempHigh = sp.x_inHigh[sp.i & sp.xMask];
-            tempLow = sp.x_inLow[sp.i & sp.xMask];
-            tempReal = (tempHigh + tempLow) / 2.0;
-            if( tempReal < sp.lowest ) {
-               sp.lowestIdx = sp.i;
-               sp.lowest = tempReal;
-            }
-         }
-      } else if( price <= sp.lowest ) {
-         sp.lowestIdx = sp.today;
-         sp.lowest = price;
-      }
+      highest = sp.hhRest;
+      highest = MaxGt(price, highest);
+      lowest = sp.llRest;
+      lowest = MinLt(price, lowest);
       /* A flat window answers the neutral position rather than dividing by
        * its own zero range. The band is the range against its own two
        * extremes, STOCH's test: a fixed constant answers "flat" for every
@@ -961,9 +865,9 @@ public partial class Core
        * contributes nothing and both recursions decay on their own
        * coefficients.
        */
-      tempReal = sp.highest - sp.lowest;
-      if( !(Math.Abs(tempReal) <= 0.00000000000001 * (Math.Abs(sp.highest) + Math.Abs(sp.lowest))) ) {
-         ratio = (price - sp.lowest) / tempReal;
+      tempReal = highest - lowest;
+      if( !(Math.Abs(tempReal) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
+         ratio = (price - lowest) / tempReal;
       } else {
          ratio = 0.5;
       }
@@ -988,33 +892,75 @@ public partial class Core
        */
       sp.cur_outTrigger = sp.prevFish;
       sp.prevFish = fish;
-      sp.trailingIdx += 1;
-      sp.today += 1;
+      preHi = sp.hhPre;
+      preHi = MaxGt(price, preHi);
+      preLo = sp.llPre;
+      preLo = MinLt(price, preLo);
+      sp.hhPre = preHi;
+      sp.llPre = preLo;
+      sp.cb_hhBuf[sp.hhBuf_Idx] = price;
+      sp.cb_llBuf[sp.hhBuf_Idx] = price;
+      sp.hhBuf_Idx = sp.hhBuf_Idx + 1;
+      if( sp.hhBuf_Idx > sp.maxIdx_hhBuf ) {
+         sp.hhBuf_Idx = 0;
+      }
+      ip = (sp.hhBuf_Idx < sp.lastP) ? sp.hhBuf_Idx + 1 : 0;
+      sufHi = sp.cb_hhBuf[ip];
+      sufHi = MaxGt(preHi, sufHi);
+      sufLo = sp.cb_llBuf[ip];
+      sufLo = MinLt(preLo, sufLo);
+      if( sp.hhBuf_Idx == 0 ) {
+         sufHi = sp.cb_hhBuf[sp.lastP];
+         sufLo = sp.cb_llBuf[sp.lastP];
+         ip = sp.lastP;
+         while( ip > 1 ) {
+            ip -= 1;
+            tempReal = sp.cb_hhBuf[ip];
+            sufHi = MaxGt(tempReal, sufHi);
+            sp.cb_hhBuf[ip] = sufHi;
+            tempReal = sp.cb_llBuf[ip];
+            sufLo = MinLt(tempReal, sufLo);
+            sp.cb_llBuf[ip] = sufLo;
+         }
+         sp.hhPre = -1.7976931348623157e308;
+         sp.llPre = 1.7976931348623157e308;
+      }
+      sp.hhRest = sufHi;
+      sp.llRest = sufLo;
    }
 
    private RetCode FisherOpenImpl( FisherStream sp, ReadOnlySpan<double> inHigh, ReadOnlySpan<double> inLow, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outFisher, Span<double> outTrigger, int outStride )
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double price = 0;
-      double highest;
-      double lowest;
+      double[] hhBuf = [];
+      int hhBuf_Idx = 0;
+      int maxIdx_hhBuf = 0;
+      double[] llBuf = [];
+      int maxIdx_llBuf = 0;
+      double preHi = 0;
+      double preLo = 0;
+      double price;
+      double highest = 0;
+      double lowest = 0;
       double ratio = 0;
       double smoothed;
       double fish = 0;
       double prevFish;
       double tempReal = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
+      double hhPre;
+      double hhRest;
+      double sufHi;
+      double llPre;
+      double llRest;
+      double sufLo;
       int outIdx;
       int lookbackTotal;
       int unstablePeriod;
       int nbInitialElementNeeded;
       int today;
-      int trailingIdx;
-      int highestIdx;
-      int lowestIdx;
-      int i = 0;
+      int ip;
+      int lastP;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1062,58 +1008,48 @@ public partial class Core
       smoothed = 0.0;
       prevFish = 0.0;
       today = startIdx - unstablePeriod;
-      trailingIdx = today - lookbackTotal;
-      highestIdx = -1;
-      highest = 0.0;
-      lowestIdx = -1;
-      lowest = 0.0;
       outIdx = 0;
+      /* Two pieces per window, both in the ring: the slots still to be replaced
+       * hold the extreme of everything from that bar to the end of its block, and
+       * the running extreme covers the bars of the block in progress. Each bar
+       * leaves the extreme of the next window less its newest bar, which is all
+       * the next output needs. The ring starts on a block boundary, holding the
+       * bars before the first.
+       */
+      if( optInTimePeriod < 1 ) return RetCode.InternalError;
+      hhBuf = new double[optInTimePeriod];
+      maxIdx_hhBuf = (optInTimePeriod)-1;
+      hhBuf_Idx = 0;
+      if( optInTimePeriod < 1 ) return RetCode.InternalError;
+      llBuf = new double[optInTimePeriod];
+      maxIdx_llBuf = (optInTimePeriod)-1;
+      lastP = optInTimePeriod - 1;
+      price = (inHigh[today] + inLow[today]) / 2.0;
+      hhPre = -1.7976931348623157e308;
+      llPre = 1.7976931348623157e308;
+      sufHi = (inHigh[today - 1] + inLow[today - 1]) / 2.0;
+      sufLo = (inHigh[today - 1] + inLow[today - 1]) / 2.0;
+      ip = lastP;
+      while( ip > 0 ) {
+         tempReal = (inHigh[today + ip - 1 - lastP] + inLow[today + ip - 1 - lastP]) / 2.0;
+         sufHi = MaxGt(tempReal, sufHi);
+         hhBuf[ip] = sufHi;
+         sufLo = MinLt(tempReal, sufLo);
+         llBuf[ip] = sufLo;
+         ip -= 1;
+      }
+      hhRest = sufHi;
+      llRest = sufLo;
       while( today <= endIdx ) {
          /* The channel, over the midpoints rather than over the highs and the
           * lows separately: this indicator reads one series, which happens to be
-          * (H+L)/2, so both extremes come from that same series. STOCH's shape,
-          * with the midpoint recomputed on the rare rescan rather than held in a
-          * buffer the caller would have to own.
+          * (H+L)/2, so both extremes come from that same series.
           */
          price = (inHigh[today] + inLow[today]) / 2.0;
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            tempHigh = inHigh[highestIdx];
-            tempLow = inLow[highestIdx];
-            highest = (tempHigh + tempLow) / 2.0;
-            i = highestIdx;
-            while( ++i <= today ) {
-               tempHigh = inHigh[i];
-               tempLow = inLow[i];
-               tempReal = (tempHigh + tempLow) / 2.0;
-               if( tempReal > highest ) {
-                  highestIdx = i;
-                  highest = tempReal;
-               }
-            }
-         } else if( price >= highest ) {
-            highestIdx = today;
-            highest = price;
-         }
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            tempHigh = inHigh[lowestIdx];
-            tempLow = inLow[lowestIdx];
-            lowest = (tempHigh + tempLow) / 2.0;
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tempHigh = inHigh[i];
-               tempLow = inLow[i];
-               tempReal = (tempHigh + tempLow) / 2.0;
-               if( tempReal < lowest ) {
-                  lowestIdx = i;
-                  lowest = tempReal;
-               }
-            }
-         } else if( price <= lowest ) {
-            lowestIdx = today;
-            lowest = price;
-         }
+         highest = hhRest;
+         highest = MaxGt(price, highest);
+         lowest = llRest;
+         lowest = MinLt(price, lowest);
          /* A flat window answers the neutral position rather than dividing by
           * its own zero range. The band is the range against its own two
           * extremes, STOCH's test: a fixed constant answers "flat" for every
@@ -1152,38 +1088,63 @@ public partial class Core
             outIdx = outIdx + 1;
          }
          prevFish = fish;
-         trailingIdx += 1;
+         preHi = hhPre;
+         preHi = MaxGt(price, preHi);
+         preLo = llPre;
+         preLo = MinLt(price, preLo);
+         hhPre = preHi;
+         llPre = preLo;
+         hhBuf[hhBuf_Idx] = price;
+         llBuf[hhBuf_Idx] = price;
+         hhBuf_Idx++;
+         if( hhBuf_Idx > maxIdx_hhBuf ) { hhBuf_Idx = 0; }
+         ip = (hhBuf_Idx < lastP) ? hhBuf_Idx + 1 : 0;
+         sufHi = hhBuf[ip];
+         sufHi = MaxGt(preHi, sufHi);
+         sufLo = llBuf[ip];
+         sufLo = MinLt(preLo, sufLo);
+         if( hhBuf_Idx == 0 ) {
+            sufHi = hhBuf[lastP];
+            sufLo = llBuf[lastP];
+            ip = lastP;
+            while( ip > 1 ) {
+               ip -= 1;
+               tempReal = hhBuf[ip];
+               sufHi = MaxGt(tempReal, sufHi);
+               hhBuf[ip] = sufHi;
+               tempReal = llBuf[ip];
+               sufLo = MinLt(tempReal, sufLo);
+               llBuf[ip] = sufLo;
+            }
+            hhPre = -1.7976931348623157e308;
+            llPre = 1.7976931348623157e308;
+         }
+         hhRest = sufHi;
+         llRest = sufLo;
          today += 1;
       }
       outNBElement = outIdx;
       outBegIdx = startIdx;
       /* Capture the live batch state into the handle. */
-      int capX = today - trailingIdx + 1;
-      if( capX < 1 || capX > historyLen ) {
+      int capCb_hhBuf = maxIdx_hhBuf + 1;
+      if( capCb_hhBuf > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      int physX = 1;
-      while( physX < capX ) {
-         physX <<= 1;
+      int capCb_llBuf = maxIdx_llBuf + 1;
+      if( capCb_llBuf > historyLen + 1 ) {
+         return RetCode.InternalError;
       }
-      double[] capX_inHigh = new double[physX];
-      double[] capX_inLow = new double[physX];
-      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
-         capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
-         capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-      }
-      sp.highest = highest;
-      sp.lowest = lowest;
       sp.smoothed = smoothed;
       sp.prevFish = prevFish;
-      sp.trailingIdx = trailingIdx;
-      sp.highestIdx = highestIdx;
-      sp.lowestIdx = lowestIdx;
-      sp.i = i;
-      sp.today = today;
-      sp.xMask = physX - 1;
-      sp.x_inHigh = capX_inHigh;
-      sp.x_inLow = capX_inLow;
+      sp.hhPre = hhPre;
+      sp.hhRest = hhRest;
+      sp.llPre = llPre;
+      sp.llRest = llRest;
+      sp.lastP = lastP;
+      sp.hhBuf_Idx = hhBuf_Idx;
+      sp.maxIdx_hhBuf = maxIdx_hhBuf;
+      sp.cb_hhBuf = hhBuf;
+      sp.cb_llBuf = llBuf;
       sp.cur_outFisher = outFisher[(outNBElement - 1) * outStride];
       sp.cur_outTrigger = outTrigger[(outNBElement - 1) * outStride];
       return RetCode.Success;

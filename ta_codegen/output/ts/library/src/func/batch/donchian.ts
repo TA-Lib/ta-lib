@@ -28,7 +28,7 @@ import { INPUT_LOOP_BARS, inputSlot, returnInput } from '../../runtime/scratch.t
 import { PARAM_RANGES, donchianLookbackPositional, donchianOptionsOf } from '../shared/donchian.ts';
 import type { DonchianOptions, DonchianResult, donchianLookback } from '../shared/donchian.ts';
 
-/* Using donchian_ALT1 for TA_ALT={BATCH,TS} */
+/* Using donchian_ALT2 for TA_ALT={BATCH,TS} */
 
 /** @internal */
 export function donchianImpl(

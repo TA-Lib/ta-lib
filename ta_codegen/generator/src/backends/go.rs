@@ -292,6 +292,8 @@ pub(super) struct Ctx<'a> {
     /// stays a branch, which a reduction predicts and a select would put on
     /// its chain; a batch body's bar loops select through the loop scan.
     pub(super) float_selects: Cell<bool>,
+    /// Real `max` and `min` are the language's own: see [`super::block_extremes`].
+    pub(super) builtin_extremes: Cell<bool>,
     /// A stream Update frame, as against a Peek.
     pub(super) update_frame: Cell<bool>,
     /// A stream frame or open body: its update scans take their own back edge,
@@ -541,6 +543,7 @@ impl<'a> Ctx<'a> {
             ret,
             colour_selects: Cell::new(false),
             float_selects: Cell::new(false),
+            builtin_extremes: Cell::new(false),
             update_frame: Cell::new(false),
             back_edges: None,
             loop_selects: Cell::new(false),
@@ -597,6 +600,7 @@ impl<'a> Ctx<'a> {
             ret,
             colour_selects: Cell::new(false),
             float_selects: Cell::new(false),
+            builtin_extremes: Cell::new(false),
             update_frame: Cell::new(false),
             back_edges: None,
             loop_selects: Cell::new(false),
@@ -1231,6 +1235,11 @@ impl<'a> Ctx<'a> {
                     let (ag, at) = self.lower(a, &mut ms);
                     let (bg, bt) = self.lower(b, &mut ms);
                     let t = arith(at, bt);
+                    if t == CType::Real && self.builtin_extremes.get() {
+                        sc.pre.extend(ms.pre);
+                        sc.post.extend(ms.post);
+                        return (GExpr::call(mf.canonical(), vec![self.conv(ag, at, t), self.conv(bg, bt, t)]), t);
+                    }
                     // The helper's own compare as a select: both operands are
                     // computed either way, and a float helper compiles to a jump.
                     let free = t == CType::Real && ms.is_empty() && self.float_selects.get() && {

@@ -201,11 +201,11 @@ impl Core {
         let inLow = &inLow[..=endIdx];
         lookbackTotal = (optInTimePeriod - 1) as usize;
         unstablePeriod = nbInitialElementNeeded - lookbackTotal;
-        // Same values as fisher_ALT1 below, which carries the formula. Only the
+        // Same values as fisher_ALT2 below, which carries the formula. Only the
         // channel differs: a Van Herk / Gil-Werman block scan (WILLR's, issue
         // #147) over the midpoints, so the cost per bar does not depend on the
         // period or on the shape of the input, where the cached extremum of
-        // fisher_ALT1 rescans its whole window on every bar of a flat or
+        // fisher_ALT2 rescans its whole window on every bar of a flat or
         // trending stretch. Every scratch array holds copies, so an output may
         // alias an input.
         smoothed = 0.0;
@@ -493,103 +493,75 @@ pub struct FisherStream {
     out: HeldRange,
 }
 
+#[derive(Debug, Clone)]
+struct FisherStreamState {
+    scalars: FisherStreamScalars,
+    cb_hhBuf: Box<[f64]>,
+    cb_llBuf: Box<[f64]>,
+}
+
 #[cfg(target_arch = "aarch64")]
 #[repr(C)]
 #[derive(Debug, Clone)]
-struct FisherStreamState {
-    highest: f64,
-    x_inHigh: Box<[f64]>,
-    lowest: f64,
-    x_inLow: Box<[f64]>,
+struct FisherStreamScalars {
     smoothed: f64,
-    today: i32,
-    xMask: i32,
+    lastP: u32,
+    hhBuf_Idx: u32,
     prevFish: f64,
-    trailingIdx: i32,
-    highestIdx: i32,
+    maxIdx_hhBuf: u32,
+    hhPre: f64,
+    _pad0: u64,
+    hhRest: f64,
+    _pad1: u64,
+    llPre: f64,
+    _pad2: u64,
+    llRest: f64,
+    _pad3: u64,
     cur_outFisher: f64,
     cur_outTrigger: f64,
-    lowestIdx: i32,
-    i: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
-struct FisherStreamState {
-    highest: f64,
-    lowest: f64,
+struct FisherStreamScalars {
     smoothed: f64,
     prevFish: f64,
-    trailingIdx: i32,
-    highestIdx: i32,
-    lowestIdx: i32,
-    i: i32,
-    today: i32,
-    xMask: i32,
-    x_inHigh: Box<[f64]>,
-    x_inLow: Box<[f64]>,
+    hhPre: f64,
+    hhRest: f64,
+    llPre: f64,
+    llRest: f64,
+    lastP: u32,
+    hhBuf_Idx: u32,
+    maxIdx_hhBuf: u32,
     cur_outFisher: f64,
     cur_outTrigger: f64,
 }
 
 impl Core {
-    fn fisher_step_impl(sp: &mut FisherStreamState, inHigh: f64, inLow: f64) -> (f64, f64) {
+    fn fisher_step_impl(sp: &mut FisherStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], inHigh: f64, inLow: f64) -> (f64, f64) {
         let mut outFisher: f64 = 0.0_f64;
         let outFisher = &mut outFisher;
         let mut outTrigger: f64 = 0.0_f64;
         let outTrigger = &mut outTrigger;
+        let mut preHi: f64 = 0.0_f64;
+        let mut preLo: f64 = 0.0_f64;
         let mut price: f64 = 0.0_f64;
+        let mut highest: f64 = 0.0_f64;
+        let mut lowest: f64 = 0.0_f64;
         let mut ratio: f64 = 0.0_f64;
         let mut fish: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
-        let mut tempHigh: f64 = 0.0_f64;
-        let mut tempLow: f64 = 0.0_f64;
-        sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
-        sp.x_inLow[(sp.today & sp.xMask) as usize] = inLow;
+        let mut sufHi: f64 = 0.0_f64;
+        let mut sufLo: f64 = 0.0_f64;
+        let mut ip: usize = 0_usize;
         // The channel, over the midpoints rather than over the highs and the
         // lows separately: this indicator reads one series, which happens to be
-        // (H+L)/2, so both extremes come from that same series. STOCH's shape,
-        // with the midpoint recomputed on the rare rescan rather than held in a
-        // buffer the caller would have to own.
+        // (H+L)/2, so both extremes come from that same series.
         price = (inHigh + inLow) / 2.0;
-        if sp.highestIdx < sp.trailingIdx {
-            sp.highestIdx = sp.trailingIdx;
-            tempHigh = sp.x_inHigh[(sp.highestIdx & sp.xMask) as usize];
-            tempLow = sp.x_inLow[(sp.highestIdx & sp.xMask) as usize];
-            sp.highest = (tempHigh + tempLow) / 2.0;
-            sp.i = sp.highestIdx;
-            while (({ sp.i += 1; sp.i }) as i32) <= sp.today {
-                tempHigh = sp.x_inHigh[(sp.i & sp.xMask) as usize];
-                tempLow = sp.x_inLow[(sp.i & sp.xMask) as usize];
-                tempReal = (tempHigh + tempLow) / 2.0;
-                if tempReal > sp.highest {
-                    sp.highestIdx = sp.i;
-                    sp.highest = tempReal;
-                }
-            }
-        } else if price >= sp.highest {
-            sp.highestIdx = sp.today;
-            sp.highest = price;
-        }
-        if sp.lowestIdx < sp.trailingIdx {
-            sp.lowestIdx = sp.trailingIdx;
-            tempHigh = sp.x_inHigh[(sp.lowestIdx & sp.xMask) as usize];
-            tempLow = sp.x_inLow[(sp.lowestIdx & sp.xMask) as usize];
-            sp.lowest = (tempHigh + tempLow) / 2.0;
-            sp.i = sp.lowestIdx;
-            while (({ sp.i += 1; sp.i }) as i32) <= sp.today {
-                tempHigh = sp.x_inHigh[(sp.i & sp.xMask) as usize];
-                tempLow = sp.x_inLow[(sp.i & sp.xMask) as usize];
-                tempReal = (tempHigh + tempLow) / 2.0;
-                if tempReal < sp.lowest {
-                    sp.lowestIdx = sp.i;
-                    sp.lowest = tempReal;
-                }
-            }
-        } else if price <= sp.lowest {
-            sp.lowestIdx = sp.today;
-            sp.lowest = price;
-        }
+        highest = sp.hhRest;
+        highest = c_max(price, highest);
+        lowest = sp.llRest;
+        lowest = c_min(price, lowest);
         // A flat window answers the neutral position rather than dividing by
         // its own zero range. The band is the range against its own two
         // extremes, STOCH's test: a fixed constant answers "flat" for every
@@ -597,9 +569,9 @@ impl Core {
         // divides a machine-flat window into noise (#107). At 0.5 the bar
         // contributes nothing and both recursions decay on their own
         // coefficients.
-        tempReal = sp.highest - sp.lowest;
-        if !(tempReal.abs() <= 1e-14 * (sp.highest.abs() + sp.lowest.abs())) {
-            ratio = (price - sp.lowest) / tempReal;
+        tempReal = highest - lowest;
+        if !(tempReal.abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
+            ratio = (price - lowest) / tempReal;
         } else {
             ratio = 0.5;
         }
@@ -622,8 +594,41 @@ impl Core {
         // when one was.
         *outTrigger = sp.prevFish;
         sp.prevFish = fish;
-        sp.trailingIdx += 1;
-        sp.today += 1;
+        preHi = sp.hhPre;
+        preHi = c_max(price, preHi);
+        preLo = sp.llPre;
+        preLo = c_min(price, preLo);
+        sp.hhPre = preHi;
+        sp.llPre = preLo;
+        cb_hhBuf[sp.hhBuf_Idx as usize] = price;
+        cb_llBuf[sp.hhBuf_Idx as usize] = price;
+        sp.hhBuf_Idx = ((sp.hhBuf_Idx as usize) + 1) as u32;
+        if (sp.hhBuf_Idx as usize) > (sp.maxIdx_hhBuf as usize) {
+            sp.hhBuf_Idx = 0;
+        }
+        ip = if (sp.hhBuf_Idx as usize) < (sp.lastP as usize) { (sp.hhBuf_Idx as usize) + 1 } else { 0 };
+        sufHi = cb_hhBuf[ip];
+        sufHi = c_max(preHi, sufHi);
+        sufLo = cb_llBuf[ip];
+        sufLo = c_min(preLo, sufLo);
+        if sp.hhBuf_Idx == 0 {
+            sufHi = cb_hhBuf[sp.lastP as usize];
+            sufLo = cb_llBuf[sp.lastP as usize];
+            ip = sp.lastP as usize;
+            while ip > 1 {
+                ip -= 1;
+                tempReal = cb_hhBuf[ip];
+                sufHi = c_max(tempReal, sufHi);
+                cb_hhBuf[ip] = sufHi;
+                tempReal = cb_llBuf[ip];
+                sufLo = c_min(tempReal, sufLo);
+                cb_llBuf[ip] = sufLo;
+            }
+            sp.hhPre = -1.7976931348623157e308;
+            sp.llPre = 1.7976931348623157e308;
+        }
+        sp.hhRest = sufHi;
+        sp.llRest = sufLo;
         sp.cur_outFisher = *outFisher;
         sp.cur_outTrigger = *outTrigger;
         (*outFisher, *outTrigger)
@@ -671,6 +676,13 @@ impl Core {
         }
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        let mut hhBuf: Vec<f64> = Vec::new();
+        let mut hhBuf_Idx: usize = 0;
+        let mut maxIdx_hhBuf: usize = 29;
+        let mut llBuf: Vec<f64> = Vec::new();
+        let mut maxIdx_llBuf: usize = 29;
+        let mut preHi: f64 = 0.0_f64;
+        let mut preLo: f64 = 0.0_f64;
         let mut price: f64 = 0.0_f64;
         let mut highest: f64 = 0.0_f64;
         let mut lowest: f64 = 0.0_f64;
@@ -679,17 +691,19 @@ impl Core {
         let mut fish: f64 = 0.0_f64;
         let mut prevFish: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
-        let mut tempHigh: f64 = 0.0_f64;
-        let mut tempLow: f64 = 0.0_f64;
+        let mut hhPre: f64 = 0.0_f64;
+        let mut hhRest: f64 = 0.0_f64;
+        let mut sufHi: f64 = 0.0_f64;
+        let mut llPre: f64 = 0.0_f64;
+        let mut llRest: f64 = 0.0_f64;
+        let mut sufLo: f64 = 0.0_f64;
         let mut outIdx: usize = 0_usize;
         let mut lookbackTotal: usize = 0_usize;
         let mut unstablePeriod: usize = 0_usize;
         let mut nbInitialElementNeeded: usize = 0_usize;
         let mut today: usize = 0_usize;
-        let mut trailingIdx: usize = 0_usize;
-        let mut highestIdx: i32 = 0_i32;
-        let mut lowestIdx: i32 = 0_i32;
-        let mut i: usize = 0_usize;
+        let mut ip: usize = 0_usize;
+        let mut lastP: usize = 0_usize;
         nbInitialElementNeeded = self.fisher_lookback(optInTimePeriod)?;
         if startIdx < nbInitialElementNeeded {
             startIdx = nbInitialElementNeeded;
@@ -718,58 +732,47 @@ impl Core {
         smoothed = 0.0;
         prevFish = 0.0;
         today = startIdx - unstablePeriod;
-        trailingIdx = today - lookbackTotal;
-        highestIdx = -1;
-        highest = 0.0;
-        lowestIdx = -1;
-        lowest = 0.0;
         outIdx = 0;
+        // Two pieces per window, both in the ring: the slots still to be replaced
+        // hold the extreme of everything from that bar to the end of its block, and
+        // the running extreme covers the bars of the block in progress. Each bar
+        // leaves the extreme of the next window less its newest bar, which is all
+        // the next output needs. The ring starts on a block boundary, holding the
+        // bars before the first.
+        if optInTimePeriod < 1 { return Err(RetCode::InternalError); }
+        hhBuf = vec![0.0_f64; (optInTimePeriod) as usize];
+        maxIdx_hhBuf = (optInTimePeriod as usize) - 1;
+        hhBuf_Idx = 0;
+        if optInTimePeriod < 1 { return Err(RetCode::InternalError); }
+        llBuf = vec![0.0_f64; (optInTimePeriod) as usize];
+        maxIdx_llBuf = (optInTimePeriod as usize) - 1;
+        lastP = (optInTimePeriod - 1) as usize;
+        price = (inHigh[today] + inLow[today]) / 2.0;
+        hhPre = -1.7976931348623157e308;
+        llPre = 1.7976931348623157e308;
+        sufHi = (inHigh[today - 1] + inLow[today - 1]) / 2.0;
+        sufLo = (inHigh[today - 1] + inLow[today - 1]) / 2.0;
+        ip = lastP;
+        while ip > 0 {
+            tempReal = (inHigh[today + ip - 1 - lastP] + inLow[today + ip - 1 - lastP]) / 2.0;
+            sufHi = c_max(tempReal, sufHi);
+            hhBuf[ip] = sufHi;
+            sufLo = c_min(tempReal, sufLo);
+            llBuf[ip] = sufLo;
+            ip -= 1;
+        }
+        hhRest = sufHi;
+        llRest = sufLo;
         carry!(let smoothed_c = smoothed);
         while today <= endIdx {
             // The channel, over the midpoints rather than over the highs and the
             // lows separately: this indicator reads one series, which happens to be
-            // (H+L)/2, so both extremes come from that same series. STOCH's shape,
-            // with the midpoint recomputed on the rare rescan rather than held in a
-            // buffer the caller would have to own.
+            // (H+L)/2, so both extremes come from that same series.
             price = (inHigh[today] + inLow[today]) / 2.0;
-            if highestIdx < (trailingIdx as i32) {
-                highestIdx = trailingIdx as i32;
-                tempHigh = inHigh[highestIdx as usize];
-                tempLow = inLow[highestIdx as usize];
-                highest = (tempHigh + tempLow) / 2.0;
-                i = highestIdx as usize;
-                while { i += 1; i } <= today {
-                    tempHigh = inHigh[i];
-                    tempLow = inLow[i];
-                    tempReal = (tempHigh + tempLow) / 2.0;
-                    if tempReal > highest {
-                        highestIdx = i as i32;
-                        highest = tempReal;
-                    }
-                }
-            } else {
-                highestIdx = std::hint::select_unpredictable(price >= highest, today as i32, highestIdx);
-                highest = std::hint::select_unpredictable(price >= highest, price, highest);
-            }
-            if lowestIdx < (trailingIdx as i32) {
-                lowestIdx = trailingIdx as i32;
-                tempHigh = inHigh[lowestIdx as usize];
-                tempLow = inLow[lowestIdx as usize];
-                lowest = (tempHigh + tempLow) / 2.0;
-                i = lowestIdx as usize;
-                while { i += 1; i } <= today {
-                    tempHigh = inHigh[i];
-                    tempLow = inLow[i];
-                    tempReal = (tempHigh + tempLow) / 2.0;
-                    if tempReal < lowest {
-                        lowestIdx = i as i32;
-                        lowest = tempReal;
-                    }
-                }
-            } else {
-                lowestIdx = std::hint::select_unpredictable(price <= lowest, today as i32, lowestIdx);
-                lowest = std::hint::select_unpredictable(price <= lowest, price, lowest);
-            }
+            highest = hhRest;
+            highest = c_max(price, highest);
+            lowest = llRest;
+            lowest = c_min(price, lowest);
             // A flat window answers the neutral position rather than dividing by
             // its own zero range. The band is the range against its own two
             // extremes, STOCH's test: a fixed constant answers "flat" for every
@@ -807,46 +810,77 @@ impl Core {
                 outIdx = outIdx + 1;
             }
             prevFish = fish;
-            trailingIdx += 1;
+            preHi = hhPre;
+            preHi = c_max(price, preHi);
+            preLo = llPre;
+            preLo = c_min(price, preLo);
+            hhPre = preHi;
+            llPre = preLo;
+            hhBuf[hhBuf_Idx] = price;
+            llBuf[hhBuf_Idx] = price;
+            hhBuf_Idx += 1;
+            if hhBuf_Idx > maxIdx_hhBuf { hhBuf_Idx = 0; }
+            ip = if hhBuf_Idx < lastP { hhBuf_Idx + 1 } else { 0 };
+            sufHi = hhBuf[ip];
+            sufHi = c_max(preHi, sufHi);
+            sufLo = llBuf[ip];
+            sufLo = c_min(preLo, sufLo);
+            if hhBuf_Idx == 0 {
+                sufHi = hhBuf[lastP];
+                sufLo = llBuf[lastP];
+                ip = lastP;
+                while ip > 1 {
+                    ip -= 1;
+                    tempReal = hhBuf[ip];
+                    sufHi = c_max(tempReal, sufHi);
+                    hhBuf[ip] = sufHi;
+                    tempReal = llBuf[ip];
+                    sufLo = c_min(tempReal, sufLo);
+                    llBuf[ip] = sufLo;
+                }
+                hhPre = -1.7976931348623157e308;
+                llPre = 1.7976931348623157e308;
+            }
+            hhRest = sufHi;
+            llRest = sufLo;
             today += 1;
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
 
         // Capture the live batch state into the handle.
-        let capX: i64 = (today as i64) - (trailingIdx as i64) + 1;
-        if capX < 1 || capX > historyLen as i64 {
+        let cbSize_hhBuf: usize = maxIdx_hhBuf + 1;
+        if cbSize_hhBuf > historyLen + 1 {
             return Err(RetCode::InternalError);
         }
-        let mut physX: i64 = 1;
-        while physX < capX {
-            physX <<= 1;
-        }
-        let mut x_inHigh: Vec<f64> = vec![0.0_f64; physX as usize];
-        let mut x_inLow: Vec<f64> = vec![0.0_f64; physX as usize];
-        {
-            let mut fillJ: usize = historyLen - capX as usize;
-            while fillJ < historyLen {
-                x_inHigh[fillJ & (physX as usize - 1)] = inHigh[fillJ];
-                x_inLow[fillJ & (physX as usize - 1)] = inLow[fillJ];
-                fillJ += 1;
-            }
+        let cbSize_llBuf: usize = maxIdx_llBuf + 1;
+        if cbSize_llBuf > historyLen + 1 {
+            return Err(RetCode::InternalError);
         }
         let state = FisherStreamState {
-            highest,
-            lowest,
-            smoothed,
-            prevFish,
-            trailingIdx: trailingIdx as i32,
-            highestIdx: highestIdx as i32,
-            lowestIdx: lowestIdx as i32,
-            i: i as i32,
-            today: today as i32,
-            cur_outFisher: outFisher[(*outNBElement - 1) * outStride],
-            cur_outTrigger: outTrigger[(*outNBElement - 1) * outStride],
-            xMask: (physX - 1) as i32,
-            x_inHigh: x_inHigh.into_boxed_slice(),
-            x_inLow: x_inLow.into_boxed_slice(),
+            scalars: FisherStreamScalars {
+                smoothed,
+                prevFish,
+                hhPre,
+                hhRest,
+                llPre,
+                llRest,
+                lastP: lastP as u32,
+                hhBuf_Idx: hhBuf_Idx as u32,
+                maxIdx_hhBuf: maxIdx_hhBuf as u32,
+                cur_outFisher: outFisher[(*outNBElement - 1) * outStride],
+                cur_outTrigger: outTrigger[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad2: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad3: 0,
+            },
+            cb_hhBuf: hhBuf.into_boxed_slice(),
+            cb_llBuf: llBuf.into_boxed_slice(),
         };
         Ok(FisherStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
@@ -999,7 +1033,7 @@ impl FisherStream {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let (outFisher, outTrigger) = Core::fisher_step_impl(&mut self.state, inHigh, inLow);
+        let (outFisher, outTrigger) = Core::fisher_step_impl(&mut self.state.scalars, &mut self.state.cb_hhBuf, &mut self.state.cb_llBuf, inHigh, inLow);
         self.out.count += 1;
         Ok((outFisher, outTrigger))
     }
@@ -1017,6 +1051,7 @@ impl FisherStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_FISHER_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64) -> Result<(f64, f64), RetCode> {
         if !inHigh.is_finite() || !inLow.is_finite() {
             return Err(RetCode::BadParam);
@@ -1024,83 +1059,24 @@ impl FisherStream {
         let mut outFisher: f64 = 0.0_f64;
         let mut outTrigger: f64 = 0.0_f64;
         {
-            let sp = &self.state;
+            let sp = &self.state.scalars;
             let outFisher = &mut outFisher;
             let outTrigger = &mut outTrigger;
             let mut price: f64 = 0.0_f64;
+            let mut highest: f64 = 0.0_f64;
+            let mut lowest: f64 = 0.0_f64;
             let mut ratio: f64 = 0.0_f64;
             let mut fish: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
-            let mut tempHigh: f64 = 0.0_f64;
-            let mut tempLow: f64 = 0.0_f64;
-            let mut highest = sp.highest;
-            let mut highestIdx = sp.highestIdx;
-            let mut i = sp.i;
-            let mut lowest = sp.lowest;
-            let mut lowestIdx = sp.lowestIdx;
             let mut smoothed = sp.smoothed;
-            let mut pkSlot0: usize = usize::MAX;
-            let mut pkVal0: f64 = 0.0_f64;
-            let mut pkVal1: f64 = 0.0_f64;
-            pkSlot0 = (sp.today & sp.xMask) as usize;
-            pkVal0 = inHigh;
-            pkVal1 = inLow;
             // The channel, over the midpoints rather than over the highs and the
             // lows separately: this indicator reads one series, which happens to be
-            // (H+L)/2, so both extremes come from that same series. STOCH's shape,
-            // with the midpoint recomputed on the rare rescan rather than held in a
-            // buffer the caller would have to own.
+            // (H+L)/2, so both extremes come from that same series.
             price = (inHigh + inLow) / 2.0;
-            if highestIdx < sp.trailingIdx {
-                highestIdx = sp.trailingIdx;
-                tempHigh = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
-                tempLow = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(highestIdx & sp.xMask) as usize] } else { pkVal1 };
-                highest = (tempHigh + tempLow) / 2.0;
-                i = highestIdx;
-                while (({ i += 1; i }) as i32) < sp.today {
-                    tempHigh = sp.x_inHigh[(i & sp.xMask) as usize];
-                    tempLow = sp.x_inLow[(i & sp.xMask) as usize];
-                    tempReal = (tempHigh + tempLow) / 2.0;
-                    if tempReal > highest {
-                        highest = tempReal;
-                    }
-                }
-                if i <= sp.today {
-                    tempHigh = pkVal0;
-                    tempLow = pkVal1;
-                    tempReal = (tempHigh + tempLow) / 2.0;
-                    if tempReal > highest {
-                        highest = tempReal;
-                    }
-                }
-            } else if price >= highest {
-                highest = price;
-            }
-            if lowestIdx < sp.trailingIdx {
-                lowestIdx = sp.trailingIdx;
-                tempHigh = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(lowestIdx & sp.xMask) as usize] } else { pkVal0 };
-                tempLow = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
-                lowest = (tempHigh + tempLow) / 2.0;
-                i = lowestIdx;
-                while (({ i += 1; i }) as i32) < sp.today {
-                    tempHigh = sp.x_inHigh[(i & sp.xMask) as usize];
-                    tempLow = sp.x_inLow[(i & sp.xMask) as usize];
-                    tempReal = (tempHigh + tempLow) / 2.0;
-                    if tempReal < lowest {
-                        lowest = tempReal;
-                    }
-                }
-                if i <= sp.today {
-                    tempHigh = pkVal0;
-                    tempLow = pkVal1;
-                    tempReal = (tempHigh + tempLow) / 2.0;
-                    if tempReal < lowest {
-                        lowest = tempReal;
-                    }
-                }
-            } else if price <= lowest {
-                lowest = price;
-            }
+            highest = sp.hhRest;
+            highest = c_max(price, highest);
+            lowest = sp.llRest;
+            lowest = c_min(price, lowest);
             // A flat window answers the neutral position rather than dividing by
             // its own zero range. The band is the range against its own two
             // extremes, STOCH's test: a fixed constant answers "flat" for every
@@ -1146,7 +1122,7 @@ impl FisherStream {
     #[must_use]
     #[doc(alias = "TA_FISHER_Value")]
     pub fn value(&self) -> (f64, f64) {
-        (self.state.cur_outFisher, self.state.cur_outTrigger)
+        (self.state.scalars.cur_outFisher, self.state.scalars.cur_outTrigger)
     }
 
     /// The bars this stream has an output for, in the input series'

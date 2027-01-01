@@ -646,114 +646,154 @@ struct TA_DONCHIAN_Stream {
    double cur_outRealMiddleBand;
    double cur_outRealLowerBand;
    int optInTimePeriod;
-   double lowest;
-   double highest;
-   int trailingIdx;
-   int lowestIdx;
-   int highestIdx;
-   int i;
-   int today;
-   int xCap;
-   int xPhys;
-   int xMask;
-   double *x_inHigh;
-   double *x_inLow;
+   double hhPre;
+   double hhRest;
+   double llPre;
+   double llRest;
+   int lastP;
+   int hhBuf_Idx;
+   int maxIdx_hhBuf;
+   int llBuf_Idx;
+   int maxIdx_llBuf;
+   int cbSize_hhBuf;
+   double *cb_hhBuf;
+   int cbSize_llBuf;
+   double *cb_llBuf;
 };
 
 /* Private function, not in public API. */
 static void TA_DONCHIAN_ReleaseImpl( struct TA_DONCHIAN_Stream *sp )
 {
    if( !sp ) return;
-   if( sp->x_inHigh ) TA_Free( sp->x_inHigh );
-   if( sp->x_inLow ) TA_Free( sp->x_inLow );
+   if( sp->cb_hhBuf ) TA_Free( sp->cb_hhBuf );
+   if( sp->cb_llBuf ) TA_Free( sp->cb_llBuf );
    TA_Free( sp );
 }
 
 /* Private function, not in public API. */
 static void TA_DONCHIAN_StepImpl( struct TA_DONCHIAN_Stream *sp, double inHigh, double inLow, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
 {
-   double tmpLow;
-   double tmpHigh;
+   double preHi;
+   double preLo;
    double lowest;
    double highest;
+   double tempReal;
+   double sufHi;
+   double sufLo;
+   double tempHT;
+   double tempLT;
+   int ip;
 
-   lowest = sp->lowest;
-   highest = sp->highest;
-   sp->x_inHigh[sp->today & sp->xMask] = inHigh;
-   sp->x_inLow[sp->today & sp->xMask] = inLow;
-   tmpHigh = inHigh;
-   tmpLow = inLow;
-   if( sp->highestIdx < sp->trailingIdx )
+   tempHT = inHigh;
+   tempLT = inLow;
+   highest = sp->hhRest;
+   if( tempHT > highest )
    {
-      sp->highestIdx = sp->trailingIdx;
-      highest = sp->x_inHigh[sp->highestIdx & sp->xMask];
-      sp->i = sp->highestIdx;
-      TA_UNROLL(4)
-      while( ++sp->i <= sp->today )
-      {
-         tmpHigh = sp->x_inHigh[sp->i & sp->xMask];
-         if( tmpHigh > highest )
-         {
-            sp->highestIdx = sp->i;
-            highest = tmpHigh;
-         }
-      }
-   } else if( tmpHigh >= highest )
-   {
-      sp->highestIdx = sp->today;
-      highest = tmpHigh;
+      highest = tempHT;
    }
-   if( sp->lowestIdx < sp->trailingIdx )
+   lowest = sp->llRest;
+   if( tempLT < lowest )
    {
-      sp->lowestIdx = sp->trailingIdx;
-      lowest = sp->x_inLow[sp->lowestIdx & sp->xMask];
-      sp->i = sp->lowestIdx;
-      TA_UNROLL(4)
-      while( ++sp->i <= sp->today )
-      {
-         tmpLow = sp->x_inLow[sp->i & sp->xMask];
-         if( tmpLow < lowest )
-         {
-            sp->lowestIdx = sp->i;
-            lowest = tmpLow;
-         }
-      }
-   } else if( tmpLow <= lowest )
-   {
-      sp->lowestIdx = sp->today;
-      lowest = tmpLow;
+      lowest = tempLT;
    }
    *outRealUpperBand= highest;
    *outRealLowerBand= lowest;
    *outRealMiddleBand= (highest + lowest) / 2.0;
-   sp->trailingIdx += 1;
-   sp->today += 1;
+   preHi = sp->hhPre;
+   if( tempHT > preHi )
+   {
+      preHi = tempHT;
+   }
+   preLo = sp->llPre;
+   if( tempLT < preLo )
+   {
+      preLo = tempLT;
+   }
+   sp->hhPre = preHi;
+   sp->llPre = preLo;
+   sp->cb_hhBuf[sp->hhBuf_Idx] = tempHT;
+   sp->cb_llBuf[sp->hhBuf_Idx] = tempLT;
+   sp->hhBuf_Idx = sp->hhBuf_Idx + 1;
+   if( sp->hhBuf_Idx > sp->maxIdx_hhBuf )
+   {
+      sp->hhBuf_Idx = 0;
+   }
+   ip = (sp->hhBuf_Idx < sp->lastP) ? sp->hhBuf_Idx + 1 : 0;
+   sufHi = sp->cb_hhBuf[ip];
+   if( preHi > sufHi )
+   {
+      sufHi = preHi;
+   }
+   sufLo = sp->cb_llBuf[ip];
+   if( preLo < sufLo )
+   {
+      sufLo = preLo;
+   }
+   if( sp->hhBuf_Idx == 0 )
+   {
+      sufHi = sp->cb_hhBuf[sp->lastP];
+      sufLo = sp->cb_llBuf[sp->lastP];
+      ip = sp->lastP;
+      while( ip > 1 )
+      {
+         ip -= 1;
+         tempReal = sp->cb_hhBuf[ip];
+         if( tempReal > sufHi )
+         {
+            sufHi = tempReal;
+         }
+         sp->cb_hhBuf[ip] = sufHi;
+         tempReal = sp->cb_llBuf[ip];
+         if( tempReal < sufLo )
+         {
+            sufLo = tempReal;
+         }
+         sp->cb_llBuf[ip] = sufLo;
+      }
+      sp->hhPre = -1.7976931348623157e308;
+      sp->llPre = 1.7976931348623157e308;
+   }
+   sp->hhRest = sufHi;
+   sp->llRest = sufLo;
    sp->cur_outRealUpperBand = *outRealUpperBand;
    sp->cur_outRealMiddleBand = *outRealMiddleBand;
    sp->cur_outRealLowerBand = *outRealLowerBand;
-   sp->lowest = lowest;
-   sp->highest = highest;
 }
 
 static TA_OPEN_INLINE TA_RetCode TA_DONCHIAN_OpenBody( struct TA_DONCHIAN_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
 {
    struct TA_DONCHIAN_Stream *sp;
+   double local_hhBuf[30];
+   double *hhBuf;
+   int hhBuf_Idx;
+   int maxIdx_hhBuf;
+   double local_llBuf[30];
+   double *llBuf;
+   int llBuf_Idx;
+   int maxIdx_llBuf;
    int endIdx;
 
    endIdx = historyLen - 1;
 
    {
-      double lowest = 0.0;
-      double highest = 0.0;
-      double tmpLow;
-      double tmpHigh;
+      double preHi;
+      double preLo;
+      double lowest;
+      double highest;
+      double tempReal;
+      double hhPre = 0.0;
+      double hhRest = 0.0;
+      double sufHi;
+      double llPre = 0.0;
+      double llRest = 0.0;
+      double sufLo;
+      double tempHT;
+      double tempLT;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      int today;
+      int ip;
+      int lastP = 0;
       nbInitialElementNeeded = optInTimePeriod - 1;
       if( startIdx < nbInitialElementNeeded )
       {
@@ -767,60 +807,139 @@ static TA_OPEN_INLINE TA_RetCode TA_DONCHIAN_OpenBody( struct TA_DONCHIAN_Stream
       }
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      highestIdx = -1;
-      highest = 0.0;
-      lowestIdx = -1;
-      lowest = 0.0;
+      /* Two pieces per window, both in the ring: the slots still to be replaced
+       * hold the extreme of everything from that bar to the end of its block, and
+       * the running extreme covers the bars of the block in progress. Each bar
+       * leaves the extreme of the next window less its newest bar, which is all
+       * the next output needs. The ring starts on a block boundary, holding the
+       * bars before the first.
+       */
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(628);
+      if( (int)optInTimePeriod > (int)(sizeof(local_hhBuf)/sizeof(double)) )
+      {
+         hhBuf = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !hhBuf )
+         {
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         hhBuf = &local_hhBuf[0];
+      }
+      maxIdx_hhBuf = (optInTimePeriod-1);
+      hhBuf_Idx = 0;
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(629);
+      if( (int)optInTimePeriod > (int)(sizeof(local_llBuf)/sizeof(double)) )
+      {
+         llBuf = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !llBuf )
+         {
+            if( hhBuf != &local_hhBuf[0] ) TA_Free( hhBuf );
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         llBuf = &local_llBuf[0];
+      }
+      maxIdx_llBuf = (optInTimePeriod-1);
+      llBuf_Idx = 0;
+      lastP = optInTimePeriod - 1;
+      hhPre = -1.7976931348623157e308;
+      llPre = 1.7976931348623157e308;
+      sufHi = inHigh[today - 1];
+      sufLo = inLow[today - 1];
+      ip = lastP;
+      while( ip > 0 )
+      {
+         tempReal = inHigh[today + ip - 1 - lastP];
+         if( tempReal > sufHi )
+         {
+            sufHi = tempReal;
+         }
+         hhBuf[ip] = sufHi;
+         tempReal = inLow[today + ip - 1 - lastP];
+         if( tempReal < sufLo )
+         {
+            sufLo = tempReal;
+         }
+         llBuf[ip] = sufLo;
+         ip -= 1;
+      }
+      hhRest = sufHi;
+      llRest = sufLo;
       while( today <= endIdx )
       {
-         tmpHigh = inHigh[today];
-         tmpLow = inLow[today];
-         if( highestIdx < trailingIdx )
+         tempHT = inHigh[today];
+         tempLT = inLow[today];
+         highest = hhRest;
+         if( tempHT > highest )
          {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            TA_UNROLL(4)
-            while( ++i <= today )
-            {
-               tmpHigh = inHigh[i];
-               if( tmpHigh > highest )
-               {
-                  highestIdx = i;
-                  highest = tmpHigh;
-               }
-            }
-         } else if( tmpHigh >= highest )
-         {
-            highestIdx = today;
-            highest = tmpHigh;
+            highest = tempHT;
          }
-         if( lowestIdx < trailingIdx )
+         lowest = llRest;
+         if( tempLT < lowest )
          {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            TA_UNROLL(4)
-            while( ++i <= today )
-            {
-               tmpLow = inLow[i];
-               if( tmpLow < lowest )
-               {
-                  lowestIdx = i;
-                  lowest = tmpLow;
-               }
-            }
-         } else if( tmpLow <= lowest )
-         {
-            lowestIdx = today;
-            lowest = tmpLow;
+            lowest = tempLT;
          }
          outRealUpperBand[outIdx * outStride] = highest;
          outRealLowerBand[outIdx * outStride] = lowest;
          outRealMiddleBand[outIdx * outStride] = (highest + lowest) / 2.0;
          outIdx += 1;
-         trailingIdx += 1;
+         preHi = hhPre;
+         if( tempHT > preHi )
+         {
+            preHi = tempHT;
+         }
+         preLo = llPre;
+         if( tempLT < preLo )
+         {
+            preLo = tempLT;
+         }
+         hhPre = preHi;
+         llPre = preLo;
+         hhBuf[hhBuf_Idx] = tempHT;
+         llBuf[hhBuf_Idx] = tempLT;
+         hhBuf_Idx++;
+         if( hhBuf_Idx > maxIdx_hhBuf ) hhBuf_Idx = 0;
+         ip = (hhBuf_Idx < lastP) ? hhBuf_Idx + 1 : 0;
+         sufHi = hhBuf[ip];
+         if( preHi > sufHi )
+         {
+            sufHi = preHi;
+         }
+         sufLo = llBuf[ip];
+         if( preLo < sufLo )
+         {
+            sufLo = preLo;
+         }
+         if( hhBuf_Idx == 0 )
+         {
+            sufHi = hhBuf[lastP];
+            sufLo = llBuf[lastP];
+            ip = lastP;
+            while( ip > 1 )
+            {
+               ip -= 1;
+               tempReal = hhBuf[ip];
+               if( tempReal > sufHi )
+               {
+                  sufHi = tempReal;
+               }
+               hhBuf[ip] = sufHi;
+               tempReal = llBuf[ip];
+               if( tempReal < sufLo )
+               {
+                  sufLo = tempReal;
+               }
+               llBuf[ip] = sufLo;
+            }
+            hhPre = -1.7976931348623157e308;
+            llPre = 1.7976931348623157e308;
+         }
+         hhRest = sufHi;
+         llRest = sufLo;
          today += 1;
       }
       *outBegIdx= startIdx;
@@ -828,32 +947,29 @@ static TA_OPEN_INLINE TA_RetCode TA_DONCHIAN_OpenBody( struct TA_DONCHIAN_Stream
 
       /* Capture the live batch state into the handle. */
       sp = (struct TA_DONCHIAN_Stream *)TA_Malloc( sizeof(*sp) );
-      if( !sp ) { return TA_ALLOC_ERR; }
+      if( !sp ) { if( hhBuf != &local_hhBuf[0] ) { TA_Free( hhBuf ); } if( llBuf != &local_llBuf[0] ) { TA_Free( llBuf ); } return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
-      sp->lowest = lowest;
-      sp->highest = highest;
-      sp->trailingIdx = trailingIdx;
-      sp->lowestIdx = lowestIdx;
-      sp->highestIdx = highestIdx;
-      sp->i = i;
-      sp->today = today;
-      sp->xCap = (int)(today - trailingIdx) + 1;
-      if( sp->xCap < 1 || sp->xCap > historyLen ) { TA_DONCHIAN_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(403); }
-      sp->xPhys = 1;
-      while( sp->xPhys < sp->xCap ) sp->xPhys <<= 1;
-      sp->xMask = sp->xPhys - 1;
-      sp->x_inHigh = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
-      if( !sp->x_inHigh ) { TA_DONCHIAN_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      sp->x_inLow = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
-      if( !sp->x_inLow ) { TA_DONCHIAN_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      { int fillJ;
-        for( fillJ = historyLen - sp->xCap; fillJ < historyLen; fillJ++ )
-        {
-           sp->x_inHigh[fillJ & sp->xMask] = inHigh[fillJ];
-           sp->x_inLow[fillJ & sp->xMask] = inLow[fillJ];
-        }
-      }
+      sp->hhPre = hhPre;
+      sp->hhRest = hhRest;
+      sp->llPre = llPre;
+      sp->llRest = llRest;
+      sp->lastP = lastP;
+      sp->hhBuf_Idx = hhBuf_Idx;
+      sp->maxIdx_hhBuf = maxIdx_hhBuf;
+      sp->llBuf_Idx = llBuf_Idx;
+      sp->maxIdx_llBuf = maxIdx_llBuf;
+      sp->cbSize_hhBuf = maxIdx_hhBuf + 1;
+      if( sp->cbSize_hhBuf < 1 || sp->cbSize_hhBuf > historyLen + 1 ) { if( hhBuf != &local_hhBuf[0] ) { TA_Free( hhBuf ); } if( llBuf != &local_llBuf[0] ) { TA_Free( llBuf ); } TA_DONCHIAN_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(630); }
+      sp->cb_hhBuf = (double *)TA_Malloc( sizeof(double) * (size_t)sp->cbSize_hhBuf );
+      if( !sp->cb_hhBuf ) { if( hhBuf != &local_hhBuf[0] ) { TA_Free( hhBuf ); } if( llBuf != &local_llBuf[0] ) { TA_Free( llBuf ); } TA_DONCHIAN_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+      memcpy( sp->cb_hhBuf, hhBuf, sizeof(double) * (size_t)sp->cbSize_hhBuf );
+      sp->cbSize_llBuf = maxIdx_llBuf + 1;
+      if( sp->cbSize_llBuf < 1 || sp->cbSize_llBuf > historyLen + 1 ) { if( hhBuf != &local_hhBuf[0] ) { TA_Free( hhBuf ); } if( llBuf != &local_llBuf[0] ) { TA_Free( llBuf ); } TA_DONCHIAN_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(631); }
+      sp->cb_llBuf = (double *)TA_Malloc( sizeof(double) * (size_t)sp->cbSize_llBuf );
+      if( !sp->cb_llBuf ) { if( hhBuf != &local_hhBuf[0] ) { TA_Free( hhBuf ); } if( llBuf != &local_llBuf[0] ) { TA_Free( llBuf ); } TA_DONCHIAN_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+      memcpy( sp->cb_llBuf, llBuf, sizeof(double) * (size_t)sp->cbSize_llBuf );
+      if( hhBuf != &local_hhBuf[0] ) { TA_Free( hhBuf ); } if( llBuf != &local_llBuf[0] ) { TA_Free( llBuf ); } 
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outRealUpperBand = outRealUpperBand[(*outNBElement - 1) * outStride];
@@ -963,90 +1079,24 @@ TA_LIB_API TA_RetCode TA_DONCHIAN_Update( TA_DONCHIAN_Stream *stream, double inH
 TA_LIB_API TA_RetCode TA_DONCHIAN_Peek( const TA_DONCHIAN_Stream *stream, double inHigh, double inLow, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
 {
    const struct TA_DONCHIAN_Stream *sp = stream;
-   double tmpLow;
-   double tmpHigh;
-   double highest;
-   int highestIdx;
-   int i;
    double lowest;
-   int lowestIdx;
-   double *x_inHigh;
-   double *x_inLow;
-   int pkSlot0 = -1;
-   double pkVal0 = 0.0;
-   double pkVal1 = 0.0;
+   double highest;
+   double tempHT;
+   double tempLT;
 
    if( !stream || !outRealUpperBand || !outRealMiddleBand || !outRealLowerBand ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) ) return TA_BAD_PARAM;
-   highest = sp->highest;
-   highestIdx = sp->highestIdx;
-   i = sp->i;
-   lowest = sp->lowest;
-   lowestIdx = sp->lowestIdx;
-   x_inHigh = sp->x_inHigh;
-   x_inLow = sp->x_inLow;
-   pkSlot0 = sp->today & sp->xMask;
-   pkVal0 = inHigh;
-   pkVal1 = inLow;
-   tmpHigh = inHigh;
-   tmpLow = inLow;
-   if( highestIdx < sp->trailingIdx )
+   tempHT = inHigh;
+   tempLT = inLow;
+   highest = sp->hhRest;
+   if( tempHT > highest )
    {
-      highestIdx = sp->trailingIdx;
-      highest = ((highestIdx & sp->xMask) != pkSlot0) ? x_inHigh[highestIdx & sp->xMask] : pkVal0;
-      i = highestIdx;
-      TA_UNROLL(4)
-      while( ++i < sp->today )
-      {
-         tmpHigh = x_inHigh[i & sp->xMask];
-         if( tmpHigh > highest )
-         {
-            highestIdx = i;
-            highest = tmpHigh;
-         }
-      }
-      if( i <= sp->today )
-      {
-         tmpHigh = pkVal0;
-         if( tmpHigh > highest )
-         {
-            highestIdx = i;
-            highest = tmpHigh;
-         }
-      }
-   } else if( tmpHigh >= highest )
-   {
-      highestIdx = sp->today;
-      highest = tmpHigh;
+      highest = tempHT;
    }
-   if( lowestIdx < sp->trailingIdx )
+   lowest = sp->llRest;
+   if( tempLT < lowest )
    {
-      lowestIdx = sp->trailingIdx;
-      lowest = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
-      i = lowestIdx;
-      TA_UNROLL(4)
-      while( ++i < sp->today )
-      {
-         tmpLow = x_inLow[i & sp->xMask];
-         if( tmpLow < lowest )
-         {
-            lowestIdx = i;
-            lowest = tmpLow;
-         }
-      }
-      if( i <= sp->today )
-      {
-         tmpLow = pkVal1;
-         if( tmpLow < lowest )
-         {
-            lowestIdx = i;
-            lowest = tmpLow;
-         }
-      }
-   } else if( tmpLow <= lowest )
-   {
-      lowestIdx = sp->today;
-      lowest = tmpLow;
+      lowest = tempLT;
    }
    *outRealUpperBand= highest;
    *outRealLowerBand= lowest;
@@ -1096,18 +1146,18 @@ TA_LIB_API TA_RetCode TA_DONCHIAN_Clone( const TA_DONCHIAN_Stream *stream, TA_DO
    sp = (struct TA_DONCHIAN_Stream *)TA_Malloc( sizeof(*sp) );
    if( !sp ) return TA_ALLOC_ERR;
    *sp = *stream;
-   sp->x_inHigh = NULL;
-   sp->x_inLow = NULL;
-   if( stream->x_inHigh )
-   { size_t copyN = (size_t)(sp->xPhys);
-     sp->x_inHigh = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->x_inHigh ) { TA_DONCHIAN_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->x_inHigh, stream->x_inHigh, sizeof(double) * copyN ); }
-   if( stream->x_inLow )
-   { size_t copyN = (size_t)(sp->xPhys);
-     sp->x_inLow = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->x_inLow ) { TA_DONCHIAN_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->x_inLow, stream->x_inLow, sizeof(double) * copyN ); }
+   sp->cb_hhBuf = NULL;
+   sp->cb_llBuf = NULL;
+   if( stream->cb_hhBuf )
+   { size_t copyN = (size_t)(sp->cbSize_hhBuf);
+     sp->cb_hhBuf = (double *)TA_Malloc( sizeof(double) * copyN );
+     if( !sp->cb_hhBuf ) { TA_DONCHIAN_Close( sp ); return TA_ALLOC_ERR; }
+     memcpy( sp->cb_hhBuf, stream->cb_hhBuf, sizeof(double) * copyN ); }
+   if( stream->cb_llBuf )
+   { size_t copyN = (size_t)(sp->cbSize_llBuf);
+     sp->cb_llBuf = (double *)TA_Malloc( sizeof(double) * copyN );
+     if( !sp->cb_llBuf ) { TA_DONCHIAN_Close( sp ); return TA_ALLOC_ERR; }
+     memcpy( sp->cb_llBuf, stream->cb_llBuf, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
 }

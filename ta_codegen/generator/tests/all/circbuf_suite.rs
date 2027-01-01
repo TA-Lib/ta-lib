@@ -152,19 +152,13 @@ fn rust_circbuf_batch_is_hybrid_and_stream_stays_vec() {
     // pin the functions whose stream genuinely carries one — otherwise a bug
     // that emptied every stream body would turn that half into a silent skip.
     let streamed: Vec<&str> = stream_checked.iter().map(String::as_str).collect();
-    for expected in ["cci", "cmf", "mfi", "ultosc"].into_iter().filter(|n| common::swept(n)) {
+    for expected in ["cci", "cmf", "mfi", "ultosc", "min", "max", "minmax", "midpoint", "midprice", "willr"]
+        .into_iter()
+        .filter(|n| common::swept(n))
+    {
         assert!(
             streamed.contains(&expected),
             "CIRCBUF stream half never ran for {expected}; ran for {streamed:?}"
-        );
-    }
-    // ...and the six rolling-extremum functions must NOT reach it: their scratch
-    // belongs to the batch block scan, and their alternate declares none.
-    for absent in ["min", "max", "minmax", "midpoint", "midprice", "willr"] {
-        assert!(
-            !streamed.contains(&absent),
-            "{absent}: a CIRCBUF reached the stream tier — the STREAM alternate should \
-             declare none"
         );
     }
 }
@@ -481,9 +475,10 @@ fn c_circbuf_omits_the_cursor_when_nothing_reads_it() {
     for name in ["min", "max", "minmax", "midpoint", "midprice", "willr"] {
         let (func, enums) = load_indicator(name);
         let c_out = backends::c::generate(&func, &enums, registry, helpers);
+        let (batch, _) = c_out.split_once("_Stream {").expect("a stream section");
         for decl in ["_Idx;", "maxIdx_"] {
             assert!(
-                !c_out.contains(decl),
+                !batch.contains(decl),
                 "{name} uses its CIRCBUFs as plain scratch, so `{decl}` must not be \
                  emitted — a write-only int is a -Wunused-but-set-variable in every \
                  consumer's build: {c_out}"

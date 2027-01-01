@@ -120,7 +120,7 @@ TA_LIB_API TA_RetCode TA_MIN( int    startIdx,
     * input and output may alias.
     *
     * Producing a whole block at a time is also why this cannot be turned
-    * into a per-bar automaton, so the streaming tier runs min_ALT1 below.
+    * into a per-bar automaton, so the streaming tier runs an alternate.
     */
    outIdx = 0;
    today = startIdx;
@@ -394,74 +394,102 @@ struct TA_MIN_Stream {
    /* The value(s) at the last bar the stream counted (see TA_MIN_Value). */
    double cur_outReal;
    int optInTimePeriod;
-   double lowest;
-   int trailingIdx;
-   int lowestIdx;
-   int i;
-   int today;
-   int xCap;
-   int xPhys;
-   int xMask;
-   double *x_inReal;
+   double llPre;
+   double llRest;
+   int lastP;
+   int llBuf_Idx;
+   int maxIdx_llBuf;
+   int cbSize_llBuf;
+   double *cb_llBuf;
 };
 
 /* Private function, not in public API. */
 static void TA_MIN_ReleaseImpl( struct TA_MIN_Stream *sp )
 {
    if( !sp ) return;
-   if( sp->x_inReal ) TA_Free( sp->x_inReal );
+   if( sp->cb_llBuf ) TA_Free( sp->cb_llBuf );
    TA_Free( sp );
 }
 
 /* Private function, not in public API. */
 static void TA_MIN_StepImpl( struct TA_MIN_Stream *sp, double inReal, double *outReal )
 {
-   double tmp;
+   double preLo;
+   double lowest;
+   double tempReal;
+   double sufLo;
+   double tempLT;
+   int ip;
 
-   sp->x_inReal[sp->today & sp->xMask] = inReal;
-   tmp = inReal;
-   if( sp->lowestIdx < sp->trailingIdx )
+   tempLT = inReal;
+   lowest = sp->llRest;
+   if( tempLT < lowest )
    {
-      sp->lowestIdx = sp->trailingIdx;
-      sp->lowest = sp->x_inReal[sp->lowestIdx & sp->xMask];
-      sp->i = sp->lowestIdx;
-      TA_UNROLL(4)
-      while( ++sp->i <= sp->today )
-      {
-         tmp = sp->x_inReal[sp->i & sp->xMask];
-         if( tmp < sp->lowest )
-         {
-            sp->lowestIdx = sp->i;
-            sp->lowest = tmp;
-         }
-      }
-   } else if( tmp <= sp->lowest )
-   {
-      sp->lowestIdx = sp->today;
-      sp->lowest = tmp;
+      lowest = tempLT;
    }
-   *outReal= sp->lowest;
-   sp->trailingIdx += 1;
-   sp->today += 1;
+   *outReal= lowest;
+   preLo = sp->llPre;
+   if( tempLT < preLo )
+   {
+      preLo = tempLT;
+   }
+   sp->llPre = preLo;
+   sp->cb_llBuf[sp->llBuf_Idx] = tempLT;
+   sp->llBuf_Idx = sp->llBuf_Idx + 1;
+   if( sp->llBuf_Idx > sp->maxIdx_llBuf )
+   {
+      sp->llBuf_Idx = 0;
+   }
+   ip = (sp->llBuf_Idx < sp->lastP) ? sp->llBuf_Idx + 1 : 0;
+   sufLo = sp->cb_llBuf[ip];
+   if( preLo < sufLo )
+   {
+      sufLo = preLo;
+   }
+   if( sp->llBuf_Idx == 0 )
+   {
+      sufLo = sp->cb_llBuf[sp->lastP];
+      ip = sp->lastP;
+      while( ip > 1 )
+      {
+         ip -= 1;
+         tempReal = sp->cb_llBuf[ip];
+         if( tempReal < sufLo )
+         {
+            sufLo = tempReal;
+         }
+         sp->cb_llBuf[ip] = sufLo;
+      }
+      sp->llPre = 1.7976931348623157e308;
+   }
+   sp->llRest = sufLo;
    sp->cur_outReal = *outReal;
 }
 
 static TA_OPEN_INLINE TA_RetCode TA_MIN_OpenBody( struct TA_MIN_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[], int outStride )
 {
    struct TA_MIN_Stream *sp;
+   double local_llBuf[30];
+   double *llBuf;
+   int llBuf_Idx;
+   int maxIdx_llBuf;
    int endIdx;
 
    endIdx = historyLen - 1;
 
    {
-      double lowest = 0.0;
-      double tmp;
+      double preLo;
+      double lowest;
+      double tempReal;
+      double llPre = 0.0;
+      double llRest = 0.0;
+      double sufLo;
+      double tempLT;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int today = 0;
-      int i = 0;
+      int today;
+      int ip;
+      int lastP = 0;
       /* Identify the minimum number of price bar needed
        * to identify at least one output over the specified
        * period.
@@ -481,48 +509,86 @@ static TA_OPEN_INLINE TA_RetCode TA_MIN_OpenBody( struct TA_MIN_Stream **stream,
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer.
-       *
-       * Cache the lowest value with its index; rescan only when the cached
-       * extremum leaves the window. O(1) per bar while the extremum sits away
-       * from the trailing edge, but not amortized O(1): an extremum on the
-       * oldest in-window bar drops out on the very next bar, so the rescan
-       * repeats and the cost stays O(period) per bar for as long as that
-       * persists. Slower than the block scan the batch tier runs; it is here
-       * because one bar at a time is exactly what the streaming tier needs.
-       */
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      lowestIdx = -1;
-      lowest = 0.0;
+      /* Two pieces per window, both in the ring: the slots still to be replaced
+       * hold the extreme of everything from that bar to the end of its block, and
+       * the running extreme covers the bars of the block in progress. Each bar
+       * leaves the extreme of the next window less its newest bar, which is all
+       * the next output needs. The ring starts on a block boundary, holding the
+       * bars before the first.
+       */
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(646);
+      if( (int)optInTimePeriod > (int)(sizeof(local_llBuf)/sizeof(double)) )
+      {
+         llBuf = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !llBuf )
+         {
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         llBuf = &local_llBuf[0];
+      }
+      maxIdx_llBuf = (optInTimePeriod-1);
+      llBuf_Idx = 0;
+      lastP = optInTimePeriod - 1;
+      llPre = 1.7976931348623157e308;
+      sufLo = inReal[today - 1];
+      ip = lastP;
+      while( ip > 0 )
+      {
+         tempReal = inReal[today + ip - 1 - lastP];
+         if( tempReal < sufLo )
+         {
+            sufLo = tempReal;
+         }
+         llBuf[ip] = sufLo;
+         ip -= 1;
+      }
+      llRest = sufLo;
       while( today <= endIdx )
       {
-         tmp = inReal[today];
-         if( lowestIdx < trailingIdx )
+         tempLT = inReal[today];
+         lowest = llRest;
+         if( tempLT < lowest )
          {
-            lowestIdx = trailingIdx;
-            lowest = inReal[lowestIdx];
-            i = lowestIdx;
-            TA_UNROLL(4)
-            while( ++i <= today )
-            {
-               tmp = inReal[i];
-               if( tmp < lowest )
-               {
-                  lowestIdx = i;
-                  lowest = tmp;
-               }
-            }
-         } else if( tmp <= lowest )
-         {
-            lowestIdx = today;
-            lowest = tmp;
+            lowest = tempLT;
          }
          outReal[outIdx++ * outStride] = lowest;
-         trailingIdx += 1;
+         preLo = llPre;
+         if( tempLT < preLo )
+         {
+            preLo = tempLT;
+         }
+         llPre = preLo;
+         llBuf[llBuf_Idx] = tempLT;
+         llBuf_Idx++;
+         if( llBuf_Idx > maxIdx_llBuf ) llBuf_Idx = 0;
+         ip = (llBuf_Idx < lastP) ? llBuf_Idx + 1 : 0;
+         sufLo = llBuf[ip];
+         if( preLo < sufLo )
+         {
+            sufLo = preLo;
+         }
+         if( llBuf_Idx == 0 )
+         {
+            sufLo = llBuf[lastP];
+            ip = lastP;
+            while( ip > 1 )
+            {
+               ip -= 1;
+               tempReal = llBuf[ip];
+               if( tempReal < sufLo )
+               {
+                  sufLo = tempReal;
+               }
+               llBuf[ip] = sufLo;
+            }
+            llPre = 1.7976931348623157e308;
+         }
+         llRest = sufLo;
          today += 1;
       }
       /* Keep the outBegIdx relative to the
@@ -533,27 +599,20 @@ static TA_OPEN_INLINE TA_RetCode TA_MIN_OpenBody( struct TA_MIN_Stream **stream,
 
       /* Capture the live batch state into the handle. */
       sp = (struct TA_MIN_Stream *)TA_Malloc( sizeof(*sp) );
-      if( !sp ) { return TA_ALLOC_ERR; }
+      if( !sp ) { if( llBuf != &local_llBuf[0] ) { TA_Free( llBuf ); } return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
-      sp->lowest = lowest;
-      sp->trailingIdx = trailingIdx;
-      sp->lowestIdx = lowestIdx;
-      sp->i = i;
-      sp->today = today;
-      sp->xCap = (int)(today - trailingIdx) + 1;
-      if( sp->xCap < 1 || sp->xCap > historyLen ) { TA_MIN_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(365); }
-      sp->xPhys = 1;
-      while( sp->xPhys < sp->xCap ) sp->xPhys <<= 1;
-      sp->xMask = sp->xPhys - 1;
-      sp->x_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
-      if( !sp->x_inReal ) { TA_MIN_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      { int fillJ;
-        for( fillJ = historyLen - sp->xCap; fillJ < historyLen; fillJ++ )
-        {
-           sp->x_inReal[fillJ & sp->xMask] = inReal[fillJ];
-        }
-      }
+      sp->llPre = llPre;
+      sp->llRest = llRest;
+      sp->lastP = lastP;
+      sp->llBuf_Idx = llBuf_Idx;
+      sp->maxIdx_llBuf = maxIdx_llBuf;
+      sp->cbSize_llBuf = maxIdx_llBuf + 1;
+      if( sp->cbSize_llBuf < 1 || sp->cbSize_llBuf > historyLen + 1 ) { if( llBuf != &local_llBuf[0] ) { TA_Free( llBuf ); } TA_MIN_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(647); }
+      sp->cb_llBuf = (double *)TA_Malloc( sizeof(double) * (size_t)sp->cbSize_llBuf );
+      if( !sp->cb_llBuf ) { if( llBuf != &local_llBuf[0] ) { TA_Free( llBuf ); } TA_MIN_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+      memcpy( sp->cb_llBuf, llBuf, sizeof(double) * (size_t)sp->cbSize_llBuf );
+      if( llBuf != &local_llBuf[0] ) { TA_Free( llBuf ); } 
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
@@ -653,51 +712,16 @@ TA_LIB_API TA_RetCode TA_MIN_Update( TA_MIN_Stream *stream, double inReal, doubl
 TA_LIB_API TA_RetCode TA_MIN_Peek( const TA_MIN_Stream *stream, double inReal, double *outReal )
 {
    const struct TA_MIN_Stream *sp = stream;
-   double tmp;
-   int i;
    double lowest;
-   int lowestIdx;
-   double *x_inReal;
-   int pkSlot0 = -1;
-   double pkVal0 = 0.0;
+   double tempLT;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
-   i = sp->i;
-   lowest = sp->lowest;
-   lowestIdx = sp->lowestIdx;
-   x_inReal = sp->x_inReal;
-   pkSlot0 = sp->today & sp->xMask;
-   pkVal0 = inReal;
-   tmp = inReal;
-   if( lowestIdx < sp->trailingIdx )
+   tempLT = inReal;
+   lowest = sp->llRest;
+   if( tempLT < lowest )
    {
-      lowestIdx = sp->trailingIdx;
-      lowest = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inReal[lowestIdx & sp->xMask] : pkVal0;
-      i = lowestIdx;
-      TA_UNROLL(4)
-      while( ++i < sp->today )
-      {
-         tmp = x_inReal[i & sp->xMask];
-         if( tmp < lowest )
-         {
-            lowestIdx = i;
-            lowest = tmp;
-         }
-      }
-      if( i <= sp->today )
-      {
-         tmp = pkVal0;
-         if( tmp < lowest )
-         {
-            lowestIdx = i;
-            lowest = tmp;
-         }
-      }
-   } else if( tmp <= lowest )
-   {
-      lowestIdx = sp->today;
-      lowest = tmp;
+      lowest = tempLT;
    }
    *outReal= lowest;
    return TA_SUCCESS;
@@ -743,12 +767,12 @@ TA_LIB_API TA_RetCode TA_MIN_Clone( const TA_MIN_Stream *stream, TA_MIN_Stream *
    sp = (struct TA_MIN_Stream *)TA_Malloc( sizeof(*sp) );
    if( !sp ) return TA_ALLOC_ERR;
    *sp = *stream;
-   sp->x_inReal = NULL;
-   if( stream->x_inReal )
-   { size_t copyN = (size_t)(sp->xPhys);
-     sp->x_inReal = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->x_inReal ) { TA_MIN_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
+   sp->cb_llBuf = NULL;
+   if( stream->cb_llBuf )
+   { size_t copyN = (size_t)(sp->cbSize_llBuf);
+     sp->cb_llBuf = (double *)TA_Malloc( sizeof(double) * copyN );
+     if( !sp->cb_llBuf ) { TA_MIN_Close( sp ); return TA_ALLOC_ERR; }
+     memcpy( sp->cb_llBuf, stream->cb_llBuf, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
 }

@@ -5247,7 +5247,7 @@ fn stmt_kind(s: &Statement) -> &'static str {
 /// sqrt, not the `TA_SQRT` vector indicator (whose input-level name is also
 /// `sqrt` but takes six args). Nested calls count too (walk_stmt_exprs
 /// recurses into every expression).
-fn find_indicator_calls(stmts: &[Statement], lookup: &dyn CalleeLookup) -> Vec<String> {
+pub(crate) fn find_indicator_calls(stmts: &[Statement], lookup: &dyn CalleeLookup) -> Vec<String> {
     let mut found: Vec<String> = Vec::new();
     for s in stmts {
         walk_stmt_exprs(s, &mut |e| {

@@ -61,11 +61,11 @@ TA_RetCode fisher(int startIdx, int endIdx,
    lookbackTotal = optInTimePeriod - 1;
    unstablePeriod = nbInitialElementNeeded - lookbackTotal;
 
-   /* Same values as fisher_ALT1 below, which carries the formula. Only the
+   /* Same values as fisher_ALT2 below, which carries the formula. Only the
     * channel differs: a Van Herk / Gil-Werman block scan (WILLR's, issue
     * #147) over the midpoints, so the cost per bar does not depend on the
     * period or on the shape of the input, where the cached extremum of
-    * fisher_ALT1 rescans its whole window on every bar of a flat or
+    * fisher_ALT2 rescans its whole window on every bar of a flat or
     * trending stretch. Every scratch array holds copies, so an output may
     * alias an input.
     */
@@ -210,9 +210,199 @@ TA_RetCode fisher(int startIdx, int endIdx,
    return TA_SUCCESS;
 }
 
-/* PRAGMA TA_ALT={STREAM,ALL_LANGUAGES} the block scan cannot be a per-bar automaton */
-/* PRAGMA TA_ALT={BATCH,JAVA} HotSpot keeps the branch of a double min/max, and a midpoint has no bit key */
+/* PRAGMA TA_ALT={STREAM,ALL_LANGUAGES} the window as a ring of block extremes: no rescan when one drops out */
 TA_RetCode fisher_ALT1(int startIdx, int endIdx,
+   const double inHigh[],
+   const double inLow[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outFisher[], double outTrigger[])
+{
+   CIRCBUF_PROLOG(hhBuf,double,30);
+   CIRCBUF_PROLOG(llBuf,double,30);
+   double preHi, preLo;
+   double price, highest, lowest, ratio, smoothed, fish, prevFish, tempReal;
+   double hhPre, hhRest, sufHi, llPre, llRest, sufLo;
+   int outIdx, lookbackTotal, unstablePeriod, nbInitialElementNeeded, today;
+   int ip, lastP;
+
+   nbInitialElementNeeded = fisher_lookback( optInTimePeriod );
+
+   if( startIdx < nbInitialElementNeeded )
+      startIdx = nbInitialElementNeeded;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   lookbackTotal = optInTimePeriod - 1;
+   unstablePeriod = nbInitialElementNeeded - lookbackTotal;
+
+   /* John F. Ehlers, "Using The Fisher Transform", Stocks & Commodities
+    * V.20:11 (November 2002), pp.40-42, the EasyLanguage listing in Figure 4.
+    *
+    * The bar's midpoint is located in its rolling n-bar channel, rescaled to
+    * (-1, +1), smoothed, clamped, and passed through atanh. What the
+    * transform buys is the tail: a channel position is close to uniformly
+    * distributed, and the Fisher transform of a uniform variable is close to
+    * normal, so an extreme reading is rare rather than routine and a turn is
+    * a sharp corner rather than a drift.
+    *
+    * Both recursions start from the author's zero seed and decay at their own
+    * coefficient -- 0.67 for the smoothing, 0.5 for the transform -- so the
+    * first bars carry the seed rather than the series. That is what the
+    * unstable period discards.
+    */
+   smoothed = 0.0;
+   prevFish = 0.0;
+
+   today = startIdx - unstablePeriod;
+   outIdx = 0;
+
+   /* Two pieces per window, both in the ring: the slots still to be replaced
+    * hold the extreme of everything from that bar to the end of its block, and
+    * the running extreme covers the bars of the block in progress. Each bar
+    * leaves the extreme of the next window less its newest bar, which is all
+    * the next output needs. The ring starts on a block boundary, holding the
+    * bars before the first.
+    */
+   CIRCBUF_INIT(hhBuf,double,optInTimePeriod);
+   CIRCBUF_INIT(llBuf,double,optInTimePeriod);
+   lastP = optInTimePeriod - 1;
+   price = (inHigh[today] + inLow[today]) / 2.0;
+   hhPre = -1.7976931348623157e308;
+   llPre = 1.7976931348623157e308;
+   sufHi = (inHigh[today-1] + inLow[today-1]) / 2.0;
+   sufLo = (inHigh[today-1] + inLow[today-1]) / 2.0;
+   ip = lastP;
+   while( ip > 0 )
+   {
+      tempReal = (inHigh[today+ip-1-lastP] + inLow[today+ip-1-lastP]) / 2.0;
+      if( tempReal > sufHi )
+         sufHi = tempReal;
+      hhBuf[ip] = sufHi;
+      if( tempReal < sufLo )
+         sufLo = tempReal;
+      llBuf[ip] = sufLo;
+      ip--;
+   }
+   hhRest = sufHi;
+   llRest = sufLo;
+
+   while( today <= endIdx )
+   {
+      /* The channel, over the midpoints rather than over the highs and the
+       * lows separately: this indicator reads one series, which happens to be
+       * (H+L)/2, so both extremes come from that same series.
+       */
+      price = (inHigh[today] + inLow[today]) / 2.0;
+
+      highest = hhRest;
+      if( price > highest )
+         highest = price;
+      lowest = llRest;
+      if( price < lowest )
+         lowest = price;
+
+      /* A flat window answers the neutral position rather than dividing by
+       * its own zero range. The band is the range against its own two
+       * extremes, STOCH's test: a fixed constant answers "flat" for every
+       * window of an instrument quoted below it (#253), and an exact test
+       * divides a machine-flat window into noise (#107). At 0.5 the bar
+       * contributes nothing and both recursions decay on their own
+       * coefficients.
+       */
+      tempReal = highest - lowest;
+      if( !TA_IS_ZERO_SCALED( tempReal, fabs(highest) + fabs(lowest) ) )
+         ratio = (price - lowest) / tempReal;
+      else
+         ratio = 0.5;
+
+      /* The listing's .33*2*(r-.5) + .67*Value1[1]. */
+      smoothed = 0.33 * 2.0 * (ratio - 0.5) + 0.67 * smoothed;
+
+      /* The clamp is what keeps atanh finite, and the CLAMPED smoothed is what
+       * the next bar's smoothing reads -- the listing assigns it back to
+       * Value1 rather than holding it for the transform alone.
+       */
+      if( smoothed > 0.99 )
+         smoothed = 0.999;
+      if( smoothed < -0.99 )
+         smoothed = -0.999;
+
+      fish = 0.5 * log( (1.0 + smoothed) / (1.0 - smoothed) ) + 0.5 * prevFish;
+
+      if( today >= startIdx )
+      {
+         outFisher[outIdx] = fish;
+         /* The author's second plot is Fish[1]: the previous bar's smoothed,
+          * which at the first output bar is the zero seed when no unstable
+          * period was discarded, and the computed smoothed of the bar before it
+          * when one was.
+          */
+         outTrigger[outIdx] = prevFish;
+         outIdx = outIdx + 1;
+      }
+
+      prevFish = fish;
+      preHi = hhPre;
+      if( price > preHi )
+         preHi = price;
+      preLo = llPre;
+      if( price < preLo )
+         preLo = price;
+      hhPre = preHi;
+      llPre = preLo;
+      hhBuf[hhBuf_Idx] = price;
+      llBuf[hhBuf_Idx] = price;
+      CIRCBUF_NEXT(hhBuf);
+      ip = hhBuf_Idx < lastP ? hhBuf_Idx + 1 : 0;
+      sufHi = hhBuf[ip];
+      if( preHi > sufHi )
+         sufHi = preHi;
+      sufLo = llBuf[ip];
+      if( preLo < sufLo )
+         sufLo = preLo;
+      if( hhBuf_Idx == 0 )
+      {
+         sufHi = hhBuf[lastP];
+         sufLo = llBuf[lastP];
+         ip = lastP;
+         while( ip > 1 )
+         {
+            ip--;
+            tempReal = hhBuf[ip];
+            if( tempReal > sufHi )
+               sufHi = tempReal;
+            hhBuf[ip] = sufHi;
+            tempReal = llBuf[ip];
+            if( tempReal < sufLo )
+               sufLo = tempReal;
+            llBuf[ip] = sufLo;
+         }
+         hhPre = -1.7976931348623157e308;
+         llPre = 1.7976931348623157e308;
+      }
+      hhRest = sufHi;
+      llRest = sufLo;
+      today++;
+   }
+
+   CIRCBUF_DESTROY(hhBuf);
+   CIRCBUF_DESTROY(llBuf);
+
+   *outNBElement = outIdx;
+   *outBegIdx = startIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={STREAM,TS} the rescan: the ring is slower here */
+/* PRAGMA TA_ALT={BATCH,JAVA} HotSpot keeps the branch of a double min/max, and a midpoint has no bit key */
+TA_RetCode fisher_ALT2(int startIdx, int endIdx,
    const double inHigh[],
    const double inLow[],
    int optInTimePeriod,

@@ -172,8 +172,8 @@ impl Core {
         // array holds COPIES, so input and output may alias.
         //
         // Producing a whole block at a time is also why this cannot be turned
-        // into a per-bar automaton, so the streaming tier runs willr_ALT1
-        // below. See issue #147.
+        // into a per-bar automaton, so the streaming tier runs
+        // an alternate. See issue #147.
         outIdx = 0;
         today = startIdx;
         trailingIdx = startIdx - nbInitialElementNeeded;
@@ -566,8 +566,8 @@ impl Core {
         // array holds COPIES, so input and output may alias.
         //
         // Producing a whole block at a time is also why this cannot be turned
-        // into a per-bar automaton, so the streaming tier runs willr_ALT1
-        // below. See issue #147.
+        // into a per-bar automaton, so the streaming tier runs
+        // an alternate. See issue #147.
         outIdx = 0;
         today = startIdx;
         trailingIdx = startIdx - nbInitialElementNeeded;
@@ -744,84 +744,65 @@ pub struct WillrStream {
     out: HeldRange,
 }
 
+#[derive(Debug, Clone)]
+struct WillrStreamState {
+    scalars: WillrStreamScalars,
+    cb_hhBuf: Box<[f64]>,
+    cb_llBuf: Box<[f64]>,
+}
+
 #[cfg(target_arch = "aarch64")]
 #[repr(C)]
 #[derive(Debug, Clone)]
-struct WillrStreamState {
-    lowest: f64,
-    x_inHigh: Box<[f64]>,
-    highest: f64,
-    x_inLow: Box<[f64]>,
+struct WillrStreamScalars {
+    hhPre: f64,
+    lastP: u32,
+    hhBuf_Idx: u32,
+    hhRest: f64,
+    maxIdx_hhBuf: u32,
+    llPre: f64,
+    _pad0: u64,
+    llRest: f64,
+    _pad1: u64,
     cur_outReal: f64,
-    trailingIdx: i32,
-    lowestIdx: i32,
-    highestIdx: i32,
-    i: i32,
-    today: i32,
-    xMask: i32,
 }
 
 #[cfg(not(target_arch = "aarch64"))]
 #[derive(Debug, Clone)]
-struct WillrStreamState {
-    lowest: f64,
-    highest: f64,
-    trailingIdx: i32,
-    lowestIdx: i32,
-    highestIdx: i32,
-    i: i32,
-    today: i32,
-    xMask: i32,
-    x_inHigh: Box<[f64]>,
-    x_inLow: Box<[f64]>,
+struct WillrStreamScalars {
+    hhPre: f64,
+    hhRest: f64,
+    llPre: f64,
+    llRest: f64,
+    lastP: u32,
+    hhBuf_Idx: u32,
+    maxIdx_hhBuf: u32,
     cur_outReal: f64,
 }
 
 impl Core {
-    fn willr_step_impl(sp: &mut WillrStreamState, inHigh: f64, inLow: f64, inClose: f64) -> f64 {
+    fn willr_step_impl(sp: &mut WillrStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], inHigh: f64, inLow: f64, inClose: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
         let outReal = &mut outReal;
-        let mut tmp: f64 = 0.0_f64;
+        let mut preHi: f64 = 0.0_f64;
+        let mut preLo: f64 = 0.0_f64;
+        let mut lowest: f64 = 0.0_f64;
+        let mut highest: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
-        sp.x_inHigh[(sp.today & sp.xMask) as usize] = inHigh;
-        sp.x_inLow[(sp.today & sp.xMask) as usize] = inLow;
-        // Set the lowest low
-        tmp = inLow;
-        if sp.lowestIdx < sp.trailingIdx {
-            sp.lowestIdx = sp.trailingIdx;
-            sp.lowest = sp.x_inLow[(sp.lowestIdx & sp.xMask) as usize];
-            sp.i = sp.lowestIdx;
-            while (({ sp.i += 1; sp.i }) as i32) <= sp.today {
-                tmp = sp.x_inLow[(sp.i & sp.xMask) as usize];
-                if tmp < sp.lowest {
-                    sp.lowestIdx = sp.i;
-                    sp.lowest = tmp;
-                }
-            }
-        } else if tmp <= sp.lowest {
-            sp.lowestIdx = sp.today;
-            sp.lowest = tmp;
-        }
-        // Set the highest high
-        tmp = inHigh;
-        if sp.highestIdx < sp.trailingIdx {
-            sp.highestIdx = sp.trailingIdx;
-            sp.highest = sp.x_inHigh[(sp.highestIdx & sp.xMask) as usize];
-            sp.i = sp.highestIdx;
-            while (({ sp.i += 1; sp.i }) as i32) <= sp.today {
-                tmp = sp.x_inHigh[(sp.i & sp.xMask) as usize];
-                if tmp > sp.highest {
-                    sp.highestIdx = sp.i;
-                    sp.highest = tmp;
-                }
-            }
-        } else if tmp >= sp.highest {
-            sp.highestIdx = sp.today;
-            sp.highest = tmp;
-        }
+        let mut sufHi: f64 = 0.0_f64;
+        let mut sufLo: f64 = 0.0_f64;
+        let mut tempHT: f64 = 0.0_f64;
+        let mut tempLT: f64 = 0.0_f64;
+        let mut ip: usize = 0_usize;
+        tempHT = inHigh;
+        tempLT = inLow;
+        highest = sp.hhRest;
+        highest = c_max(tempHT, highest);
+        lowest = sp.llRest;
+        lowest = c_min(tempLT, lowest);
         // Same rule, band and clamp as the block scan above.
-        if !((sp.highest - sp.lowest).abs() <= 1e-14 * (sp.highest.abs() + sp.lowest.abs())) {
-            tempReal = (sp.highest - inClose) / (sp.highest - sp.lowest) * -100.0;
+        if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
+            tempReal = (highest - inClose) / (highest - lowest) * -100.0;
             if tempReal > 0.0 {
                 tempReal = 0.0;
             } else if tempReal < -100.0 {
@@ -831,8 +812,41 @@ impl Core {
         } else {
             *outReal = -50.0;
         }
-        sp.trailingIdx += 1;
-        sp.today += 1;
+        preHi = sp.hhPre;
+        preHi = c_max(tempHT, preHi);
+        preLo = sp.llPre;
+        preLo = c_min(tempLT, preLo);
+        sp.hhPre = preHi;
+        sp.llPre = preLo;
+        cb_hhBuf[sp.hhBuf_Idx as usize] = tempHT;
+        cb_llBuf[sp.hhBuf_Idx as usize] = tempLT;
+        sp.hhBuf_Idx = ((sp.hhBuf_Idx as usize) + 1) as u32;
+        if (sp.hhBuf_Idx as usize) > (sp.maxIdx_hhBuf as usize) {
+            sp.hhBuf_Idx = 0;
+        }
+        ip = if (sp.hhBuf_Idx as usize) < (sp.lastP as usize) { (sp.hhBuf_Idx as usize) + 1 } else { 0 };
+        sufHi = cb_hhBuf[ip];
+        sufHi = c_max(preHi, sufHi);
+        sufLo = cb_llBuf[ip];
+        sufLo = c_min(preLo, sufLo);
+        if sp.hhBuf_Idx == 0 {
+            sufHi = cb_hhBuf[sp.lastP as usize];
+            sufLo = cb_llBuf[sp.lastP as usize];
+            ip = sp.lastP as usize;
+            while ip > 1 {
+                ip -= 1;
+                tempReal = cb_hhBuf[ip];
+                sufHi = c_max(tempReal, sufHi);
+                cb_hhBuf[ip] = sufHi;
+                tempReal = cb_llBuf[ip];
+                sufLo = c_min(tempReal, sufLo);
+                cb_llBuf[ip] = sufLo;
+            }
+            sp.hhPre = -1.7976931348623157e308;
+            sp.llPre = 1.7976931348623157e308;
+        }
+        sp.hhRest = sufHi;
+        sp.llRest = sufLo;
         sp.cur_outReal = *outReal;
         *outReal
     }
@@ -861,17 +875,29 @@ impl Core {
         }
         let endIdx: usize = historyLen - 1;
         let mut startIdx = startIdx;
+        let mut hhBuf: Vec<f64> = Vec::new();
+        let mut hhBuf_Idx: usize = 0;
+        let mut maxIdx_hhBuf: usize = 29;
+        let mut llBuf: Vec<f64> = Vec::new();
+        let mut maxIdx_llBuf: usize = 29;
+        let mut preHi: f64 = 0.0_f64;
+        let mut preLo: f64 = 0.0_f64;
         let mut lowest: f64 = 0.0_f64;
         let mut highest: f64 = 0.0_f64;
-        let mut tmp: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
+        let mut hhPre: f64 = 0.0_f64;
+        let mut hhRest: f64 = 0.0_f64;
+        let mut sufHi: f64 = 0.0_f64;
+        let mut llPre: f64 = 0.0_f64;
+        let mut llRest: f64 = 0.0_f64;
+        let mut sufLo: f64 = 0.0_f64;
+        let mut tempHT: f64 = 0.0_f64;
+        let mut tempLT: f64 = 0.0_f64;
         let mut outIdx: usize = 0_usize;
         let mut nbInitialElementNeeded: usize = 0_usize;
-        let mut trailingIdx: usize = 0_usize;
-        let mut lowestIdx: i32 = 0_i32;
-        let mut highestIdx: i32 = 0_i32;
         let mut today: usize = 0_usize;
-        let mut i: usize = 0_usize;
+        let mut ip: usize = 0_usize;
+        let mut lastP: usize = 0_usize;
         // Identify the minimum number of price bar needed
         // to identify at least one output over the specified
         // period.
@@ -887,68 +913,47 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // Proceed with the calculation for the requested range.
-        // Note that this algorithm allows the input and
-        // output to be the same buffer.
-        //
-        // The highest high and lowest low of the window are cached with their
-        // indices; the window is rescanned only when a cached extremum drops out
-        // of it. That is O(1)
-        // per bar while the extremum sits away from the trailing edge, but it is
-        // not amortized O(1): an extremum on the oldest in-window bar drops out
-        // on the very next bar, so the rescan repeats and the cost stays
-        // O(period) per bar for as long as that persists.
-        //
-        // Tracking both extrema keeps that state going through a trend: while
-        // the high is refreshed by each new bar, the low stays pinned at the
-        // oldest bar for the whole leg (and the reverse on the way down). A flat
-        // stretch pins both. Random-walk input is the favourable case, where
-        // rescans are rare.
-        //
-        // Slower than the block scan the batch tier runs; it is here because one
-        // bar at a time is exactly what the streaming tier needs. See issue #147.
         outIdx = 0;
         today = startIdx;
-        trailingIdx = startIdx - nbInitialElementNeeded;
-        highestIdx = -1;
-        lowestIdx = highestIdx;
         lowest = 0.0;
         highest = lowest;
+        // Two pieces per window, both in the ring: the slots still to be replaced
+        // hold the extreme of everything from that bar to the end of its block, and
+        // the running extreme covers the bars of the block in progress. Each bar
+        // leaves the extreme of the next window less its newest bar, which is all
+        // the next output needs. The ring starts on a block boundary, holding the
+        // bars before the first.
+        if optInTimePeriod < 1 { return Err(RetCode::InternalError); }
+        hhBuf = vec![0.0_f64; (optInTimePeriod) as usize];
+        maxIdx_hhBuf = (optInTimePeriod as usize) - 1;
+        hhBuf_Idx = 0;
+        if optInTimePeriod < 1 { return Err(RetCode::InternalError); }
+        llBuf = vec![0.0_f64; (optInTimePeriod) as usize];
+        maxIdx_llBuf = (optInTimePeriod as usize) - 1;
+        lastP = (optInTimePeriod - 1) as usize;
+        hhPre = -1.7976931348623157e308;
+        llPre = 1.7976931348623157e308;
+        sufHi = inHigh[today - 1];
+        sufLo = inLow[today - 1];
+        ip = lastP;
+        while ip > 0 {
+            tempReal = inHigh[today + ip - 1 - lastP];
+            sufHi = c_max(tempReal, sufHi);
+            hhBuf[ip] = sufHi;
+            tempReal = inLow[today + ip - 1 - lastP];
+            sufLo = c_min(tempReal, sufLo);
+            llBuf[ip] = sufLo;
+            ip -= 1;
+        }
+        hhRest = sufHi;
+        llRest = sufLo;
         while today <= endIdx {
-            // Set the lowest low
-            tmp = inLow[today];
-            if lowestIdx < (trailingIdx as i32) {
-                lowestIdx = trailingIdx as i32;
-                lowest = inLow[lowestIdx as usize];
-                i = lowestIdx as usize;
-                while { i += 1; i } <= today {
-                    tmp = inLow[i];
-                    if tmp < lowest {
-                        lowestIdx = i as i32;
-                        lowest = tmp;
-                    }
-                }
-            } else {
-                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
-                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
-            }
-            // Set the highest high
-            tmp = inHigh[today];
-            if highestIdx < (trailingIdx as i32) {
-                highestIdx = trailingIdx as i32;
-                highest = inHigh[highestIdx as usize];
-                i = highestIdx as usize;
-                while { i += 1; i } <= today {
-                    tmp = inHigh[i];
-                    if tmp > highest {
-                        highestIdx = i as i32;
-                        highest = tmp;
-                    }
-                }
-            } else {
-                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
-                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
-            }
+            tempHT = inHigh[today];
+            tempLT = inLow[today];
+            highest = hhRest;
+            highest = c_max(tempHT, highest);
+            lowest = llRest;
+            lowest = c_min(tempLT, lowest);
             // Same rule, band and clamp as the block scan above.
             if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
                 tempReal = (highest - inClose[today]) / (highest - lowest) * -100.0;
@@ -961,7 +966,39 @@ impl Core {
             } else {
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = -50.0;
             }
-            trailingIdx += 1;
+            preHi = hhPre;
+            preHi = c_max(tempHT, preHi);
+            preLo = llPre;
+            preLo = c_min(tempLT, preLo);
+            hhPre = preHi;
+            llPre = preLo;
+            hhBuf[hhBuf_Idx] = tempHT;
+            llBuf[hhBuf_Idx] = tempLT;
+            hhBuf_Idx += 1;
+            if hhBuf_Idx > maxIdx_hhBuf { hhBuf_Idx = 0; }
+            ip = if hhBuf_Idx < lastP { hhBuf_Idx + 1 } else { 0 };
+            sufHi = hhBuf[ip];
+            sufHi = c_max(preHi, sufHi);
+            sufLo = llBuf[ip];
+            sufLo = c_min(preLo, sufLo);
+            if hhBuf_Idx == 0 {
+                sufHi = hhBuf[lastP];
+                sufLo = llBuf[lastP];
+                ip = lastP;
+                while ip > 1 {
+                    ip -= 1;
+                    tempReal = hhBuf[ip];
+                    sufHi = c_max(tempReal, sufHi);
+                    hhBuf[ip] = sufHi;
+                    tempReal = llBuf[ip];
+                    sufLo = c_min(tempReal, sufLo);
+                    llBuf[ip] = sufLo;
+                }
+                hhPre = -1.7976931348623157e308;
+                llPre = 1.7976931348623157e308;
+            }
+            hhRest = sufHi;
+            llRest = sufLo;
             today += 1;
         }
         // Keep the outBegIdx relative to the
@@ -970,36 +1007,31 @@ impl Core {
         *outNBElement = outIdx;
 
         // Capture the live batch state into the handle.
-        let capX: i64 = (today as i64) - (trailingIdx as i64) + 1;
-        if capX < 1 || capX > historyLen as i64 {
+        let cbSize_hhBuf: usize = maxIdx_hhBuf + 1;
+        if cbSize_hhBuf > historyLen + 1 {
             return Err(RetCode::InternalError);
         }
-        let mut physX: i64 = 1;
-        while physX < capX {
-            physX <<= 1;
-        }
-        let mut x_inHigh: Vec<f64> = vec![0.0_f64; physX as usize];
-        let mut x_inLow: Vec<f64> = vec![0.0_f64; physX as usize];
-        {
-            let mut fillJ: usize = historyLen - capX as usize;
-            while fillJ < historyLen {
-                x_inHigh[fillJ & (physX as usize - 1)] = inHigh[fillJ];
-                x_inLow[fillJ & (physX as usize - 1)] = inLow[fillJ];
-                fillJ += 1;
-            }
+        let cbSize_llBuf: usize = maxIdx_llBuf + 1;
+        if cbSize_llBuf > historyLen + 1 {
+            return Err(RetCode::InternalError);
         }
         let state = WillrStreamState {
-            lowest,
-            highest,
-            trailingIdx: trailingIdx as i32,
-            lowestIdx: lowestIdx as i32,
-            highestIdx: highestIdx as i32,
-            i: i as i32,
-            today: today as i32,
-            cur_outReal: outReal[(*outNBElement - 1) * outStride],
-            xMask: (physX - 1) as i32,
-            x_inHigh: x_inHigh.into_boxed_slice(),
-            x_inLow: x_inLow.into_boxed_slice(),
+            scalars: WillrStreamScalars {
+                hhPre,
+                hhRest,
+                llPre,
+                llRest,
+                lastP: lastP as u32,
+                hhBuf_Idx: hhBuf_Idx as u32,
+                maxIdx_hhBuf: maxIdx_hhBuf as u32,
+                cur_outReal: outReal[(*outNBElement - 1) * outStride],
+                #[cfg(target_arch = "aarch64")]
+                _pad0: 0,
+                #[cfg(target_arch = "aarch64")]
+                _pad1: 0,
+            },
+            cb_hhBuf: hhBuf.into_boxed_slice(),
+            cb_llBuf: llBuf.into_boxed_slice(),
         };
         Ok(WillrStream { state, out: HeldRange::new(*outBegIdx, *outNBElement) })
     }
@@ -1149,7 +1181,7 @@ impl WillrStream {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
-        let outReal = Core::willr_step_impl(&mut self.state, inHigh, inLow, inClose);
+        let outReal = Core::willr_step_impl(&mut self.state.scalars, &mut self.state.cb_hhBuf, &mut self.state.cb_llBuf, inHigh, inLow, inClose);
         self.out.count += 1;
         Ok(outReal)
     }
@@ -1167,69 +1199,26 @@ impl WillrStream {
     /// [`RetCode::OutOfRangeEndIndex`]: `peek` counts no bar, so it keeps
     /// answering past the [`Core::INDEX_MAX`] ceiling `update` stops at.
     #[doc(alias = "TA_WILLR_Peek")]
+    #[inline]
     pub fn peek(&self, inHigh: f64, inLow: f64, inClose: f64) -> Result<f64, RetCode> {
         if !inHigh.is_finite() || !inLow.is_finite() || !inClose.is_finite() {
             return Err(RetCode::BadParam);
         }
         let mut outReal: f64 = 0.0_f64;
         {
-            let sp = &self.state;
+            let sp = &self.state.scalars;
             let outReal = &mut outReal;
-            let mut tmp: f64 = 0.0_f64;
+            let mut lowest: f64 = 0.0_f64;
+            let mut highest: f64 = 0.0_f64;
             let mut tempReal: f64 = 0.0_f64;
-            let mut highest = sp.highest;
-            let mut highestIdx = sp.highestIdx;
-            let mut i = sp.i;
-            let mut lowest = sp.lowest;
-            let mut lowestIdx = sp.lowestIdx;
-            let mut pkSlot0: usize = usize::MAX;
-            let mut pkVal0: f64 = 0.0_f64;
-            let mut pkVal1: f64 = 0.0_f64;
-            pkSlot0 = (sp.today & sp.xMask) as usize;
-            pkVal0 = inHigh;
-            pkVal1 = inLow;
-            // Set the lowest low
-            tmp = inLow;
-            if lowestIdx < sp.trailingIdx {
-                lowestIdx = sp.trailingIdx;
-                lowest = if ((lowestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inLow[(lowestIdx & sp.xMask) as usize] } else { pkVal1 };
-                i = lowestIdx;
-                while (({ i += 1; i }) as i32) < sp.today {
-                    tmp = sp.x_inLow[(i & sp.xMask) as usize];
-                    if tmp < lowest {
-                        lowest = tmp;
-                    }
-                }
-                if i <= sp.today {
-                    tmp = pkVal1;
-                    if tmp < lowest {
-                        lowest = tmp;
-                    }
-                }
-            } else if tmp <= lowest {
-                lowest = tmp;
-            }
-            // Set the highest high
-            tmp = inHigh;
-            if highestIdx < sp.trailingIdx {
-                highestIdx = sp.trailingIdx;
-                highest = if ((highestIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inHigh[(highestIdx & sp.xMask) as usize] } else { pkVal0 };
-                i = highestIdx;
-                while (({ i += 1; i }) as i32) < sp.today {
-                    tmp = sp.x_inHigh[(i & sp.xMask) as usize];
-                    if tmp > highest {
-                        highest = tmp;
-                    }
-                }
-                if i <= sp.today {
-                    tmp = pkVal0;
-                    if tmp > highest {
-                        highest = tmp;
-                    }
-                }
-            } else if tmp >= highest {
-                highest = tmp;
-            }
+            let mut tempHT: f64 = 0.0_f64;
+            let mut tempLT: f64 = 0.0_f64;
+            tempHT = inHigh;
+            tempLT = inLow;
+            highest = sp.hhRest;
+            highest = c_max(tempHT, highest);
+            lowest = sp.llRest;
+            lowest = c_min(tempLT, lowest);
             // Same rule, band and clamp as the block scan above.
             if !((highest - lowest).abs() <= 1e-14 * (highest.abs() + lowest.abs())) {
                 tempReal = (highest - inClose) / (highest - lowest) * -100.0;
@@ -1256,7 +1245,7 @@ impl WillrStream {
     #[must_use]
     #[doc(alias = "TA_WILLR_Value")]
     pub fn value(&self) -> f64 {
-        self.state.cur_outReal
+        self.state.scalars.cur_outReal
     }
 
     /// The bars this stream has an output for, in the input series'

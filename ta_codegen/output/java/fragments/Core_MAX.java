@@ -124,8 +124,8 @@
        * array holds COPIES, so input and output may alias.
        *
        * Producing a whole block at a time is also why this cannot be turned
-       * into a per-bar automaton, so the streaming tier runs max_ALT1
-       * below. See issue #147.
+       * into a per-bar automaton, so the streaming tier runs
+       * an alternate. See issue #147.
        */
       outIdx = 0;
       today = startIdx;
@@ -621,7 +621,7 @@
    }
 /**** Streaming API *****/
 
-/* Using max_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+/* Using max_ALT2 for TA_ALT={STREAM,JAVA} */
 
    /**
     * A live MAX stream (unrelated to {@code java.util.stream}): one value per
@@ -886,9 +886,6 @@
        * not amortized O(1): an extremum on the oldest in-window bar drops out
        * on the very next bar, so the rescan repeats and the cost stays
        * O(period) per bar for as long as that persists.
-       *
-       * Slower than the block scan the batch tier runs; it is here because one
-       * bar at a time is exactly what the streaming tier needs. See issue #147.
        */
       outIdx = 0;
       today = startIdx;

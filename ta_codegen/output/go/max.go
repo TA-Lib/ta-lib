@@ -240,13 +240,12 @@ func (c *Core) MAX(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [MAXStream.Clone] forks it.
 type MAXStream struct {
-	highest        float64
-	trailingIdx    int32
-	highestIdx     int32
-	i              int32
-	today          int32
-	xMask          int32
-	x_inReal       []float64
+	hhPre          float64
+	hhRest         float64
+	lastP          int32
+	hhBuf_Idx      int32
+	maxIdx_hhBuf   int32
+	cb_hhBuf       []float64
 	cur_outReal    float64
 	outRangeBegIdx int32
 	outRangeCount  int32
@@ -280,48 +279,47 @@ func (sp *MAXStream) Update(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var tmp float64
+	var preHi float64
 	var highest float64
-	var highestIdx int32
-	var i int32
-	var today int32
-	var xMask int32
-	var x_inReal []float64
-	sp.x_inReal[sp.today&sp.xMask] = inReal
-	tmp = inReal
-	if sp.highestIdx < sp.trailingIdx {
-		sp.highestIdx = sp.trailingIdx
-		sp.highest = sp.x_inReal[sp.highestIdx&sp.xMask]
-		sp.i = sp.highestIdx
-		highest = sp.highest
-		highestIdx = sp.highestIdx
-		i = sp.i
-		today = sp.today
-		xMask = sp.xMask
-		x_inReal = sp.x_inReal
-		i++
-	scan1:
-		if i <= today {
-			tmp = x_inReal[i&xMask]
-			if tmp > highest {
-				highestIdx = i
-				highest = tmp
-				i++
-				goto scan1
-			}
-			i++
-			goto scan1
-		}
-		sp.highest = highest
-		sp.highestIdx = highestIdx
-		sp.i = i
-	} else if tmp >= sp.highest {
-		sp.highestIdx = sp.today
-		sp.highest = tmp
+	var tempReal float64
+	var sufHi float64
+	var tempHT float64
+	var ip int32
+	var cb_hhBuf []float64
+	tempHT = inReal
+	highest = sp.hhRest
+	highest = max(tempHT, highest)
+	sp.cur_outReal = highest
+	preHi = sp.hhPre
+	preHi = max(tempHT, preHi)
+	sp.hhPre = preHi
+	sp.cb_hhBuf[sp.hhBuf_Idx] = tempHT
+	sp.hhBuf_Idx = sp.hhBuf_Idx + 1
+	if sp.hhBuf_Idx > sp.maxIdx_hhBuf {
+		sp.hhBuf_Idx = 0
 	}
-	sp.cur_outReal = sp.highest
-	sp.trailingIdx += 1
-	sp.today += 1
+	var _T0 int32
+	if sp.hhBuf_Idx < sp.lastP {
+		_T0 = sp.hhBuf_Idx + 1
+	} else {
+		_T0 = 0
+	}
+	ip = _T0
+	sufHi = sp.cb_hhBuf[ip]
+	sufHi = max(preHi, sufHi)
+	if sp.hhBuf_Idx == 0 {
+		sufHi = sp.cb_hhBuf[sp.lastP]
+		ip = sp.lastP
+		cb_hhBuf = sp.cb_hhBuf
+		for ip > 1 {
+			ip -= 1
+			tempReal = cb_hhBuf[ip]
+			sufHi = max(tempReal, sufHi)
+			cb_hhBuf[ip] = sufHi
+		}
+		sp.hhPre = -1.7976931348623157e308
+	}
+	sp.hhRest = sufHi
 	return sp.cur_outReal, nil
 }
 
@@ -331,54 +329,12 @@ func (sp *MAXStream) Peek(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	var tmp float64
-	var today int32
-	var xMask int32
-	var x_inReal []float64
+	var highest float64
+	var tempHT float64
 	var cur_outReal float64
-	highest := sp.highest
-	highestIdx := sp.highestIdx
-	var i int32
-	var pkSlot0 int32
-	var pkVal0 float64
-	pkSlot0 = sp.today & sp.xMask
-	pkVal0 = inReal
-	tmp = inReal
-	if highestIdx < sp.trailingIdx {
-		highestIdx = sp.trailingIdx
-		var _T0 float64
-		if highestIdx&sp.xMask != pkSlot0 {
-			_T0 = sp.x_inReal[highestIdx&sp.xMask]
-		} else {
-			_T0 = pkVal0
-		}
-		highest = _T0
-		i = highestIdx
-		today = sp.today
-		xMask = sp.xMask
-		x_inReal = sp.x_inReal
-		i++
-	scan0:
-		if i < today {
-			tmp = x_inReal[i&xMask]
-			if tmp > highest {
-				highestIdx = i
-				highest = tmp
-				i++
-				goto scan0
-			}
-			i++
-			goto scan0
-		}
-		if i <= sp.today {
-			tmp = pkVal0
-			if tmp > highest {
-				highest = tmp
-			}
-		}
-	} else if tmp >= highest {
-		highest = tmp
-	}
+	tempHT = inReal
+	highest = sp.hhRest
+	highest = max(tempHT, highest)
 	cur_outReal = highest
 	return cur_outReal, nil
 }
@@ -392,19 +348,26 @@ func (sp *MAXStream) Value() float64 {
 // evolve separately and share only the [Core].
 func (sp *MAXStream) Clone() *MAXStream {
 	cl := *sp
-	cl.x_inReal = append(sp.x_inReal[:0:0], sp.x_inReal...)
+	cl.cb_hhBuf = append(sp.cb_hhBuf[:0:0], sp.cb_hhBuf...)
 	return &cl
 }
 
 func (c *Core) maxOpenImpl(sp *MAXStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
+	var hhBuf []float64
+	var hhBuf_Idx int32
+	var maxIdx_hhBuf int32
+	var preHi float64
 	var highest float64
-	var tmp float64
+	var tempReal float64
+	var hhPre float64
+	var hhRest float64
+	var sufHi float64
+	var tempHT float64
 	var outIdx int32
 	var nbInitialElementNeeded int32
-	var trailingIdx int32
 	var today int32
-	var i int32
-	var highestIdx int32
+	var ip int32
+	var lastP int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -431,58 +394,72 @@ func (c *Core) maxOpenImpl(sp *MAXStream, inReal []float64, startIdx, optInTimeP
 	}
 	outIdx = 0
 	today = startIdx
-	trailingIdx = startIdx - nbInitialElementNeeded
-	highestIdx = -1
-	highest = 0.0
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	hhBuf = make([]float64, optInTimePeriod)
+	maxIdx_hhBuf = optInTimePeriod - 1
+	hhBuf_Idx = 0
+	lastP = optInTimePeriod - 1
+	hhPre = -1.7976931348623157e308
+	sufHi = inReal[today-1]
+	ip = lastP
+	for ip > 0 {
+		tempReal = inReal[today+ip-1-lastP]
+		sufHi = max(tempReal, sufHi)
+		hhBuf[ip] = sufHi
+		ip -= 1
+	}
+	hhRest = sufHi
 	for today <= endIdx {
-		tmp = inReal[today]
-		if highestIdx < trailingIdx {
-			highestIdx = trailingIdx
-			highest = inReal[highestIdx]
-			i = highestIdx
-			i++
-		scan2:
-			if i <= today {
-				tmp = inReal[i]
-				if tmp > highest {
-					highestIdx = i
-					highest = tmp
-					i++
-					goto scan2
-				}
-				i++
-				goto scan2
-			}
-		} else if tmp >= highest {
-			highestIdx = today
-			highest = tmp
-		}
+		tempHT = inReal[today]
+		highest = hhRest
+		highest = max(tempHT, highest)
 		outReal[outIdx*outStride] = highest
 		outIdx++
-		trailingIdx += 1
+		preHi = hhPre
+		preHi = max(tempHT, preHi)
+		hhPre = preHi
+		hhBuf[hhBuf_Idx] = tempHT
+		hhBuf_Idx++
+		if hhBuf_Idx > maxIdx_hhBuf {
+			hhBuf_Idx = 0
+		}
+		var _T1 int32
+		if hhBuf_Idx < lastP {
+			_T1 = hhBuf_Idx + 1
+		} else {
+			_T1 = 0
+		}
+		ip = _T1
+		sufHi = hhBuf[ip]
+		sufHi = max(preHi, sufHi)
+		if hhBuf_Idx == 0 {
+			sufHi = hhBuf[lastP]
+			ip = lastP
+			for ip > 1 {
+				ip -= 1
+				tempReal = hhBuf[ip]
+				sufHi = max(tempReal, sufHi)
+				hhBuf[ip] = sufHi
+			}
+			hhPre = -1.7976931348623157e308
+		}
+		hhRest = sufHi
 		today += 1
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	capX := today - trailingIdx + 1
-	if capX < 1 || capX > historyLen {
+	capCb_hhBuf := maxIdx_hhBuf + 1
+	if capCb_hhBuf > historyLen+1 {
 		return InternalError
 	}
-	physX := int32(1)
-	for physX < capX {
-		physX <<= 1
-	}
-	capX_inReal := make([]float64, physX)
-	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
-		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
-	}
-	sp.highest = highest
-	sp.trailingIdx = trailingIdx
-	sp.highestIdx = highestIdx
-	sp.i = i
-	sp.today = today
-	sp.xMask = physX - 1
-	sp.x_inReal = capX_inReal
+	sp.hhPre = hhPre
+	sp.hhRest = hhRest
+	sp.lastP = lastP
+	sp.hhBuf_Idx = hhBuf_Idx
+	sp.maxIdx_hhBuf = maxIdx_hhBuf
+	sp.cb_hhBuf = hhBuf
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
 }

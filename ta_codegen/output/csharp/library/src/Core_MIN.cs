@@ -140,7 +140,7 @@ public partial class Core
        * input and output may alias.
        *
        * Producing a whole block at a time is also why this cannot be turned
-       * into a per-bar automaton, so the streaming tier runs min_ALT1 below.
+       * into a per-bar automaton, so the streaming tier runs an alternate.
        */
       outIdx = 0;
       today = startIdx;
@@ -485,13 +485,12 @@ public partial class Core
    /// </remarks>
    public sealed class MinStream
    {
-      internal double lowest;
-      internal int trailingIdx;
-      internal int lowestIdx;
-      internal int i;
-      internal int today;
-      internal int xMask;
-      internal double[] x_inReal = [];
+      internal double llPre;
+      internal double llRest;
+      internal int lastP;
+      internal int llBuf_Idx;
+      internal int maxIdx_llBuf;
+      internal double[] cb_llBuf = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
       internal int outRangeCount;
@@ -533,14 +532,13 @@ public partial class Core
 
       internal MinStream( MinStream other )
       {
-         this.lowest = other.lowest;
-         this.trailingIdx = other.trailingIdx;
-         this.lowestIdx = other.lowestIdx;
-         this.i = other.i;
-         this.today = other.today;
-         this.xMask = other.xMask;
-         this.x_inReal = new double[other.x_inReal.Length];
-         Array.Copy( other.x_inReal, this.x_inReal, other.x_inReal.Length );
+         this.llPre = other.llPre;
+         this.llRest = other.llRest;
+         this.lastP = other.lastP;
+         this.llBuf_Idx = other.llBuf_Idx;
+         this.maxIdx_llBuf = other.maxIdx_llBuf;
+         this.cb_llBuf = new double[other.cb_llBuf.Length];
+         Array.Copy( other.cb_llBuf, this.cb_llBuf, other.cb_llBuf.Length );
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -590,36 +588,12 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MIN", "peek", nameof(inReal));
          MinStream sp = this;
-         double tmp;
+         double lowest;
+         double tempLT;
          double cur_outReal;
-         int i;
-         double lowest = sp.lowest;
-         int lowestIdx = sp.lowestIdx;
-         int pkSlot0;
-         double pkVal0;
-         pkSlot0 = sp.today & sp.xMask;
-         pkVal0 = inReal;
-         tmp = inReal;
-         if( lowestIdx < sp.trailingIdx ) {
-            lowestIdx = sp.trailingIdx;
-            lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[lowestIdx & sp.xMask] : pkVal0;
-            i = lowestIdx;
-            while( ++i < sp.today ) {
-               tmp = sp.x_inReal[i & sp.xMask];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
-               }
-            }
-            if( i <= sp.today ) {
-               tmp = pkVal0;
-               if( tmp < lowest ) {
-                  lowest = tmp;
-               }
-            }
-         } else if( tmp <= lowest ) {
-            lowest = tmp;
-         }
+         tempLT = inReal;
+         lowest = sp.llRest;
+         lowest = MinLt(tempLT, lowest);
          cur_outReal = lowest;
          return cur_outReal;
       }
@@ -643,41 +617,60 @@ public partial class Core
 
    private static void MinStepImpl( MinStream sp, double inReal )
    {
-      double tmp;
-      sp.x_inReal[sp.today & sp.xMask] = inReal;
-      tmp = inReal;
-      if( sp.lowestIdx < sp.trailingIdx ) {
-         sp.lowestIdx = sp.trailingIdx;
-         sp.lowest = sp.x_inReal[sp.lowestIdx & sp.xMask];
-         sp.i = sp.lowestIdx;
-         while( ++sp.i <= sp.today ) {
-            tmp = sp.x_inReal[sp.i & sp.xMask];
-            if( tmp < sp.lowest ) {
-               sp.lowestIdx = sp.i;
-               sp.lowest = tmp;
-            }
-         }
-      } else if( tmp <= sp.lowest ) {
-         sp.lowestIdx = sp.today;
-         sp.lowest = tmp;
+      double preLo;
+      double lowest;
+      double tempReal;
+      double sufLo;
+      double tempLT;
+      int ip;
+      tempLT = inReal;
+      lowest = sp.llRest;
+      lowest = MinLt(tempLT, lowest);
+      sp.cur_outReal = lowest;
+      preLo = sp.llPre;
+      preLo = MinLt(tempLT, preLo);
+      sp.llPre = preLo;
+      sp.cb_llBuf[sp.llBuf_Idx] = tempLT;
+      sp.llBuf_Idx = sp.llBuf_Idx + 1;
+      if( sp.llBuf_Idx > sp.maxIdx_llBuf ) {
+         sp.llBuf_Idx = 0;
       }
-      sp.cur_outReal = sp.lowest;
-      sp.trailingIdx += 1;
-      sp.today += 1;
+      ip = (sp.llBuf_Idx < sp.lastP) ? sp.llBuf_Idx + 1 : 0;
+      sufLo = sp.cb_llBuf[ip];
+      sufLo = MinLt(preLo, sufLo);
+      if( sp.llBuf_Idx == 0 ) {
+         sufLo = sp.cb_llBuf[sp.lastP];
+         ip = sp.lastP;
+         while( ip > 1 ) {
+            ip -= 1;
+            tempReal = sp.cb_llBuf[ip];
+            sufLo = MinLt(tempReal, sufLo);
+            sp.cb_llBuf[ip] = sufLo;
+         }
+         sp.llPre = 1.7976931348623157e308;
+      }
+      sp.llRest = sufLo;
    }
 
    private RetCode MinOpenImpl( MinStream sp, ReadOnlySpan<double> inReal, int startIdx, int optInTimePeriod, out int outBegIdx, out int outNBElement, Span<double> outReal, int outStride )
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double lowest;
-      double tmp = 0;
+      double[] llBuf = [];
+      int llBuf_Idx = 0;
+      int maxIdx_llBuf = 0;
+      double preLo = 0;
+      double lowest = 0;
+      double tempReal = 0;
+      double llPre;
+      double llRest;
+      double sufLo;
+      double tempLT = 0;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx;
-      int lowestIdx;
       int today;
-      int i = 0;
+      int ip;
+      int lastP;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -710,42 +703,56 @@ public partial class Core
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer.
-       *
-       * Cache the lowest value with its index; rescan only when the cached
-       * extremum leaves the window. O(1) per bar while the extremum sits away
-       * from the trailing edge, but not amortized O(1): an extremum on the
-       * oldest in-window bar drops out on the very next bar, so the rescan
-       * repeats and the cost stays O(period) per bar for as long as that
-       * persists. Slower than the block scan the batch tier runs; it is here
-       * because one bar at a time is exactly what the streaming tier needs.
-       */
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      lowestIdx = -1;
-      lowest = 0.0;
+      /* Two pieces per window, both in the ring: the slots still to be replaced
+       * hold the extreme of everything from that bar to the end of its block, and
+       * the running extreme covers the bars of the block in progress. Each bar
+       * leaves the extreme of the next window less its newest bar, which is all
+       * the next output needs. The ring starts on a block boundary, holding the
+       * bars before the first.
+       */
+      if( optInTimePeriod < 1 ) return RetCode.InternalError;
+      llBuf = new double[optInTimePeriod];
+      maxIdx_llBuf = (optInTimePeriod)-1;
+      llBuf_Idx = 0;
+      lastP = optInTimePeriod - 1;
+      llPre = 1.7976931348623157e308;
+      sufLo = inReal[today - 1];
+      ip = lastP;
+      while( ip > 0 ) {
+         tempReal = inReal[today + ip - 1 - lastP];
+         sufLo = MinLt(tempReal, sufLo);
+         llBuf[ip] = sufLo;
+         ip -= 1;
+      }
+      llRest = sufLo;
       while( today <= endIdx ) {
-         tmp = inReal[today];
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inReal[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmp = inReal[i];
-               if( tmp < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmp;
-               }
-            }
-         } else if( tmp <= lowest ) {
-            lowestIdx = today;
-            lowest = tmp;
-         }
+         tempLT = inReal[today];
+         lowest = llRest;
+         lowest = MinLt(tempLT, lowest);
          outReal[outIdx++ * outStride] = lowest;
-         trailingIdx += 1;
+         preLo = llPre;
+         preLo = MinLt(tempLT, preLo);
+         llPre = preLo;
+         llBuf[llBuf_Idx] = tempLT;
+         llBuf_Idx++;
+         if( llBuf_Idx > maxIdx_llBuf ) { llBuf_Idx = 0; }
+         ip = (llBuf_Idx < lastP) ? llBuf_Idx + 1 : 0;
+         sufLo = llBuf[ip];
+         sufLo = MinLt(preLo, sufLo);
+         if( llBuf_Idx == 0 ) {
+            sufLo = llBuf[lastP];
+            ip = lastP;
+            while( ip > 1 ) {
+               ip -= 1;
+               tempReal = llBuf[ip];
+               sufLo = MinLt(tempReal, sufLo);
+               llBuf[ip] = sufLo;
+            }
+            llPre = 1.7976931348623157e308;
+         }
+         llRest = sufLo;
          today += 1;
       }
       /* Keep the outBegIdx relative to the
@@ -754,25 +761,16 @@ public partial class Core
       outBegIdx = startIdx;
       outNBElement = outIdx;
       /* Capture the live batch state into the handle. */
-      int capX = today - trailingIdx + 1;
-      if( capX < 1 || capX > historyLen ) {
+      int capCb_llBuf = maxIdx_llBuf + 1;
+      if( capCb_llBuf > historyLen + 1 ) {
          return RetCode.InternalError;
       }
-      int physX = 1;
-      while( physX < capX ) {
-         physX <<= 1;
-      }
-      double[] capX_inReal = new double[physX];
-      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
-         capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
-      }
-      sp.lowest = lowest;
-      sp.trailingIdx = trailingIdx;
-      sp.lowestIdx = lowestIdx;
-      sp.i = i;
-      sp.today = today;
-      sp.xMask = physX - 1;
-      sp.x_inReal = capX_inReal;
+      sp.llPre = llPre;
+      sp.llRest = llRest;
+      sp.lastP = lastP;
+      sp.llBuf_Idx = llBuf_Idx;
+      sp.maxIdx_llBuf = maxIdx_llBuf;
+      sp.cb_llBuf = llBuf;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;
    }

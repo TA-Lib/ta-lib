@@ -140,6 +140,9 @@ pub(crate) const RESERVED_WORDS: &[&str] = &[
     "xor_eq",
 ];
 
+/// One body's CIRCBUFs in declaration order, each with the storage it owns.
+type CircBufOrder = Vec<(String, Vec<String>)>;
+
 thread_local! {
     /// Whether a body of the function being generated took range-type copies;
     /// set by each emit site, read once the file is done.
@@ -169,7 +172,7 @@ thread_local! {
     /// the same reason [`STREAM_FMA`] exists, and it covers every render path
     /// (batch, `TA_S_`, and the stream regions) because they all render inside
     /// that one call.
-    static CIRCBUF_ORDER: std::cell::RefCell<Vec<(String, Vec<String>)>> =
+    static CIRCBUF_ORDER: std::cell::RefCell<Vec<CircBufOrder>> =
         const { std::cell::RefCell::new(Vec::new()) };
 
     /// The CIRCBUFs of the function being generated whose cursor is never read.
@@ -186,7 +189,7 @@ thread_local! {
 struct CircBufOrderGuard;
 
 impl CircBufOrderGuard {
-    fn new(order: Vec<(String, Vec<String>)>, idx_unused: std::collections::BTreeSet<String>) -> Self {
+    fn new(order: Vec<CircBufOrder>, idx_unused: std::collections::BTreeSet<String>) -> Self {
         CIRCBUF_ORDER.with(|c| *c.borrow_mut() = order);
         CIRCBUF_IDX_UNUSED.with(|c| *c.borrow_mut() = idx_unused);
         CircBufOrderGuard
@@ -336,6 +339,9 @@ fn circbufs_declared_before(id: &str) -> Vec<String> {
     CIRCBUF_ORDER.with(|c| {
         c.borrow()
             .iter()
+            .find(|body| body.iter().any(|(seen, _)| seen == id))
+            .into_iter()
+            .flatten()
             .take_while(|(seen, _)| seen != id)
             .flat_map(|(_, storages)| storages.iter().cloned())
             .collect()
@@ -421,7 +427,13 @@ pub fn generate(
             !circbuf_index_is_used(&func.body, id) && !circbuf_index_is_used(func.stream_source(), id)
         })
         .collect();
-    let _circbuf_order = CircBufOrderGuard::new(circbuf_order, idx_unused);
+    // One list per body: a batch CIRCBUF_INIT must not release a ring only the
+    // stream alternate declares.
+    let mut batch_order = Vec::new();
+    collect_circbuf_order(&func.body, &mut batch_order);
+    let mut stream_order = Vec::new();
+    collect_circbuf_order(func.stream_source(), &mut stream_order);
+    let _circbuf_order = CircBufOrderGuard::new(vec![batch_order, stream_order], idx_unused);
     // Names this function for every `TA_INTERNAL_ERROR(<id>)` the emitters below
     // ask the ledger for -- the batch bodies, the TA_S_ bodies and, through the
     // call at the end, the whole streaming section.

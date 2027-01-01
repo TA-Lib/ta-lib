@@ -94,11 +94,11 @@ export function fisherImpl(
   }
   lookbackTotal = optInTimePeriod - 1;
   unstablePeriod = nbInitialElementNeeded - lookbackTotal;
-  /* Same values as fisher_ALT1 below, which carries the formula. Only the
+  /* Same values as fisher_ALT2 below, which carries the formula. Only the
    * channel differs: a Van Herk / Gil-Werman block scan (WILLR's, issue
    * #147) over the midpoints, so the cost per bar does not depend on the
    * period or on the shape of the input, where the cached extremum of
-   * fisher_ALT1 rescans its whole window on every bar of a flat or
+   * fisher_ALT2 rescans its whole window on every bar of a flat or
    * trending stretch. Every scratch array holds copies, so an output may
    * alias an input.
    */

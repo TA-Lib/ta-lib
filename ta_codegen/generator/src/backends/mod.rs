@@ -1,4 +1,5 @@
 pub mod abstract_rows;
+pub(crate) mod block_extremes;
 pub mod builtins;
 pub mod c;
 pub mod c_hygiene;

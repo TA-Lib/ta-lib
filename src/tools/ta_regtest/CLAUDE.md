@@ -582,9 +582,8 @@ shrink quietly.
 ## Signed zero: a value contract, not a bit contract
 
 `max(+0.0, -0.0)` has no defined answer, and the MIN/MAX family answers it
-**path-dependently**: the rescan keeps the oldest bar (strict `>`), the
-incremental step the newest (`>=`), so which zero survives depends on the history
-that produced the window, not on its contents. No memoryless implementation can
+**path-dependently**: which zero survives depends on the history that produced
+the window, not on its contents. No memoryless implementation can
 match that everywhere, so bit identity is *stronger* than what these algorithms
 define — and every gate here compares bits.
 

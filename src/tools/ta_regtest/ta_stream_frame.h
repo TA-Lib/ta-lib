@@ -11023,6 +11023,28 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0, { -1, -1, -1 } },
 };
 
+/* The functions whose streams do not all leave the same zero where +0.0 and
+* -0.0 tie for an extreme. Backends with one number do.
+*/
+static const char *const TA_STREAM_TIE_LANGS[6] = { "c", "rust", "java", "csharp", "ts", "go" };
+typedef struct {
+   const char *name; /* without the TA_ prefix */
+   int         rule[6]; /* per TA_STREAM_TIE_LANGS */
+} TA_StreamTieRow;
+static const TA_StreamTieRow TA_StreamTies[] = {
+   { "DONCHIAN", { 0, 0, 2, 0, 4, 5 } },
+   { "FISHER", { 0, 0, 2, 0, 4, 5 } },
+   { "ICHIMOKU", { 0, 0, 2, 0, 4, 5 } },
+   { "MAX", { 0, 0, 2, 0, 2, 5 } },
+   { "MIDPOINT", { 0, 0, 2, 0, 4, 5 } },
+   { "MIDPRICE", { 0, 0, 2, 0, 4, 5 } },
+   { "MIN", { 0, 0, 2, 0, 2, 5 } },
+   { "MINMAX", { 0, 0, 2, 0, 4, 5 } },
+   { "SQZMOM", { 0, 0, 2, 0, 4, 5 } },
+   { "WILLR", { 0, 0, 2, 0, 4, 5 } },
+   { NULL, { 0 } }
+};
+
 #define TA_STREAM_TABLE_SIZE 261
 
 #endif /* TA_STREAM_FRAME_H */

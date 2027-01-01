@@ -26,10 +26,11 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
+use super::block_extremes::{ties, Ties};
 use super::variant_frame::flat_inputs;
 use super::write_if_changed;
-use crate::ir::{FuncDef, Lang, ParamType};
-use crate::streaming::{CalleeLookup, StreamPlan};
+use crate::ir::{FuncDef, Lang, ParamType, ALL_LANGS};
+use crate::streaming::{find_indicator_calls, CalleeLookup, StreamPlan};
 
 /// `optIn[j]`, cast to the slot's real C type (int / `TA_MAType` / double).
 fn opt_arg(j: usize, opt: &crate::ir::OptInput) -> String {
@@ -266,12 +267,47 @@ pub fn render(funcs: &[FuncDef], lookup: &dyn CalleeLookup) -> String {
         );
     }
     o.push_str("};\n\n");
+    let langs: Vec<String> = ALL_LANGS.iter().map(|l| format!("\"{}\"", l.as_str().to_lowercase())).collect();
+    let _ = writeln!(
+        o,
+        "/* The functions whose streams do not all leave the same zero where +0.0 and\n\
+         * -0.0 tie for an extreme. Backends with one number do.\n\
+         */\n\
+         static const char *const TA_STREAM_TIE_LANGS[{n}] = {{ {} }};\n\
+         typedef struct {{\n\
+         \x20  const char *name; /* without the TA_ prefix */\n\
+         \x20  int         rule[{n}]; /* per TA_STREAM_TIE_LANGS */\n\
+         }} TA_StreamTieRow;\n\
+         static const TA_StreamTieRow TA_StreamTies[] = {{",
+        langs.join(", "),
+        n = ALL_LANGS.len()
+    );
+    for func in &streaming {
+        let keys = ALL_LANGS.map(|l| tie_rules(func, l, funcs, lookup));
+        let ids = keys.each_ref().map(|k| keys.iter().position(|x| x == k).unwrap_or(0));
+        if ids.iter().any(|i| *i != 0) {
+            let _ = writeln!(o, "   {{ \"{}\", {{ {} }} }},", func.name, ids.map(|i| i.to_string()).join(", "));
+        }
+    }
+    o.push_str("   { NULL, { 0 } }\n};\n\n");
     let _ = writeln!(
         o,
         "#define TA_STREAM_TABLE_SIZE {}\n\n#endif /* TA_STREAM_FRAME_H */",
         streaming.len()
     );
     o
+}
+
+/// How `lang`'s stream of `func` decides extremes, then its callees' do.
+fn tie_rules(func: &FuncDef, lang: Lang, funcs: &[FuncDef], lookup: &dyn CalleeLookup) -> Vec<Ties> {
+    let resolved = func.resolved_for(lang);
+    let mut rules = vec![ties(lang, resolved.stream_source())];
+    for name in find_indicator_calls(resolved.stream_source(), lookup) {
+        if let Some(callee) = funcs.iter().find(|f| f.name.eq_ignore_ascii_case(&name) && f.name != func.name) {
+            rules.extend(tie_rules(callee, lang, funcs, lookup).into_iter().filter(|r| *r != Ties::Bars));
+        }
+    }
+    rules
 }
 
 /// Write `src/tools/ta_regtest/ta_stream_frame.h`.

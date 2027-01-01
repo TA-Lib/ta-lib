@@ -113,8 +113,8 @@ export function midpriceImpl(
    * array holds COPIES, so input and output may alias.
    *
    * Producing a whole block at a time is also why this cannot be turned
-   * into a per-bar automaton, so the streaming tier runs midprice_ALT1
-   * below. See issue #147.
+   * into a per-bar automaton, so the streaming tier runs
+   * an alternate. See issue #147.
    */
   outIdx = 0;
   today = startIdx;

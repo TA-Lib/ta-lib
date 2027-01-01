@@ -12,7 +12,7 @@ import type { donchian } from '../batch/donchian.ts';
 
 /**** Streaming API *****/
 
-/* Using donchian_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+/* Using donchian_ALT2 for TA_ALT={STREAM,TS} */
 
 const finite = Number.isFinite;
 

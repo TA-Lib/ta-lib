@@ -6,7 +6,7 @@
 
 package talib
 
-// Using donchian_ALT1 for TA_ALT={BATCH,GO}
+// Using donchian_ALT2 for TA_ALT={BATCH,GO}
 
 func (c *Core) donchianLookback(optInTimePeriod int32) int32 {
 	if optInTimePeriod == IntegerDefault {
@@ -247,16 +247,15 @@ func (c *Core) DONCHIAN(startIdx, endIdx int, inHigh, inLow []float64, optInTime
 //
 // A stream belongs to one goroutine; [DONCHIANStream.Clone] forks it.
 type DONCHIANStream struct {
-	lowest                float64
-	highest               float64
-	trailingIdx           int32
-	lowestIdx             int32
-	highestIdx            int32
-	i                     int32
-	today                 int32
-	xMask                 int32
-	x_inHigh              []float64
-	x_inLow               []float64
+	hhPre                 float64
+	hhRest                float64
+	llPre                 float64
+	llRest                float64
+	lastP                 int32
+	hhBuf_Idx             int32
+	maxIdx_hhBuf          int32
+	cb_hhBuf              []float64
+	cb_llBuf              []float64
 	cur_outRealUpperBand  float64
 	cur_outRealMiddleBand float64
 	cur_outRealLowerBand  float64
@@ -294,86 +293,70 @@ func (sp *DONCHIANStream) Update(inHigh, inLow float64) (float64, float64, float
 		return 0, 0, 0, BadParam
 	}
 	sp.outRangeCount++
-	var tmpLow float64
-	var tmpHigh float64
-	var highest float64
-	var highestIdx int32
-	var i int32
-	var today int32
-	var xMask int32
-	var x_inHigh []float64
+	var preHi float64
+	var preLo float64
 	var lowest float64
-	var lowestIdx int32
-	var x_inLow []float64
-	sp.x_inHigh[sp.today&sp.xMask] = inHigh
-	sp.x_inLow[sp.today&sp.xMask] = inLow
-	tmpHigh = inHigh
-	tmpLow = inLow
-	if sp.highestIdx < sp.trailingIdx {
-		sp.highestIdx = sp.trailingIdx
-		sp.highest = sp.x_inHigh[sp.highestIdx&sp.xMask]
-		sp.i = sp.highestIdx
-		highest = sp.highest
-		highestIdx = sp.highestIdx
-		i = sp.i
-		today = sp.today
-		xMask = sp.xMask
-		x_inHigh = sp.x_inHigh
-		i++
-	scan2:
-		if i <= today {
-			tmpHigh = x_inHigh[i&xMask]
-			if tmpHigh > highest {
-				highestIdx = i
-				highest = tmpHigh
-				i++
-				goto scan2
-			}
-			i++
-			goto scan2
-		}
-		sp.highest = highest
-		sp.highestIdx = highestIdx
-		sp.i = i
-	} else if tmpHigh >= sp.highest {
-		sp.highestIdx = sp.today
-		sp.highest = tmpHigh
+	var highest float64
+	var tempReal float64
+	var sufHi float64
+	var sufLo float64
+	var tempHT float64
+	var tempLT float64
+	var ip int32
+	var cb_hhBuf []float64
+	var cb_llBuf []float64
+	tempHT = inHigh
+	tempLT = inLow
+	highest = sp.hhRest
+	highest = max(tempHT, highest)
+	lowest = sp.llRest
+	lowest = min(tempLT, lowest)
+	sp.cur_outRealUpperBand = highest
+	sp.cur_outRealLowerBand = lowest
+	sp.cur_outRealMiddleBand = (highest + lowest) / 2.0
+	preHi = sp.hhPre
+	preHi = max(tempHT, preHi)
+	preLo = sp.llPre
+	preLo = min(tempLT, preLo)
+	sp.hhPre = preHi
+	sp.llPre = preLo
+	sp.cb_hhBuf[sp.hhBuf_Idx] = tempHT
+	sp.cb_llBuf[sp.hhBuf_Idx] = tempLT
+	sp.hhBuf_Idx = sp.hhBuf_Idx + 1
+	if sp.hhBuf_Idx > sp.maxIdx_hhBuf {
+		sp.hhBuf_Idx = 0
 	}
-	if sp.lowestIdx < sp.trailingIdx {
-		sp.lowestIdx = sp.trailingIdx
-		sp.lowest = sp.x_inLow[sp.lowestIdx&sp.xMask]
-		sp.i = sp.lowestIdx
-		i = sp.i
-		lowest = sp.lowest
-		lowestIdx = sp.lowestIdx
-		today = sp.today
-		xMask = sp.xMask
-		x_inLow = sp.x_inLow
-		i++
-	scan3:
-		if i <= today {
-			tmpLow = x_inLow[i&xMask]
-			if tmpLow < lowest {
-				lowestIdx = i
-				lowest = tmpLow
-				i++
-				goto scan3
-			}
-			i++
-			goto scan3
-		}
-		sp.i = i
-		sp.lowest = lowest
-		sp.lowestIdx = lowestIdx
-	} else if tmpLow <= sp.lowest {
-		sp.lowestIdx = sp.today
-		sp.lowest = tmpLow
+	var _T0 int32
+	if sp.hhBuf_Idx < sp.lastP {
+		_T0 = sp.hhBuf_Idx + 1
+	} else {
+		_T0 = 0
 	}
-	sp.cur_outRealUpperBand = sp.highest
-	sp.cur_outRealLowerBand = sp.lowest
-	sp.cur_outRealMiddleBand = (sp.highest + sp.lowest) / 2.0
-	sp.trailingIdx += 1
-	sp.today += 1
+	ip = _T0
+	sufHi = sp.cb_hhBuf[ip]
+	sufHi = max(preHi, sufHi)
+	sufLo = sp.cb_llBuf[ip]
+	sufLo = min(preLo, sufLo)
+	if sp.hhBuf_Idx == 0 {
+		sufHi = sp.cb_hhBuf[sp.lastP]
+		sufLo = sp.cb_llBuf[sp.lastP]
+		ip = sp.lastP
+		cb_hhBuf = sp.cb_hhBuf
+		cb_llBuf = sp.cb_llBuf
+		for ip > 1 {
+			ip -= 1
+			tempReal = cb_hhBuf[ip]
+			sufHi = max(tempReal, sufHi)
+			cb_hhBuf[ip] = sufHi
+			tempReal = cb_llBuf[ip]
+			sufLo = min(tempReal, sufLo)
+			cb_llBuf[ip] = sufLo
+		}
+		sp.hhPre = -1.7976931348623157e308
+		sp.llPre = 1.7976931348623157e308
+	}
+	sp.hhRest = sufHi
+	sp.llRest = sufLo
 	return sp.cur_outRealUpperBand, sp.cur_outRealMiddleBand, sp.cur_outRealLowerBand, nil
 }
 
@@ -383,98 +366,19 @@ func (sp *DONCHIANStream) Peek(inHigh, inLow float64) (float64, float64, float64
 	if (inHigh-inHigh)+(inLow-inLow) != 0 {
 		return 0, 0, 0, BadParam
 	}
-	var tmpLow float64
-	var tmpHigh float64
-	var today int32
-	var xMask int32
-	var x_inHigh []float64
-	var x_inLow []float64
+	var lowest float64
+	var highest float64
+	var tempHT float64
+	var tempLT float64
 	var cur_outRealLowerBand float64
 	var cur_outRealMiddleBand float64
 	var cur_outRealUpperBand float64
-	highest := sp.highest
-	highestIdx := sp.highestIdx
-	var i int32
-	lowest := sp.lowest
-	lowestIdx := sp.lowestIdx
-	var pkSlot0 int32
-	var pkVal0 float64
-	var pkVal1 float64
-	pkSlot0 = sp.today & sp.xMask
-	pkVal0 = inHigh
-	pkVal1 = inLow
-	tmpHigh = inHigh
-	tmpLow = inLow
-	if highestIdx < sp.trailingIdx {
-		highestIdx = sp.trailingIdx
-		var _T0 float64
-		if highestIdx&sp.xMask != pkSlot0 {
-			_T0 = sp.x_inHigh[highestIdx&sp.xMask]
-		} else {
-			_T0 = pkVal0
-		}
-		highest = _T0
-		i = highestIdx
-		today = sp.today
-		xMask = sp.xMask
-		x_inHigh = sp.x_inHigh
-		i++
-	scan0:
-		if i < today {
-			tmpHigh = x_inHigh[i&xMask]
-			if tmpHigh > highest {
-				highestIdx = i
-				highest = tmpHigh
-				i++
-				goto scan0
-			}
-			i++
-			goto scan0
-		}
-		if i <= sp.today {
-			tmpHigh = pkVal0
-			if tmpHigh > highest {
-				highest = tmpHigh
-			}
-		}
-	} else if tmpHigh >= highest {
-		highest = tmpHigh
-	}
-	if lowestIdx < sp.trailingIdx {
-		lowestIdx = sp.trailingIdx
-		var _T1 float64
-		if lowestIdx&sp.xMask != pkSlot0 {
-			_T1 = sp.x_inLow[lowestIdx&sp.xMask]
-		} else {
-			_T1 = pkVal1
-		}
-		lowest = _T1
-		i = lowestIdx
-		today = sp.today
-		xMask = sp.xMask
-		x_inLow = sp.x_inLow
-		i++
-	scan1:
-		if i < today {
-			tmpLow = x_inLow[i&xMask]
-			if tmpLow < lowest {
-				lowestIdx = i
-				lowest = tmpLow
-				i++
-				goto scan1
-			}
-			i++
-			goto scan1
-		}
-		if i <= sp.today {
-			tmpLow = pkVal1
-			if tmpLow < lowest {
-				lowest = tmpLow
-			}
-		}
-	} else if tmpLow <= lowest {
-		lowest = tmpLow
-	}
+	tempHT = inHigh
+	tempLT = inLow
+	highest = sp.hhRest
+	highest = max(tempHT, highest)
+	lowest = sp.llRest
+	lowest = min(tempLT, lowest)
 	cur_outRealUpperBand = highest
 	cur_outRealLowerBand = lowest
 	cur_outRealMiddleBand = (highest + lowest) / 2.0
@@ -491,23 +395,35 @@ func (sp *DONCHIANStream) Value() (float64, float64, float64) {
 // evolve separately and share only the [Core].
 func (sp *DONCHIANStream) Clone() *DONCHIANStream {
 	cl := *sp
-	cl.x_inHigh = append(sp.x_inHigh[:0:0], sp.x_inHigh...)
-	cl.x_inLow = append(sp.x_inLow[:0:0], sp.x_inLow...)
+	cl.cb_hhBuf = append(sp.cb_hhBuf[:0:0], sp.cb_hhBuf...)
+	cl.cb_llBuf = append(sp.cb_llBuf[:0:0], sp.cb_llBuf...)
 	return &cl
 }
 
 func (c *Core) donchianOpenImpl(sp *DONCHIANStream, inHigh, inLow []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outRealUpperBand, outRealMiddleBand, outRealLowerBand []float64, outStride int32) RetCode {
+	var hhBuf []float64
+	var hhBuf_Idx int32
+	var maxIdx_hhBuf int32
+	var llBuf []float64
+	var maxIdx_llBuf int32
+	var preHi float64
+	var preLo float64
 	var lowest float64
 	var highest float64
-	var tmpLow float64
-	var tmpHigh float64
+	var tempReal float64
+	var hhPre float64
+	var hhRest float64
+	var sufHi float64
+	var llPre float64
+	var llRest float64
+	var sufLo float64
+	var tempHT float64
+	var tempLT float64
 	var outIdx int32
 	var nbInitialElementNeeded int32
-	var trailingIdx int32
-	var lowestIdx int32
-	var highestIdx int32
 	var today int32
-	var i int32
+	var ip int32
+	var lastP int32
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -537,89 +453,107 @@ func (c *Core) donchianOpenImpl(sp *DONCHIANStream, inHigh, inLow []float64, sta
 	}
 	outIdx = 0
 	today = startIdx
-	trailingIdx = startIdx - nbInitialElementNeeded
-	highestIdx = -1
-	highest = 0.0
-	lowestIdx = -1
-	lowest = 0.0
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	hhBuf = make([]float64, optInTimePeriod)
+	maxIdx_hhBuf = optInTimePeriod - 1
+	hhBuf_Idx = 0
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	llBuf = make([]float64, optInTimePeriod)
+	maxIdx_llBuf = optInTimePeriod - 1
+	lastP = optInTimePeriod - 1
+	hhPre = -1.7976931348623157e308
+	llPre = 1.7976931348623157e308
+	sufHi = inHigh[today-1]
+	sufLo = inLow[today-1]
+	ip = lastP
+	for ip > 0 {
+		tempReal = inHigh[today+ip-1-lastP]
+		sufHi = max(tempReal, sufHi)
+		hhBuf[ip] = sufHi
+		tempReal = inLow[today+ip-1-lastP]
+		sufLo = min(tempReal, sufLo)
+		llBuf[ip] = sufLo
+		ip -= 1
+	}
+	hhRest = sufHi
+	llRest = sufLo
 	for today <= endIdx {
-		tmpHigh = inHigh[today]
-		tmpLow = inLow[today]
-		if highestIdx < trailingIdx {
-			highestIdx = trailingIdx
-			highest = inHigh[highestIdx]
-			i = highestIdx
-			i++
-		scan4:
-			if i <= today {
-				tmpHigh = inHigh[i]
-				if tmpHigh > highest {
-					highestIdx = i
-					highest = tmpHigh
-					i++
-					goto scan4
-				}
-				i++
-				goto scan4
-			}
-		} else if tmpHigh >= highest {
-			highestIdx = today
-			highest = tmpHigh
-		}
-		if lowestIdx < trailingIdx {
-			lowestIdx = trailingIdx
-			lowest = inLow[lowestIdx]
-			i = lowestIdx
-			i++
-		scan5:
-			if i <= today {
-				tmpLow = inLow[i]
-				if tmpLow < lowest {
-					lowestIdx = i
-					lowest = tmpLow
-					i++
-					goto scan5
-				}
-				i++
-				goto scan5
-			}
-		} else if tmpLow <= lowest {
-			lowestIdx = today
-			lowest = tmpLow
-		}
+		tempHT = inHigh[today]
+		tempLT = inLow[today]
+		highest = hhRest
+		highest = max(tempHT, highest)
+		lowest = llRest
+		lowest = min(tempLT, lowest)
 		outRealUpperBand[outIdx*outStride] = highest
 		outRealLowerBand[outIdx*outStride] = lowest
 		outRealMiddleBand[outIdx*outStride] = (highest + lowest) / 2.0
 		outIdx += 1
-		trailingIdx += 1
+		preHi = hhPre
+		preHi = max(tempHT, preHi)
+		preLo = llPre
+		preLo = min(tempLT, preLo)
+		hhPre = preHi
+		llPre = preLo
+		hhBuf[hhBuf_Idx] = tempHT
+		llBuf[hhBuf_Idx] = tempLT
+		hhBuf_Idx++
+		if hhBuf_Idx > maxIdx_hhBuf {
+			hhBuf_Idx = 0
+		}
+		var _T1 int32
+		if hhBuf_Idx < lastP {
+			_T1 = hhBuf_Idx + 1
+		} else {
+			_T1 = 0
+		}
+		ip = _T1
+		sufHi = hhBuf[ip]
+		sufHi = max(preHi, sufHi)
+		sufLo = llBuf[ip]
+		sufLo = min(preLo, sufLo)
+		if hhBuf_Idx == 0 {
+			sufHi = hhBuf[lastP]
+			sufLo = llBuf[lastP]
+			ip = lastP
+			for ip > 1 {
+				ip -= 1
+				tempReal = hhBuf[ip]
+				sufHi = max(tempReal, sufHi)
+				hhBuf[ip] = sufHi
+				tempReal = llBuf[ip]
+				sufLo = min(tempReal, sufLo)
+				llBuf[ip] = sufLo
+			}
+			hhPre = -1.7976931348623157e308
+			llPre = 1.7976931348623157e308
+		}
+		hhRest = sufHi
+		llRest = sufLo
 		today += 1
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	capX := today - trailingIdx + 1
-	if capX < 1 || capX > historyLen {
+	capCb_hhBuf := maxIdx_hhBuf + 1
+	if capCb_hhBuf > historyLen+1 {
 		return InternalError
 	}
-	physX := int32(1)
-	for physX < capX {
-		physX <<= 1
+	capCb_llBuf := maxIdx_llBuf + 1
+	if capCb_llBuf > historyLen+1 {
+		return InternalError
 	}
-	capX_inHigh := make([]float64, physX)
-	capX_inLow := make([]float64, physX)
-	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
-		capX_inHigh[fillJ&(physX-1)] = inHigh[fillJ]
-		capX_inLow[fillJ&(physX-1)] = inLow[fillJ]
-	}
-	sp.lowest = lowest
-	sp.highest = highest
-	sp.trailingIdx = trailingIdx
-	sp.lowestIdx = lowestIdx
-	sp.highestIdx = highestIdx
-	sp.i = i
-	sp.today = today
-	sp.xMask = physX - 1
-	sp.x_inHigh = capX_inHigh
-	sp.x_inLow = capX_inLow
+	sp.hhPre = hhPre
+	sp.hhRest = hhRest
+	sp.llPre = llPre
+	sp.llRest = llRest
+	sp.lastP = lastP
+	sp.hhBuf_Idx = hhBuf_Idx
+	sp.maxIdx_hhBuf = maxIdx_hhBuf
+	sp.cb_hhBuf = hhBuf
+	sp.cb_llBuf = llBuf
 	sp.cur_outRealUpperBand = outRealUpperBand[(*outNBElement-1)*outStride]
 	sp.cur_outRealMiddleBand = outRealMiddleBand[(*outNBElement-1)*outStride]
 	sp.cur_outRealLowerBand = outRealLowerBand[(*outNBElement-1)*outStride]

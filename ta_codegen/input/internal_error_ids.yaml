@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 628
+next: 656
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -199,11 +199,14 @@ sites:
   CTI.extrema: 429
   CVI.cbsize.emaRing: 417
   CVI.circbuf.emaRing: 416
+  DONCHIAN.cbsize.hhBuf: 630
+  DONCHIAN.cbsize.llBuf: 631
+  DONCHIAN.circbuf.hhBuf: 628
+  DONCHIAN.circbuf.llBuf: 629
   DONCHIAN.circbuf.preHighest: 602
   DONCHIAN.circbuf.preLowest: 604
   DONCHIAN.circbuf.sufHighest: 601
   DONCHIAN.circbuf.sufLowest: 603
-  DONCHIAN.extrema: 403
   DOSC.cbsize.dsBuffer: 496
   DOSC.circbuf.dsBuffer: 495
   DPO.ringcap.dispIdx: 409
@@ -214,11 +217,14 @@ sites:
   EMV.circbuf.rawBuffer: 440
   ER.ringcap.trailingIdx: 426
   ERI.dualmode: 425
+  FISHER.cbsize.hhBuf: 634
+  FISHER.cbsize.llBuf: 635
+  FISHER.circbuf.hhBuf: 632
+  FISHER.circbuf.llBuf: 633
   FISHER.circbuf.preHighest: 487
   FISHER.circbuf.preLowest: 489
   FISHER.circbuf.sufHighest: 486
   FISHER.circbuf.sufLowest: 488
-  FISHER.extrema: 485
   FOSC.extrema: 406
   FRACTAL.wincap.i: 427
   FRAMA.cbsize.slot: 439
@@ -293,9 +299,10 @@ sites:
   MAMA.ringcap.trailingWMAIdx: 346
   MASSI.cbsize.ratioRing: 419
   MASSI.circbuf.ratioRing: 418
+  MAX.cbsize.hhBuf: 637
+  MAX.circbuf.hhBuf: 636
   MAX.circbuf.preHighest: 348
   MAX.circbuf.sufHighest: 347
-  MAX.extrema: 349
   MAXDD.circbuf.recDrawdown: 564
   MAXDD.circbuf.recLow: 563
   MAXDD.circbuf.recPeak: 562
@@ -310,25 +317,35 @@ sites:
   MEDIAN.circbuf.sorted: 432
   MFI.cbsize.mflow: 352
   MFI.circbuf.mflow: 351
+  MIDPOINT.cbsize.hhBuf: 640
+  MIDPOINT.cbsize.llBuf: 641
+  MIDPOINT.circbuf.hhBuf: 638
+  MIDPOINT.circbuf.llBuf: 639
   MIDPOINT.circbuf.preHighest: 354
   MIDPOINT.circbuf.preLowest: 356
   MIDPOINT.circbuf.sufHighest: 353
   MIDPOINT.circbuf.sufLowest: 355
-  MIDPOINT.extrema: 357
+  MIDPRICE.cbsize.hhBuf: 644
+  MIDPRICE.cbsize.llBuf: 645
+  MIDPRICE.circbuf.hhBuf: 642
+  MIDPRICE.circbuf.llBuf: 643
   MIDPRICE.circbuf.preHighest: 359
   MIDPRICE.circbuf.preLowest: 361
   MIDPRICE.circbuf.sufHighest: 358
   MIDPRICE.circbuf.sufLowest: 360
-  MIDPRICE.extrema: 362
+  MIN.cbsize.llBuf: 647
+  MIN.circbuf.llBuf: 646
   MIN.circbuf.preLowest: 364
   MIN.circbuf.sufLowest: 363
-  MIN.extrema: 365
   MININDEX.extrema: 366
+  MINMAX.cbsize.hhBuf: 650
+  MINMAX.cbsize.llBuf: 651
+  MINMAX.circbuf.hhBuf: 648
+  MINMAX.circbuf.llBuf: 649
   MINMAX.circbuf.preHighest: 368
   MINMAX.circbuf.preLowest: 370
   MINMAX.circbuf.sufHighest: 367
   MINMAX.circbuf.sufLowest: 369
-  MINMAX.extrema: 371
   MINMAXINDEX.circbuf.sufHighestIdx: 605
   MINMAXINDEX.circbuf.sufLowestIdx: 606
   MINMAXINDEX.extrema: 372
@@ -424,11 +441,14 @@ sites:
   VWMA.winring.j: 581
   WAVETREND.cbsize.wtBuffer: 498
   WAVETREND.circbuf.wtBuffer: 497
+  WILLR.cbsize.hhBuf: 654
+  WILLR.cbsize.llBuf: 655
+  WILLR.circbuf.hhBuf: 652
+  WILLR.circbuf.llBuf: 653
   WILLR.circbuf.preHighest: 397
   WILLR.circbuf.preLowest: 399
   WILLR.circbuf.sufHighest: 396
   WILLR.circbuf.sufLowest: 398
-  WILLR.extrema: 400
   WMA.ringcap.trailingIdx: 402
   WMA.wincap.j: 401
   ZLEMA.ringcap.trailingIdx: 404

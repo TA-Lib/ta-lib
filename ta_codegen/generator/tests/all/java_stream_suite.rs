@@ -184,7 +184,7 @@ fn a_java_peek_keeps_its_rescans_apart() {
         }
     }
     // FISHER, PSO and SMI carry averages past the call.
-    let price = ["donchian", "midpoint", "midprice", "minmax", "stoch", "stochf", "willr"];
+    let price = ["stoch", "stochf"];
     let index = ["aroon", "aroonosc", "minmaxindex"];
     let expected: BTreeSet<String> = ["mamaPeekHead", "maxPeekArmHighest", "minPeekArmLowest", "maxindexPeekArmHighestIdx", "minindexPeekArmLowestIdx"]
         .iter()
@@ -323,7 +323,7 @@ fn test_java_trima_dual_mode() {
 #[test]
 fn test_java_midprice_stream_uses_the_declared_alternate() {
     let s = java_stream_section("midprice");
-    // The stream runs `midprice_ALT1`'s automaton, one unconditional step — the
+    // The stream runs `midprice_ALT1`'s ring, one unconditional step — the
     // batch block scan never appears as a param-selected branch.
     assert!(s.contains("void midpriceStepImpl( MidpriceStream sp, double inHigh, double inLow )"));
     assert!(

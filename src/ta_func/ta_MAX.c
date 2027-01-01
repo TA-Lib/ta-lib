@@ -120,8 +120,8 @@ TA_LIB_API TA_RetCode TA_MAX( int    startIdx,
     * array holds COPIES, so input and output may alias.
     *
     * Producing a whole block at a time is also why this cannot be turned
-    * into a per-bar automaton, so the streaming tier runs max_ALT1
-    * below. See issue #147.
+    * into a per-bar automaton, so the streaming tier runs
+    * an alternate. See issue #147.
     */
    outIdx = 0;
    today = startIdx;
@@ -395,74 +395,102 @@ struct TA_MAX_Stream {
    /* The value(s) at the last bar the stream counted (see TA_MAX_Value). */
    double cur_outReal;
    int optInTimePeriod;
-   double highest;
-   int trailingIdx;
-   int highestIdx;
-   int i;
-   int today;
-   int xCap;
-   int xPhys;
-   int xMask;
-   double *x_inReal;
+   double hhPre;
+   double hhRest;
+   int lastP;
+   int hhBuf_Idx;
+   int maxIdx_hhBuf;
+   int cbSize_hhBuf;
+   double *cb_hhBuf;
 };
 
 /* Private function, not in public API. */
 static void TA_MAX_ReleaseImpl( struct TA_MAX_Stream *sp )
 {
    if( !sp ) return;
-   if( sp->x_inReal ) TA_Free( sp->x_inReal );
+   if( sp->cb_hhBuf ) TA_Free( sp->cb_hhBuf );
    TA_Free( sp );
 }
 
 /* Private function, not in public API. */
 static void TA_MAX_StepImpl( struct TA_MAX_Stream *sp, double inReal, double *outReal )
 {
-   double tmp;
+   double preHi;
+   double highest;
+   double tempReal;
+   double sufHi;
+   double tempHT;
+   int ip;
 
-   sp->x_inReal[sp->today & sp->xMask] = inReal;
-   tmp = inReal;
-   if( sp->highestIdx < sp->trailingIdx )
+   tempHT = inReal;
+   highest = sp->hhRest;
+   if( tempHT > highest )
    {
-      sp->highestIdx = sp->trailingIdx;
-      sp->highest = sp->x_inReal[sp->highestIdx & sp->xMask];
-      sp->i = sp->highestIdx;
-      TA_UNROLL(4)
-      while( ++sp->i <= sp->today )
-      {
-         tmp = sp->x_inReal[sp->i & sp->xMask];
-         if( tmp > sp->highest )
-         {
-            sp->highestIdx = sp->i;
-            sp->highest = tmp;
-         }
-      }
-   } else if( tmp >= sp->highest )
-   {
-      sp->highestIdx = sp->today;
-      sp->highest = tmp;
+      highest = tempHT;
    }
-   *outReal= sp->highest;
-   sp->trailingIdx += 1;
-   sp->today += 1;
+   *outReal= highest;
+   preHi = sp->hhPre;
+   if( tempHT > preHi )
+   {
+      preHi = tempHT;
+   }
+   sp->hhPre = preHi;
+   sp->cb_hhBuf[sp->hhBuf_Idx] = tempHT;
+   sp->hhBuf_Idx = sp->hhBuf_Idx + 1;
+   if( sp->hhBuf_Idx > sp->maxIdx_hhBuf )
+   {
+      sp->hhBuf_Idx = 0;
+   }
+   ip = (sp->hhBuf_Idx < sp->lastP) ? sp->hhBuf_Idx + 1 : 0;
+   sufHi = sp->cb_hhBuf[ip];
+   if( preHi > sufHi )
+   {
+      sufHi = preHi;
+   }
+   if( sp->hhBuf_Idx == 0 )
+   {
+      sufHi = sp->cb_hhBuf[sp->lastP];
+      ip = sp->lastP;
+      while( ip > 1 )
+      {
+         ip -= 1;
+         tempReal = sp->cb_hhBuf[ip];
+         if( tempReal > sufHi )
+         {
+            sufHi = tempReal;
+         }
+         sp->cb_hhBuf[ip] = sufHi;
+      }
+      sp->hhPre = -1.7976931348623157e308;
+   }
+   sp->hhRest = sufHi;
    sp->cur_outReal = *outReal;
 }
 
 static TA_OPEN_INLINE TA_RetCode TA_MAX_OpenBody( struct TA_MAX_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[], int outStride )
 {
    struct TA_MAX_Stream *sp;
+   double local_hhBuf[30];
+   double *hhBuf;
+   int hhBuf_Idx;
+   int maxIdx_hhBuf;
    int endIdx;
 
    endIdx = historyLen - 1;
 
    {
-      double highest = 0.0;
-      double tmp;
+      double preHi;
+      double highest;
+      double tempReal;
+      double hhPre = 0.0;
+      double hhRest = 0.0;
+      double sufHi;
+      double tempHT;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int highestIdx = 0;
+      int today;
+      int ip;
+      int lastP = 0;
       /* Identify the minimum number of price bar needed
        * to identify at least one output over the specified
        * period.
@@ -482,50 +510,86 @@ static TA_OPEN_INLINE TA_RetCode TA_MAX_OpenBody( struct TA_MAX_Stream **stream,
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      /* Proceed with the calculation for the requested range.
-       * Note that this algorithm allows the input and
-       * output to be the same buffer.
-       *
-       * The highest value of the window is cached with its index; the window is
-       * rescanned only when the cached extremum drops out of it. That is O(1)
-       * per bar while the extremum sits away from the trailing edge, but it is
-       * not amortized O(1): an extremum on the oldest in-window bar drops out
-       * on the very next bar, so the rescan repeats and the cost stays
-       * O(period) per bar for as long as that persists.
-       *
-       * Slower than the block scan the batch tier runs; it is here because one
-       * bar at a time is exactly what the streaming tier needs. See issue #147.
-       */
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      highestIdx = -1;
-      highest = 0.0;
+      /* Two pieces per window, both in the ring: the slots still to be replaced
+       * hold the extreme of everything from that bar to the end of its block, and
+       * the running extreme covers the bars of the block in progress. Each bar
+       * leaves the extreme of the next window less its newest bar, which is all
+       * the next output needs. The ring starts on a block boundary, holding the
+       * bars before the first.
+       */
+      if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(636);
+      if( (int)optInTimePeriod > (int)(sizeof(local_hhBuf)/sizeof(double)) )
+      {
+         hhBuf = TA_Malloc( sizeof(double)*optInTimePeriod );
+         if( !hhBuf )
+         {
+            return TA_ALLOC_ERR;
+         }
+      }
+      else
+      {
+         hhBuf = &local_hhBuf[0];
+      }
+      maxIdx_hhBuf = (optInTimePeriod-1);
+      hhBuf_Idx = 0;
+      lastP = optInTimePeriod - 1;
+      hhPre = -1.7976931348623157e308;
+      sufHi = inReal[today - 1];
+      ip = lastP;
+      while( ip > 0 )
+      {
+         tempReal = inReal[today + ip - 1 - lastP];
+         if( tempReal > sufHi )
+         {
+            sufHi = tempReal;
+         }
+         hhBuf[ip] = sufHi;
+         ip -= 1;
+      }
+      hhRest = sufHi;
       while( today <= endIdx )
       {
-         tmp = inReal[today];
-         if( highestIdx < trailingIdx )
+         tempHT = inReal[today];
+         highest = hhRest;
+         if( tempHT > highest )
          {
-            highestIdx = trailingIdx;
-            highest = inReal[highestIdx];
-            i = highestIdx;
-            TA_UNROLL(4)
-            while( ++i <= today )
-            {
-               tmp = inReal[i];
-               if( tmp > highest )
-               {
-                  highestIdx = i;
-                  highest = tmp;
-               }
-            }
-         } else if( tmp >= highest )
-         {
-            highestIdx = today;
-            highest = tmp;
+            highest = tempHT;
          }
          outReal[outIdx++ * outStride] = highest;
-         trailingIdx += 1;
+         preHi = hhPre;
+         if( tempHT > preHi )
+         {
+            preHi = tempHT;
+         }
+         hhPre = preHi;
+         hhBuf[hhBuf_Idx] = tempHT;
+         hhBuf_Idx++;
+         if( hhBuf_Idx > maxIdx_hhBuf ) hhBuf_Idx = 0;
+         ip = (hhBuf_Idx < lastP) ? hhBuf_Idx + 1 : 0;
+         sufHi = hhBuf[ip];
+         if( preHi > sufHi )
+         {
+            sufHi = preHi;
+         }
+         if( hhBuf_Idx == 0 )
+         {
+            sufHi = hhBuf[lastP];
+            ip = lastP;
+            while( ip > 1 )
+            {
+               ip -= 1;
+               tempReal = hhBuf[ip];
+               if( tempReal > sufHi )
+               {
+                  sufHi = tempReal;
+               }
+               hhBuf[ip] = sufHi;
+            }
+            hhPre = -1.7976931348623157e308;
+         }
+         hhRest = sufHi;
          today += 1;
       }
       /* Keep the outBegIdx relative to the
@@ -536,27 +600,20 @@ static TA_OPEN_INLINE TA_RetCode TA_MAX_OpenBody( struct TA_MAX_Stream **stream,
 
       /* Capture the live batch state into the handle. */
       sp = (struct TA_MAX_Stream *)TA_Malloc( sizeof(*sp) );
-      if( !sp ) { return TA_ALLOC_ERR; }
+      if( !sp ) { if( hhBuf != &local_hhBuf[0] ) { TA_Free( hhBuf ); } return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
       sp->optInTimePeriod = optInTimePeriod;
-      sp->highest = highest;
-      sp->trailingIdx = trailingIdx;
-      sp->highestIdx = highestIdx;
-      sp->i = i;
-      sp->today = today;
-      sp->xCap = (int)(today - trailingIdx) + 1;
-      if( sp->xCap < 1 || sp->xCap > historyLen ) { TA_MAX_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(349); }
-      sp->xPhys = 1;
-      while( sp->xPhys < sp->xCap ) sp->xPhys <<= 1;
-      sp->xMask = sp->xPhys - 1;
-      sp->x_inReal = (double *)TA_Malloc( sizeof(double) * (size_t)sp->xPhys );
-      if( !sp->x_inReal ) { TA_MAX_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
-      { int fillJ;
-        for( fillJ = historyLen - sp->xCap; fillJ < historyLen; fillJ++ )
-        {
-           sp->x_inReal[fillJ & sp->xMask] = inReal[fillJ];
-        }
-      }
+      sp->hhPre = hhPre;
+      sp->hhRest = hhRest;
+      sp->lastP = lastP;
+      sp->hhBuf_Idx = hhBuf_Idx;
+      sp->maxIdx_hhBuf = maxIdx_hhBuf;
+      sp->cbSize_hhBuf = maxIdx_hhBuf + 1;
+      if( sp->cbSize_hhBuf < 1 || sp->cbSize_hhBuf > historyLen + 1 ) { if( hhBuf != &local_hhBuf[0] ) { TA_Free( hhBuf ); } TA_MAX_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(637); }
+      sp->cb_hhBuf = (double *)TA_Malloc( sizeof(double) * (size_t)sp->cbSize_hhBuf );
+      if( !sp->cb_hhBuf ) { if( hhBuf != &local_hhBuf[0] ) { TA_Free( hhBuf ); } TA_MAX_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+      memcpy( sp->cb_hhBuf, hhBuf, sizeof(double) * (size_t)sp->cbSize_hhBuf );
+      if( hhBuf != &local_hhBuf[0] ) { TA_Free( hhBuf ); } 
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
@@ -656,51 +713,16 @@ TA_LIB_API TA_RetCode TA_MAX_Update( TA_MAX_Stream *stream, double inReal, doubl
 TA_LIB_API TA_RetCode TA_MAX_Peek( const TA_MAX_Stream *stream, double inReal, double *outReal )
 {
    const struct TA_MAX_Stream *sp = stream;
-   double tmp;
    double highest;
-   int highestIdx;
-   int i;
-   double *x_inReal;
-   int pkSlot0 = -1;
-   double pkVal0 = 0.0;
+   double tempHT;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
-   highest = sp->highest;
-   highestIdx = sp->highestIdx;
-   i = sp->i;
-   x_inReal = sp->x_inReal;
-   pkSlot0 = sp->today & sp->xMask;
-   pkVal0 = inReal;
-   tmp = inReal;
-   if( highestIdx < sp->trailingIdx )
+   tempHT = inReal;
+   highest = sp->hhRest;
+   if( tempHT > highest )
    {
-      highestIdx = sp->trailingIdx;
-      highest = ((highestIdx & sp->xMask) != pkSlot0) ? x_inReal[highestIdx & sp->xMask] : pkVal0;
-      i = highestIdx;
-      TA_UNROLL(4)
-      while( ++i < sp->today )
-      {
-         tmp = x_inReal[i & sp->xMask];
-         if( tmp > highest )
-         {
-            highestIdx = i;
-            highest = tmp;
-         }
-      }
-      if( i <= sp->today )
-      {
-         tmp = pkVal0;
-         if( tmp > highest )
-         {
-            highestIdx = i;
-            highest = tmp;
-         }
-      }
-   } else if( tmp >= highest )
-   {
-      highestIdx = sp->today;
-      highest = tmp;
+      highest = tempHT;
    }
    *outReal= highest;
    return TA_SUCCESS;
@@ -746,12 +768,12 @@ TA_LIB_API TA_RetCode TA_MAX_Clone( const TA_MAX_Stream *stream, TA_MAX_Stream *
    sp = (struct TA_MAX_Stream *)TA_Malloc( sizeof(*sp) );
    if( !sp ) return TA_ALLOC_ERR;
    *sp = *stream;
-   sp->x_inReal = NULL;
-   if( stream->x_inReal )
-   { size_t copyN = (size_t)(sp->xPhys);
-     sp->x_inReal = (double *)TA_Malloc( sizeof(double) * copyN );
-     if( !sp->x_inReal ) { TA_MAX_Close( sp ); return TA_ALLOC_ERR; }
-     memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
+   sp->cb_hhBuf = NULL;
+   if( stream->cb_hhBuf )
+   { size_t copyN = (size_t)(sp->cbSize_hhBuf);
+     sp->cb_hhBuf = (double *)TA_Malloc( sizeof(double) * copyN );
+     if( !sp->cb_hhBuf ) { TA_MAX_Close( sp ); return TA_ALLOC_ERR; }
+     memcpy( sp->cb_hhBuf, stream->cb_hhBuf, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
 }

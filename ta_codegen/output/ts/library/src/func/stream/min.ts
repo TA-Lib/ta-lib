@@ -12,7 +12,7 @@ import type { min } from '../batch/min.ts';
 
 /**** Streaming API *****/
 
-/* Using min_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+/* Using min_ALT2 for TA_ALT={STREAM,TS} */
 
 const finite = Number.isFinite;
 
@@ -271,8 +271,7 @@ function minOpenImpl(
    * from the trailing edge, but not amortized O(1): an extremum on the
    * oldest in-window bar drops out on the very next bar, so the rescan
    * repeats and the cost stays O(period) per bar for as long as that
-   * persists. Slower than the block scan the batch tier runs; it is here
-   * because one bar at a time is exactly what the streaming tier needs.
+   * persists.
    */
   outIdx = 0;
   today = startIdx;

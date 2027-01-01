@@ -12,7 +12,7 @@ import type { max } from '../batch/max.ts';
 
 /**** Streaming API *****/
 
-/* Using max_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+/* Using max_ALT2 for TA_ALT={STREAM,TS} */
 
 const finite = Number.isFinite;
 
@@ -272,9 +272,6 @@ function maxOpenImpl(
    * not amortized O(1): an extremum on the oldest in-window bar drops out
    * on the very next bar, so the rescan repeats and the cost stays
    * O(period) per bar for as long as that persists.
-   *
-   * Slower than the block scan the batch tier runs; it is here because one
-   * bar at a time is exactly what the streaming tier needs. See issue #147.
    */
   outIdx = 0;
   today = startIdx;

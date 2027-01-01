@@ -4103,35 +4103,28 @@ static int sv_steq_TA_DMI( const struct TA_DMI_Stream *a, const struct TA_DMI_St
 static int sv_steq_TA_DONCHIAN( const struct TA_DONCHIAN_Stream *a, const struct TA_DONCHIAN_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outRealUpperBand, b->cur_outRealUpperBand, z) ) { *w = "cur_outRealUpperBand"; return 1; }
    if( sv_xtier_ne(a->cur_outRealMiddleBand, b->cur_outRealMiddleBand, z) ) { *w = "cur_outRealMiddleBand"; return 1; }
    if( sv_xtier_ne(a->cur_outRealLowerBand, b->cur_outRealLowerBand, z) ) { *w = "cur_outRealLowerBand"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->lowest, b->lowest, z) ) { *w = "lowest"; return 1; }
-   if( sv_xtier_ne(a->highest, b->highest, z) ) { *w = "highest"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
-   if( a->lowestIdx != b->lowestIdx ) { *w = "lowestIdx"; return 1; }
-   if( a->highestIdx != b->highestIdx ) { *w = "highestIdx"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->today != b->today ) { *w = "today"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inHigh == NULL) != (b->x_inHigh == NULL) ) { *w = "x_inHigh"; return 1; }
-   if( a->x_inHigh ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inHigh[ix], b->x_inHigh[ix], z) ) { *w = "x_inHigh"; return 1; }
-   }
-   if( (a->x_inLow == NULL) != (b->x_inLow == NULL) ) { *w = "x_inLow"; return 1; }
-   if( a->x_inLow ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
-   }
+   if( sv_xtier_ne(a->hhPre, b->hhPre, z) ) { *w = "hhPre"; return 1; }
+   if( sv_xtier_ne(a->hhRest, b->hhRest, z) ) { *w = "hhRest"; return 1; }
+   if( sv_xtier_ne(a->llPre, b->llPre, z) ) { *w = "llPre"; return 1; }
+   if( sv_xtier_ne(a->llRest, b->llRest, z) ) { *w = "llRest"; return 1; }
+   if( a->lastP != b->lastP ) { *w = "lastP"; return 1; }
+   if( a->hhBuf_Idx != b->hhBuf_Idx ) { *w = "hhBuf_Idx"; return 1; }
+   if( a->maxIdx_hhBuf != b->maxIdx_hhBuf ) { *w = "maxIdx_hhBuf"; return 1; }
+   if( a->llBuf_Idx != b->llBuf_Idx ) { *w = "llBuf_Idx"; return 1; }
+   if( a->maxIdx_llBuf != b->maxIdx_llBuf ) { *w = "maxIdx_llBuf"; return 1; }
+   if( a->cbSize_hhBuf != b->cbSize_hhBuf ) { *w = "cbSize_hhBuf"; return 1; }
+   if( (a->cb_hhBuf == NULL) != (b->cb_hhBuf == NULL) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cb_hhBuf ) for( k = 0; k < a->cbSize_hhBuf; k++ ) if( sv_xtier_ne(a->cb_hhBuf[k], b->cb_hhBuf[k], z) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cbSize_llBuf != b->cbSize_llBuf ) { *w = "cbSize_llBuf"; return 1; }
+   if( (a->cb_llBuf == NULL) != (b->cb_llBuf == NULL) ) { *w = "cb_llBuf"; return 1; }
+   if( a->cb_llBuf ) for( k = 0; k < a->cbSize_llBuf; k++ ) if( sv_xtier_ne(a->cb_llBuf[k], b->cb_llBuf[k], z) ) { *w = "cb_llBuf"; return 1; }
    return 0;
 }
 
@@ -4319,36 +4312,29 @@ static int sv_steq_TA_EXP( const struct TA_EXP_Stream *a, const struct TA_EXP_St
 static int sv_steq_TA_FISHER( const struct TA_FISHER_Stream *a, const struct TA_FISHER_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outFisher, b->cur_outFisher, z) ) { *w = "cur_outFisher"; return 1; }
    if( sv_xtier_ne(a->cur_outTrigger, b->cur_outTrigger, z) ) { *w = "cur_outTrigger"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->highest, b->highest, z) ) { *w = "highest"; return 1; }
-   if( sv_xtier_ne(a->lowest, b->lowest, z) ) { *w = "lowest"; return 1; }
    if( sv_xtier_ne(a->smoothed, b->smoothed, z) ) { *w = "smoothed"; return 1; }
    if( sv_xtier_ne(a->prevFish, b->prevFish, z) ) { *w = "prevFish"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
-   if( a->highestIdx != b->highestIdx ) { *w = "highestIdx"; return 1; }
-   if( a->lowestIdx != b->lowestIdx ) { *w = "lowestIdx"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->today != b->today ) { *w = "today"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inHigh == NULL) != (b->x_inHigh == NULL) ) { *w = "x_inHigh"; return 1; }
-   if( a->x_inHigh ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inHigh[ix], b->x_inHigh[ix], z) ) { *w = "x_inHigh"; return 1; }
-   }
-   if( (a->x_inLow == NULL) != (b->x_inLow == NULL) ) { *w = "x_inLow"; return 1; }
-   if( a->x_inLow ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
-   }
+   if( sv_xtier_ne(a->hhPre, b->hhPre, z) ) { *w = "hhPre"; return 1; }
+   if( sv_xtier_ne(a->hhRest, b->hhRest, z) ) { *w = "hhRest"; return 1; }
+   if( sv_xtier_ne(a->llPre, b->llPre, z) ) { *w = "llPre"; return 1; }
+   if( sv_xtier_ne(a->llRest, b->llRest, z) ) { *w = "llRest"; return 1; }
+   if( a->lastP != b->lastP ) { *w = "lastP"; return 1; }
+   if( a->hhBuf_Idx != b->hhBuf_Idx ) { *w = "hhBuf_Idx"; return 1; }
+   if( a->maxIdx_hhBuf != b->maxIdx_hhBuf ) { *w = "maxIdx_hhBuf"; return 1; }
+   if( a->llBuf_Idx != b->llBuf_Idx ) { *w = "llBuf_Idx"; return 1; }
+   if( a->maxIdx_llBuf != b->maxIdx_llBuf ) { *w = "maxIdx_llBuf"; return 1; }
+   if( a->cbSize_hhBuf != b->cbSize_hhBuf ) { *w = "cbSize_hhBuf"; return 1; }
+   if( (a->cb_hhBuf == NULL) != (b->cb_hhBuf == NULL) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cb_hhBuf ) for( k = 0; k < a->cbSize_hhBuf; k++ ) if( sv_xtier_ne(a->cb_hhBuf[k], b->cb_hhBuf[k], z) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cbSize_llBuf != b->cbSize_llBuf ) { *w = "cbSize_llBuf"; return 1; }
+   if( (a->cb_llBuf == NULL) != (b->cb_llBuf == NULL) ) { *w = "cb_llBuf"; return 1; }
+   if( a->cb_llBuf ) for( k = 0; k < a->cbSize_llBuf; k++ ) if( sv_xtier_ne(a->cb_llBuf[k], b->cb_llBuf[k], z) ) { *w = "cb_llBuf"; return 1; }
    return 0;
 }
 
@@ -5817,25 +5803,19 @@ static int sv_steq_TA_MAVP( const struct TA_MAVP_Stream *a, const struct TA_MAVP
 static int sv_steq_TA_MAX( const struct TA_MAX_Stream *a, const struct TA_MAX_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->highest, b->highest, z) ) { *w = "highest"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
-   if( a->highestIdx != b->highestIdx ) { *w = "highestIdx"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->today != b->today ) { *w = "today"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inReal == NULL) != (b->x_inReal == NULL) ) { *w = "x_inReal"; return 1; }
-   if( a->x_inReal ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inReal[ix], b->x_inReal[ix], z) ) { *w = "x_inReal"; return 1; }
-   }
+   if( sv_xtier_ne(a->hhPre, b->hhPre, z) ) { *w = "hhPre"; return 1; }
+   if( sv_xtier_ne(a->hhRest, b->hhRest, z) ) { *w = "hhRest"; return 1; }
+   if( a->lastP != b->lastP ) { *w = "lastP"; return 1; }
+   if( a->hhBuf_Idx != b->hhBuf_Idx ) { *w = "hhBuf_Idx"; return 1; }
+   if( a->maxIdx_hhBuf != b->maxIdx_hhBuf ) { *w = "maxIdx_hhBuf"; return 1; }
+   if( a->cbSize_hhBuf != b->cbSize_hhBuf ) { *w = "cbSize_hhBuf"; return 1; }
+   if( (a->cb_hhBuf == NULL) != (b->cb_hhBuf == NULL) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cb_hhBuf ) for( k = 0; k < a->cbSize_hhBuf; k++ ) if( sv_xtier_ne(a->cb_hhBuf[k], b->cb_hhBuf[k], z) ) { *w = "cb_hhBuf"; return 1; }
    return 0;
 }
 
@@ -5955,85 +5935,71 @@ static int sv_steq_TA_MFI( const struct TA_MFI_Stream *a, const struct TA_MFI_St
 static int sv_steq_TA_MIDPOINT( const struct TA_MIDPOINT_Stream *a, const struct TA_MIDPOINT_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->lowest, b->lowest, z) ) { *w = "lowest"; return 1; }
-   if( sv_xtier_ne(a->highest, b->highest, z) ) { *w = "highest"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
-   if( a->lowestIdx != b->lowestIdx ) { *w = "lowestIdx"; return 1; }
-   if( a->highestIdx != b->highestIdx ) { *w = "highestIdx"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->today != b->today ) { *w = "today"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inReal == NULL) != (b->x_inReal == NULL) ) { *w = "x_inReal"; return 1; }
-   if( a->x_inReal ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inReal[ix], b->x_inReal[ix], z) ) { *w = "x_inReal"; return 1; }
-   }
+   if( sv_xtier_ne(a->hhPre, b->hhPre, z) ) { *w = "hhPre"; return 1; }
+   if( sv_xtier_ne(a->hhRest, b->hhRest, z) ) { *w = "hhRest"; return 1; }
+   if( sv_xtier_ne(a->llPre, b->llPre, z) ) { *w = "llPre"; return 1; }
+   if( sv_xtier_ne(a->llRest, b->llRest, z) ) { *w = "llRest"; return 1; }
+   if( a->lastP != b->lastP ) { *w = "lastP"; return 1; }
+   if( a->hhBuf_Idx != b->hhBuf_Idx ) { *w = "hhBuf_Idx"; return 1; }
+   if( a->maxIdx_hhBuf != b->maxIdx_hhBuf ) { *w = "maxIdx_hhBuf"; return 1; }
+   if( a->llBuf_Idx != b->llBuf_Idx ) { *w = "llBuf_Idx"; return 1; }
+   if( a->maxIdx_llBuf != b->maxIdx_llBuf ) { *w = "maxIdx_llBuf"; return 1; }
+   if( a->cbSize_hhBuf != b->cbSize_hhBuf ) { *w = "cbSize_hhBuf"; return 1; }
+   if( (a->cb_hhBuf == NULL) != (b->cb_hhBuf == NULL) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cb_hhBuf ) for( k = 0; k < a->cbSize_hhBuf; k++ ) if( sv_xtier_ne(a->cb_hhBuf[k], b->cb_hhBuf[k], z) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cbSize_llBuf != b->cbSize_llBuf ) { *w = "cbSize_llBuf"; return 1; }
+   if( (a->cb_llBuf == NULL) != (b->cb_llBuf == NULL) ) { *w = "cb_llBuf"; return 1; }
+   if( a->cb_llBuf ) for( k = 0; k < a->cbSize_llBuf; k++ ) if( sv_xtier_ne(a->cb_llBuf[k], b->cb_llBuf[k], z) ) { *w = "cb_llBuf"; return 1; }
    return 0;
 }
 
 static int sv_steq_TA_MIDPRICE( const struct TA_MIDPRICE_Stream *a, const struct TA_MIDPRICE_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->lowest, b->lowest, z) ) { *w = "lowest"; return 1; }
-   if( sv_xtier_ne(a->highest, b->highest, z) ) { *w = "highest"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
-   if( a->lowestIdx != b->lowestIdx ) { *w = "lowestIdx"; return 1; }
-   if( a->highestIdx != b->highestIdx ) { *w = "highestIdx"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->today != b->today ) { *w = "today"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inHigh == NULL) != (b->x_inHigh == NULL) ) { *w = "x_inHigh"; return 1; }
-   if( a->x_inHigh ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inHigh[ix], b->x_inHigh[ix], z) ) { *w = "x_inHigh"; return 1; }
-   }
-   if( (a->x_inLow == NULL) != (b->x_inLow == NULL) ) { *w = "x_inLow"; return 1; }
-   if( a->x_inLow ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
-   }
+   if( sv_xtier_ne(a->hhPre, b->hhPre, z) ) { *w = "hhPre"; return 1; }
+   if( sv_xtier_ne(a->hhRest, b->hhRest, z) ) { *w = "hhRest"; return 1; }
+   if( sv_xtier_ne(a->llPre, b->llPre, z) ) { *w = "llPre"; return 1; }
+   if( sv_xtier_ne(a->llRest, b->llRest, z) ) { *w = "llRest"; return 1; }
+   if( a->lastP != b->lastP ) { *w = "lastP"; return 1; }
+   if( a->hhBuf_Idx != b->hhBuf_Idx ) { *w = "hhBuf_Idx"; return 1; }
+   if( a->maxIdx_hhBuf != b->maxIdx_hhBuf ) { *w = "maxIdx_hhBuf"; return 1; }
+   if( a->llBuf_Idx != b->llBuf_Idx ) { *w = "llBuf_Idx"; return 1; }
+   if( a->maxIdx_llBuf != b->maxIdx_llBuf ) { *w = "maxIdx_llBuf"; return 1; }
+   if( a->cbSize_hhBuf != b->cbSize_hhBuf ) { *w = "cbSize_hhBuf"; return 1; }
+   if( (a->cb_hhBuf == NULL) != (b->cb_hhBuf == NULL) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cb_hhBuf ) for( k = 0; k < a->cbSize_hhBuf; k++ ) if( sv_xtier_ne(a->cb_hhBuf[k], b->cb_hhBuf[k], z) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cbSize_llBuf != b->cbSize_llBuf ) { *w = "cbSize_llBuf"; return 1; }
+   if( (a->cb_llBuf == NULL) != (b->cb_llBuf == NULL) ) { *w = "cb_llBuf"; return 1; }
+   if( a->cb_llBuf ) for( k = 0; k < a->cbSize_llBuf; k++ ) if( sv_xtier_ne(a->cb_llBuf[k], b->cb_llBuf[k], z) ) { *w = "cb_llBuf"; return 1; }
    return 0;
 }
 
 static int sv_steq_TA_MIN( const struct TA_MIN_Stream *a, const struct TA_MIN_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->lowest, b->lowest, z) ) { *w = "lowest"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
-   if( a->lowestIdx != b->lowestIdx ) { *w = "lowestIdx"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->today != b->today ) { *w = "today"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inReal == NULL) != (b->x_inReal == NULL) ) { *w = "x_inReal"; return 1; }
-   if( a->x_inReal ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inReal[ix], b->x_inReal[ix], z) ) { *w = "x_inReal"; return 1; }
-   }
+   if( sv_xtier_ne(a->llPre, b->llPre, z) ) { *w = "llPre"; return 1; }
+   if( sv_xtier_ne(a->llRest, b->llRest, z) ) { *w = "llRest"; return 1; }
+   if( a->lastP != b->lastP ) { *w = "lastP"; return 1; }
+   if( a->llBuf_Idx != b->llBuf_Idx ) { *w = "llBuf_Idx"; return 1; }
+   if( a->maxIdx_llBuf != b->maxIdx_llBuf ) { *w = "maxIdx_llBuf"; return 1; }
+   if( a->cbSize_llBuf != b->cbSize_llBuf ) { *w = "cbSize_llBuf"; return 1; }
+   if( (a->cb_llBuf == NULL) != (b->cb_llBuf == NULL) ) { *w = "cb_llBuf"; return 1; }
+   if( a->cb_llBuf ) for( k = 0; k < a->cbSize_llBuf; k++ ) if( sv_xtier_ne(a->cb_llBuf[k], b->cb_llBuf[k], z) ) { *w = "cb_llBuf"; return 1; }
    return 0;
 }
 
@@ -6065,28 +6031,27 @@ static int sv_steq_TA_MININDEX( const struct TA_MININDEX_Stream *a, const struct
 static int sv_steq_TA_MINMAX( const struct TA_MINMAX_Stream *a, const struct TA_MINMAX_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outMin, b->cur_outMin, z) ) { *w = "cur_outMin"; return 1; }
    if( sv_xtier_ne(a->cur_outMax, b->cur_outMax, z) ) { *w = "cur_outMax"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->highest, b->highest, z) ) { *w = "highest"; return 1; }
-   if( sv_xtier_ne(a->lowest, b->lowest, z) ) { *w = "lowest"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
-   if( a->highestIdx != b->highestIdx ) { *w = "highestIdx"; return 1; }
-   if( a->lowestIdx != b->lowestIdx ) { *w = "lowestIdx"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->today != b->today ) { *w = "today"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inReal == NULL) != (b->x_inReal == NULL) ) { *w = "x_inReal"; return 1; }
-   if( a->x_inReal ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inReal[ix], b->x_inReal[ix], z) ) { *w = "x_inReal"; return 1; }
-   }
+   if( sv_xtier_ne(a->hhPre, b->hhPre, z) ) { *w = "hhPre"; return 1; }
+   if( sv_xtier_ne(a->hhRest, b->hhRest, z) ) { *w = "hhRest"; return 1; }
+   if( sv_xtier_ne(a->llPre, b->llPre, z) ) { *w = "llPre"; return 1; }
+   if( sv_xtier_ne(a->llRest, b->llRest, z) ) { *w = "llRest"; return 1; }
+   if( a->lastP != b->lastP ) { *w = "lastP"; return 1; }
+   if( a->hhBuf_Idx != b->hhBuf_Idx ) { *w = "hhBuf_Idx"; return 1; }
+   if( a->maxIdx_hhBuf != b->maxIdx_hhBuf ) { *w = "maxIdx_hhBuf"; return 1; }
+   if( a->llBuf_Idx != b->llBuf_Idx ) { *w = "llBuf_Idx"; return 1; }
+   if( a->maxIdx_llBuf != b->maxIdx_llBuf ) { *w = "maxIdx_llBuf"; return 1; }
+   if( a->cbSize_hhBuf != b->cbSize_hhBuf ) { *w = "cbSize_hhBuf"; return 1; }
+   if( (a->cb_hhBuf == NULL) != (b->cb_hhBuf == NULL) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cb_hhBuf ) for( k = 0; k < a->cbSize_hhBuf; k++ ) if( sv_xtier_ne(a->cb_hhBuf[k], b->cb_hhBuf[k], z) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cbSize_llBuf != b->cbSize_llBuf ) { *w = "cbSize_llBuf"; return 1; }
+   if( (a->cb_llBuf == NULL) != (b->cb_llBuf == NULL) ) { *w = "cb_llBuf"; return 1; }
+   if( a->cb_llBuf ) for( k = 0; k < a->cbSize_llBuf; k++ ) if( sv_xtier_ne(a->cb_llBuf[k], b->cb_llBuf[k], z) ) { *w = "cb_llBuf"; return 1; }
    return 0;
 }
 
@@ -7930,33 +7895,26 @@ static int sv_steq_TA_WCLPRICE( const struct TA_WCLPRICE_Stream *a, const struct
 static int sv_steq_TA_WILLR( const struct TA_WILLR_Stream *a, const struct TA_WILLR_Stream *b, const char **w, int *z )
 {
    int k = 0, ix = 0, ia = 0, ib = 0;
-   (void)ia; (void)ib;
+   (void)ix; (void)ia; (void)ib;
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_xtier_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
    if( a->optInTimePeriod != b->optInTimePeriod ) { *w = "optInTimePeriod"; return 1; }
-   if( sv_xtier_ne(a->lowest, b->lowest, z) ) { *w = "lowest"; return 1; }
-   if( sv_xtier_ne(a->highest, b->highest, z) ) { *w = "highest"; return 1; }
-   if( a->trailingIdx != b->trailingIdx ) { *w = "trailingIdx"; return 1; }
-   if( a->lowestIdx != b->lowestIdx ) { *w = "lowestIdx"; return 1; }
-   if( a->highestIdx != b->highestIdx ) { *w = "highestIdx"; return 1; }
-   if( a->i != b->i ) { *w = "i"; return 1; }
-   if( a->today != b->today ) { *w = "today"; return 1; }
-   if( a->xCap != b->xCap ) { *w = "xCap"; return 1; }
-   if( a->xPhys != b->xPhys ) { *w = "xPhys"; return 1; }
-   if( a->xMask != b->xMask ) { *w = "xMask"; return 1; }
-   if( (a->x_inHigh == NULL) != (b->x_inHigh == NULL) ) { *w = "x_inHigh"; return 1; }
-   if( a->x_inHigh ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inHigh[ix], b->x_inHigh[ix], z) ) { *w = "x_inHigh"; return 1; }
-   }
-   if( (a->x_inLow == NULL) != (b->x_inLow == NULL) ) { *w = "x_inLow"; return 1; }
-   if( a->x_inLow ) for( k = 0; k < a->xCap; k++ )
-   {
-      ix = (a->trailingIdx - 1 + a->xPhys + k) & a->xMask;
-      if( sv_xtier_ne(a->x_inLow[ix], b->x_inLow[ix], z) ) { *w = "x_inLow"; return 1; }
-   }
+   if( sv_xtier_ne(a->hhPre, b->hhPre, z) ) { *w = "hhPre"; return 1; }
+   if( sv_xtier_ne(a->hhRest, b->hhRest, z) ) { *w = "hhRest"; return 1; }
+   if( sv_xtier_ne(a->llPre, b->llPre, z) ) { *w = "llPre"; return 1; }
+   if( sv_xtier_ne(a->llRest, b->llRest, z) ) { *w = "llRest"; return 1; }
+   if( a->lastP != b->lastP ) { *w = "lastP"; return 1; }
+   if( a->hhBuf_Idx != b->hhBuf_Idx ) { *w = "hhBuf_Idx"; return 1; }
+   if( a->maxIdx_hhBuf != b->maxIdx_hhBuf ) { *w = "maxIdx_hhBuf"; return 1; }
+   if( a->llBuf_Idx != b->llBuf_Idx ) { *w = "llBuf_Idx"; return 1; }
+   if( a->maxIdx_llBuf != b->maxIdx_llBuf ) { *w = "maxIdx_llBuf"; return 1; }
+   if( a->cbSize_hhBuf != b->cbSize_hhBuf ) { *w = "cbSize_hhBuf"; return 1; }
+   if( (a->cb_hhBuf == NULL) != (b->cb_hhBuf == NULL) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cb_hhBuf ) for( k = 0; k < a->cbSize_hhBuf; k++ ) if( sv_xtier_ne(a->cb_hhBuf[k], b->cb_hhBuf[k], z) ) { *w = "cb_hhBuf"; return 1; }
+   if( a->cbSize_llBuf != b->cbSize_llBuf ) { *w = "cbSize_llBuf"; return 1; }
+   if( (a->cb_llBuf == NULL) != (b->cb_llBuf == NULL) ) { *w = "cb_llBuf"; return 1; }
+   if( a->cb_llBuf ) for( k = 0; k < a->cbSize_llBuf; k++ ) if( sv_xtier_ne(a->cb_llBuf[k], b->cb_llBuf[k], z) ) { *w = "cb_llBuf"; return 1; }
    return 0;
 }
 

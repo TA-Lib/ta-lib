@@ -242,10 +242,139 @@ TA_RetCode donchian(int startIdx, int endIdx,
    return TA_SUCCESS;
 }
 
-/* PRAGMA TA_ALT={STREAM,ALL_LANGUAGES} the block scan cannot be a per-bar automaton */
+/* PRAGMA TA_ALT={STREAM,ALL_LANGUAGES} the window as a ring of block extremes: no rescan when one drops out */
+TA_RetCode donchian_ALT1(int startIdx, int endIdx,
+   const double inHigh[],
+   const double inLow[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outRealUpperBand[],
+   double outRealMiddleBand[],
+   double outRealLowerBand[])
+{
+   CIRCBUF_PROLOG(hhBuf,double,30);
+   CIRCBUF_PROLOG(llBuf,double,30);
+   double preHi, preLo;
+   double lowest, highest, tempReal, hhPre, hhRest, sufHi, llPre, llRest;
+   double sufLo, tempHT, tempLT;
+   int outIdx, nbInitialElementNeeded, today, ip, lastP;
+
+   nbInitialElementNeeded = (optInTimePeriod-1);
+
+   if( startIdx < nbInitialElementNeeded )
+      startIdx = nbInitialElementNeeded;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   outIdx = 0;
+   today = startIdx;
+
+   /* Two pieces per window, both in the ring: the slots still to be replaced
+    * hold the extreme of everything from that bar to the end of its block, and
+    * the running extreme covers the bars of the block in progress. Each bar
+    * leaves the extreme of the next window less its newest bar, which is all
+    * the next output needs. The ring starts on a block boundary, holding the
+    * bars before the first.
+    */
+   CIRCBUF_INIT(hhBuf,double,optInTimePeriod);
+   CIRCBUF_INIT(llBuf,double,optInTimePeriod);
+   lastP = optInTimePeriod - 1;
+   hhPre = -1.7976931348623157e308;
+   llPre = 1.7976931348623157e308;
+   sufHi = inHigh[today-1];
+   sufLo = inLow[today-1];
+   ip = lastP;
+   while( ip > 0 )
+   {
+      tempReal = inHigh[today+ip-1-lastP];
+      if( tempReal > sufHi )
+         sufHi = tempReal;
+      hhBuf[ip] = sufHi;
+      tempReal = inLow[today+ip-1-lastP];
+      if( tempReal < sufLo )
+         sufLo = tempReal;
+      llBuf[ip] = sufLo;
+      ip--;
+   }
+   hhRest = sufHi;
+   llRest = sufLo;
+
+   while( today <= endIdx )
+   {
+      tempHT = inHigh[today];
+      tempLT = inLow[today];
+      highest = hhRest;
+      if( tempHT > highest )
+         highest = tempHT;
+      lowest = llRest;
+      if( tempLT < lowest )
+         lowest = tempLT;
+
+      outRealUpperBand[outIdx]  = highest;
+      outRealLowerBand[outIdx]  = lowest;
+      outRealMiddleBand[outIdx] = (highest+lowest)/2.0;
+      outIdx++;
+      preHi = hhPre;
+      if( tempHT > preHi )
+         preHi = tempHT;
+      preLo = llPre;
+      if( tempLT < preLo )
+         preLo = tempLT;
+      hhPre = preHi;
+      llPre = preLo;
+      hhBuf[hhBuf_Idx] = tempHT;
+      llBuf[hhBuf_Idx] = tempLT;
+      CIRCBUF_NEXT(hhBuf);
+      ip = hhBuf_Idx < lastP ? hhBuf_Idx + 1 : 0;
+      sufHi = hhBuf[ip];
+      if( preHi > sufHi )
+         sufHi = preHi;
+      sufLo = llBuf[ip];
+      if( preLo < sufLo )
+         sufLo = preLo;
+      if( hhBuf_Idx == 0 )
+      {
+         sufHi = hhBuf[lastP];
+         sufLo = llBuf[lastP];
+         ip = lastP;
+         while( ip > 1 )
+         {
+            ip--;
+            tempReal = hhBuf[ip];
+            if( tempReal > sufHi )
+               sufHi = tempReal;
+            hhBuf[ip] = sufHi;
+            tempReal = llBuf[ip];
+            if( tempReal < sufLo )
+               sufLo = tempReal;
+            llBuf[ip] = sufLo;
+         }
+         hhPre = -1.7976931348623157e308;
+         llPre = 1.7976931348623157e308;
+      }
+      hhRest = sufHi;
+      llRest = sufLo;
+      today++;
+   }
+
+   CIRCBUF_DESTROY(hhBuf);
+   CIRCBUF_DESTROY(llBuf);
+
+   *outBegIdx    = startIdx;
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={STREAM,TS} the rescan: the ring is slower here */
 /* PRAGMA TA_ALT={BATCH,GO} Go compiles the block scan's picks to branches */
 /* PRAGMA TA_ALT={BATCH,TS} V8 runs the block scan slower on a call of a hundred bars */
-TA_RetCode donchian_ALT1(int startIdx, int endIdx,
+TA_RetCode donchian_ALT2(int startIdx, int endIdx,
    const double inHigh[],
    const double inLow[],
    int optInTimePeriod,

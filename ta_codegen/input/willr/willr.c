@@ -77,8 +77,8 @@ TA_RetCode willr(int startIdx, int endIdx,
     * array holds COPIES, so input and output may alias.
     *
     * Producing a whole block at a time is also why this cannot be turned
-    * into a per-bar automaton, so the streaming tier runs willr_ALT1
-    * below. See issue #147.
+    * into a per-bar automaton, so the streaming tier runs
+    * an alternate. See issue #147.
     */
    outIdx      = 0;
    today       = startIdx;
@@ -240,8 +240,158 @@ TA_RetCode willr(int startIdx, int endIdx,
    return TA_SUCCESS;
 }
 
-/* PRAGMA TA_ALT={STREAM,ALL_LANGUAGES} the block scan cannot be a per-bar automaton */
+/* PRAGMA TA_ALT={STREAM,ALL_LANGUAGES} the window as a ring of block extremes: no rescan when one drops out */
 TA_RetCode willr_ALT1(int startIdx, int endIdx,
+   const double inHigh[],
+   const double inLow[],
+   const double inClose[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   CIRCBUF_PROLOG(hhBuf,double,30);
+   CIRCBUF_PROLOG(llBuf,double,30);
+   double preHi, preLo;
+   double lowest, highest, tempReal, hhPre, hhRest, sufHi, llPre, llRest;
+   double sufLo, tempHT, tempLT;
+   int outIdx, nbInitialElementNeeded, today, ip, lastP;
+
+   /* Identify the minimum number of price bar needed
+    * to identify at least one output over the specified
+    * period.
+    */
+   nbInitialElementNeeded = (optInTimePeriod-1);
+
+   /* Move up the start index if there is not
+    * enough initial data.
+    */
+   if( startIdx < nbInitialElementNeeded )
+      startIdx = nbInitialElementNeeded;
+
+   /* Make sure there is still something to evaluate. */
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   outIdx      = 0;
+   today = startIdx;
+
+   highest = lowest  = 0.0;
+
+   /* Two pieces per window, both in the ring: the slots still to be replaced
+    * hold the extreme of everything from that bar to the end of its block, and
+    * the running extreme covers the bars of the block in progress. Each bar
+    * leaves the extreme of the next window less its newest bar, which is all
+    * the next output needs. The ring starts on a block boundary, holding the
+    * bars before the first.
+    */
+   CIRCBUF_INIT(hhBuf,double,optInTimePeriod);
+   CIRCBUF_INIT(llBuf,double,optInTimePeriod);
+   lastP = optInTimePeriod - 1;
+   hhPre = -1.7976931348623157e308;
+   llPre = 1.7976931348623157e308;
+   sufHi = inHigh[today-1];
+   sufLo = inLow[today-1];
+   ip = lastP;
+   while( ip > 0 )
+   {
+      tempReal = inHigh[today+ip-1-lastP];
+      if( tempReal > sufHi )
+         sufHi = tempReal;
+      hhBuf[ip] = sufHi;
+      tempReal = inLow[today+ip-1-lastP];
+      if( tempReal < sufLo )
+         sufLo = tempReal;
+      llBuf[ip] = sufLo;
+      ip--;
+   }
+   hhRest = sufHi;
+   llRest = sufLo;
+
+   while( today <= endIdx )
+   {
+      tempHT = inHigh[today];
+      tempLT = inLow[today];
+      highest = hhRest;
+      if( tempHT > highest )
+         highest = tempHT;
+      lowest = llRest;
+      if( tempLT < lowest )
+         lowest = tempLT;
+
+      /* Same rule, band and clamp as the block scan above. */
+      if( !TA_IS_ZERO_SCALED(highest-lowest, fabs(highest)+fabs(lowest)) )
+      {
+         tempReal = ((highest-inClose[today])/(highest-lowest))*(-100.0);
+         if( tempReal > 0.0 )
+            tempReal = 0.0;
+         else if( tempReal < -100.0 )
+            tempReal = -100.0;
+         outReal[outIdx++] = tempReal;
+      }
+      else
+         outReal[outIdx++] = -50.0;
+
+      preHi = hhPre;
+      if( tempHT > preHi )
+         preHi = tempHT;
+      preLo = llPre;
+      if( tempLT < preLo )
+         preLo = tempLT;
+      hhPre = preHi;
+      llPre = preLo;
+      hhBuf[hhBuf_Idx] = tempHT;
+      llBuf[hhBuf_Idx] = tempLT;
+      CIRCBUF_NEXT(hhBuf);
+      ip = hhBuf_Idx < lastP ? hhBuf_Idx + 1 : 0;
+      sufHi = hhBuf[ip];
+      if( preHi > sufHi )
+         sufHi = preHi;
+      sufLo = llBuf[ip];
+      if( preLo < sufLo )
+         sufLo = preLo;
+      if( hhBuf_Idx == 0 )
+      {
+         sufHi = hhBuf[lastP];
+         sufLo = llBuf[lastP];
+         ip = lastP;
+         while( ip > 1 )
+         {
+            ip--;
+            tempReal = hhBuf[ip];
+            if( tempReal > sufHi )
+               sufHi = tempReal;
+            hhBuf[ip] = sufHi;
+            tempReal = llBuf[ip];
+            if( tempReal < sufLo )
+               sufLo = tempReal;
+            llBuf[ip] = sufLo;
+         }
+         hhPre = -1.7976931348623157e308;
+         llPre = 1.7976931348623157e308;
+      }
+      hhRest = sufHi;
+      llRest = sufLo;
+      today++;
+   }
+
+   CIRCBUF_DESTROY(hhBuf);
+   CIRCBUF_DESTROY(llBuf);
+
+   /* Keep the outBegIdx relative to the
+    * caller input before returning.
+    */
+   *outBegIdx    = startIdx;
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={STREAM,TS} the rescan: the ring is slower here */
+TA_RetCode willr_ALT2(int startIdx, int endIdx,
    const double inHigh[],
    const double inLow[],
    const double inClose[],
@@ -291,9 +441,6 @@ TA_RetCode willr_ALT1(int startIdx, int endIdx,
     * oldest bar for the whole leg (and the reverse on the way down). A flat
     * stretch pins both. Random-walk input is the favourable case, where
     * rescans are rare.
-    *
-    * Slower than the block scan the batch tier runs; it is here because one
-    * bar at a time is exactly what the streaming tier needs. See issue #147.
     */
    outIdx      = 0;
    today       = startIdx;

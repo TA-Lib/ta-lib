@@ -446,6 +446,7 @@ impl<'a> Em<'a> {
     fn ctx(&self, body: &[Statement], ret: Ret) -> Ctx<'a> {
         let mut ctx = Ctx::for_stream(self.svc, &self.func.name, body, self.fma, self.counter, ret);
         ctx.back_edges = Some(self.labels);
+        ctx.builtin_extremes.set(super::block_extremes::applies(crate::ir::Lang::Go, self.func.stream_source()));
         ctx
     }
 

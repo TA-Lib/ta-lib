@@ -12,7 +12,7 @@ import type { fisher } from '../batch/fisher.ts';
 
 /**** Streaming API *****/
 
-/* Using fisher_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+/* Using fisher_ALT2 for TA_ALT={STREAM,TS} */
 
 const finite = Number.isFinite;
 

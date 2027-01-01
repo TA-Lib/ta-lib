@@ -997,16 +997,15 @@
     * re-open — the result is bit-identical by contract.
     */
    public static final class DonchianStream {
-      private double lowest;
-      private double highest;
-      private int trailingIdx;
-      private int lowestIdx;
-      private int highestIdx;
-      private int i;
-      private int today;
-      private int xMask;
-      private double[] x_inHigh;
-      private double[] x_inLow;
+      private double hhPre;
+      private double hhRest;
+      private double llPre;
+      private double llRest;
+      private int lastP;
+      private int hhBuf_Idx;
+      private int maxIdx_hhBuf;
+      private double[] cb_hhBuf;
+      private double[] cb_llBuf;
       private double cur_outRealUpperBand;
       private double cur_outRealMiddleBand;
       private double cur_outRealLowerBand;
@@ -1050,16 +1049,15 @@
       }
 
       private DonchianStream( DonchianStream other ) {
-         this.lowest = other.lowest;
-         this.highest = other.highest;
-         this.trailingIdx = other.trailingIdx;
-         this.lowestIdx = other.lowestIdx;
-         this.highestIdx = other.highestIdx;
-         this.i = other.i;
-         this.today = other.today;
-         this.xMask = other.xMask;
-         this.x_inHigh = other.x_inHigh.clone();
-         this.x_inLow = other.x_inLow.clone();
+         this.hhPre = other.hhPre;
+         this.hhRest = other.hhRest;
+         this.llPre = other.llPre;
+         this.llRest = other.llRest;
+         this.lastP = other.lastP;
+         this.hhBuf_Idx = other.hhBuf_Idx;
+         this.maxIdx_hhBuf = other.maxIdx_hhBuf;
+         this.cb_hhBuf = other.cb_hhBuf.clone();
+         this.cb_llBuf = other.cb_llBuf.clone();
          this.cur_outRealUpperBand = other.cur_outRealUpperBand;
          this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
          this.cur_outRealLowerBand = other.cur_outRealLowerBand;
@@ -1111,33 +1109,25 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("DONCHIAN peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          DonchianStream sp = this;
-         double tmpLow;
-         double tmpHigh;
+         double lowest;
+         double highest;
+         double tempHT;
+         double tempLT;
          double cur_outRealLowerBand;
          double cur_outRealMiddleBand;
          double cur_outRealUpperBand;
-         double highest = sp.highest;
-         int highestIdx = sp.highestIdx;
-         double lowest = sp.lowest;
-         int lowestIdx = sp.lowestIdx;
-         int pkSlot0;
-         double pkVal0;
-         double pkVal1;
-         pkSlot0 = sp.today & sp.xMask;
-         pkVal0 = inHigh;
-         pkVal1 = inLow;
-         tmpHigh = inHigh;
-         tmpLow = inLow;
-         if( highestIdx < sp.trailingIdx ) {
-            highest = Core.donchianPeekArmHighest(sp, inHigh, inLow);
-         } else if( tmpHigh >= highest ) {
-            highest = tmpHigh;
+         tempHT = inHigh;
+         tempLT = inLow;
+         highest = sp.hhRest;
+         if( tempHT > highest ) {
+            highest = tempHT;
          }
-         if( lowestIdx < sp.trailingIdx ) {
-            lowest = Core.donchianPeekArmLowest(sp, inHigh, inLow);
-         } else if( tmpLow <= lowest ) {
-            lowest = tmpLow;
+         highest = highest + 0.0;
+         lowest = sp.llRest;
+         if( tempLT < lowest ) {
+            lowest = tempLT;
          }
+         lowest = lowest + 0.0;
          cur_outRealUpperBand = highest;
          cur_outRealLowerBand = lowest;
          cur_outRealMiddleBand = (highest + lowest) / 2.0;
@@ -1197,123 +1187,89 @@
       /** Lowest low of the window. */
       public double realLowerBand;
    }
-   /* Apart from peek for C2: a rescan inside it takes registers from every call. */
-   private static double donchianPeekArmHighest( DonchianStream sp, double inHigh, double inLow )
-   {
-      double tmpHigh;
-      double highest;
-      int highestIdx;
-      int i;
-      int pkSlot0;
-      double pkVal0;
-      pkSlot0 = sp.today & sp.xMask;
-      pkVal0 = inHigh;
-      tmpHigh = inHigh;
-      highestIdx = sp.trailingIdx;
-      highest = ((highestIdx & sp.xMask) != pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
-      i = highestIdx;
-      while( ++i < sp.today ) {
-         tmpHigh = sp.x_inHigh[i & sp.xMask];
-         if( tmpHigh > highest ) {
-            highestIdx = i;
-            highest = tmpHigh;
-         }
-      }
-      if( i <= sp.today ) {
-         tmpHigh = pkVal0;
-         if( tmpHigh > highest ) {
-            highest = tmpHigh;
-         }
-      }
-      return highest;
-   }
-   /* Apart from peek for C2: a rescan inside it takes registers from every call. */
-   private static double donchianPeekArmLowest( DonchianStream sp, double inHigh, double inLow )
-   {
-      double tmpLow;
-      int i;
-      double lowest;
-      int lowestIdx;
-      int pkSlot0;
-      double pkVal1;
-      pkSlot0 = sp.today & sp.xMask;
-      pkVal1 = inLow;
-      tmpLow = inLow;
-      lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) != pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
-      i = lowestIdx;
-      while( ++i < sp.today ) {
-         tmpLow = sp.x_inLow[i & sp.xMask];
-         if( tmpLow < lowest ) {
-            lowestIdx = i;
-            lowest = tmpLow;
-         }
-      }
-      if( i <= sp.today ) {
-         tmpLow = pkVal1;
-         if( tmpLow < lowest ) {
-            lowest = tmpLow;
-         }
-      }
-      return lowest;
-   }
    private static void donchianStepImpl( DonchianStream sp, double inHigh, double inLow )
    {
-      double tmpLow;
-      double tmpHigh;
-      sp.x_inHigh[sp.today & sp.xMask] = inHigh;
-      sp.x_inLow[sp.today & sp.xMask] = inLow;
-      tmpHigh = inHigh;
-      tmpLow = inLow;
-      if( sp.highestIdx < sp.trailingIdx ) {
-         sp.highestIdx = sp.trailingIdx;
-         sp.highest = sp.x_inHigh[sp.highestIdx & sp.xMask];
-         sp.i = sp.highestIdx;
-         while( ++sp.i <= sp.today ) {
-            tmpHigh = sp.x_inHigh[sp.i & sp.xMask];
-            if( tmpHigh > sp.highest ) {
-               sp.highestIdx = sp.i;
-               sp.highest = tmpHigh;
-            }
-         }
-      } else if( tmpHigh >= sp.highest ) {
-         sp.highestIdx = sp.today;
-         sp.highest = tmpHigh;
+      double preHi;
+      double preLo;
+      double lowest;
+      double highest;
+      double tempReal;
+      double sufHi;
+      double sufLo;
+      double tempHT;
+      double tempLT;
+      int ip;
+      tempHT = inHigh;
+      tempLT = inLow;
+      highest = sp.hhRest;
+      highest = Math.max(tempHT, highest) + 0.0;
+      lowest = sp.llRest;
+      lowest = Math.min(tempLT, lowest) + 0.0;
+      sp.cur_outRealUpperBand = highest;
+      sp.cur_outRealLowerBand = lowest;
+      sp.cur_outRealMiddleBand = (highest + lowest) / 2.0;
+      preHi = sp.hhPre;
+      preHi = Math.max(tempHT, preHi);
+      preLo = sp.llPre;
+      preLo = Math.min(tempLT, preLo);
+      sp.hhPre = preHi;
+      sp.llPre = preLo;
+      sp.cb_hhBuf[sp.hhBuf_Idx] = tempHT;
+      sp.cb_llBuf[sp.hhBuf_Idx] = tempLT;
+      sp.hhBuf_Idx = sp.hhBuf_Idx + 1;
+      if( sp.hhBuf_Idx > sp.maxIdx_hhBuf ) {
+         sp.hhBuf_Idx = 0;
       }
-      if( sp.lowestIdx < sp.trailingIdx ) {
-         sp.lowestIdx = sp.trailingIdx;
-         sp.lowest = sp.x_inLow[sp.lowestIdx & sp.xMask];
-         sp.i = sp.lowestIdx;
-         while( ++sp.i <= sp.today ) {
-            tmpLow = sp.x_inLow[sp.i & sp.xMask];
-            if( tmpLow < sp.lowest ) {
-               sp.lowestIdx = sp.i;
-               sp.lowest = tmpLow;
-            }
+      ip = (sp.hhBuf_Idx < sp.lastP) ? sp.hhBuf_Idx + 1 : 0;
+      sufHi = sp.cb_hhBuf[ip];
+      sufHi = Math.max(preHi, sufHi);
+      sufLo = sp.cb_llBuf[ip];
+      sufLo = Math.min(preLo, sufLo);
+      if( sp.hhBuf_Idx == 0 ) {
+         sufHi = sp.cb_hhBuf[sp.lastP];
+         sufLo = sp.cb_llBuf[sp.lastP];
+         ip = sp.lastP;
+         while( ip > 1 ) {
+            ip -= 1;
+            tempReal = sp.cb_hhBuf[ip];
+            sufHi = Math.max(tempReal, sufHi);
+            sp.cb_hhBuf[ip] = sufHi;
+            tempReal = sp.cb_llBuf[ip];
+            sufLo = Math.min(tempReal, sufLo);
+            sp.cb_llBuf[ip] = sufLo;
          }
-      } else if( tmpLow <= sp.lowest ) {
-         sp.lowestIdx = sp.today;
-         sp.lowest = tmpLow;
+         sp.hhPre = -1.7976931348623157e308;
+         sp.llPre = 1.7976931348623157e308;
       }
-      sp.cur_outRealUpperBand = sp.highest;
-      sp.cur_outRealLowerBand = sp.lowest;
-      sp.cur_outRealMiddleBand = (sp.highest + sp.lowest) / 2.0;
-      sp.trailingIdx += 1;
-      sp.today += 1;
+      sp.hhRest = sufHi;
+      sp.llRest = sufLo;
    }
    private RetCode donchianOpenImpl( DonchianStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
-      double lowest;
-      double highest;
-      double tmpLow = 0;
-      double tmpHigh = 0;
+      double[] hhBuf;
+      int hhBuf_Idx = 0;
+      int maxIdx_hhBuf = 0;
+      double[] llBuf;
+      int llBuf_Idx = 0;
+      int maxIdx_llBuf = 0;
+      double preHi = 0;
+      double preLo = 0;
+      double lowest = 0;
+      double highest = 0;
+      double tempReal = 0;
+      double hhPre;
+      double hhRest;
+      double sufHi;
+      double llPre;
+      double llRest;
+      double sufLo;
+      double tempHT = 0;
+      double tempLT = 0;
       int outIdx;
       int nbInitialElementNeeded;
-      int trailingIdx;
-      int lowestIdx;
-      int highestIdx;
       int today;
-      int i = 0;
+      int ip;
+      int lastP;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1343,78 +1299,104 @@
       }
       outIdx = 0;
       today = startIdx;
-      trailingIdx = startIdx - nbInitialElementNeeded;
-      highestIdx = -1;
-      highest = 0.0;
-      lowestIdx = -1;
-      lowest = 0.0;
+      /* Two pieces per window, both in the ring: the slots still to be replaced
+       * hold the extreme of everything from that bar to the end of its block, and
+       * the running extreme covers the bars of the block in progress. Each bar
+       * leaves the extreme of the next window less its newest bar, which is all
+       * the next output needs. The ring starts on a block boundary, holding the
+       * bars before the first.
+       */
+      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      hhBuf = new double[optInTimePeriod];
+      maxIdx_hhBuf = (optInTimePeriod)-1;
+      hhBuf_Idx = 0;
+      if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+      llBuf = new double[optInTimePeriod];
+      maxIdx_llBuf = (optInTimePeriod)-1;
+      llBuf_Idx = 0;
+      lastP = optInTimePeriod - 1;
+      hhPre = -1.7976931348623157e308;
+      llPre = 1.7976931348623157e308;
+      sufHi = inHigh[today - 1];
+      sufLo = inLow[today - 1];
+      ip = lastP;
+      while( ip > 0 ) {
+         tempReal = inHigh[today + ip - 1 - lastP];
+         sufHi = Math.max(tempReal, sufHi);
+         hhBuf[ip] = sufHi;
+         tempReal = inLow[today + ip - 1 - lastP];
+         sufLo = Math.min(tempReal, sufLo);
+         llBuf[ip] = sufLo;
+         ip -= 1;
+      }
+      hhRest = sufHi;
+      llRest = sufLo;
       while( today <= endIdx ) {
-         tmpHigh = inHigh[today];
-         tmpLow = inLow[today];
-         if( highestIdx < trailingIdx ) {
-            highestIdx = trailingIdx;
-            highest = inHigh[highestIdx];
-            i = highestIdx;
-            while( ++i <= today ) {
-               tmpHigh = inHigh[i];
-               if( tmpHigh > highest ) {
-                  highestIdx = i;
-                  highest = tmpHigh;
-               }
-            }
-         } else if( tmpHigh >= highest ) {
-            highestIdx = today;
-            highest = tmpHigh;
-         }
-         if( lowestIdx < trailingIdx ) {
-            lowestIdx = trailingIdx;
-            lowest = inLow[lowestIdx];
-            i = lowestIdx;
-            while( ++i <= today ) {
-               tmpLow = inLow[i];
-               if( tmpLow < lowest ) {
-                  lowestIdx = i;
-                  lowest = tmpLow;
-               }
-            }
-         } else if( tmpLow <= lowest ) {
-            lowestIdx = today;
-            lowest = tmpLow;
-         }
+         tempHT = inHigh[today];
+         tempLT = inLow[today];
+         highest = hhRest;
+         highest = Math.max(tempHT, highest) + 0.0;
+         lowest = llRest;
+         lowest = Math.min(tempLT, lowest) + 0.0;
          outRealUpperBand[outIdx * outStride] = highest;
          outRealLowerBand[outIdx * outStride] = lowest;
          outRealMiddleBand[outIdx * outStride] = (highest + lowest) / 2.0;
          outIdx += 1;
-         trailingIdx += 1;
+         preHi = hhPre;
+         preHi = Math.max(tempHT, preHi);
+         preLo = llPre;
+         preLo = Math.min(tempLT, preLo);
+         hhPre = preHi;
+         llPre = preLo;
+         hhBuf[hhBuf_Idx] = tempHT;
+         llBuf[hhBuf_Idx] = tempLT;
+         hhBuf_Idx++;
+         if( hhBuf_Idx > maxIdx_hhBuf ) { hhBuf_Idx = 0; }
+         ip = (hhBuf_Idx < lastP) ? hhBuf_Idx + 1 : 0;
+         sufHi = hhBuf[ip];
+         sufHi = Math.max(preHi, sufHi);
+         sufLo = llBuf[ip];
+         sufLo = Math.min(preLo, sufLo);
+         if( hhBuf_Idx == 0 ) {
+            sufHi = hhBuf[lastP];
+            sufLo = llBuf[lastP];
+            ip = lastP;
+            while( ip > 1 ) {
+               ip -= 1;
+               tempReal = hhBuf[ip];
+               sufHi = Math.max(tempReal, sufHi);
+               hhBuf[ip] = sufHi;
+               tempReal = llBuf[ip];
+               sufLo = Math.min(tempReal, sufLo);
+               llBuf[ip] = sufLo;
+            }
+            hhPre = -1.7976931348623157e308;
+            llPre = 1.7976931348623157e308;
+         }
+         hhRest = sufHi;
+         llRest = sufLo;
          today += 1;
       }
       outBegIdx.value = startIdx;
       outNBElement.value = outIdx;
       /* Capture the live batch state into the handle. */
-      int capX = today - trailingIdx + 1;
-      if( capX < 1 || capX > historyLen ) {
+      int capCb_hhBuf = maxIdx_hhBuf + 1;
+      if( capCb_hhBuf > historyLen + 1 ) {
          return RetCode.INTERNAL_ERROR;
       }
-      int physX = 1;
-      while( physX < capX ) {
-         physX <<= 1;
+      int capCb_llBuf = maxIdx_llBuf + 1;
+      if( capCb_llBuf > historyLen + 1 ) {
+         return RetCode.INTERNAL_ERROR;
       }
-      double[] capX_inHigh = new double[physX];
-      double[] capX_inLow = new double[physX];
-      for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
-         capX_inHigh[fillJ & (physX - 1)] = inHigh[fillJ];
-         capX_inLow[fillJ & (physX - 1)] = inLow[fillJ];
-      }
-      sp.lowest = lowest;
-      sp.highest = highest;
-      sp.trailingIdx = trailingIdx;
-      sp.lowestIdx = lowestIdx;
-      sp.highestIdx = highestIdx;
-      sp.i = i;
-      sp.today = today;
-      sp.xMask = physX - 1;
-      sp.x_inHigh = capX_inHigh;
-      sp.x_inLow = capX_inLow;
+      sp.hhPre = hhPre;
+      sp.hhRest = hhRest;
+      sp.llPre = llPre;
+      sp.llRest = llRest;
+      sp.lastP = lastP;
+      sp.hhBuf_Idx = hhBuf_Idx;
+      sp.maxIdx_hhBuf = maxIdx_hhBuf;
+      sp.cb_hhBuf = hhBuf;
+      sp.cb_llBuf = llBuf;
       sp.cur_outRealUpperBand = outRealUpperBand[(outNBElement.value - 1) * outStride];
       sp.cur_outRealMiddleBand = outRealMiddleBand[(outNBElement.value - 1) * outStride];
       sp.cur_outRealLowerBand = outRealLowerBand[(outNBElement.value - 1) * outStride];

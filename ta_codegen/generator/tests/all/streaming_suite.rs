@@ -218,31 +218,27 @@ fn trima_derives_dual_mode_if_else() {
 }
 
 /// The six rolling-extremum functions run a block-batched Van Herk scan in
-/// batch, which cannot be transcribed per-bar, so each declares a
-/// `PRAGMA TA_ALT={STREAM,ALL_LANGUAGES}` automaton. Resolving that claim is
-/// what makes them streamable at all — and it must produce the *plainest* tier,
-/// an ordinary `Loop` over the alternate, not a special plan kind.
+/// batch, which cannot be transcribed per-bar, so each declares alternates for
+/// the stream: a ring of block extremes, and the rescan for the languages where
+/// the ring is slower. Both must produce the *plainest* plan, an ordinary
+/// `Loop` over the alternate.
 #[test]
-fn rolling_extremum_streams_from_its_stream_alternate() {
+fn rolling_extremum_streams_from_its_stream_alternates() {
     for name in ["min", "max", "minmax", "midpoint", "midprice", "willr"] {
         let f = load(name);
-        assert_eq!(f.alternates.len(), 1, "{name}: one alternate");
-        let alt = &f.alternates[0];
-        assert_eq!(alt.name, format!("{name}_ALT1"));
-        assert_eq!(
-            alt.claims,
-            [ir::AltClaim { api: ir::ApiClaim::Stream, lang: ir::LangClaim::AllLanguages }]
-        );
-
+        let single = matches!(name, "min" | "max");
         for lang in ir::ALL_LANGS {
+            let rescans = lang == ir::Lang::Ts || (single && lang == ir::Lang::Java);
+            let alt = f.resolve_alt(ir::Tier::Stream, lang).expect("the stream is claimed");
+            assert_eq!(alt.index, if rescans { 2 } else { 1 }, "{name} [{}]", lang.as_str());
+
             let resolved = f.resolved_for(lang);
             let plan = streaming::validate_streamable(&resolved, lookup())
                 .unwrap_or_else(|e| panic!("{name} [{}]: {e}", lang.as_str()));
             let streaming::StreamPlan::Loop(m) = plan else {
                 panic!("{name}: expected a plain Loop over the alternate, got {plan:?}");
             };
-            assert_eq!(m.tier, StreamTier::T4);
-            assert!(m.extrema().is_some(), "{name}: the alternate is an extrema automaton");
+            assert_eq!(m.extrema().is_some(), rescans, "{name} [{}]: the wrong body", lang.as_str());
         }
 
         // Without the claim the batch block scan is what the analyzer sees, and
@@ -252,6 +248,46 @@ fn rolling_extremum_streams_from_its_stream_alternate() {
             streaming::validate_streamable(&f, lookup()).is_err(),
             "{name}: the batch body must NOT be streamable, or the alternate proves nothing"
         );
+    }
+}
+
+/// Java and Go take a ring's picks as their own max and min, and only a ring's:
+/// MAX's rescan in Java, and every pick in the other languages, compare as C does.
+#[test]
+fn only_block_extremes_take_the_built_in_picks() {
+    fn count(body: &[ir::Statement], is: &dyn Fn(&ir::Expr) -> bool) -> usize {
+        let n = std::cell::Cell::new(0);
+        for s in body {
+            streaming::walk_stmt_exprs(s, &mut |top| {
+                streaming::walk_expr(top, &mut |e| n.set(n.get() + usize::from(is(e))));
+            });
+        }
+        n.get()
+    }
+    let call = |e: &ir::Expr| matches!(e, ir::Expr::FuncCall(f, a) if (f == "max" || f == "min") && a.len() == 2);
+    let plus_zero = |e: &ir::Expr| matches!(e, ir::Expr::BinOp(c, ir::BinOp::Add, z) if call(c) && matches!(**z, ir::Expr::Literal(0.0)));
+    // Go's built-ins, Java's, and Java's that add 0.0: the picks of an output.
+    for (name, go, java, outputs) in [
+        ("max", 5, 0, 0),
+        ("min", 5, 0, 0),
+        ("minmax", 10, 10, 2),
+        ("midpoint", 10, 10, 2),
+        ("midprice", 10, 10, 2),
+        ("willr", 10, 10, 2),
+        ("donchian", 10, 10, 2),
+        ("fisher", 10, 8, 0),
+        ("stochf", 0, 0, 0),
+    ] {
+        let f = load(name);
+        for lang in ir::ALL_LANGS {
+            let body = f.resolved_for(lang);
+            let want = match lang {
+                ir::Lang::Go => (go, 0),
+                ir::Lang::Java => (java, outputs),
+                _ => (0, 0),
+            };
+            assert_eq!((count(body.stream_source(), &call), count(body.stream_source(), &plus_zero)), want, "{name} [{}]", lang.as_str());
+        }
     }
 }
 

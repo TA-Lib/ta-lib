@@ -95,7 +95,7 @@ export function minImpl(
    * input and output may alias.
    *
    * Producing a whole block at a time is also why this cannot be turned
-   * into a per-bar automaton, so the streaming tier runs min_ALT1 below.
+   * into a per-bar automaton, so the streaming tier runs an alternate.
    */
   outIdx = 0;
   today = startIdx;

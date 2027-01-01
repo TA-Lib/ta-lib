@@ -475,6 +475,9 @@ impl FuncDef {
         if let Some(stream) = &out.resolved_stream_body {
             out.resolved_stream_body = Some(crate::backends::ir_cleanup::join_pre_checks(stream));
         }
+        if crate::backends::block_extremes::applies(lang, out.stream_source()) {
+            out.resolved_stream_body = Some(crate::backends::block_extremes::rewrite(lang, &out));
+        }
         if lang == Lang::Ts {
             if let Some(own) = unfused_body(self, out.stream_source(), Tier::Stream) {
                 out.resolved_stream_body = Some(own);

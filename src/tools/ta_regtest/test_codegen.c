@@ -508,11 +508,11 @@ static int              g_numTimingResults = 0;
  * only symptom is a zero's sign is green in the stream gate, absent from
  * --xlang-hash (batch only), and invisible in the nightly.
  *
- * Compared JAVA vs C#, TS and Go, and not against C: C counts candidate
+ * `legs` is compared JAVA vs C#, TS and Go, and not against C: C counts candidate
  * prefixes rather than successful opens, so its `legs` is on a different
- * accounting entirely. C#'s and Go's max()/min() keep the C macro's tie rule and Java's
- * rank -0.0 below +0.0, which moves `benign` only where a batch and a stream
- * tier bring max()/min() differently signed zeros. */
+ * accounting entirely. `benign` is compared only between languages whose
+ * streams leave the same zero where +0.0 and -0.0 tie for an extreme
+ * (TA_StreamTies): Java's and Go's built-in max and min rank -0.0 below +0.0. */
 typedef struct {
     char      funcName[64];
     int       seen[NUM_LANGUAGES];
@@ -570,11 +570,30 @@ static int lang_index_by_name( const char *name )
     return -1;
 }
 
+/* How `lang`'s stream of the function breaks a tie of +0.0 and -0.0: equal
+ * numbers, one rule. */
+static int stream_tie_rule( const char *funcName, const char *lang )
+{
+    const TA_StreamTieRow *row;
+    int i;
+    for( row = TA_StreamTies; row->name; row++ )
+    {
+        if( strcmp(row->name, funcName) != 0 )
+            continue;
+        for( i = 0; i < (int)(sizeof(TA_STREAM_TIE_LANGS) / sizeof(TA_STREAM_TIE_LANGS[0])); i++ )
+        {
+            if( strcmp(TA_STREAM_TIE_LANGS[i], lang) == 0 )
+                return row->rule[i];
+        }
+    }
+    return 0;
+}
+
 /* The number of functions whose counters in languages `a` and `b` disagree.
  * Prints each. Silent (and 0) when either language was not exercised in this
  * run: `--language=csharp` alone has nothing to compare against, which is a
  * narrowed run, not a failure. */
-static int check_stream_counter_pair( const char *a, const char *b )
+static int check_stream_counter_pair( const char *a, const char *b, int withLegs )
 {
     int ia = lang_index_by_name(a);
     int ib = lang_index_by_name(b);
@@ -588,13 +607,19 @@ static int check_stream_counter_pair( const char *a, const char *b )
         const FuncStreamCounters *r = &g_streamCounters[i];
         if( !r->seen[ia] || !r->seen[ib] )
             continue;
-        if( r->legs[ia] != r->legs[ib] || r->benign[ia] != r->benign[ib] )
+        if( (withLegs && r->legs[ia] != r->legs[ib]) ||
+            (r->benign[ia] != r->benign[ib] &&
+             stream_tie_rule(r->funcName, a) == stream_tie_rule(r->funcName, b)) )
         {
-            printf("STREAM COUNTER MISMATCH [TA_%s]: %s legs=%d benign=%lld, "
-                   "%s legs=%d benign=%lld\n",
-                   r->funcName,
-                   a, r->legs[ia], r->benign[ia],
-                   b, r->legs[ib], r->benign[ib]);
+            if( withLegs )
+                printf("STREAM COUNTER MISMATCH [TA_%s]: %s legs=%d benign=%lld, "
+                       "%s legs=%d benign=%lld\n",
+                       r->funcName,
+                       a, r->legs[ia], r->benign[ia],
+                       b, r->legs[ib], r->benign[ib]);
+            else
+                printf("STREAM COUNTER MISMATCH [TA_%s]: %s benign=%lld, %s benign=%lld\n",
+                       r->funcName, a, r->benign[ia], b, r->benign[ib]);
             bad++;
         }
     }
@@ -603,9 +628,10 @@ static int check_stream_counter_pair( const char *a, const char *b )
 
 static int check_stream_counter_parity( void )
 {
-    return check_stream_counter_pair("java", "csharp")
-         + check_stream_counter_pair("java", "ts")
-         + check_stream_counter_pair("java", "go");
+    return check_stream_counter_pair("java", "csharp", 1)
+         + check_stream_counter_pair("java", "ts", 1)
+         + check_stream_counter_pair("java", "go", 1)
+         + check_stream_counter_pair("rust", "csharp", 0);
 }
 
 /* ---- Constants ---- */
@@ -11698,8 +11724,8 @@ ErrorNumber test_codegen(const TA_History *history,
         if( check_stream_counter_parity() > 0 )
         {
             printf("\n=============================================\n");
-            printf("FAILED: the managed servers disagree on stream leg/benign counts.\n");
-            printf("  They render the same source, so these are the same\n"
+            printf("FAILED: two servers disagree on stream leg/benign counts.\n");
+            printf("  They break ties of zeros alike, so these are the same\n"
                    "  deterministic integers over the same inputs. A difference\n"
                    "  means one of them computes a different value somewhere the\n"
                    "  bitwise legs let through -- in practice a +0.0/-0.0 split,\n"

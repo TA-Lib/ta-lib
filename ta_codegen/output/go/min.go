@@ -239,13 +239,12 @@ func (c *Core) MIN(startIdx, endIdx int, inReal []float64, optInTimePeriod int, 
 //
 // A stream belongs to one goroutine; [MINStream.Clone] forks it.
 type MINStream struct {
-	lowest         float64
-	trailingIdx    int32
-	lowestIdx      int32
-	i              int32
-	today          int32
-	xMask          int32
-	x_inReal       []float64
+	llPre          float64
+	llRest         float64
+	lastP          int32
+	llBuf_Idx      int32
+	maxIdx_llBuf   int32
+	cb_llBuf       []float64
 	cur_outReal    float64
 	outRangeBegIdx int32
 	outRangeCount  int32
@@ -279,48 +278,47 @@ func (sp *MINStream) Update(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	sp.outRangeCount++
-	var tmp float64
-	var i int32
+	var preLo float64
 	var lowest float64
-	var lowestIdx int32
-	var today int32
-	var xMask int32
-	var x_inReal []float64
-	sp.x_inReal[sp.today&sp.xMask] = inReal
-	tmp = inReal
-	if sp.lowestIdx < sp.trailingIdx {
-		sp.lowestIdx = sp.trailingIdx
-		sp.lowest = sp.x_inReal[sp.lowestIdx&sp.xMask]
-		sp.i = sp.lowestIdx
-		i = sp.i
-		lowest = sp.lowest
-		lowestIdx = sp.lowestIdx
-		today = sp.today
-		xMask = sp.xMask
-		x_inReal = sp.x_inReal
-		i++
-	scan1:
-		if i <= today {
-			tmp = x_inReal[i&xMask]
-			if tmp < lowest {
-				lowestIdx = i
-				lowest = tmp
-				i++
-				goto scan1
-			}
-			i++
-			goto scan1
-		}
-		sp.i = i
-		sp.lowest = lowest
-		sp.lowestIdx = lowestIdx
-	} else if tmp <= sp.lowest {
-		sp.lowestIdx = sp.today
-		sp.lowest = tmp
+	var tempReal float64
+	var sufLo float64
+	var tempLT float64
+	var ip int32
+	var cb_llBuf []float64
+	tempLT = inReal
+	lowest = sp.llRest
+	lowest = min(tempLT, lowest)
+	sp.cur_outReal = lowest
+	preLo = sp.llPre
+	preLo = min(tempLT, preLo)
+	sp.llPre = preLo
+	sp.cb_llBuf[sp.llBuf_Idx] = tempLT
+	sp.llBuf_Idx = sp.llBuf_Idx + 1
+	if sp.llBuf_Idx > sp.maxIdx_llBuf {
+		sp.llBuf_Idx = 0
 	}
-	sp.cur_outReal = sp.lowest
-	sp.trailingIdx += 1
-	sp.today += 1
+	var _T0 int32
+	if sp.llBuf_Idx < sp.lastP {
+		_T0 = sp.llBuf_Idx + 1
+	} else {
+		_T0 = 0
+	}
+	ip = _T0
+	sufLo = sp.cb_llBuf[ip]
+	sufLo = min(preLo, sufLo)
+	if sp.llBuf_Idx == 0 {
+		sufLo = sp.cb_llBuf[sp.lastP]
+		ip = sp.lastP
+		cb_llBuf = sp.cb_llBuf
+		for ip > 1 {
+			ip -= 1
+			tempReal = cb_llBuf[ip]
+			sufLo = min(tempReal, sufLo)
+			cb_llBuf[ip] = sufLo
+		}
+		sp.llPre = 1.7976931348623157e308
+	}
+	sp.llRest = sufLo
 	return sp.cur_outReal, nil
 }
 
@@ -330,54 +328,12 @@ func (sp *MINStream) Peek(inReal float64) (float64, error) {
 	if inReal-inReal != 0 {
 		return 0, BadParam
 	}
-	var tmp float64
-	var today int32
-	var xMask int32
-	var x_inReal []float64
+	var lowest float64
+	var tempLT float64
 	var cur_outReal float64
-	var i int32
-	lowest := sp.lowest
-	lowestIdx := sp.lowestIdx
-	var pkSlot0 int32
-	var pkVal0 float64
-	pkSlot0 = sp.today & sp.xMask
-	pkVal0 = inReal
-	tmp = inReal
-	if lowestIdx < sp.trailingIdx {
-		lowestIdx = sp.trailingIdx
-		var _T0 float64
-		if lowestIdx&sp.xMask != pkSlot0 {
-			_T0 = sp.x_inReal[lowestIdx&sp.xMask]
-		} else {
-			_T0 = pkVal0
-		}
-		lowest = _T0
-		i = lowestIdx
-		today = sp.today
-		xMask = sp.xMask
-		x_inReal = sp.x_inReal
-		i++
-	scan0:
-		if i < today {
-			tmp = x_inReal[i&xMask]
-			if tmp < lowest {
-				lowestIdx = i
-				lowest = tmp
-				i++
-				goto scan0
-			}
-			i++
-			goto scan0
-		}
-		if i <= sp.today {
-			tmp = pkVal0
-			if tmp < lowest {
-				lowest = tmp
-			}
-		}
-	} else if tmp <= lowest {
-		lowest = tmp
-	}
+	tempLT = inReal
+	lowest = sp.llRest
+	lowest = min(tempLT, lowest)
 	cur_outReal = lowest
 	return cur_outReal, nil
 }
@@ -391,19 +347,26 @@ func (sp *MINStream) Value() float64 {
 // evolve separately and share only the [Core].
 func (sp *MINStream) Clone() *MINStream {
 	cl := *sp
-	cl.x_inReal = append(sp.x_inReal[:0:0], sp.x_inReal...)
+	cl.cb_llBuf = append(sp.cb_llBuf[:0:0], sp.cb_llBuf...)
 	return &cl
 }
 
 func (c *Core) minOpenImpl(sp *MINStream, inReal []float64, startIdx, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
+	var llBuf []float64
+	var llBuf_Idx int32
+	var maxIdx_llBuf int32
+	var preLo float64
 	var lowest float64
-	var tmp float64
+	var tempReal float64
+	var llPre float64
+	var llRest float64
+	var sufLo float64
+	var tempLT float64
 	var outIdx int32
 	var nbInitialElementNeeded int32
-	var trailingIdx int32
-	var lowestIdx int32
 	var today int32
-	var i int32
+	var ip int32
+	var lastP int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}
@@ -430,58 +393,72 @@ func (c *Core) minOpenImpl(sp *MINStream, inReal []float64, startIdx, optInTimeP
 	}
 	outIdx = 0
 	today = startIdx
-	trailingIdx = startIdx - nbInitialElementNeeded
-	lowestIdx = -1
-	lowest = 0.0
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	llBuf = make([]float64, optInTimePeriod)
+	maxIdx_llBuf = optInTimePeriod - 1
+	llBuf_Idx = 0
+	lastP = optInTimePeriod - 1
+	llPre = 1.7976931348623157e308
+	sufLo = inReal[today-1]
+	ip = lastP
+	for ip > 0 {
+		tempReal = inReal[today+ip-1-lastP]
+		sufLo = min(tempReal, sufLo)
+		llBuf[ip] = sufLo
+		ip -= 1
+	}
+	llRest = sufLo
 	for today <= endIdx {
-		tmp = inReal[today]
-		if lowestIdx < trailingIdx {
-			lowestIdx = trailingIdx
-			lowest = inReal[lowestIdx]
-			i = lowestIdx
-			i++
-		scan2:
-			if i <= today {
-				tmp = inReal[i]
-				if tmp < lowest {
-					lowestIdx = i
-					lowest = tmp
-					i++
-					goto scan2
-				}
-				i++
-				goto scan2
-			}
-		} else if tmp <= lowest {
-			lowestIdx = today
-			lowest = tmp
-		}
+		tempLT = inReal[today]
+		lowest = llRest
+		lowest = min(tempLT, lowest)
 		outReal[outIdx*outStride] = lowest
 		outIdx++
-		trailingIdx += 1
+		preLo = llPre
+		preLo = min(tempLT, preLo)
+		llPre = preLo
+		llBuf[llBuf_Idx] = tempLT
+		llBuf_Idx++
+		if llBuf_Idx > maxIdx_llBuf {
+			llBuf_Idx = 0
+		}
+		var _T1 int32
+		if llBuf_Idx < lastP {
+			_T1 = llBuf_Idx + 1
+		} else {
+			_T1 = 0
+		}
+		ip = _T1
+		sufLo = llBuf[ip]
+		sufLo = min(preLo, sufLo)
+		if llBuf_Idx == 0 {
+			sufLo = llBuf[lastP]
+			ip = lastP
+			for ip > 1 {
+				ip -= 1
+				tempReal = llBuf[ip]
+				sufLo = min(tempReal, sufLo)
+				llBuf[ip] = sufLo
+			}
+			llPre = 1.7976931348623157e308
+		}
+		llRest = sufLo
 		today += 1
 	}
 	*outBegIdx = startIdx
 	*outNBElement = outIdx
-	capX := today - trailingIdx + 1
-	if capX < 1 || capX > historyLen {
+	capCb_llBuf := maxIdx_llBuf + 1
+	if capCb_llBuf > historyLen+1 {
 		return InternalError
 	}
-	physX := int32(1)
-	for physX < capX {
-		physX <<= 1
-	}
-	capX_inReal := make([]float64, physX)
-	for fillJ := historyLen - capX; fillJ < historyLen; fillJ++ {
-		capX_inReal[fillJ&(physX-1)] = inReal[fillJ]
-	}
-	sp.lowest = lowest
-	sp.trailingIdx = trailingIdx
-	sp.lowestIdx = lowestIdx
-	sp.i = i
-	sp.today = today
-	sp.xMask = physX - 1
-	sp.x_inReal = capX_inReal
+	sp.llPre = llPre
+	sp.llRest = llRest
+	sp.lastP = lastP
+	sp.llBuf_Idx = llBuf_Idx
+	sp.maxIdx_llBuf = maxIdx_llBuf
+	sp.cb_llBuf = llBuf
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
 }

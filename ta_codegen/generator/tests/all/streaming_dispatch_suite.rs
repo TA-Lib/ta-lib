@@ -1851,7 +1851,7 @@ fn test_c_no_step_impl_stores_a_ring_slot_twice() {
 }
 
 /// Pin the generated MIDPRICE stream section: batch runs the block scan and the
-/// stream runs `midprice_ALT1`'s T4 extrema automaton — one StepImpl, no
+/// stream runs `midprice_ALT1`'s ring of block extremes — one StepImpl, no
 /// mode branch, and no trace of the block scan inside the Open.
 ///
 /// Every check here asserts on a string the generator DOES produce, in both
@@ -1868,12 +1868,12 @@ fn test_c_midprice_stream_uses_the_declared_alternate() {
 
     assert!(c.contains("struct TA_MIDPRICE_Stream {"), "state struct");
     assert!(
-        c.contains("double *x_inHigh;") && c.contains("double *x_inLow;"),
-        "T4 extrema rings for high/low"
+        c.contains("double *cb_hhBuf;") && c.contains("double *cb_llBuf;"),
+        "a ring each for high and low"
     );
     assert_eq!(c.matches("TA_MIDPRICE_StepImpl( struct").count(), 1, "one StepImpl");
     assert!(
-        c.contains("*outReal= (sp->highest + sp->lowest) / 2.0;"),
+        c.contains("*outReal= (highest + lowest) / 2.0;"),
         "midprice combine in the extrema step"
     );
     // The generated section names the alternate it was built from.
@@ -1901,8 +1901,8 @@ fn test_c_midprice_stream_uses_the_declared_alternate() {
              midprice_ALT1"
         );
     }
-    // The automaton's own state, conversely, must be there.
-    assert!(open.contains("highestIdx"), "the alternate's cached-extremum index");
+    // The ring, conversely, must be there.
+    assert!(open.contains("hhBuf"), "the alternate's ring");
 }
 
 /// Pin the generated STOCH composed stream section: producer extrema state +

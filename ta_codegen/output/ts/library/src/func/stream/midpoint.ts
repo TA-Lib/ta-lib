@@ -12,7 +12,7 @@ import type { midpoint } from '../batch/midpoint.ts';
 
 /**** Streaming API *****/
 
-/* Using midpoint_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+/* Using midpoint_ALT2 for TA_ALT={STREAM,TS} */
 
 const finite = Number.isFinite;
 
@@ -337,9 +337,6 @@ function midpointOpenImpl(
    * oldest bar for the whole leg (and the reverse on the way down). A flat
    * stretch pins both. Random-walk input is the favourable case, where
    * rescans are rare.
-   *
-   * Slower than the block scan the batch tier runs; it is here because one
-   * bar at a time is exactly what the streaming tier needs. See issue #147.
    */
   outIdx = 0;
   today = startIdx;
