@@ -4486,6 +4486,52 @@ static TA_RetCode TA_DIV_SFrameClose( void *stream )
    return TA_DIV_Close( (TA_DIV_Stream *)stream );
 }
 
+static TA_RetCode TA_DMI_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DMI_Open(
+               (TA_DMI_Stream **)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               (int)optIn[1] /* optInADXPeriod */,
+               outReal[0] /* outPlusDI */,
+               outReal[1] /* outMinusDI */,
+               outReal[2] /* outADX */
+               );
+}
+static TA_RetCode TA_DMI_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DMI_OpenAndFill(
+               (TA_DMI_Stream **)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               (int)optIn[1] /* optInADXPeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outPlusDI */,
+               outReal[1] /* outMinusDI */,
+               outReal[2] /* outADX */
+               );
+}
+static TA_RetCode TA_DMI_SFrameClose( void *stream )
+{
+   return TA_DMI_Close( (TA_DMI_Stream *)stream );
+}
+
 static TA_RetCode TA_DONCHIAN_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10669,6 +10715,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_DISPARITY, 2, TA_VOpt_DISPARITY, 1, TA_VOutIsInt_DISPARITY, 0, { -1, -1, -1 } },
    { "DIV", TA_DIV_SFrameOpen, TA_DIV_SFrameFill, TA_DIV_SFrameClose,
      2, TA_VIn_DIV, 0, NULL, 1, TA_VOutIsInt_DIV, 0, { -1, -1, -1 } },
+   { "DMI", TA_DMI_SFrameOpen, TA_DMI_SFrameFill, TA_DMI_SFrameClose,
+     3, TA_VIn_DMI, 2, TA_VOpt_DMI, 3, TA_VOutIsInt_DMI, 0, { -1, -1, -1 } },
    { "DONCHIAN", TA_DONCHIAN_SFrameOpen, TA_DONCHIAN_SFrameFill, TA_DONCHIAN_SFrameClose,
      2, TA_VIn_DONCHIAN, 1, TA_VOpt_DONCHIAN, 3, TA_VOutIsInt_DONCHIAN, 0, { -1, -1, -1 } },
    { "DOSC", TA_DOSC_SFrameOpen, TA_DOSC_SFrameFill, TA_DOSC_SFrameClose,
@@ -10975,6 +11023,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 260
+#define TA_STREAM_TABLE_SIZE 261
 
 #endif /* TA_STREAM_FRAME_H */

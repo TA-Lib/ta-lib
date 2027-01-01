@@ -342,6 +342,9 @@ export { disparityOpen, disparityOpenAndFill, DisparityStream } from '../func/st
 export { divLookback, divDisplayShift, div } from './func/div.ts';
 export type { DivOptions, DivResult } from './func/div.ts';
 export { divOpen, divOpenAndFill, DivStream } from '../func/stream/div.ts';
+export { dmiLookback, dmiDisplayShift, dmi } from './func/dmi.ts';
+export type { DmiOptions, DmiResult } from './func/dmi.ts';
+export { dmiOpen, dmiOpenAndFill, DmiStream, DmiOut } from '../func/stream/dmi.ts';
 export { donchianLookback, donchianDisplayShift, donchian } from './func/donchian.ts';
 export type { DonchianOptions, DonchianResult } from './func/donchian.ts';
 export { donchianOpen, donchianOpenAndFill, DonchianStream, DonchianOut } from '../func/stream/donchian.ts';

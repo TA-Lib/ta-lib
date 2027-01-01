@@ -119,6 +119,7 @@ import * as m_cvi from '../src/func/cvi.ts';
 import * as m_dema from '../src/func/dema.ts';
 import * as m_disparity from '../src/func/disparity.ts';
 import * as m_div from '../src/func/div.ts';
+import * as m_dmi from '../src/func/dmi.ts';
 import * as m_donchian from '../src/func/donchian.ts';
 import * as m_dosc from '../src/func/dosc.ts';
 import * as m_dpo from '../src/func/dpo.ts';
@@ -2059,6 +2060,20 @@ const PROBES: Probe[] = [
     outs: ['f'],
     vectors: [
       ['defaults'],
+    ],
+  },
+  {
+    name: 'DMI',
+    batch: m_dmi.dmiPositional,
+    body: m_dmi.dmiImpl,
+    lookback: m_dmi.dmiLookbackPositional,
+    open: m_dmi.dmiOpenPositional,
+    fill: m_dmi.dmiOpenAndFillPositional,
+    ins: ['high', 'low', 'close'],
+    outs: ['f', 'f', 'f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 2],
     ],
   },
   {
@@ -4772,7 +4787,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 260;
+const CORPUS = 261;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

@@ -1,0 +1,34 @@
+name: DMI
+group: Momentum Indicators
+hint: Directional Movement System (ADX, +DI, -DI)
+flags: [stream]
+inputs:
+  - name: inPriceHLC
+    type: price
+    price_components: [high, low, close]
+optional_inputs:
+  - name: optInTimePeriod
+    type: integer
+    display_name: Time Period
+    hint: Time period of +DI and -DI
+    range: [2, 100000]
+    default: 14
+    suggested: [4, 200, 1]
+  - name: optInADXPeriod
+    type: integer
+    display_name: ADX Period
+    hint: Smoothing of the ADX (period length)
+    range: [2, 100000]
+    default: 14
+    suggested: [4, 200, 1]
+outputs:
+  - name: outPlusDI
+    type: real
+    flags: [line, zero, positive]
+  - name: outMinusDI
+    type: real
+    flags: [line, zero, positive]
+  - name: outADX
+    type: real
+    flags: [line, zero, positive]
+    levels: [25]

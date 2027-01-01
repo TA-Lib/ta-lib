@@ -660,9 +660,9 @@ impl Core {
     ///
     /// # See also
     ///
-    /// [`ADX`](Core::adx) · [`ADXR`](Core::adxr) · [`PLUS_DI`](Core::plus_di) ·
-    /// [`MINUS_DI`](Core::minus_di) · [`PLUS_DM`](Core::plus_dm) · [`MINUS_DM`](Core::minus_dm)
-    /// · [`TRANGE`](Core::trange)
+    /// [`DMI`](Core::dmi) · [`ADX`](Core::adx) · [`ADXR`](Core::adxr) ·
+    /// [`PLUS_DI`](Core::plus_di) · [`MINUS_DI`](Core::minus_di) · [`PLUS_DM`](Core::plus_dm) ·
+    /// [`MINUS_DM`](Core::minus_dm) · [`TRANGE`](Core::trange)
     ///
     /// # References
     ///
@@ -670,7 +670,6 @@ impl Core {
     ///   0894590278)
     #[doc(alias = "TA_DX")]
     #[doc(alias = "DirectionalMovementIndex")]
-    #[doc(alias = "DMI")]
     pub fn dx(
         &self,
         startIdx: usize,

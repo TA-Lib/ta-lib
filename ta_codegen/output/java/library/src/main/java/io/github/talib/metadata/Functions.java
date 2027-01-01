@@ -46,6 +46,7 @@ public final class Functions {
       Map.entry("CHOP", "{\"outputs\":{\"outReal\":{\"levels\":[38.2,61.8]}}}"),
       Map.entry("CMO", "{\"outputs\":{\"outReal\":{\"levels\":[-50,50]}}}"),
       Map.entry("CRSI", "{\"outputs\":{\"outReal\":{\"levels\":[10,90]}}}"),
+      Map.entry("DMI", "{\"outputs\":{\"outADX\":{\"levels\":[25]}}}"),
       Map.entry("IBS", "{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}"),
       Map.entry("IMI", "{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}"),
       Map.entry("KDJ", "{\"outputs\":{\"outK\":{\"levels\":[20,80]}}}"),
@@ -345,6 +346,7 @@ public final class Functions {
       put(m, f_DEMA());
       put(m, f_DISPARITY());
       put(m, f_DIV());
+      put(m, f_DMI());
       put(m, f_DONCHIAN());
       put(m, f_DOSC());
       put(m, f_DPO());
@@ -2129,6 +2131,29 @@ public final class Functions {
          List.of(),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
+         ));
+   }
+
+   private static FuncInfo f_DMI() {
+      return new FuncInfo(
+         "DMI", "Momentum Indicators", "Directional Movement System (ADX, +DI, -DI)", 0x02000000,
+         List.of(
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Time period of +DI and -DI", 14.0,
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInADXPeriod", 0x00000000,
+               "ADX Period", "Smoothing of the ADX (period length)", 14.0,
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outPlusDI", 0x00000501),
+            new OutputInfo(OutputType.REAL, "outMinusDI", 0x00000501),
+            new OutputInfo(OutputType.REAL, "outADX", 0x00000501)
          ));
    }
 

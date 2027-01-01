@@ -215,11 +215,11 @@ TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
 ## Aliases
 
-Directional Movement Index, DMI
+Directional Movement Index
 
 ## See Also
 
-[ADX](/functions/adx.md) · [ADXR](/functions/adxr.md) · [PLUS_DI](/functions/plus_di.md) · [MINUS_DI](/functions/minus_di.md) · [PLUS_DM](/functions/plus_dm.md) · [MINUS_DM](/functions/minus_dm.md) · [TRANGE](/functions/trange.md)
+[DMI](/functions/dmi.md) · [ADX](/functions/adx.md) · [ADXR](/functions/adxr.md) · [PLUS_DI](/functions/plus_di.md) · [MINUS_DI](/functions/minus_di.md) · [PLUS_DM](/functions/plus_dm.md) · [MINUS_DM](/functions/minus_dm.md) · [TRANGE](/functions/trange.md)
 
 ## References
 

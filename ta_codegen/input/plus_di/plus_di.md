@@ -36,7 +36,7 @@ When period <= 1: +DI = 100 * (+DM1 / TR1).
 
 ## See Also
 
-MINUS_DI · DX · ADX · ADXR · PLUS_DM · TRANGE
+DMI · MINUS_DI · DX · ADX · ADXR · PLUS_DM · TRANGE
 
 ## References
 

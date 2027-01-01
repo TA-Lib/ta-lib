@@ -117,6 +117,7 @@ ErrorNumber test_func_adr     ( TA_History *history );
 ErrorNumber test_func_rvol    ( TA_History *history );
 ErrorNumber test_func_swma    ( TA_History *history );
 ErrorNumber test_func_sinwma  ( TA_History *history );
+ErrorNumber test_func_dmi     ( TA_History *history );
 ErrorNumber test_func_ulcer_roll( TA_History *history );
 ErrorNumber test_func_ulcer( TA_History *history );
 ErrorNumber test_func_maxdd( TA_History *history );

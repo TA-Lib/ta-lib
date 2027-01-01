@@ -33,7 +33,7 @@ Average Directional Movement Index, Average Directional Index
 
 ## See Also
 
-ADXR · DX · PLUS_DI · MINUS_DI · PLUS_DM · MINUS_DM · TRANGE
+DMI · ADXR · DX · PLUS_DI · MINUS_DI · PLUS_DM · MINUS_DM · TRANGE
 
 ## References
 

@@ -113,6 +113,7 @@ import * as CVI from '../engine/func/cvi.ts';
 import * as DEMA from '../engine/func/dema.ts';
 import * as DISPARITY from '../engine/func/disparity.ts';
 import * as DIV from '../engine/func/div.ts';
+import * as DMI from '../engine/func/dmi.ts';
 import * as DONCHIAN from '../engine/func/donchian.ts';
 import * as DOSC from '../engine/func/dosc.ts';
 import * as DPO from '../engine/func/dpo.ts';
@@ -807,6 +808,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => DIV.divLookbackPositional(h.core),
     displayShift: (h, o) => DIV.divDisplayShiftPositional(o, h.core),
     call: (h, s, e) => DIV.divPositional(s, e, h.inputs[0]!, h.inputs[1]!, h.outputs[0] as Float64Array, h.core),
+  }],
+  ['DMI', {
+    lookback: (h) => DMI.dmiLookbackPositional(h.opts[0], h.opts[1], h.core),
+    displayShift: (h, o) => DMI.dmiDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
+    call: (h, s, e) => DMI.dmiPositional(s, e, h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.outputs[1] as Float64Array, h.outputs[2] as Float64Array, h.core),
   }],
   ['DONCHIAN', {
     lookback: (h) => DONCHIAN.donchianLookbackPositional(h.opts[0], h.core),

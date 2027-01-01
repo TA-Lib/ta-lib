@@ -2391,6 +2391,32 @@ pub unsafe extern "C" fn div_batch(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn dmi_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inHigh: *const f64,
+    inLow: *const f64,
+    inClose: *const f64,
+    len: usize,
+    optInTimePeriod: i32,
+    optInADXPeriod: i32,
+    outPlusDI: *mut f64,
+    outMinusDI: *mut f64,
+    outADX: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outPlusDI, out_len), span(outMinusDI, out_len), span(outADX, out_len)], &[span(inHigh, len), span(inLow, len), span(inClose, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inHigh), Some(inLow), Some(inClose), Some(outPlusDI), Some(outMinusDI), Some(outADX),) = (input(inHigh, len), input(inLow, len), input(inClose, len), output(outPlusDI, out_len), output(outMinusDI, out_len), output(outADX, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.dmi(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, outPlusDI, outMinusDI, outADX))
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn donchian_batch(
     startIdx: usize,
     endIdx: usize,

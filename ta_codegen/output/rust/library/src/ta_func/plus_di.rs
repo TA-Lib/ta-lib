@@ -1236,8 +1236,8 @@ impl Core {
     ///
     /// # See also
     ///
-    /// [`MINUS_DI`](Core::minus_di) · [`DX`](Core::dx) · [`ADX`](Core::adx) ·
-    /// [`ADXR`](Core::adxr) · [`PLUS_DM`](Core::plus_dm) · [`TRANGE`](Core::trange)
+    /// [`DMI`](Core::dmi) · [`MINUS_DI`](Core::minus_di) · [`DX`](Core::dx) · [`ADX`](Core::adx)
+    /// · [`ADXR`](Core::adxr) · [`PLUS_DM`](Core::plus_dm) · [`TRANGE`](Core::trange)
     ///
     /// # References
     ///

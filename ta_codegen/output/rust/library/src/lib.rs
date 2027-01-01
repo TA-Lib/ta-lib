@@ -193,7 +193,7 @@
 //! * [`TAN`](Core::tan) — Vector Trigonometric Tan
 //! * [`TANH`](Core::tanh) — Vector Trigonometric Tanh
 //!
-//! ## Momentum Indicators (69)
+//! ## Momentum Indicators (70)
 //!
 //! * [`AC`](Core::ac) — Accelerator/Decelerator Oscillator
 //! * [`ADX`](Core::adx) — Average Directional Movement Index
@@ -214,6 +214,7 @@
 //! * [`CRSI`](Core::crsi) — Connors Relative Strength Index
 //! * [`CTI`](Core::cti) — Correlation Trend Indicator
 //! * [`DISPARITY`](Core::disparity) — Disparity Index
+//! * [`DMI`](Core::dmi) — Directional Movement System (ADX, +DI, -DI)
 //! * [`DOSC`](Core::dosc) — Derivative Oscillator
 //! * [`DPO`](Core::dpo) — Detrended Price Oscillator
 //! * [`DX`](Core::dx) — Directional Movement Index

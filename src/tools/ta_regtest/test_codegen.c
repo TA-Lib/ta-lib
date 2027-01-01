@@ -939,6 +939,10 @@ static const UnstableLookup UNSTABLE_MAP[] = {
     /* ADXR/STOCHRSI own knobs were inert and retired (#129); they converge
      * via their internal ADX/RSI, like the EMA-derived set above. */
     {"ADXR",         TA_FUNC_UNST_ADX},
+    /* DMI starts where the last of its three ids puts it. */
+    {"DMI",          TA_FUNC_UNST_ADX},
+    {"DMI",          TA_FUNC_UNST_PLUS_DI},
+    {"DMI",          TA_FUNC_UNST_MINUS_DI},
     {"STOCHRSI",     TA_FUNC_UNST_RSI},
     /* CRSI has no id of its own; both Wilder legs follow UNST_RSI. Without
      * this row it classifies EPSILON and still passes at the defaults, where

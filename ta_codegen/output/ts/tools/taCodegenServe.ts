@@ -119,6 +119,7 @@ import * as CVI from '../library/src/func/cvi.ts';
 import * as DEMA from '../library/src/func/dema.ts';
 import * as DISPARITY from '../library/src/func/disparity.ts';
 import * as DIV from '../library/src/func/div.ts';
+import * as DMI from '../library/src/func/dmi.ts';
 import * as DONCHIAN from '../library/src/func/donchian.ts';
 import * as DOSC from '../library/src/func/dosc.ts';
 import * as DPO from '../library/src/func/dpo.ts';
@@ -957,6 +958,7 @@ const ENGINE_FACTS = new Map<string, { exported: boolean; perIn: number; perOut:
   ['DEMA', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['DISPARITY', { exported: true, perIn: 8, perOut: 8, declined: (o) => [7, 15, 16, 17].includes(o[1]) }],
   ['DIV', { exported: true, perIn: 16, perOut: 8, declined: () => false }],
+  ['DMI', { exported: true, perIn: 24, perOut: 24, declined: () => false }],
   ['DONCHIAN', { exported: true, perIn: 16, perOut: 24, declined: () => false }],
   ['DOSC', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['DPO', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
@@ -1237,6 +1239,7 @@ const FUNCTION_LIST = '{"functions":[' + [
   '"TA_DEMA"',
   '"TA_DISPARITY"',
   '"TA_DIV"',
+  '"TA_DMI"',
   '"TA_DONCHIAN"',
   '"TA_DOSC"',
   '"TA_DPO"',
@@ -11786,6 +11789,109 @@ function handle_DIV(p: Params): string {
   }
   const rideFields = wasmEngine ? '' : rideDiv(core, p, endIdx, inReal0, inReal1);
   return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
+}
+
+function handle_DMI(p: Params): string {
+  const startIdx = int(p, 'startIdx', 0);
+  const endIdx = int(p, 'endIdx', 0);
+  const pre = int(p, 'use_preloaded', 0) !== 0 && refN > 0;
+  const inHigh = pre ? refHigh.slice(0, refN) : f64Array(p, 'inHigh');
+  const inLow = pre ? refLow.slice(0, refN) : f64Array(p, 'inLow');
+  const inClose = pre ? refClose.slice(0, refN) : f64Array(p, 'inClose');
+  const benchMode = int(p, 'bench_mode', 0);
+  const warm_inHigh = benchMode === 0 ? inHigh : warmView(inHigh, endIdx + 1);
+  const warm_inLow = benchMode === 0 ? inLow : warmView(inLow, endIdx + 1);
+  const warm_inClose = benchMode === 0 ? inClose : warmView(inClose, endIdx + 1);
+  const optInTimePeriod = int(p, 'optInTimePeriod', Core.INTEGER_DEFAULT);
+  const optInADXPeriod = int(p, 'optInADXPeriod', Core.INTEGER_DEFAULT);
+  const outLen = outLength(p, startIdx, endIdx, DMI.dmiLookback({ timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core }));
+  const out0 = f64Out(outLen);
+  const out1 = f64Out(outLen);
+  const out2 = f64Out(outLen);
+  const iters = benchIters(p);
+  const useFloat = int(p, 'use_float', 0) !== 0;
+  const replyCall = useFloat ? iters + 1 : iters;
+  const timed = int(p, 'timed', 0) !== 0;
+  if (wasmEngine && timed) return UNSUPPORTED_MODE;
+  const ord = wasmEngine && benchMode === 0 ? requestOrdinal('DMI') : 0;
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  let rc: number = RetCode.SUCCESS;
+  let t0 = 0n;
+  for (let bi = 0; bi <= iters; bi++) {
+    if (bi === 1) t0 = process.hrtime.bigint();
+    if (benchMode !== 0) {
+      try {
+        if (benchMode === 1) {
+          DMI.dmiOpen({ high: warm_inHigh, low: warm_inLow, close: warm_inClose }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core });
+        } else {
+          const wh = DMI.dmiOpenAndFill({ high: warm_inHigh, low: warm_inLow, close: warm_inClose }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core, outPlusDi: out0, outMinusDi: out1, outAdx: out2 });
+          outBegIdx.value = wh.begIdx;
+          outNBElement.value = wh.outPlusDi.length;
+        }
+        rc = RetCode.SUCCESS;
+      } catch (e) {
+        rc = e instanceof TALibError ? e.retCode : RetCode.BAD_PARAM;
+      }
+      continue;
+    }
+    try {
+      if (wasmEngine) {
+        const buffered = ((ord + replyCall - bi) & 1) === 1;
+        refill([out0, out1, out2]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
+          (c) => buffered ? ENGINE.dmi({ high: inHigh, low: inLow, close: inClose }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, startIdx, endIdx, core: c, outPlusDi: out0, outMinusDi: out1, outAdx: out2 }) : ENGINE.dmi({ high: inHigh, low: inLow, close: inClose }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.outPlusDi.length;
+        if (!buffered) {
+          out0.set(r.outPlusDi);
+          out1.set(r.outMinusDi);
+          out2.set(r.outAdx);
+        }
+        rc = RetCode.SUCCESS;
+      } else {
+        const r = DMI.dmi({ high: inHigh, low: inLow, close: inClose }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, startIdx, endIdx, core, outPlusDi: out0, outMinusDi: out1, outAdx: out2 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.outPlusDi.length;
+        rc = RetCode.SUCCESS;
+      }
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+  }
+  const elapsedNs = (process.hrtime.bigint() - t0) / BigInt(iters);
+  let usedFloat = 0;
+  if (useFloat) {
+    try {
+      if (wasmEngine) {
+        const buffered = (ord & 1) === 1;
+        refill([out0, out1, out2]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
+          (c) => buffered ? ENGINE.dmi({ high: Float32Array.from(inHigh), low: Float32Array.from(inLow), close: Float32Array.from(inClose) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, startIdx, endIdx, core: c, outPlusDi: out0, outMinusDi: out1, outAdx: out2 }) : ENGINE.dmi({ high: Float32Array.from(inHigh), low: Float32Array.from(inLow), close: Float32Array.from(inClose) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.outPlusDi.length;
+        if (!buffered) {
+          out0.set(r.outPlusDi);
+          out1.set(r.outMinusDi);
+          out2.set(r.outAdx);
+        }
+      } else {
+        const r = DMI.dmi({ high: Float32Array.from(inHigh), low: Float32Array.from(inLow), close: Float32Array.from(inClose) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, startIdx, endIdx, core, outPlusDi: out0, outMinusDi: out1, outAdx: out2 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.outPlusDi.length;
+      }
+      rc = RetCode.SUCCESS;
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+    usedFloat = 1;
+  }
+  const rideFields = wasmEngine ? '' : rideDmi(core, p, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod);
+  return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal', 'outReal1', 'outReal2'], [out0, out1, out2], usedFloat, elapsedNs, rideFields);
 }
 
 function handle_DONCHIAN(p: Params): string {
@@ -26317,6 +26423,7 @@ const FUNCTIONS = new Map<string, (p: Params) => string>([
   ['TA_DEMA', handle_DEMA],
   ['TA_DISPARITY', handle_DISPARITY],
   ['TA_DIV', handle_DIV],
+  ['TA_DMI', handle_DMI],
   ['TA_DONCHIAN', handle_DONCHIAN],
   ['TA_DOSC', handle_DOSC],
   ['TA_DPO', handle_DPO],
@@ -44666,6 +44773,226 @@ function sv_DIV(p: Params): string {
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
             const stA = DIV.divOpenInternal(c2, fz_c.slice(0, svN), fz_v.slice(0, svN), Sidx);
+            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+            if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
+          } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
+        }
+      }
+    }
+  }
+  return `{"retCode":0,"beg":${beg.value},"nb":${nb.value},"legs":${legs},"fill_checked":${fillChecked},"fill_ok":${fillOk ? 1 : 0},"range_checked":${rangeChecked},"range_legs":${rangeLegs},"range_sites":${rangeSites},"range_sites_all":31,"range_ok":${rangeOk ? 1 : 0},"step_ok":${allOk ? 1 : 0},"ok":${allOk && fillOk && rangeOk ? 1 : 0},"peek_ok":${peekAll ? 1 : 0},"peek_reps":${peekReps},"peek_rep_ok":${peekRepAll ? 1 : 0},"peek_rejects":${peekRejects},"benign":${zsign[0]},"round_mask":${roundMask}${diag}${svDigest(svEv, beg.value, nb.value, svHash)}}`;
+}
+
+function sv_DMI(p: Params): string {
+  const svShape = int(p, 'gen_shape', 0);
+  const svSeed = int(p, 'gen_seed', 0);
+  let svN = int(p, 'gen_n', 0);
+  if (svN < 2) svN = 2;
+  if (svN > 256) svN = 256;
+  const svK = int(p, 'unstablePeriod', 0);
+  const optInTimePeriod = int(p, 'optInTimePeriod', 14);
+  const optInADXPeriod = int(p, 'optInADXPeriod', 14);
+  const fz_o = new Float64Array(svN);
+  const fz_h = new Float64Array(svN);
+  const fz_l = new Float64Array(svN);
+  const fz_c = new Float64Array(svN);
+  const fz_v = new Float64Array(svN);
+  const fz_oi = new Float64Array(svN);
+  fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+  const b0 = new Float64Array(svN);
+  const b1 = new Float64Array(svN);
+  const b2 = new Float64Array(svN);
+  let legs = 0;
+  let roundMask = 0;
+  let allOk = true;
+  let peekAll = true;
+  let peekReps = 0;
+  let peekRejects = 0;
+  let peekRepAll = true;
+  let fillChecked = 0;
+  let fillOk = true;
+  const beg = new MInteger();
+  const nb = new MInteger();
+  let diag = '';
+  let rangeChecked = 0;
+  let rangeOk = true;
+  let rangeLegs = 0;
+  let rangeSites = 0;
+  const zsign = [0];
+  const rounds = 1;
+  let svEv = -1;
+  let svHash = 0n;
+  for (let rd = 0; rd < rounds; rd++) {
+    let c2: Core;
+    try { c2 = Core.builder().emaVariation(core.emaVariation()).unstablePeriod(16, svK).unstablePeriod(19, svK).unstablePeriod(0, svK).build(); }
+    catch (e) { if (!(e instanceof TALibError)) throw e; return '{"error":"unstablePeriod out of range"}'; }
+    let rc: number;
+    try { const _svr = DMI.dmi({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, startIdx: 0, endIdx: svN - 1, core: c2, outPlusDi: b0, outMinusDi: b1, outAdx: b2 }); beg.value = _svr.begIdx; nb.value = _svr.outPlusDi.length; rc = RetCode.SUCCESS; }
+    catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
+    const lb = DMI.dmiLookback({ timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core: c2 });
+    if (rc !== RetCode.SUCCESS || nb.value === 0) {
+      let openRejects: boolean;
+      try { DMI.dmiOpen({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core: c2 }); openRejects = false; } catch (e) { openRejects = svRejected(e); }
+      return `{"retCode":${rc},"legs":0,"nb":${nb.value},"openRejects":${openRejects ? 1 : 0},"ok":${openRejects ? 1 : 0},"peek_ok":1}`;
+    }
+    svEv = c2.emaVariation();
+    svHash = fuzzHashInit();
+    svHash = fuzzHashF64(svHash, b0, nb.value);
+    svHash = fuzzHashF64(svHash, b1, nb.value);
+    svHash = fuzzHashF64(svHash, b2, nb.value);
+    svHash = fuzzHashFin(svHash);
+    fillChecked = 1;
+    try {
+      const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const f1 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const f2 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const _fh = DMI.dmiOpenAndFill({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core: c2, outPlusDi: f0, outMinusDi: f1, outAdx: f2 });
+      const _fr = _fh.stream.outRange();
+      rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) rangeOk = false;
+      if (_fh.begIdx !== _fr.begIdx || _fh.outPlusDi.length !== _fr.count || _fh.outMinusDi.length !== _fr.count || _fh.outAdx.length !== _fr.count) fillOk = false;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) fillOk = false;
+      else {
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f1[i], b1[i], zsign)) fillOk = false;
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f2[i], b2[i], zsign)) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f0[i] !== -1.2345678901234e300) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f1[i] !== -1.2345678901234e300) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f2[i] !== -1.2345678901234e300) fillOk = false;
+      }
+      try { DMI.dmiOpenAndFill({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core: c2, outPlusDi: fz_h, outMinusDi: f1, outAdx: f2 }); fillOk = false; } catch (e) { svRejected(e); }
+      try { DMI.dmiOpenAndFill({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core: c2, outPlusDi: f0, outMinusDi: f0, outAdx: f2 }); fillOk = false; } catch (e) { svRejected(e); }
+    } catch (e) { svRejected(e); fillOk = false; }
+    const pcs = [lb + 1, lb + 13, Math.trunc(svN / 2), svN - 1].sort((x, y) => x - y);
+    let prevP = -1;
+    for (let pi = 0; pi < pcs.length; pi++) {
+      const P = pcs[pi];
+      if (P < lb + 1 || P > svN - 1 || P === prevP) continue;
+      prevP = P;
+      let st: DMI.DmiStream;
+      try { st = DMI.dmiOpen({ high: fz_h.slice(0, P), low: fz_l.slice(0, P), close: fz_c.slice(0, P) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core: c2 }); }
+      catch (e) { svRejected(e); allOk = false; if (diag === '') diag = `,"openRejectP":${P}`; continue; }
+      legs++; roundMask |= 1 << rd;
+      const v0 = new DMI.DmiOut(); st.value(v0);
+      if (svXtierNe(v0.outPlusDi, b0[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":0,"where":"open"`; }
+      if (svXtierNe(v0.outMinusDi, b1[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":1,"where":"open"`; }
+      if (svXtierNe(v0.outAdx, b2[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":2,"where":"open"`; }
+      const pk = new DMI.DmiOut();
+      const up = new DMI.DmiOut();
+      const vc = new DMI.DmiOut();
+      const rp = new DMI.DmiOut();
+      for (let t = P; t < svN; t++) {
+        let pkTook = true;
+        try { st.peek(fz_h[t], fz_l[t], fz_c[t], pk); } catch (e) { svRejected(e); pkTook = false; peekRejects++; }
+        if (t % 7 === 0) {
+          let rpTook = pkTook;
+          try { st.peek(fz_h[t - 1], fz_l[t - 1], fz_c[t - 1], rp); } catch (e) { svRejected(e); peekRejects++; }
+          try { st.peek(fz_h[t], fz_l[t], fz_c[t], rp); } catch (e) { svRejected(e); rpTook = false; }
+          if (rpTook) {
+            peekReps++;
+            if (svBne(rp.outPlusDi, pk.outPlusDi)) peekRepAll = false;
+            if (svBne(rp.outMinusDi, pk.outMinusDi)) peekRepAll = false;
+            if (svBne(rp.outAdx, pk.outAdx)) peekRepAll = false;
+          } else { peekRejects++; }
+        }
+        st.update(fz_h[t], fz_l[t], fz_c[t], up);
+        if (pkTook && svBne(pk.outPlusDi, up.outPlusDi)) peekAll = false;
+        if (pkTook && svBne(pk.outMinusDi, up.outMinusDi)) peekAll = false;
+        if (pkTook && svBne(pk.outAdx, up.outAdx)) peekAll = false;
+        try { st.peek(fz_h[t - 1], fz_l[t - 1], fz_c[t - 1], pk); } catch (e) { svRejected(e); peekRejects++; }
+        st.value(vc);
+        if (svBne(vc.outPlusDi, up.outPlusDi)) allOk = false;
+        if (svBne(vc.outMinusDi, up.outMinusDi)) allOk = false;
+        if (svBne(vc.outAdx, up.outAdx)) allOk = false;
+        if (svXtierNe(up.outPlusDi, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":0,"batchv":"${hex64(float64Bits(b0[t - beg.value]))}","streamv":"${hex64(float64Bits(up.outPlusDi))}"`; }
+        if (svXtierNe(up.outMinusDi, b1[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":1,"batchv":"${hex64(float64Bits(b1[t - beg.value]))}","streamv":"${hex64(float64Bits(up.outMinusDi))}"`; }
+        if (svXtierNe(up.outAdx, b2[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":2,"batchv":"${hex64(float64Bits(b2[t - beg.value]))}","streamv":"${hex64(float64Bits(up.outAdx))}"`; }
+      }
+      if (allOk) {
+        rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value) rangeOk = false;
+        rangeLegs++; rangeSites |= 16;
+        st.advance();
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value + 1) rangeOk = false;
+      }
+    }
+    {
+      const p0 = lb + 1;
+      if (p0 <= svN - 1) {
+        try {
+          const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const f1 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const f2 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const sA = DMI.dmiOpenAndFill({ high: fz_h.slice(0, p0), low: fz_l.slice(0, p0), close: fz_c.slice(0, p0) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core: c2, outPlusDi: f0, outMinusDi: f1, outAdx: f2 }).stream;
+          const mid = Math.trunc((p0 + svN) / 2);
+          const uA = new DMI.DmiOut();
+          const uB = new DMI.DmiOut();
+          for (let t = p0; t < mid; t++) {
+            sA.update(fz_h[t], fz_l[t], fz_c[t], uA);
+            if (svXtierNe(uA.outPlusDi, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            if (svXtierNe(uA.outMinusDi, b1[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            if (svXtierNe(uA.outAdx, b2[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          const sB = sA.clone();
+          sB.advance();
+          sB.advance();
+          const fk0 = new Float64Array(svN);
+          const fk1 = new Float64Array(svN);
+          const fk2 = new Float64Array(svN);
+          for (let t = mid; t < svN; t++) {
+            sB.update(fz_h[t], fz_l[t], fz_c[t], uB);
+            fk0[t] = uB.outPlusDi;
+            if (svXtierNe(uB.outPlusDi, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            fk1[t] = uB.outMinusDi;
+            if (svXtierNe(uB.outMinusDi, b1[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            fk2[t] = uB.outAdx;
+            if (svXtierNe(uB.outAdx, b2[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          for (let t = mid; t < svN; t++) {
+            sA.update(fz_h[t], fz_l[t], fz_c[t], uA);
+            if (svBne(uA.outPlusDi, fk0[t]) || svXtierNe(uA.outPlusDi, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            if (svBne(uA.outMinusDi, fk1[t]) || svXtierNe(uA.outMinusDi, b1[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            if (svBne(uA.outAdx, fk2[t]) || svXtierNe(uA.outAdx, b2[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          if (allOk) {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+            if (sA.outRange().begIdx !== beg.value || sA.outRange().count !== nb.value) { rangeOk = false; if (diag === '') diag = ',"copyRangeSrc":1'; }
+            if (sB.outRange().begIdx !== beg.value || sB.outRange().count !== nb.value + 2) { rangeOk = false; if (diag === '') diag = ',"copyRange":1'; }
+          }
+        } catch (e) { svRejected(e); allOk = false; if (diag === '') diag = ',"copyOpenReject":1'; }
+      }
+    }
+    if (lb >= 1 && lb < svN) {
+      try { DMI.dmiOpen({ high: fz_h.slice(0, lb), low: fz_l.slice(0, lb), close: fz_c.slice(0, lb) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core: c2 }); allOk = false; if (diag === '') diag = ',"shortHistoryAccepted":1'; }
+      catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryWrongType":1'; } }
+      {
+        const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+        const f1 = new Float64Array(svN).fill(-1.2345678901234e300);
+        const f2 = new Float64Array(svN).fill(-1.2345678901234e300);
+        try { DMI.dmiOpenAndFill({ high: fz_h.slice(0, lb), low: fz_l.slice(0, lb), close: fz_c.slice(0, lb) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core: c2, outPlusDi: f0, outMinusDi: f1, outAdx: f2 }); allOk = false; if (diag === '') diag = ',"shortHistoryFillAccepted":1'; }
+        catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryFillWrongType":1'; } }
+      }
+    }
+    try {
+      const sD = DMI.dmiOpen({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: Core.INTEGER_DEFAULT, adxPeriod: Core.INTEGER_DEFAULT, core: c2 });
+      const sE = DMI.dmiOpen({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: 14, adxPeriod: 14, core: c2 });
+      const vD = new DMI.DmiOut(); sD.value(vD);
+      const vE = new DMI.DmiOut(); sE.value(vE);
+      if (svBne(vD.outPlusDi, vE.outPlusDi)) { allOk = false; if (diag === '') diag = ',"minValueDefault":1'; }
+      if (svBne(vD.outMinusDi, vE.outMinusDi)) { allOk = false; if (diag === '') diag = ',"minValueDefault":1'; }
+      if (svBne(vD.outAdx, vE.outAdx)) { allOk = false; if (diag === '') diag = ',"minValueDefault":1'; }
+    } catch (e) { svRejected(e); }
+    {
+      const Sidx = lb + Math.trunc((svN - lb) / 3);
+      if (Sidx > lb && Sidx < svN - 1) {
+        const begS = new MInteger();
+        const nbS = new MInteger();
+        let rcS: number;
+        try { const _svr = DMI.dmi({ high: fz_h, low: fz_l, close: fz_c }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, startIdx: Sidx, endIdx: svN - 1, core: c2, outPlusDi: b0, outMinusDi: b1, outAdx: b2 }); begS.value = _svr.begIdx; nbS.value = _svr.outPlusDi.length; rcS = RetCode.SUCCESS; }
+        catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
+        if (rcS === RetCode.SUCCESS && nbS.value > 0) {
+          try {
+            const stA = DMI.dmiOpenInternal(c2, fz_h.slice(0, svN), fz_l.slice(0, svN), fz_c.slice(0, svN), Sidx, optInTimePeriod, optInADXPeriod);
             rangeChecked = 1; rangeLegs++; rangeSites |= 4;
             if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
           } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
@@ -71942,6 +72269,7 @@ function handleStreamVerify(p: Params): string {
     case 'TA_DEMA': return sv_DEMA(p);
     case 'TA_DISPARITY': return sv_DISPARITY(p);
     case 'TA_DIV': return sv_DIV(p);
+    case 'TA_DMI': return sv_DMI(p);
     case 'TA_DONCHIAN': return sv_DONCHIAN(p);
     case 'TA_DOSC': return sv_DOSC(p);
     case 'TA_DPO': return sv_DPO(p);
@@ -87081,6 +87409,163 @@ function rideBodyDiv(core: Core, p: Params, endIdx: number, inReal0: Float64Arra
         if (r.ok && peek) {
           let pc = true;
           if (pc && float64Bits(pv) !== float64Bits(uv)) { pc = false; r.out = 0; r.batch = float64Bits(uv); r.stream = float64Bits(pv); }
+          if (pc) r.peekBars++;
+          if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
+        }
+      }
+    } catch (_e) { r.ok = false; r.leg = 2; }
+  }
+
+  if (r.ok && !peek) {
+    rideSeenUsed[slot] = 1; rideSeenA[slot] = hash.a; rideSeenB[slot] = hash.b;
+    rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+  }
+}
+
+function rideDmi(core: Core, p: Params, endIdx: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInTimePeriod: number, optInADXPeriod: number): string {
+  if (!rideGate(p)) return '';
+  const r = new RideResult();
+  rideBodyDmi(core, p, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, r);
+  return r.emit();
+}
+
+function rideBodyDmi(core: Core, p: Params, endIdx: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, optInTimePeriod: number, optInADXPeriod: number, r: RideResult): void {
+  r.lb = DMI.dmiLookback({ timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core });
+  const lb = r.lb;
+  let navail = endIdx + 1;
+  if (inHigh.length < navail) navail = inHigh.length;
+  if (inLow.length < navail) navail = inLow.length;
+  if (inClose.length < navail) navail = inClose.length;
+  let m = lb >= 0 && int(p, 'ride_whole', 0) === 0 ? 2 * lb + 10 : navail;
+  if (m > navail) m = navail;
+  r.m = m;
+  if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+  if (m < 1) { r.skip = 2; return; }
+  if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+  if (!rideFinite(inHigh, m) || !rideFinite(inLow, m) || !rideFinite(inClose, m) || false) { r.skip = 4; return; }
+  let at = int(p, 'ride_open_at', 0);
+  if (lb < 0 || at < lb + 1 || at > m) at = 0;
+  r.at = at > 0 ? at : lb + 1;
+  let adv = int(p, 'ride_advance_at', 0);
+  if (lb < 0 || adv < r.at || adv >= m) adv = 0;
+  const peek = int(p, 'ride_peek', 0) !== 0;
+
+  let hash = rideKey();
+  hash = rideMixStr(hash, 'TA_DMI');
+  hash = rideMix(hash, m);
+  hash = rideMix(hash, at);
+  hash = rideMix(hash, adv);
+  hash = rideMix(hash, rideGen);
+  hash = rideMix(hash, int(p, 'unstablePeriod', 0));
+  hash = rideMix(hash, optInTimePeriod);
+  hash = rideMix(hash, optInADXPeriod);
+  hash = rideMixArr(hash, inHigh, m);
+  hash = rideMixArr(hash, inLow, m);
+  hash = rideMixArr(hash, inClose, m);
+  const slot = hash.a & (RIDE_SEEN_N - 1);
+  if (!peek && rideSeenUsed[slot] !== 0 && rideSeenA[slot] === hash.a && rideSeenB[slot] === hash.b) {
+    r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;
+  }
+
+  const rb0 = new Float64Array(m);
+  const rb1 = new Float64Array(m);
+  const rb2 = new Float64Array(m);
+  let beg = 0;
+  let nb = 0;
+  let codeB = '';
+  let rejected = false;
+  try { const _rr = DMI.dmi({ high: inHigh.slice(0, m), low: inLow.slice(0, m), close: inClose.slice(0, m) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, startIdx: 0, endIdx: m - 1, core, outPlusDi: rb0, outMinusDi: rb1, outAdx: rb2 }); beg = _rr.begIdx; nb = _rr.outPlusDi.length; }
+  catch (_e) { r.rcBatch = rideCode(_e); codeB = rideCodeName(_e); rejected = true; }
+  if (rejected) {
+    let codeO = '';
+    let codeF = '';
+    try { DMI.dmiOpen({ high: inHigh.slice(0, m), low: inLow.slice(0, m), close: inClose.slice(0, m) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core }); } catch (_e) { r.rcOpen = rideCode(_e); codeO = rideCodeName(_e); }
+    const fb0 = new Float64Array(m);
+    const fb1 = new Float64Array(m);
+    const fb2 = new Float64Array(m);
+    try { DMI.dmiOpenAndFill({ high: inHigh.slice(0, m), low: inLow.slice(0, m), close: inClose.slice(0, m) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core, outPlusDi: fb0, outMinusDi: fb1, outAdx: fb2 }); } catch (_e) { r.rcFill = rideCode(_e); codeF = rideCodeName(_e); }
+    const cmpO = r.rcOpen === r.rcBatch && codeO === codeB;
+    if (cmpO) r.rej++;
+    if (!cmpO) { r.ok = false; r.leg = r.rcOpen === r.rcBatch ? 4 : 3; }
+    const cmpF = r.rcFill === r.rcBatch && codeF === codeB;
+    if (cmpF) r.rej++;
+    if (!cmpF) { r.ok = false; r.leg = r.rcFill === r.rcBatch ? 4 : 3; }
+    return;
+  }
+  if (lb < 0) { r.skip = 7; return; }
+  if (nb === 0) { r.skip = 5; return; }
+  if (beg !== lb) { r.skip = 6; return; }
+  const oh = at > 0 ? at : lb + 1;
+  const fh = at > 0 ? at : m;
+
+  try {
+    let cmp: boolean;
+    const st = DMI.dmiOpen({ high: inHigh.slice(0, oh), low: inLow.slice(0, oh), close: inClose.slice(0, oh) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core });
+    const uo = new DMI.DmiOut(); st.value(uo);
+    cmp = true;
+    if (cmp && svXtierNe(rb0[oh - 1 - beg], uo.outPlusDi, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[oh - 1 - beg]); r.stream = float64Bits(uo.outPlusDi); }
+    if (cmp && svXtierNe(rb1[oh - 1 - beg], uo.outMinusDi, r.benign)) { cmp = false; r.out = 1; r.batch = float64Bits(rb1[oh - 1 - beg]); r.stream = float64Bits(uo.outMinusDi); }
+    if (cmp && svXtierNe(rb2[oh - 1 - beg], uo.outAdx, r.benign)) { cmp = false; r.out = 2; r.batch = float64Bits(rb2[oh - 1 - beg]); r.stream = float64Bits(uo.outAdx); }
+    if (cmp) r.openBars++;
+    if (!cmp) { r.ok = false; r.leg = 1; r.bar = oh - 1; }
+    const po = new DMI.DmiOut();
+    for (let t = oh; r.ok && t < m; t++) {
+      if (t === adv) { st.advance(); st.advance(); r.adv = t; }
+      if (peek) { try { st.peek(inHigh[t], inLow[t], inClose[t], po); } catch (_e) { r.ok = false; r.leg = 5; r.bar = t; break; } }
+      st.update(inHigh[t], inLow[t], inClose[t], uo);
+      cmp = true;
+      if (cmp && svXtierNe(rb0[t - beg], uo.outPlusDi, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[t - beg]); r.stream = float64Bits(uo.outPlusDi); }
+      if (cmp && svXtierNe(rb1[t - beg], uo.outMinusDi, r.benign)) { cmp = false; r.out = 1; r.batch = float64Bits(rb1[t - beg]); r.stream = float64Bits(uo.outMinusDi); }
+      if (cmp && svXtierNe(rb2[t - beg], uo.outAdx, r.benign)) { cmp = false; r.out = 2; r.batch = float64Bits(rb2[t - beg]); r.stream = float64Bits(uo.outAdx); }
+      if (cmp) r.openBars++;
+      if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+      if (r.ok && peek) {
+        let pc = true;
+        if (pc && float64Bits(po.outPlusDi) !== float64Bits(uo.outPlusDi)) { pc = false; r.out = 0; r.batch = float64Bits(uo.outPlusDi); r.stream = float64Bits(po.outPlusDi); }
+        if (pc && float64Bits(po.outMinusDi) !== float64Bits(uo.outMinusDi)) { pc = false; r.out = 1; r.batch = float64Bits(uo.outMinusDi); r.stream = float64Bits(po.outMinusDi); }
+        if (pc && float64Bits(po.outAdx) !== float64Bits(uo.outAdx)) { pc = false; r.out = 2; r.batch = float64Bits(uo.outAdx); r.stream = float64Bits(po.outAdx); }
+        if (pc) r.peekBars++;
+        if (!pc) { r.ok = false; r.leg = 5; r.bar = t; }
+      }
+    }
+  } catch (_e) { r.ok = false; r.leg = 1; }
+
+  if (r.ok) {
+    const fb0 = new Float64Array(m);
+    const fb1 = new Float64Array(m);
+    const fb2 = new Float64Array(m);
+    try {
+      const f2 = DMI.dmiOpenAndFill({ high: inHigh.slice(0, fh), low: inLow.slice(0, fh), close: inClose.slice(0, fh) }, { timePeriod: optInTimePeriod, adxPeriod: optInADXPeriod, core, outPlusDi: fb0, outMinusDi: fb1, outAdx: fb2 });
+      const st2 = f2.stream;
+      if (f2.begIdx !== beg || f2.outPlusDi.length !== fh - lb || f2.outMinusDi.length !== fh - lb || f2.outAdx.length !== fh - lb) { r.ok = false; r.leg = 2; }
+      if (st2.outRange().begIdx !== beg || st2.outRange().count !== fh - lb) { r.ok = false; r.leg = 2; }
+      if (r.ok) {
+        for (let k = 0; k < fh - lb; k++) {
+          let cmp = true;
+          if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[k]); r.stream = float64Bits(fb0[k]); }
+          if (cmp && svXtierNe(rb1[k], fb1[k], r.benign)) { cmp = false; r.out = 1; r.batch = float64Bits(rb1[k]); r.stream = float64Bits(fb1[k]); }
+          if (cmp && svXtierNe(rb2[k], fb2[k], r.benign)) { cmp = false; r.out = 2; r.batch = float64Bits(rb2[k]); r.stream = float64Bits(fb2[k]); }
+          if (cmp) r.fillBars++;
+          if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+        }
+      }
+      const uo = new DMI.DmiOut();
+      const po = new DMI.DmiOut();
+      for (let t = fh; r.ok && t < m; t++) {
+        let cmp: boolean;
+        if (peek) { try { st2.peek(inHigh[t], inLow[t], inClose[t], po); } catch (_e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
+        st2.update(inHigh[t], inLow[t], inClose[t], uo);
+        cmp = true;
+        if (cmp && svXtierNe(rb0[t - beg], uo.outPlusDi, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[t - beg]); r.stream = float64Bits(uo.outPlusDi); }
+        if (cmp && svXtierNe(rb1[t - beg], uo.outMinusDi, r.benign)) { cmp = false; r.out = 1; r.batch = float64Bits(rb1[t - beg]); r.stream = float64Bits(uo.outMinusDi); }
+        if (cmp && svXtierNe(rb2[t - beg], uo.outAdx, r.benign)) { cmp = false; r.out = 2; r.batch = float64Bits(rb2[t - beg]); r.stream = float64Bits(uo.outAdx); }
+        if (cmp) r.fillBars++;
+        if (!cmp) { r.ok = false; r.leg = 2; r.bar = t; }
+        if (r.ok && peek) {
+          let pc = true;
+          if (pc && float64Bits(po.outPlusDi) !== float64Bits(uo.outPlusDi)) { pc = false; r.out = 0; r.batch = float64Bits(uo.outPlusDi); r.stream = float64Bits(po.outPlusDi); }
+          if (pc && float64Bits(po.outMinusDi) !== float64Bits(uo.outMinusDi)) { pc = false; r.out = 1; r.batch = float64Bits(uo.outMinusDi); r.stream = float64Bits(po.outMinusDi); }
+          if (pc && float64Bits(po.outAdx) !== float64Bits(uo.outAdx)) { pc = false; r.out = 2; r.batch = float64Bits(uo.outAdx); r.stream = float64Bits(po.outAdx); }
           if (pc) r.peekBars++;
           if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
         }

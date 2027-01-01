@@ -1206,6 +1206,17 @@ unsigned int TA_DIV_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_DIV_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_DMI_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_DMI_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_DMI_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_DONCHIAN_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

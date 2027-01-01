@@ -567,11 +567,13 @@ pub enum FuncId {
     USF,
     /// Sine Weighted Moving Average — [`Core::sinwma`](crate::Core::sinwma).
     SINWMA,
+    /// Directional Movement System (ADX, +DI, -DI) — [`Core::dmi`](crate::Core::dmi).
+    DMI,
 }
 
 impl FuncId {
     /// Number of functions in the registry.
-    pub const COUNT: usize = 260;
+    pub const COUNT: usize = 261;
     /// Metadata for this function (O(1) index into the const table).
     #[inline] pub fn info(self) -> &'static FuncInfo { &FUNC_TABLE[self as usize] }
     /// Upper-case TA name, e.g. "RSI".
@@ -982,7 +984,7 @@ impl FuncInfo {
 
 /// Backing storage for [`FUNCS`], indexed by [`FuncId`]. Link-time const, in
 /// `.rodata`. Private, so its length is nobody's business but this module's.
-static FUNC_TABLE: [FuncInfo; 260] = [
+static FUNC_TABLE: [FuncInfo; 261] = [
     FuncInfo {
         id: FuncId::AC,
         name: "AC",
@@ -3843,10 +3845,21 @@ static FUNC_TABLE: [FuncInfo; 260] = [
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
         unst_id: None,
     },
+    FuncInfo {
+        id: FuncId::DMI,
+        name: "DMI",
+        group: Group::MomentumIndicators,
+        hint: "Directional Movement System (ADX, +DI, -DI)",
+        flags: FuncFlags(0x02000000),
+        inputs: &[InputInfo { param_name: "inPriceHLC", kind: InputType::Price, flags: InputFlags(0x0000070e) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period of +DI and -DI", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 100000, default: 14, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInADXPeriod", display_name: "ADX Period", hint: "Smoothing of the ADX (period length)", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 100000, default: 14, suggested: (4, 200, 1) } }, ],
+        outputs: &[OutputInfo { param_name: "outPlusDI", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, OutputInfo { param_name: "outMinusDI", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, OutputInfo { param_name: "outADX", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
+        unst_id: None,
+    },
 ];
 
 /// [`FuncInfo::attributes`], indexed by [`FuncId`].
-static ATTRIBUTES: [&str; 260] = [
+static ATTRIBUTES: [&str; 261] = [
     "{}",
     "{}",
     "{}",
@@ -4107,10 +4120,11 @@ static ATTRIBUTES: [&str; 260] = [
     "{}",
     "{}",
     "{}",
+    "{\"outputs\":{\"outADX\":{\"levels\":[25]}}}",
 ];
 
 /// [`FuncInfo::candle_settings`], indexed by [`FuncId`].
-static CANDLE_SETTINGS: [CandleSettingFlags; 260] = [
+static CANDLE_SETTINGS: [CandleSettingFlags; 261] = [
     CandleSettingFlags(0x00000000),
     CandleSettingFlags(0x00000000),
     CandleSettingFlags(0x00000000),
@@ -4196,6 +4210,7 @@ static CANDLE_SETTINGS: [CandleSettingFlags; 260] = [
     CandleSettingFlags(0x00000008),
     CandleSettingFlags(0x00000005),
     CandleSettingFlags(0x00000005),
+    CandleSettingFlags(0x00000000),
     CandleSettingFlags(0x00000000),
     CandleSettingFlags(0x00000000),
     CandleSettingFlags(0x00000000),
@@ -4649,6 +4664,7 @@ fn get_func_handle_exact(name: &str) -> Option<FuncId> {
         "UNIOSC" => FuncId::UNIOSC,
         "USF" => FuncId::USF,
         "SINWMA" => FuncId::SINWMA,
+        "DMI" => FuncId::DMI,
         _ => return None,
     })
 }
@@ -5174,6 +5190,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::UNIOSC => self.core.uniosc_lookback(self.int_opt[0]),
             FuncId::USF => self.core.usf_lookback(self.int_opt[0]),
             FuncId::SINWMA => self.core.sinwma_lookback(self.int_opt[0]),
+            FuncId::DMI => self.core.dmi_lookback(self.int_opt[0], self.int_opt[1]),
         }
     }
 
@@ -5447,6 +5464,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::UNIOSC => self.core.uniosc_display_shift(self.int_opt[0], output_idx),
             FuncId::USF => self.core.usf_display_shift(self.int_opt[0], output_idx),
             FuncId::SINWMA => self.core.sinwma_display_shift(self.int_opt[0], output_idx),
+            FuncId::DMI => self.core.dmi_display_shift(self.int_opt[0], self.int_opt[1], output_idx),
         }
     }
 
@@ -9051,6 +9069,24 @@ impl<'a> ParamHolder<'a> {
                 let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
                 let res = self.core.sinwma(start_idx, end_idx, i0, self.int_opt[0], &mut *o0);
                 self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::DMI => {
+                let i0_1 = self.price[0][1].ok_or(RetCode::InputNotAllInitialize)?;
+                let i0_2 = self.price[0][2].ok_or(RetCode::InputNotAllInitialize)?;
+                let i0_3 = self.price[0][3].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() || self.real_out[1].is_none() || self.real_out[2].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let o1 = self.real_out[1].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let o2 = self.real_out[2].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.dmi(start_idx, end_idx, i0_1, i0_2, i0_3, self.int_opt[0], self.int_opt[1], &mut *o0, &mut *o1, &mut *o2);
+                self.real_out[0] = Some(o0);
+                self.real_out[1] = Some(o1);
+                self.real_out[2] = Some(o2);
                 match res {
                     Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
                     Err(e) => e,

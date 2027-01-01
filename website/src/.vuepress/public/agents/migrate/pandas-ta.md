@@ -67,7 +67,7 @@ When TA-Lib has an indicator, it usually has pandas-ta's name in capitals: `rsi`
 
 | pandas-ta | TA-Lib | Note |
 | --- | --- | --- |
-| `adx` | `ADX`, `PLUS_DI`, `MINUS_DI` | pandas-ta 0.4.x's `ADXR` column averages `ADX` with its value `adxr_length` bars earlier, 2 by default; `ADXR(timeperiod=n)` averages it with its value n - 1 bars earlier. |
+| `adx` | `DMI` (0.8.5) for the three lines in one call, or `ADX`, `PLUS_DI`, `MINUS_DI` | pandas-ta 0.4.x's `ADXR` column averages `ADX` with its value `adxr_length` bars earlier, 2 by default; `ADXR(timeperiod=n)` averages it with its value n - 1 bars earlier. |
 | `alma` | `ALMA` | With the default distribution offset (0.85), the `alma` of pandas-ta 0.3.x and of pandas-ta-classic gives the oldest bars of the window the most weight; `ALMA`, like pandas-ta 0.4.x's `alma`, gives the newest bars the most. |
 | `aroon` | `AROON`, `AROONOSC` | |
 | `bbands` | `BBANDS`; its `BBB` and `BBP` columns: `BBW`, `PERCENTB` | |

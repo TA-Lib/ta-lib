@@ -1781,6 +1781,27 @@ public class ExamplesTest {
         check("DIV", noNaN(out, r.count()));
     }
 
+    static void dmi() {
+        double[] high = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+        double[] low = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) low[i] = 88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+        double[] close = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) close[i] = 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0;
+        double[] plusDi = new double[252];
+        double[] minusDi = new double[252];
+        double[] adx = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.dmi(0, high.length - 1, high, low, close, 14, 14, plusDi, minusDi, adx);
+        if (!check("DMI", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d:%n", r.count(), r.begIdx());
+        System.out.printf(Locale.ROOT, "plusDi = [%.4f, ..., %.4f]%n", plusDi[0], plusDi[r.count() - 1]);
+        System.out.printf(Locale.ROOT, "minusDi = [%.4f, ..., %.4f]%n", minusDi[0], minusDi[r.count() - 1]);
+        System.out.printf(Locale.ROOT, "adx = [%.4f, ..., %.4f]%n", adx[0], adx[r.count() - 1]);
+        check("DMI", allFinite(plusDi, r.count()));
+    }
+
     static void donchian() {
         double[] high = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0;
@@ -4027,6 +4048,7 @@ public class ExamplesTest {
         dema();
         disparity();
         div();
+        dmi();
         donchian();
         dosc();
         dpo();

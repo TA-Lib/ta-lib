@@ -1144,6 +1144,20 @@ export function catalog<I extends { readonly name: string }>(of: (...row: Row) =
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
       '{}', 0x00000000, undefined),
+    of('DMI', 'Momentum Indicators', 'Directional Movement System (ADX, +DI, -DI)', 0x02000000,
+      [
+        { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period of +DI and -DI', defaultValue: 14.0, min: 2, max: 100000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInADXPeriod', key: 'adxPeriod', flags: 0x00000000, displayName: 'ADX Period', hint: 'Smoothing of the ADX (period length)', defaultValue: 14.0, min: 2, max: 100000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outPlusDI', key: 'outPlusDi', flags: 0x00000501 },
+        { type: OutputType.REAL, paramName: 'outMinusDI', key: 'outMinusDi', flags: 0x00000501 },
+        { type: OutputType.REAL, paramName: 'outADX', key: 'outAdx', flags: 0x00000501 },
+      ],
+      '{"outputs":{"outADX":{"levels":[25]}}}', 0x00000000, undefined),
     of('DONCHIAN', 'Overlap Studies', 'Donchian Channels', 0x03000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },

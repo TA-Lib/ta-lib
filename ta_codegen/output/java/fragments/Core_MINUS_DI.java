@@ -645,6 +645,7 @@
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
     *
+    * @see Core#dmi
     * @see Core#plusDi
     * @see Core#minusDm
     * @see Core#dx
@@ -719,6 +720,7 @@
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
     *
+    * @see Core#dmi
     * @see Core#plusDi
     * @see Core#minusDm
     * @see Core#dx

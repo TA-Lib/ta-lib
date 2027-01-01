@@ -2412,6 +2412,31 @@ static int example_DIV( void )
    return 0;
 }
 
+static int example_DMI( void )
+{
+   int n = 252;
+   double high[252]; /* your data, oldest first */
+   double low[252]; /* your data, oldest first */
+   double close[252]; /* your data, oldest first */
+   double plusDi[252], minusDi[252], adx[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0; }
+   { int i; for( i = 0; i < n; i++ ) low[i] = 88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0; }
+   { int i; for( i = 0; i < n; i++ ) close[i] = 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_DMI( 0, n - 1, high, low, close, 14, 14, &outBegIdx, &outNBElement, plusDi, minusDi, adx );
+   if( !check( "DMI", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d:\n", outNBElement, outBegIdx );
+   printf( "plusDi = [%.4f, ..., %.4f]\n", plusDi[0], plusDi[outNBElement - 1] );
+   printf( "minusDi = [%.4f, ..., %.4f]\n", minusDi[0], minusDi[outNBElement - 1] );
+   printf( "adx = [%.4f, ..., %.4f]\n", adx[0], adx[outNBElement - 1] );
+   if( !check( "DMI", all_finite( plusDi, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
 static int example_DONCHIAN( void )
 {
    int n = 252;
@@ -5532,6 +5557,7 @@ int main( void )
    example_DEMA();
    example_DISPARITY();
    example_DIV();
+   example_DMI();
    example_DONCHIAN();
    example_DOSC();
    example_DPO();
@@ -5684,6 +5710,6 @@ int main( void )
    example_ZIGZAG();
    example_ZLEMA();
    example_ZSCORE();
-   printf( "ta_examples: %d examples, %d failures\n", 260, failures );
+   printf( "ta_examples: %d examples, %d failures\n", 261, failures );
    return failures == 0 ? 0 : 1;
 }

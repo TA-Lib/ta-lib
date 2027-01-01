@@ -196,6 +196,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeDema(),
             MakeDisparity(),
             MakeDiv(),
+            MakeDmi(),
             MakeDonchian(),
             MakeDosc(),
             MakeDpo(),
@@ -3039,6 +3040,35 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Div(
                 startIdx, endIdx, c.Series(0), c.Series(1), c.RealOut(0)));
+
+    private static FuncInfo MakeDmi() => new(
+        name: "DMI",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Directional Movement System (ADX, +DI, -DI)",
+        flags: FuncFlags.Stream,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period of +DI and -DI", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 14, 4, 200, 1)),
+            new OptInputInfo("optInADXPeriod", "ADX Period", "Smoothing of the ADX (period length)", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 14, 4, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outPlusDI", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
+            new OutputInfo(OutputKind.Real, "outMinusDI", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
+            new OutputInfo(OutputKind.Real, "outADX", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
+        ],
+        attributes: "{\"outputs\":{\"outADX\":{\"levels\":[25]}}}",
+        candleSettings: CandleSettingFlags.None,
+        lookback: static (core, c) => core.DmiLookback(c.IntOpt(0), c.IntOpt(1)),
+        displayShift: static (core, c, outputIdx) => core.DmiDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Dmi(
+                startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.IntOpt(1), c.RealOut(0), c.RealOut(1), c.RealOut(2)));
 
     private static FuncInfo MakeDonchian() => new(
         name: "DONCHIAN",

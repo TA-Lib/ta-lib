@@ -64,7 +64,7 @@ These talipp classes map to a TA-Lib function of another name, or need care:
 | talipp | TA-Lib | Note |
 |---|---|---|
 | AccuDist | [AD](https://ta-lib.org/functions/ad.md) | |
-| ADX | [ADX](https://ta-lib.org/functions/adx.md) | The DI lines are [PLUS_DI](https://ta-lib.org/functions/plus_di.md) and [MINUS_DI](https://ta-lib.org/functions/minus_di.md). |
+| ADX | [DMI](https://ta-lib.org/functions/dmi.md) (0.8.5) | Same two periods; the outputs are in the order +DI, -DI, ADX. For one line, or an older release, use [ADX](https://ta-lib.org/functions/adx.md), [PLUS_DI](https://ta-lib.org/functions/plus_di.md) or [MINUS_DI](https://ta-lib.org/functions/minus_di.md). |
 | BB | [BBANDS](https://ta-lib.org/functions/bbands.md) | |
 | ChaikinOsc | [ADOSC](https://ta-lib.org/functions/adosc.md) | |
 | ChandeKrollStop | [CKSP](https://ta-lib.org/functions/cksp.md) | `short_stop` is the first output, `long_stop` the second. |

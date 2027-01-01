@@ -1082,6 +1082,18 @@ const ROWS: Row[] = [
     ],
   },
   {
+    name: 'DMI', fn: 'dmi', pos: 'dmiPositional', lookback: 'dmiLookback', stem: 'dmi', args: (d) => [{ high: d.high, low: d.low, close: d.close }], legs: (d) => [d.high, d.low, d.close], outs: ['f', 'f', 'f'],
+    bufs: ['outPlusDi', 'outMinusDi', 'outAdx'], frame: [24, 24], core: true,
+    params: [
+      { key: 'timePeriod', kind: 'int', dflt: 14.0, min: 2.0, max: 100000.0, members: [] },
+      { key: 'adxPeriod', kind: 'int', dflt: 14.0, min: 2.0, max: 100000.0, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 2],
+    ],
+  },
+  {
     name: 'DONCHIAN', fn: 'donchian', pos: 'donchianPositional', lookback: 'donchianLookback', stem: 'donchian', args: (d) => [{ high: d.high, low: d.low }], legs: (d) => [d.high, d.low], outs: ['f', 'f', 'f'],
     bufs: ['outUpperBand', 'outMiddleBand', 'outLowerBand'], frame: [16, 24], core: false,
     params: [

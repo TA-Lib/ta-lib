@@ -502,6 +502,7 @@ export function plusDiPositional(
  * const { begIdx, values } = plusDi({ high, low, close }, { timePeriod: 14 });
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`dmi`](https://ta-lib.org/functions/dmi)
  * @see [`minusDi`](https://ta-lib.org/functions/minus_di)
  * @see [`dx`](https://ta-lib.org/functions/dx)
  * @see [`adx`](https://ta-lib.org/functions/adx)

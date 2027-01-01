@@ -223,6 +223,8 @@ import * as DISPARITY from '../func/stream/disparity.ts';
 import * as DISPARITY$ from '../func/shared/disparity.ts';
 import * as DIV from '../func/stream/div.ts';
 import * as DIV$ from '../func/shared/div.ts';
+import * as DMI from '../func/stream/dmi.ts';
+import * as DMI$ from '../func/shared/dmi.ts';
 import * as DONCHIAN from '../func/stream/donchian.ts';
 import * as DONCHIAN$ from '../func/shared/donchian.ts';
 import * as DOSC from '../func/stream/dosc.ts';
@@ -1521,6 +1523,16 @@ export const STREAM_DISPATCH: ReadonlyMap<string, StreamThunks> = new Map<string
     update: (s, v, o) => { if (!isBar(v, 2)) return false; const p0 = v[0]; if (!isValue(p0)) return false; const p1 = v[1]; if (!isValue(p1)) return false; o[0] = (s as DIV.DivStream).update(p0, p1); return true; },
     peek: (s, v, o) => { if (!isBar(v, 2)) return false; const p0 = v[0]; if (!isValue(p0)) return false; const p1 = v[1]; if (!isValue(p1)) return false; o[0] = (s as DIV.DivStream).peek(p0, p1); return true; },
     value: (s, o) => { o[0] = (s as DIV.DivStream).value(); },
+  }],
+  ['DMI', {
+    lookback: (h) => DMI$.dmiLookbackPositional(h.opts[0], h.opts[1], h.core),
+    displayShift: (h, o) => DMI$.dmiDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
+    open: (h) => DMI.dmiOpenPositional(h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.opts[0], h.opts[1], h.core),
+    openAndFill: (h) => DMI.dmiOpenAndFillPositional(h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.outputs[1] as Float64Array, h.outputs[2] as Float64Array, h.core),
+    sink: () => new DMI.DmiOut(),
+    update: (s, v, o, k) => { if (!isBar(v, 1)) return false; const p0 = v[0]; if (!isPrices(p0)) return false; const r = (s as DMI.DmiStream).update(p0.high!, p0.low!, p0.close!, k as DMI.DmiOut); o[0] = r.outPlusDi; o[1] = r.outMinusDi; o[2] = r.outAdx; return true; },
+    peek: (s, v, o, k) => { if (!isBar(v, 1)) return false; const p0 = v[0]; if (!isPrices(p0)) return false; const r = (s as DMI.DmiStream).peek(p0.high!, p0.low!, p0.close!, k as DMI.DmiOut); o[0] = r.outPlusDi; o[1] = r.outMinusDi; o[2] = r.outAdx; return true; },
+    value: (s, o, k) => { const r = (s as DMI.DmiStream).value(k as DMI.DmiOut); o[0] = r.outPlusDi; o[1] = r.outMinusDi; o[2] = r.outAdx; },
   }],
   ['DONCHIAN', {
     lookback: (h) => DONCHIAN$.donchianLookbackPositional(h.opts[0], h.core),

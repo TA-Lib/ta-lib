@@ -2724,6 +2724,39 @@ func ExampleCore_DIV() {
 	// Output: 252 values from bar 0: [9.9502, ..., -0.9867]
 }
 
+func ExampleCore_DMI() {
+	high := make([]float64, 252) // your data, oldest first
+	for i := range high {
+		high[i] = 92 + float64((i%40-20)*(i%40-20)+(i%13-6)*(i%13-6))/20
+	}
+	low := make([]float64, 252) // your data, oldest first
+	for i := range low {
+		low[i] = 88 + float64((i%40-20)*(i%40-20)-(i%13-6)*(i%13-6))/20
+	}
+	close := make([]float64, 252) // your data, oldest first
+	for i := range close {
+		close[i] = 88.4 + float64((i%40-20)*(i%40-20)+4*(i%9-4)*(i%9-4))/20
+	}
+	plusDi := make([]float64, 252)
+	minusDi := make([]float64, 252)
+	adx := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.DMI(0, len(high)-1, high, low, close, 14, 14, plusDi, minusDi, adx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d:\n", r.NBElement, r.BegIdx)
+	fmt.Printf("plusDi = [%.4f, ..., %.4f]\n", plusDi[0], plusDi[r.NBElement-1])
+	fmt.Printf("minusDi = [%.4f, ..., %.4f]\n", minusDi[0], minusDi[r.NBElement-1])
+	fmt.Printf("adx = [%.4f, ..., %.4f]\n", adx[0], adx[r.NBElement-1])
+	// Output:
+	// 225 values from bar 27:
+	// plusDi = [3.8708, ..., 7.3826]
+	// minusDi = [8.5618, ..., 14.4133]
+	// adx = [82.0443, ..., 32.8646]
+}
+
 func ExampleCore_DONCHIAN() {
 	high := make([]float64, 252) // your data, oldest first
 	for i := range high {

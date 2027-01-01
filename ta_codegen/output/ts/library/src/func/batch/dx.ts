@@ -424,6 +424,7 @@ export function dxPositional(
  * const { begIdx, values } = dx({ high, low, close }, { timePeriod: 14 });
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`dmi`](https://ta-lib.org/functions/dmi)
  * @see [`adx`](https://ta-lib.org/functions/adx)
  * @see [`adxr`](https://ta-lib.org/functions/adxr)
  * @see [`plusDi`](https://ta-lib.org/functions/plus_di)

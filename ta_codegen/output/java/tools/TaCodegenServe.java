@@ -7295,6 +7295,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#dmi
         * @see Core#adxr
         * @see Core#dx
         * @see Core#plusDi
@@ -7373,6 +7374,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#dmi
         * @see Core#adxr
         * @see Core#dx
         * @see Core#plusDi
@@ -109619,6 +109621,1475 @@ class Core {
      *
      *  Initial  Name/description
      *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY    Description
+     *  -------------------------------------------------------------------
+     *  010127 MF,CC Initial Version (#789).
+     */
+
+    /* Starts where the last of PLUS_DI, MINUS_DI and ADX does, each with its own
+     * unstable period. ADX takes one period, so its count is the longer one's.
+     */
+
+       /**
+        * Number of leading input bars {@link Core#dmi} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @param optInTimePeriod Wilder smoothing period of +DI and -DI (default 14;
+        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInADXPeriod Wilder smoothing period of the ADX (default 14;
+        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int dmiLookback( int optInTimePeriod, int optInADXPeriod )
+       {
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return -1;
+          }
+          if( optInADXPeriod == Integer.MIN_VALUE ) {
+             optInADXPeriod = 14;
+          } else if( optInADXPeriod < 2 || optInADXPeriod > 100000 ) {
+             return -1;
+          }
+          int longestPeriod;
+          int retValue;
+          int diLookback;
+          longestPeriod = optInTimePeriod;
+          if( optInADXPeriod > longestPeriod ) {
+             longestPeriod = optInADXPeriod;
+          }
+          retValue = adxLookback(longestPeriod) + optInTimePeriod + optInADXPeriod - 2 * longestPeriod;
+          diLookback = plusDiLookback(optInTimePeriod);
+          if( diLookback > retValue ) {
+             retValue = diLookback;
+          }
+          diLookback = minusDiLookback(optInTimePeriod);
+          if( diLookback > retValue ) {
+             retValue = diLookback;
+          }
+          return retValue ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#dmi}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInTimePeriod Wilder smoothing period of +DI and -DI (default 14;
+        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInADXPeriod Wilder smoothing period of the ADX (default 14;
+        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int dmiDisplayShift( int optInTimePeriod, int optInADXPeriod, int outputIdx )
+       {
+          if( dmiLookback( optInTimePeriod, optInADXPeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 3 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode dmiImpl( int startIdx,
+                        int endIdx,
+                        double inHigh[],
+                        double inLow[],
+                        double inClose[],
+                        int optInTimePeriod,
+                        int optInADXPeriod,
+                        MInteger outBegIdx,
+                        MInteger outNBElement,
+                        double outPlusDI[],
+                        double outMinusDI[],
+                        double outADX[] )
+       {
+          int today;
+          int lookbackTotal;
+          int outIdx;
+          double prevHigh;
+          double kept;
+          double prevLow;
+          double prevClose;
+          double invADXPeriod;
+          double prevMinusDM;
+          double prevPlusDM;
+          double prevTR;
+          double price;
+          double tempReal;
+          double diffP;
+          double diffM;
+          double minusSel;
+          double plusSel;
+          double minusDM1;
+          double plusDM1;
+          double sumDX;
+          double prevADX;
+          double plusDI;
+          double minusDI;
+          double heldMinusDM;
+          double heldPlusDM;
+          double heldTR;
+          int i;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInADXPeriod == Integer.MIN_VALUE ) {
+             optInADXPeriod = 14;
+          } else if( optInADXPeriod < 2 || optInADXPeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( outPlusDI == outMinusDI || outPlusDI == outADX || outMinusDI == outADX ) {
+             return RetCode.BAD_PARAM ;
+          }
+          /* Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
+           * equal periods and the same first bar, each output has their bits.
+           */
+          lookbackTotal = dmiLookback(optInTimePeriod, optInADXPeriod);
+          /* Adjust startIdx to account for the lookback period. */
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          /* Make sure there is still something to evaluate. */
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          outBegIdx.value = startIdx;
+          prevMinusDM = 0.0;
+          prevPlusDM = 0.0;
+          prevTR = 0.0;
+          invADXPeriod = 1.0 / (double)optInADXPeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+          today = startIdx - lookbackTotal;
+          prevHigh = inHigh[today];
+          prevLow = inLow[today];
+          prevClose = inClose[today];
+          i = optInTimePeriod - 1;
+          while( i-- > 0 ) {
+             today += 1;
+             price = inHigh[today];
+             diffP = price - prevHigh;
+             /* Plus Delta */
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
+             /* Minus Delta */
+             prevLow = price;
+             /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
+              * directly, or testing the sign first, lets gcc thread the selects back into
+              * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
+              */
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             prevMinusDM += minusDM1;
+             prevPlusDM += plusDM1;
+             double _true_range_0;
+             double range_0 = prevHigh - prevLow;
+             double tmp_0 = Math.abs(prevHigh - prevClose);
+             if( tmp_0 > range_0 ) {
+                range_0 = tmp_0;
+             }
+             tmp_0 = Math.abs(prevLow - prevClose);
+             if( tmp_0 > range_0 ) {
+                range_0 = tmp_0;
+             }
+             _true_range_0 = range_0;
+             tempReal = _true_range_0;
+             prevTR += tempReal;
+             prevClose = inClose[today];
+          }
+          /* Add up the DX of the first ADX. */
+          sumDX = 0.0;
+          i = optInADXPeriod;
+          while( i-- > 0 ) {
+             today += 1;
+             price = inHigh[today];
+             diffP = price - prevHigh;
+             /* Plus Delta */
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
+             /* Minus Delta */
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             double _true_range_1;
+             double range_1 = prevHigh - prevLow;
+             double tmp_1 = Math.abs(prevHigh - prevClose);
+             if( tmp_1 > range_1 ) {
+                range_1 = tmp_1;
+             }
+             tmp_1 = Math.abs(prevLow - prevClose);
+             if( tmp_1 > range_1 ) {
+                range_1 = tmp_1;
+             }
+             _true_range_1 = range_1;
+             tempReal = _true_range_1;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
+             prevClose = inClose[today];
+             /* The true range cancels in the DX. The DM total carries the quote unit, so it
+              * is tested against the smallest normal double: a fixed band would zero an
+              * instrument quoted below it, and under that double the ratio is rounding noise.
+              */
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                sumDX += (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+             }
+          }
+          /* Calculate the first ADX */
+          prevADX = (sumDX / optInADXPeriod);
+          /* Skip the unstable period */
+          i = lookbackTotal - (optInTimePeriod + optInADXPeriod - 1);
+          while( i-- > 0 ) {
+             today += 1;
+             price = inHigh[today];
+             diffP = price - prevHigh;
+             /* Plus Delta */
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
+             /* Minus Delta */
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             double _true_range_2;
+             double range_2 = prevHigh - prevLow;
+             double tmp_2 = Math.abs(prevHigh - prevClose);
+             if( tmp_2 > range_2 ) {
+                range_2 = tmp_2;
+             }
+             tmp_2 = Math.abs(prevLow - prevClose);
+             if( tmp_2 > range_2 ) {
+                range_2 = tmp_2;
+             }
+             _true_range_2 = range_2;
+             tempReal = _true_range_2;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
+             prevClose = inClose[today];
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                prevADX = (prevADX - (prevADX - tempReal) * invADXPeriod);
+             }
+          }
+          /* The true-range sum and the DM total go under the smallest normal double on
+           * different bars of a flat run: the DI lines answer 0 there, ADX holds.
+           */
+          plusDI = 0.0;
+          minusDI = 0.0;
+          if( prevTR >= 2.2250738585072014e-308 ) {
+             plusDI = (100.0 * (prevPlusDM / prevTR));
+             minusDI = (100.0 * (prevMinusDM / prevTR));
+          }
+          outPlusDI[0] = plusDI;
+          outMinusDI[0] = minusDI;
+          outADX[0] = prevADX;
+          outIdx = 1;
+          while( today < endIdx ) {
+             today += 1;
+             price = inHigh[today];
+             diffP = price - prevHigh;
+             /* Plus Delta */
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
+             /* Minus Delta */
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             double _true_range_3;
+             double range_3 = prevHigh - prevLow;
+             double tmp_3 = Math.abs(prevHigh - prevClose);
+             if( tmp_3 > range_3 ) {
+                range_3 = tmp_3;
+             }
+             tmp_3 = Math.abs(prevLow - prevClose);
+             if( tmp_3 > range_3 ) {
+                range_3 = tmp_3;
+             }
+             _true_range_3 = range_3;
+             tempReal = _true_range_3;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
+             prevClose = inClose[today];
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                prevADX = (prevADX - (prevADX - tempReal) * invADXPeriod);
+             }
+             plusDI = 0.0;
+             minusDI = 0.0;
+             if( prevTR >= 2.2250738585072014e-308 ) {
+                plusDI = (100.0 * (prevPlusDM / prevTR));
+                minusDI = (100.0 * (prevMinusDM / prevTR));
+             }
+             outPlusDI[outIdx] = plusDI;
+             outMinusDI[outIdx] = minusDI;
+             outADX[outIdx] = prevADX;
+             outIdx += 1;
+          }
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode dmiImpl( int startIdx,
+                        int endIdx,
+                        float inHigh[],
+                        float inLow[],
+                        float inClose[],
+                        int optInTimePeriod,
+                        int optInADXPeriod,
+                        MInteger outBegIdx,
+                        MInteger outNBElement,
+                        double outPlusDI[],
+                        double outMinusDI[],
+                        double outADX[] )
+       {
+          int today;
+          int lookbackTotal;
+          int outIdx;
+          double prevHigh;
+          double kept;
+          double prevLow;
+          double prevClose;
+          double invADXPeriod;
+          double prevMinusDM;
+          double prevPlusDM;
+          double prevTR;
+          double price;
+          double tempReal;
+          double diffP;
+          double diffM;
+          double minusSel;
+          double plusSel;
+          double minusDM1;
+          double plusDM1;
+          double sumDX;
+          double prevADX;
+          double plusDI;
+          double minusDI;
+          double heldMinusDM;
+          double heldPlusDM;
+          double heldTR;
+          int i;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInADXPeriod == Integer.MIN_VALUE ) {
+             optInADXPeriod = 14;
+          } else if( optInADXPeriod < 2 || optInADXPeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( outPlusDI == outMinusDI || outPlusDI == outADX || outMinusDI == outADX ) {
+             return RetCode.BAD_PARAM ;
+          }
+          lookbackTotal = dmiLookback(optInTimePeriod, optInADXPeriod);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          outBegIdx.value = startIdx;
+          prevMinusDM = 0.0;
+          prevPlusDM = 0.0;
+          prevTR = 0.0;
+          invADXPeriod = 1.0 / (double)optInADXPeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+          today = startIdx - lookbackTotal;
+          prevHigh = (double)inHigh[today];
+          prevLow = (double)inLow[today];
+          prevClose = (double)inClose[today];
+          i = optInTimePeriod - 1;
+          while( i-- > 0 ) {
+             today += 1;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             prevMinusDM += minusDM1;
+             prevPlusDM += plusDM1;
+             double _true_range_0;
+             double range_0 = prevHigh - prevLow;
+             double tmp_0 = Math.abs(prevHigh - prevClose);
+             if( tmp_0 > range_0 ) {
+                range_0 = tmp_0;
+             }
+             tmp_0 = Math.abs(prevLow - prevClose);
+             if( tmp_0 > range_0 ) {
+                range_0 = tmp_0;
+             }
+             _true_range_0 = range_0;
+             tempReal = _true_range_0;
+             prevTR += tempReal;
+             prevClose = (double)inClose[today];
+          }
+          sumDX = 0.0;
+          i = optInADXPeriod;
+          while( i-- > 0 ) {
+             today += 1;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             double _true_range_1;
+             double range_1 = prevHigh - prevLow;
+             double tmp_1 = Math.abs(prevHigh - prevClose);
+             if( tmp_1 > range_1 ) {
+                range_1 = tmp_1;
+             }
+             tmp_1 = Math.abs(prevLow - prevClose);
+             if( tmp_1 > range_1 ) {
+                range_1 = tmp_1;
+             }
+             _true_range_1 = range_1;
+             tempReal = _true_range_1;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
+             prevClose = (double)inClose[today];
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                sumDX += (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+             }
+          }
+          prevADX = (sumDX / optInADXPeriod);
+          i = lookbackTotal - (optInTimePeriod + optInADXPeriod - 1);
+          while( i-- > 0 ) {
+             today += 1;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             double _true_range_2;
+             double range_2 = prevHigh - prevLow;
+             double tmp_2 = Math.abs(prevHigh - prevClose);
+             if( tmp_2 > range_2 ) {
+                range_2 = tmp_2;
+             }
+             tmp_2 = Math.abs(prevLow - prevClose);
+             if( tmp_2 > range_2 ) {
+                range_2 = tmp_2;
+             }
+             _true_range_2 = range_2;
+             tempReal = _true_range_2;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
+             prevClose = (double)inClose[today];
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                prevADX = (prevADX - (prevADX - tempReal) * invADXPeriod);
+             }
+          }
+          plusDI = 0.0;
+          minusDI = 0.0;
+          if( prevTR >= 2.2250738585072014e-308 ) {
+             plusDI = (100.0 * (prevPlusDM / prevTR));
+             minusDI = (100.0 * (prevMinusDM / prevTR));
+          }
+          outPlusDI[0] = plusDI;
+          outMinusDI[0] = minusDI;
+          outADX[0] = prevADX;
+          outIdx = 1;
+          while( today < endIdx ) {
+             today += 1;
+             price = (double)inHigh[today];
+             diffP = price - prevHigh;
+             prevHigh = price;
+             price = (double)inLow[today];
+             diffM = prevLow - price;
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             double _true_range_3;
+             double range_3 = prevHigh - prevLow;
+             double tmp_3 = Math.abs(prevHigh - prevClose);
+             if( tmp_3 > range_3 ) {
+                range_3 = tmp_3;
+             }
+             tmp_3 = Math.abs(prevLow - prevClose);
+             if( tmp_3 > range_3 ) {
+                range_3 = tmp_3;
+             }
+             _true_range_3 = range_3;
+             tempReal = _true_range_3;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
+             prevClose = (double)inClose[today];
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                prevADX = (prevADX - (prevADX - tempReal) * invADXPeriod);
+             }
+             plusDI = 0.0;
+             minusDI = 0.0;
+             if( prevTR >= 2.2250738585072014e-308 ) {
+                plusDI = (100.0 * (prevPlusDM / prevTR));
+                minusDI = (100.0 * (prevMinusDM / prevTR));
+             }
+             outPlusDI[outIdx] = plusDI;
+             outMinusDI[outIdx] = minusDI;
+             outADX[outIdx] = prevADX;
+             outIdx += 1;
+          }
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * Wilder's Directional Movement System in one call: +DI and -DI say which
+        * way the market moves, ADX says how strong the trend is. +DI above -DI
+        * means upward movement dominates, and the reverse for downward movement. A
+        * crossing of the two lines is read as a change of direction. ADX rises with
+        * the strength of a trend in either direction, and readings above 25 are
+        * commonly taken as trending.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/dmi">ta-lib.org/functions/dmi</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>Wilder's original integer rounding is not applied.</li>
+        * <li>The outputs are in the order +DI, -DI, ADX. Some platforms return ADX first.</li>
+        * <li>With equal periods, and from the first bar of the series, the three lines are the values of {@code PLUS_DI}, {@code MINUS_DI} and {@code ADX}. All three start where ADX does, so the earlier bars {@code PLUS_DI} and {@code MINUS_DI} can answer are not returned.</li>
+        * <li>When {@code startIdx} is further into the series, +DI and -DI start their sums earlier than {@code PLUS_DI} and {@code MINUS_DI} do, because ADX needs those bars. The difference fades as the smoothing advances.</li>
+        * <li>The unstable periods are those of {@code PLUS_DI}, {@code MINUS_DI} and {@code ADX}, and the output starts where the last of the three would.</li>
+        * <li>When neither direction moved, DX is undefined and ADX keeps its previous value.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#dmiLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inHigh High price of each bar.
+        * @param inLow Low price of each bar.
+        * @param inClose Close price of each bar.
+        * @param optInTimePeriod Wilder smoothing period of +DI and -DI (default 14;
+        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInADXPeriod Wilder smoothing period of the ADX (default 14;
+        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @param outPlusDI +DI, the strength of upward movement (0-100) Must hold at
+        *        least {@code endIdx - max(startIdx, dmiLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @param outMinusDI -DI, the strength of downward movement (0-100) Must hold
+        *        at least {@code endIdx - max(startIdx, dmiLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @param outADX ADX, the strength of the trend in either direction (0-100)
+        *        Must hold at least {@code endIdx - max(startIdx, dmiLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#adx
+        * @see Core#plusDi
+        * @see Core#minusDi
+        * @see Core#dx
+        * @see Core#adxr
+        * @see Core#plusDm
+        * @see Core#minusDm
+        * @see Core#trange
+        */
+       public OutRange dmi( int startIdx,
+                            int endIdx,
+                            double inHigh[],
+                            double inLow[],
+                            double inClose[],
+                            int optInTimePeriod,
+                            int optInADXPeriod,
+                            double outPlusDI[],
+                            double outMinusDI[],
+                            double outADX[] )
+       {
+          requireIndexRange("DMI", startIdx, endIdx);
+          int guardStart = clampedStart("DMI", startIdx, dmiLookback(optInTimePeriod, optInADXPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("DMI", "inHigh", inHigh, guardInLen);
+          requireLength("DMI", "inLow", inLow, guardInLen);
+          requireLength("DMI", "inClose", inClose, guardInLen);
+          requireLength("DMI", "outPlusDI", outPlusDI, guardOutLen);
+          requireLength("DMI", "outMinusDI", outMinusDI, guardOutLen);
+          requireLength("DMI", "outADX", outADX, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = dmiImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, outBegIdx, outNBElement, outPlusDI, outMinusDI, outADX);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("DMI", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * Wilder's Directional Movement System in one call: +DI and -DI say which
+        * way the market moves, ADX says how strong the trend is. +DI above -DI
+        * means upward movement dominates, and the reverse for downward movement. A
+        * crossing of the two lines is read as a change of direction. ADX rises with
+        * the strength of a trend in either direction, and readings above 25 are
+        * commonly taken as trending.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/dmi">ta-lib.org/functions/dmi</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>Wilder's original integer rounding is not applied.</li>
+        * <li>The outputs are in the order +DI, -DI, ADX. Some platforms return ADX first.</li>
+        * <li>With equal periods, and from the first bar of the series, the three lines are the values of {@code PLUS_DI}, {@code MINUS_DI} and {@code ADX}. All three start where ADX does, so the earlier bars {@code PLUS_DI} and {@code MINUS_DI} can answer are not returned.</li>
+        * <li>When {@code startIdx} is further into the series, +DI and -DI start their sums earlier than {@code PLUS_DI} and {@code MINUS_DI} do, because ADX needs those bars. The difference fades as the smoothing advances.</li>
+        * <li>The unstable periods are those of {@code PLUS_DI}, {@code MINUS_DI} and {@code ADX}, and the output starts where the last of the three would.</li>
+        * <li>When neither direction moved, DX is undefined and ADX keeps its previous value.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#dmiLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inHigh High price of each bar.
+        * @param inLow Low price of each bar.
+        * @param inClose Close price of each bar.
+        * @param optInTimePeriod Wilder smoothing period of +DI and -DI (default 14;
+        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInADXPeriod Wilder smoothing period of the ADX (default 14;
+        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        * @param outPlusDI +DI, the strength of upward movement (0-100) Must hold at
+        *        least {@code endIdx - max(startIdx, dmiLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @param outMinusDI -DI, the strength of downward movement (0-100) Must hold
+        *        at least {@code endIdx - max(startIdx, dmiLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @param outADX ADX, the strength of the trend in either direction (0-100)
+        *        Must hold at least {@code endIdx - max(startIdx, dmiLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#adx
+        * @see Core#plusDi
+        * @see Core#minusDi
+        * @see Core#dx
+        * @see Core#adxr
+        * @see Core#plusDm
+        * @see Core#minusDm
+        * @see Core#trange
+        */
+       public OutRange dmi( int startIdx,
+                            int endIdx,
+                            float inHigh[],
+                            float inLow[],
+                            float inClose[],
+                            int optInTimePeriod,
+                            int optInADXPeriod,
+                            double outPlusDI[],
+                            double outMinusDI[],
+                            double outADX[] )
+       {
+          requireIndexRange("DMI", startIdx, endIdx);
+          int guardStart = clampedStart("DMI", startIdx, dmiLookback(optInTimePeriod, optInADXPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("DMI", "inHigh", inHigh, guardInLen);
+          requireLength("DMI", "inLow", inLow, guardInLen);
+          requireLength("DMI", "inClose", inClose, guardInLen);
+          requireLength("DMI", "outPlusDI", outPlusDI, guardOutLen);
+          requireLength("DMI", "outMinusDI", outMinusDI, guardOutLen);
+          requireLength("DMI", "outADX", outADX, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = dmiImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, outBegIdx, outNBElement, outPlusDI, outMinusDI, outADX);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("DMI", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live DMI stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#dmi} over the same series.
+        * Open with {@link Core#dmiOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class DmiStream {
+          private double prevHigh;
+          private double kept;
+          private double prevLow;
+          private double prevClose;
+          private double invADXPeriod;
+          private double prevMinusDM;
+          private double prevPlusDM;
+          private double prevTR;
+          private double prevADX;
+          private double cur_outPlusDI;
+          private double cur_outMinusDI;
+          private double cur_outADX;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private DmiStream() { }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#dmi} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value(DmiOut)} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("DMI advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private DmiStream( DmiStream other ) {
+             this.prevHigh = other.prevHigh;
+             this.kept = other.kept;
+             this.prevLow = other.prevLow;
+             this.prevClose = other.prevClose;
+             this.invADXPeriod = other.invADXPeriod;
+             this.prevMinusDM = other.prevMinusDM;
+             this.prevPlusDM = other.prevPlusDM;
+             this.prevTR = other.prevTR;
+             this.prevADX = other.prevADX;
+             this.cur_outPlusDI = other.cur_outPlusDI;
+             this.cur_outMinusDI = other.cur_outMinusDI;
+             this.cur_outADX = other.cur_outADX;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, writing the new current values into the {@code out} the CALLER owns.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value(DmiOut)} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public void update( double inHigh, double inLow, double inClose, DmiOut out ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("DMI update", RetCode.OUT_OF_RANGE_END_INDEX);
+             requireArgument("DMI update", "out", out);
+             if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
+                throw nonFiniteBar("DMI update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
+             Core.dmiStepImpl(this, inHigh, inLow, inClose);
+             this.outRangeCount++;
+             out.plusDI = this.cur_outPlusDI;
+             out.minusDI = this.cur_outMinusDI;
+             out.adx = this.cur_outADX;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would write — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public void peek( double inHigh, double inLow, double inClose, DmiOut out ) {
+             requireArgument("DMI peek", "out", out);
+             if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
+                throw nonFiniteBar("DMI peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
+             DmiStream sp = this;
+             double price;
+             double tempReal;
+             double diffP;
+             double diffM;
+             double minusSel;
+             double plusSel;
+             double minusDM1;
+             double plusDM1;
+             double plusDI;
+             double minusDI;
+             double heldMinusDM;
+             double heldPlusDM;
+             double heldTR;
+             double cur_outADX;
+             double cur_outMinusDI;
+             double cur_outPlusDI;
+             double prevADX = sp.prevADX;
+             double prevClose = sp.prevClose;
+             double prevHigh = sp.prevHigh;
+             double prevLow = sp.prevLow;
+             double prevMinusDM = sp.prevMinusDM;
+             double prevPlusDM = sp.prevPlusDM;
+             double prevTR = sp.prevTR;
+             price = inHigh;
+             diffP = price - prevHigh;
+             /* Plus Delta */
+             prevHigh = price;
+             price = inLow;
+             diffM = prevLow - price;
+             /* Minus Delta */
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             heldMinusDM = prevMinusDM * sp.kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * sp.kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             double _true_range_0;
+             double range_0 = prevHigh - prevLow;
+             double tmp_0 = Math.abs(prevHigh - prevClose);
+             if( tmp_0 > range_0 ) {
+                range_0 = tmp_0;
+             }
+             tmp_0 = Math.abs(prevLow - prevClose);
+             if( tmp_0 > range_0 ) {
+                range_0 = tmp_0;
+             }
+             _true_range_0 = range_0;
+             tempReal = _true_range_0;
+             heldTR = prevTR * sp.kept;
+             prevTR = heldTR + tempReal;
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                prevADX = (prevADX - (prevADX - tempReal) * sp.invADXPeriod);
+             }
+             plusDI = 0.0;
+             minusDI = 0.0;
+             if( prevTR >= 2.2250738585072014e-308 ) {
+                plusDI = (100.0 * (prevPlusDM / prevTR));
+                minusDI = (100.0 * (prevMinusDM / prevTR));
+             }
+             cur_outPlusDI = plusDI;
+             cur_outMinusDI = minusDI;
+             cur_outADX = prevADX;
+             out.plusDI = cur_outPlusDI;
+             out.minusDI = cur_outMinusDI;
+             out.adx = cur_outADX;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} wrote.
+           * A pure field read; {@code peek} does not change it. Overwrites {@code out}.
+           */
+          public void value( DmiOut out ) {
+             requireArgument("DMI value", "out", out);
+             out.plusDI = this.cur_outPlusDI;
+             out.minusDI = this.cur_outMinusDI;
+             out.adx = this.cur_outADX;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public DmiStream clone() {
+             return new DmiStream(this);
+          }
+       }
+
+       /**
+        * The outputs of one DMI bar, written by the stream into an object the
+        * CALLER owns. Allocate one and reuse it: {@code update}, {@code peek}
+        * and {@code value} overwrite its fields, so the sink itself costs
+        * nothing per bar.
+        *
+        * <p><b>Its contents are only valid until the next call that writes it.</b>
+        * It is a mutable buffer, not a reading: a reference kept past that call,
+        * or one put in a collection, sees the value change underneath it. Copy the
+        * fields out if the reading has to outlive the call.
+        *
+        * <p>Deliberately no {@code equals} or {@code hashCode}: a mutable type
+        * with value equality breaks the {@code HashMap}/{@code HashSet}
+        * invariant the moment a reused instance becomes a key. Compare the fields.
+        */
+       public static final class DmiOut {
+          /** +DI, the strength of upward movement (0-100) */
+          public double plusDI;
+          /** -DI, the strength of downward movement (0-100) */
+          public double minusDI;
+          /** ADX, the strength of the trend in either direction (0-100) */
+          public double adx;
+       }
+       private static void dmiStepImpl( DmiStream sp, double inHigh, double inLow, double inClose )
+       {
+          double price;
+          double tempReal;
+          double diffP;
+          double diffM;
+          double minusSel;
+          double plusSel;
+          double minusDM1;
+          double plusDM1;
+          double plusDI;
+          double minusDI;
+          double heldMinusDM;
+          double heldPlusDM;
+          double heldTR;
+          price = inHigh;
+          diffP = price - sp.prevHigh;
+          /* Plus Delta */
+          sp.prevHigh = price;
+          price = inLow;
+          diffM = sp.prevLow - price;
+          /* Minus Delta */
+          sp.prevLow = price;
+          minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+          plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+          minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+          plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+          heldMinusDM = sp.prevMinusDM * sp.kept;
+          sp.prevMinusDM = heldMinusDM + minusDM1;
+          heldPlusDM = sp.prevPlusDM * sp.kept;
+          sp.prevPlusDM = heldPlusDM + plusDM1;
+          double _true_range_1;
+          double range_1 = sp.prevHigh - sp.prevLow;
+          double tmp_1 = Math.abs(sp.prevHigh - sp.prevClose);
+          if( tmp_1 > range_1 ) {
+             range_1 = tmp_1;
+          }
+          tmp_1 = Math.abs(sp.prevLow - sp.prevClose);
+          if( tmp_1 > range_1 ) {
+             range_1 = tmp_1;
+          }
+          _true_range_1 = range_1;
+          tempReal = _true_range_1;
+          heldTR = sp.prevTR * sp.kept;
+          sp.prevTR = heldTR + tempReal;
+          sp.prevClose = inClose;
+          tempReal = sp.prevMinusDM + sp.prevPlusDM;
+          if( tempReal >= 2.2250738585072014e-308 ) {
+             tempReal = (100.0 * (Math.abs(sp.prevMinusDM - sp.prevPlusDM) / tempReal));
+             sp.prevADX = (sp.prevADX - (sp.prevADX - tempReal) * sp.invADXPeriod);
+          }
+          plusDI = 0.0;
+          minusDI = 0.0;
+          if( sp.prevTR >= 2.2250738585072014e-308 ) {
+             plusDI = (100.0 * (sp.prevPlusDM / sp.prevTR));
+             minusDI = (100.0 * (sp.prevMinusDM / sp.prevTR));
+          }
+          sp.cur_outPlusDI = plusDI;
+          sp.cur_outMinusDI = minusDI;
+          sp.cur_outADX = sp.prevADX;
+       }
+       private RetCode dmiOpenImpl( DmiStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInADXPeriod, MInteger outBegIdx, MInteger outNBElement, double outPlusDI[], double outMinusDI[], double outADX[], int outStride )
+       {
+          int today;
+          int lookbackTotal;
+          int outIdx;
+          double prevHigh;
+          double kept;
+          double prevLow;
+          double prevClose;
+          double invADXPeriod;
+          double prevMinusDM;
+          double prevPlusDM;
+          double prevTR;
+          double price = 0;
+          double tempReal = 0;
+          double diffP = 0;
+          double diffM = 0;
+          double minusSel = 0;
+          double plusSel = 0;
+          double minusDM1 = 0;
+          double plusDM1 = 0;
+          double sumDX;
+          double prevADX;
+          double plusDI;
+          double minusDI;
+          double heldMinusDM = 0;
+          double heldPlusDM = 0;
+          double heldTR = 0;
+          int i;
+          int historyLen = inHigh.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( inLow.length != inHigh.length || inClose.length != inHigh.length ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInADXPeriod == Integer.MIN_VALUE ) {
+             optInADXPeriod = 14;
+          } else if( optInADXPeriod < 2 || optInADXPeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* Every operation is the one ADX, PLUS_DI and MINUS_DI do, in their order: with
+           * equal periods and the same first bar, each output has their bits.
+           */
+          lookbackTotal = dmiLookback(optInTimePeriod, optInADXPeriod);
+          /* Adjust startIdx to account for the lookback period. */
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          /* Make sure there is still something to evaluate. */
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          outBegIdx.value = startIdx;
+          prevMinusDM = 0.0;
+          prevPlusDM = 0.0;
+          prevTR = 0.0;
+          invADXPeriod = 1.0 / (double)optInADXPeriod;
+          kept = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
+          today = startIdx - lookbackTotal;
+          prevHigh = inHigh[today];
+          prevLow = inLow[today];
+          prevClose = inClose[today];
+          i = optInTimePeriod - 1;
+          while( i-- > 0 ) {
+             today += 1;
+             price = inHigh[today];
+             diffP = price - prevHigh;
+             /* Plus Delta */
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
+             /* Minus Delta */
+             prevLow = price;
+             /* Gate on the leg subtraction first, then on the sign: comparing diffM > diffP
+              * directly, or testing the sign first, lets gcc thread the selects back into
+              * branches. a-b > 0.0 is exactly a > b for any in-domain difference.
+              */
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             prevMinusDM += minusDM1;
+             prevPlusDM += plusDM1;
+             double _true_range_2;
+             double range_2 = prevHigh - prevLow;
+             double tmp_2 = Math.abs(prevHigh - prevClose);
+             if( tmp_2 > range_2 ) {
+                range_2 = tmp_2;
+             }
+             tmp_2 = Math.abs(prevLow - prevClose);
+             if( tmp_2 > range_2 ) {
+                range_2 = tmp_2;
+             }
+             _true_range_2 = range_2;
+             tempReal = _true_range_2;
+             prevTR += tempReal;
+             prevClose = inClose[today];
+          }
+          /* Add up the DX of the first ADX. */
+          sumDX = 0.0;
+          i = optInADXPeriod;
+          while( i-- > 0 ) {
+             today += 1;
+             price = inHigh[today];
+             diffP = price - prevHigh;
+             /* Plus Delta */
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
+             /* Minus Delta */
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             double _true_range_3;
+             double range_3 = prevHigh - prevLow;
+             double tmp_3 = Math.abs(prevHigh - prevClose);
+             if( tmp_3 > range_3 ) {
+                range_3 = tmp_3;
+             }
+             tmp_3 = Math.abs(prevLow - prevClose);
+             if( tmp_3 > range_3 ) {
+                range_3 = tmp_3;
+             }
+             _true_range_3 = range_3;
+             tempReal = _true_range_3;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
+             prevClose = inClose[today];
+             /* The true range cancels in the DX. The DM total carries the quote unit, so it
+              * is tested against the smallest normal double: a fixed band would zero an
+              * instrument quoted below it, and under that double the ratio is rounding noise.
+              */
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                sumDX += (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+             }
+          }
+          /* Calculate the first ADX */
+          prevADX = (sumDX / optInADXPeriod);
+          /* Skip the unstable period */
+          i = lookbackTotal - (optInTimePeriod + optInADXPeriod - 1);
+          while( i-- > 0 ) {
+             today += 1;
+             price = inHigh[today];
+             diffP = price - prevHigh;
+             /* Plus Delta */
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
+             /* Minus Delta */
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             double _true_range_4;
+             double range_4 = prevHigh - prevLow;
+             double tmp_4 = Math.abs(prevHigh - prevClose);
+             if( tmp_4 > range_4 ) {
+                range_4 = tmp_4;
+             }
+             tmp_4 = Math.abs(prevLow - prevClose);
+             if( tmp_4 > range_4 ) {
+                range_4 = tmp_4;
+             }
+             _true_range_4 = range_4;
+             tempReal = _true_range_4;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
+             prevClose = inClose[today];
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                prevADX = (prevADX - (prevADX - tempReal) * invADXPeriod);
+             }
+          }
+          /* The true-range sum and the DM total go under the smallest normal double on
+           * different bars of a flat run: the DI lines answer 0 there, ADX holds.
+           */
+          plusDI = 0.0;
+          minusDI = 0.0;
+          if( prevTR >= 2.2250738585072014e-308 ) {
+             plusDI = (100.0 * (prevPlusDM / prevTR));
+             minusDI = (100.0 * (prevMinusDM / prevTR));
+          }
+          outPlusDI[0 * outStride] = plusDI;
+          outMinusDI[0 * outStride] = minusDI;
+          outADX[0 * outStride] = prevADX;
+          outIdx = 1;
+          while( today < endIdx ) {
+             today += 1;
+             price = inHigh[today];
+             diffP = price - prevHigh;
+             /* Plus Delta */
+             prevHigh = price;
+             price = inLow[today];
+             diffM = prevLow - price;
+             /* Minus Delta */
+             prevLow = price;
+             minusSel = (diffM - diffP > 0.0) ? diffM : 0.0;
+             plusSel = (diffP - diffM > 0.0) ? diffP : 0.0;
+             minusDM1 = (diffM > 0.0) ? minusSel : 0.0;
+             plusDM1 = (diffP > 0.0) ? plusSel : 0.0;
+             heldMinusDM = prevMinusDM * kept;
+             prevMinusDM = heldMinusDM + minusDM1;
+             heldPlusDM = prevPlusDM * kept;
+             prevPlusDM = heldPlusDM + plusDM1;
+             double _true_range_5;
+             double range_5 = prevHigh - prevLow;
+             double tmp_5 = Math.abs(prevHigh - prevClose);
+             if( tmp_5 > range_5 ) {
+                range_5 = tmp_5;
+             }
+             tmp_5 = Math.abs(prevLow - prevClose);
+             if( tmp_5 > range_5 ) {
+                range_5 = tmp_5;
+             }
+             _true_range_5 = range_5;
+             tempReal = _true_range_5;
+             heldTR = prevTR * kept;
+             prevTR = heldTR + tempReal;
+             prevClose = inClose[today];
+             tempReal = prevMinusDM + prevPlusDM;
+             if( tempReal >= 2.2250738585072014e-308 ) {
+                tempReal = (100.0 * (Math.abs(prevMinusDM - prevPlusDM) / tempReal));
+                prevADX = (prevADX - (prevADX - tempReal) * invADXPeriod);
+             }
+             plusDI = 0.0;
+             minusDI = 0.0;
+             if( prevTR >= 2.2250738585072014e-308 ) {
+                plusDI = (100.0 * (prevPlusDM / prevTR));
+                minusDI = (100.0 * (prevMinusDM / prevTR));
+             }
+             outPlusDI[outIdx * outStride] = plusDI;
+             outMinusDI[outIdx * outStride] = minusDI;
+             outADX[outIdx * outStride] = prevADX;
+             outIdx += 1;
+          }
+          outNBElement.value = outIdx;
+          /* Capture the live batch state into the handle. */
+          sp.prevHigh = prevHigh;
+          sp.kept = kept;
+          sp.prevLow = prevLow;
+          sp.prevClose = prevClose;
+          sp.invADXPeriod = invADXPeriod;
+          sp.prevMinusDM = prevMinusDM;
+          sp.prevPlusDM = prevPlusDM;
+          sp.prevTR = prevTR;
+          sp.prevADX = prevADX;
+          sp.cur_outPlusDI = outPlusDI[(outNBElement.value - 1) * outStride];
+          sp.cur_outMinusDI = outMinusDI[(outNBElement.value - 1) * outStride];
+          sp.cur_outADX = outADX[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* dmiOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       DmiStream dmiOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInADXPeriod, MInteger outBegIdx, MInteger outNBElement, double outPlusDI[], double outMinusDI[], double outADX[] )
+       {
+          DmiStream sp = new DmiStream();
+          RetCode retCode = dmiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInADXPeriod, outBegIdx, outNBElement, outPlusDI, outMinusDI, outADX, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("DMI openAndFill", inHigh.length, startIdx, dmiLookback(optInTimePeriod, optInADXPeriod));
+          }
+          throw streamFailure("DMI openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind dmiOpen (composition seam). */
+       DmiStream dmiOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInADXPeriod )
+       {
+          DmiStream sp = new DmiStream();
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outPlusDI = new double[1];
+          double[] sink_outMinusDI = new double[1];
+          double[] sink_outADX = new double[1];
+          RetCode retCode = dmiOpenImpl(sp, inHigh, inLow, inClose, startIdx, optInTimePeriod, optInADXPeriod, outBegIdx, outNBElement, sink_outPlusDI, sink_outMinusDI, sink_outADX, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("DMI open", inHigh.length, startIdx, dmiLookback(optInTimePeriod, optInADXPeriod));
+          }
+          throw streamFailure("DMI open", retCode);
+       }
+       /**
+        * Open a live DMI stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#dmi} at that bar.
+        * <p>The history must hold at least {@code dmiLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public DmiStream dmiOpen( double inHigh[], double inLow[], double inClose[], int optInTimePeriod, int optInADXPeriod )
+       {
+          requireArgument("DMI open", "inHigh", inHigh);
+          requireHistory("DMI open", inHigh.length);
+          requireArgument("DMI open", "inLow", inLow);
+          requireArgument("DMI open", "inClose", inClose);
+          requireHistoryLength("DMI open", "inLow", inLow.length, inHigh.length);
+          requireHistoryLength("DMI open", "inClose", inClose.length, inHigh.length);
+          return dmiOpenInternal(inHigh, inLow, inClose, 0, optInTimePeriod, optInADXPeriod);
+       }
+       /**
+        * {@link Core#dmiOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#dmi} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link DmiStream#outRange()}.
+        */
+       public DmiStream dmiOpenAndFill( double inHigh[], double inLow[], double inClose[], int optInTimePeriod, int optInADXPeriod, double outPlusDI[], double outMinusDI[], double outADX[] )
+       {
+          requireArgument("DMI openAndFill", "inHigh", inHigh);
+          requireHistory("DMI openAndFill", inHigh.length);
+          requireArgument("DMI openAndFill", "inLow", inLow);
+          requireArgument("DMI openAndFill", "inClose", inClose);
+          int guardOutLen = openFillCount("DMI openAndFill", inHigh.length, dmiLookback(optInTimePeriod, optInADXPeriod));
+          requireHistoryLength("DMI openAndFill", "inLow", inLow.length, inHigh.length);
+          requireHistoryLength("DMI openAndFill", "inClose", inClose.length, inHigh.length);
+          requireLength("DMI openAndFill", "outPlusDI", outPlusDI, guardOutLen);
+          requireLength("DMI openAndFill", "outMinusDI", outMinusDI, guardOutLen);
+          requireLength("DMI openAndFill", "outADX", outADX, guardOutLen);
+          if( outPlusDI == inHigh || outPlusDI == inLow || outPlusDI == inClose || outPlusDI == outMinusDI || outPlusDI == outADX || outMinusDI == inHigh || outMinusDI == inLow || outMinusDI == inClose || outMinusDI == outADX || outADX == inHigh || outADX == inLow || outADX == inClose ) {
+             throw streamFailure("DMI openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return dmiOpenAndFillInternal(inHigh, inLow, inClose, 0, optInTimePeriod, optInADXPeriod, outBegIdx, outNBElement, outPlusDI, outMinusDI, outADX);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
      *  KL       Kevin Lin
      *  MF       Mario Fortier
      *  CC       Claude Code (AI assistant)
@@ -114229,6 +115700,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#dmi
         * @see Core#adx
         * @see Core#adxr
         * @see Core#plusDi
@@ -114306,6 +115778,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#dmi
         * @see Core#adx
         * @see Core#adxr
         * @see Core#plusDi
@@ -190416,6 +191889,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#dmi
         * @see Core#plusDi
         * @see Core#minusDm
         * @see Core#dx
@@ -190490,6 +191964,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#dmi
         * @see Core#plusDi
         * @see Core#minusDm
         * @see Core#dx
@@ -199843,6 +201318,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#dmi
         * @see Core#minusDi
         * @see Core#dx
         * @see Core#adx
@@ -199917,6 +201393,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#dmi
         * @see Core#minusDi
         * @see Core#dx
         * @see Core#adx
@@ -278571,7 +280048,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "c81cf3d4f3abe5fe";
+    static final String SPLICED_GENCODE_DIGEST = "ca156c940590af5d";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");
@@ -278958,6 +280435,7 @@ public class TaCodegenServe {
         "TA_DEMA",
         "TA_DISPARITY",
         "TA_DIV",
+        "TA_DMI",
         "TA_DONCHIAN",
         "TA_DOSC",
         "TA_DPO",
@@ -279224,158 +280702,159 @@ public class TaCodegenServe {
             case 105: return handle_DEMA(json);
             case 106: return handle_DISPARITY(json);
             case 107: return handle_DIV(json);
-            case 108: return handle_DONCHIAN(json);
-            case 109: return handle_DOSC(json);
-            case 110: return handle_DPO(json);
-            case 111: return handle_DX(json);
-            case 112: return handle_EFI(json);
-            case 113: return handle_EMA(json);
-            case 114: return handle_EMV(json);
-            case 115: return handle_ER(json);
-            case 116: return handle_ERI(json);
-            case 117: return handle_EXP(json);
-            case 118: return handle_FISHER(json);
-            case 119: return handle_FLOOR(json);
-            case 120: return handle_FOSC(json);
-            case 121: return handle_FRACTAL(json);
-            case 122: return handle_FRAMA(json);
-            case 123: return handle_GATOR(json);
-            case 124: return handle_HA(json);
-            case 125: return handle_HMA(json);
-            case 126: return handle_HT_DCPERIOD(json);
-            case 127: return handle_HT_DCPHASE(json);
-            case 128: return handle_HT_PHASOR(json);
-            case 129: return handle_HT_SINE(json);
-            case 130: return handle_HT_TRENDLINE(json);
-            case 131: return handle_HT_TRENDMODE(json);
-            case 132: return handle_HV(json);
-            case 133: return handle_IBS(json);
-            case 134: return handle_ICHIMOKU(json);
-            case 135: return handle_IMI(json);
-            case 136: return handle_KAMA(json);
-            case 137: return handle_KC(json);
-            case 138: return handle_KDJ(json);
-            case 139: return handle_KST(json);
-            case 140: return handle_KSTEXT(json);
-            case 141: return handle_KURTOSIS(json);
-            case 142: return handle_KVO(json);
-            case 143: return handle_LINEARREG(json);
-            case 144: return handle_LINEARREG_ANGLE(json);
-            case 145: return handle_LINEARREG_INTERCEPT(json);
-            case 146: return handle_LINEARREG_SLOPE(json);
-            case 147: return handle_LN(json);
-            case 148: return handle_LOG10(json);
-            case 149: return handle_LRSI(json);
-            case 150: return handle_MA(json);
-            case 151: return handle_MACD(json);
-            case 152: return handle_MACDEXT(json);
-            case 153: return handle_MACDFIX(json);
-            case 154: return handle_MACDV(json);
-            case 155: return handle_MAENV(json);
-            case 156: return handle_MAMA(json);
-            case 157: return handle_MARKETFI(json);
-            case 158: return handle_MASSI(json);
-            case 159: return handle_MAVP(json);
-            case 160: return handle_MAX(json);
-            case 161: return handle_MAXDD(json);
-            case 162: return handle_MAXINDEX(json);
-            case 163: return handle_MCGD(json);
-            case 164: return handle_MEDIAN(json);
-            case 165: return handle_MEDPRICE(json);
-            case 166: return handle_MFI(json);
-            case 167: return handle_MIDPOINT(json);
-            case 168: return handle_MIDPRICE(json);
-            case 169: return handle_MIN(json);
-            case 170: return handle_MININDEX(json);
-            case 171: return handle_MINMAX(json);
-            case 172: return handle_MINMAXINDEX(json);
-            case 173: return handle_MINUS_DI(json);
-            case 174: return handle_MINUS_DM(json);
-            case 175: return handle_MOM(json);
-            case 176: return handle_MULT(json);
-            case 177: return handle_NATR(json);
-            case 178: return handle_NVI(json);
-            case 179: return handle_OBV(json);
-            case 180: return handle_PERCENTB(json);
-            case 181: return handle_PERCENTILE(json);
-            case 182: return handle_PERCENTRANK(json);
-            case 183: return handle_PLUS_DI(json);
-            case 184: return handle_PLUS_DM(json);
-            case 185: return handle_PPO(json);
-            case 186: return handle_PSO(json);
-            case 187: return handle_PSY(json);
-            case 188: return handle_PVI(json);
-            case 189: return handle_PVO(json);
-            case 190: return handle_PVT(json);
-            case 191: return handle_QSTICK(json);
-            case 192: return handle_RMA(json);
-            case 193: return handle_ROC(json);
-            case 194: return handle_ROCP(json);
-            case 195: return handle_ROCR(json);
-            case 196: return handle_ROCR100(json);
-            case 197: return handle_ROGERSSATCHELL(json);
-            case 198: return handle_ROOFING(json);
-            case 199: return handle_RSI(json);
-            case 200: return handle_RVI(json);
-            case 201: return handle_RVIR(json);
-            case 202: return handle_RVOL(json);
-            case 203: return handle_SAR(json);
-            case 204: return handle_SAREXT(json);
-            case 205: return handle_SHARPE(json);
-            case 206: return handle_SI(json);
-            case 207: return handle_SIN(json);
-            case 208: return handle_SINH(json);
-            case 209: return handle_SINWMA(json);
-            case 210: return handle_SKEW(json);
-            case 211: return handle_SMA(json);
-            case 212: return handle_SMI(json);
-            case 213: return handle_SORTINO(json);
-            case 214: return handle_SQRT(json);
-            case 215: return handle_SQZMOM(json);
-            case 216: return handle_SSF(json);
-            case 217: return handle_STC(json);
-            case 218: return handle_STDDEV(json);
-            case 219: return handle_STOCH(json);
-            case 220: return handle_STOCHF(json);
-            case 221: return handle_STOCHRSI(json);
-            case 222: return handle_SUB(json);
-            case 223: return handle_SUM(json);
-            case 224: return handle_SUPERTREND(json);
-            case 225: return handle_SWAK_2PHP(json);
-            case 226: return handle_SWAK_BP(json);
-            case 227: return handle_SWAK_BUTTER(json);
-            case 228: return handle_SWAK_GAUSS(json);
-            case 229: return handle_SWAK_HP(json);
-            case 230: return handle_SWMA(json);
-            case 231: return handle_T3(json);
-            case 232: return handle_TAN(json);
-            case 233: return handle_TANH(json);
-            case 234: return handle_TEMA(json);
-            case 235: return handle_TRANGE(json);
-            case 236: return handle_TRIMA(json);
-            case 237: return handle_TRIX(json);
-            case 238: return handle_TSF(json);
-            case 239: return handle_TSI(json);
-            case 240: return handle_TYPPRICE(json);
-            case 241: return handle_ULCER(json);
-            case 242: return handle_ULCER_ROLL(json);
-            case 243: return handle_ULTOSC(json);
-            case 244: return handle_UNIOSC(json);
-            case 245: return handle_USF(json);
-            case 246: return handle_VAR(json);
-            case 247: return handle_VHF(json);
-            case 248: return handle_VIDYA(json);
-            case 249: return handle_VORTEX(json);
-            case 250: return handle_VWAP(json);
-            case 251: return handle_VWMA(json);
-            case 252: return handle_WAD(json);
-            case 253: return handle_WAVETREND(json);
-            case 254: return handle_WCLPRICE(json);
-            case 255: return handle_WILLR(json);
-            case 256: return handle_WMA(json);
-            case 257: return handle_ZIGZAG(json);
-            case 258: return handle_ZLEMA(json);
-            case 259: return handle_ZSCORE(json);
+            case 108: return handle_DMI(json);
+            case 109: return handle_DONCHIAN(json);
+            case 110: return handle_DOSC(json);
+            case 111: return handle_DPO(json);
+            case 112: return handle_DX(json);
+            case 113: return handle_EFI(json);
+            case 114: return handle_EMA(json);
+            case 115: return handle_EMV(json);
+            case 116: return handle_ER(json);
+            case 117: return handle_ERI(json);
+            case 118: return handle_EXP(json);
+            case 119: return handle_FISHER(json);
+            case 120: return handle_FLOOR(json);
+            case 121: return handle_FOSC(json);
+            case 122: return handle_FRACTAL(json);
+            case 123: return handle_FRAMA(json);
+            case 124: return handle_GATOR(json);
+            case 125: return handle_HA(json);
+            case 126: return handle_HMA(json);
+            case 127: return handle_HT_DCPERIOD(json);
+            case 128: return handle_HT_DCPHASE(json);
+            case 129: return handle_HT_PHASOR(json);
+            case 130: return handle_HT_SINE(json);
+            case 131: return handle_HT_TRENDLINE(json);
+            case 132: return handle_HT_TRENDMODE(json);
+            case 133: return handle_HV(json);
+            case 134: return handle_IBS(json);
+            case 135: return handle_ICHIMOKU(json);
+            case 136: return handle_IMI(json);
+            case 137: return handle_KAMA(json);
+            case 138: return handle_KC(json);
+            case 139: return handle_KDJ(json);
+            case 140: return handle_KST(json);
+            case 141: return handle_KSTEXT(json);
+            case 142: return handle_KURTOSIS(json);
+            case 143: return handle_KVO(json);
+            case 144: return handle_LINEARREG(json);
+            case 145: return handle_LINEARREG_ANGLE(json);
+            case 146: return handle_LINEARREG_INTERCEPT(json);
+            case 147: return handle_LINEARREG_SLOPE(json);
+            case 148: return handle_LN(json);
+            case 149: return handle_LOG10(json);
+            case 150: return handle_LRSI(json);
+            case 151: return handle_MA(json);
+            case 152: return handle_MACD(json);
+            case 153: return handle_MACDEXT(json);
+            case 154: return handle_MACDFIX(json);
+            case 155: return handle_MACDV(json);
+            case 156: return handle_MAENV(json);
+            case 157: return handle_MAMA(json);
+            case 158: return handle_MARKETFI(json);
+            case 159: return handle_MASSI(json);
+            case 160: return handle_MAVP(json);
+            case 161: return handle_MAX(json);
+            case 162: return handle_MAXDD(json);
+            case 163: return handle_MAXINDEX(json);
+            case 164: return handle_MCGD(json);
+            case 165: return handle_MEDIAN(json);
+            case 166: return handle_MEDPRICE(json);
+            case 167: return handle_MFI(json);
+            case 168: return handle_MIDPOINT(json);
+            case 169: return handle_MIDPRICE(json);
+            case 170: return handle_MIN(json);
+            case 171: return handle_MININDEX(json);
+            case 172: return handle_MINMAX(json);
+            case 173: return handle_MINMAXINDEX(json);
+            case 174: return handle_MINUS_DI(json);
+            case 175: return handle_MINUS_DM(json);
+            case 176: return handle_MOM(json);
+            case 177: return handle_MULT(json);
+            case 178: return handle_NATR(json);
+            case 179: return handle_NVI(json);
+            case 180: return handle_OBV(json);
+            case 181: return handle_PERCENTB(json);
+            case 182: return handle_PERCENTILE(json);
+            case 183: return handle_PERCENTRANK(json);
+            case 184: return handle_PLUS_DI(json);
+            case 185: return handle_PLUS_DM(json);
+            case 186: return handle_PPO(json);
+            case 187: return handle_PSO(json);
+            case 188: return handle_PSY(json);
+            case 189: return handle_PVI(json);
+            case 190: return handle_PVO(json);
+            case 191: return handle_PVT(json);
+            case 192: return handle_QSTICK(json);
+            case 193: return handle_RMA(json);
+            case 194: return handle_ROC(json);
+            case 195: return handle_ROCP(json);
+            case 196: return handle_ROCR(json);
+            case 197: return handle_ROCR100(json);
+            case 198: return handle_ROGERSSATCHELL(json);
+            case 199: return handle_ROOFING(json);
+            case 200: return handle_RSI(json);
+            case 201: return handle_RVI(json);
+            case 202: return handle_RVIR(json);
+            case 203: return handle_RVOL(json);
+            case 204: return handle_SAR(json);
+            case 205: return handle_SAREXT(json);
+            case 206: return handle_SHARPE(json);
+            case 207: return handle_SI(json);
+            case 208: return handle_SIN(json);
+            case 209: return handle_SINH(json);
+            case 210: return handle_SINWMA(json);
+            case 211: return handle_SKEW(json);
+            case 212: return handle_SMA(json);
+            case 213: return handle_SMI(json);
+            case 214: return handle_SORTINO(json);
+            case 215: return handle_SQRT(json);
+            case 216: return handle_SQZMOM(json);
+            case 217: return handle_SSF(json);
+            case 218: return handle_STC(json);
+            case 219: return handle_STDDEV(json);
+            case 220: return handle_STOCH(json);
+            case 221: return handle_STOCHF(json);
+            case 222: return handle_STOCHRSI(json);
+            case 223: return handle_SUB(json);
+            case 224: return handle_SUM(json);
+            case 225: return handle_SUPERTREND(json);
+            case 226: return handle_SWAK_2PHP(json);
+            case 227: return handle_SWAK_BP(json);
+            case 228: return handle_SWAK_BUTTER(json);
+            case 229: return handle_SWAK_GAUSS(json);
+            case 230: return handle_SWAK_HP(json);
+            case 231: return handle_SWMA(json);
+            case 232: return handle_T3(json);
+            case 233: return handle_TAN(json);
+            case 234: return handle_TANH(json);
+            case 235: return handle_TEMA(json);
+            case 236: return handle_TRANGE(json);
+            case 237: return handle_TRIMA(json);
+            case 238: return handle_TRIX(json);
+            case 239: return handle_TSF(json);
+            case 240: return handle_TSI(json);
+            case 241: return handle_TYPPRICE(json);
+            case 242: return handle_ULCER(json);
+            case 243: return handle_ULCER_ROLL(json);
+            case 244: return handle_ULTOSC(json);
+            case 245: return handle_UNIOSC(json);
+            case 246: return handle_USF(json);
+            case 247: return handle_VAR(json);
+            case 248: return handle_VHF(json);
+            case 249: return handle_VIDYA(json);
+            case 250: return handle_VORTEX(json);
+            case 251: return handle_VWAP(json);
+            case 252: return handle_VWMA(json);
+            case 253: return handle_WAD(json);
+            case 254: return handle_WAVETREND(json);
+            case 255: return handle_WCLPRICE(json);
+            case 256: return handle_WILLR(json);
+            case 257: return handle_WMA(json);
+            case 258: return handle_ZIGZAG(json);
+            case 259: return handle_ZLEMA(json);
+            case 260: return handle_ZSCORE(json);
             default: return null;
         }
     }
@@ -295081,6 +296560,158 @@ public class TaCodegenServe {
         sb.append(",\"used_float\":").append(usedFloat);
         sb.append(",\"timing_ns\":").append(elapsedNs);
         rideDiv(core, json, endIdx, inReal0, inReal1, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_DMI(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inHigh;
+        double[] inLow;
+        double[] inClose;
+        if (use_preloaded != 0 && refN > 0) {
+            inHigh = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refHigh, 0, inHigh, 0, refN);
+            inLow = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refLow, 0, inLow, 0, refN);
+            inClose = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inClose, 0, refN);
+        } else {
+            inHigh = jsonDoubleArray(json, "inHigh");
+            inLow = jsonDoubleArray(json, "inLow");
+            inClose = jsonDoubleArray(json, "inClose");
+        }
+        boolean _optRejected = false;
+        int optInTimePeriod = jsonInt(json, "optInTimePeriod");
+        int optInADXPeriod = jsonInt(json, "optInADXPeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.dmiLookback(optInTimePeriod, optInADXPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        double[] outArr1 = new double[_outLen];
+        java.util.Arrays.fill(outArr1, Double.longBitsToDouble(TAIL_F64_BITS));
+        double[] outArr2 = new double[_outLen];
+        java.util.Arrays.fill(outArr2, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
+        double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
+        double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.dmi(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, outArr0, outArr1, outArr2);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.dmiOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod, optInADXPeriod);
+            } else {
+                Core.DmiStream _wh = core.dmiOpenAndFill(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod, optInADXPeriod, outArr0, outArr1, outArr2);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inHigh = new float[inHigh.length];
+            for (int _fi = 0; _fi < inHigh.length; _fi++) f_inHigh[_fi] = (float)inHigh[_fi];
+            float[] f_inLow = new float[inLow.length];
+            for (int _fi = 0; _fi < inLow.length; _fi++) f_inLow[_fi] = (float)inLow[_fi];
+            float[] f_inClose = new float[inClose.length];
+            for (int _fi = 0; _fi < inClose.length; _fi++) f_inClose[_fi] = (float)inClose[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.dmi(startIdx, endIdx, f_inHigh, f_inLow, f_inClose, optInTimePeriod, optInADXPeriod, outArr0, outArr1, outArr2);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value) + tailDirty(outArr1, outNBElement.value) + tailDirty(outArr2, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+                _h = svHashF64(_h, outArr1, outNBElement.value);
+                _h = svHashF64(_h, outArr2, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideDmi(core, json, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"outReal1\":").append(doubleArrayToJson(outArr1, outNBElement.value));
+        sb.append(",\"outReal2\":").append(doubleArrayToJson(outArr2, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideDmi(core, json, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, sb);
         sb.append("}");
         return sb.toString();
     }
@@ -334860,6 +336491,239 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_DMI(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInTimePeriod = json.contains("\"optInTimePeriod\"") ? jsonInt(json, "optInTimePeriod") : 14;
+        int optInADXPeriod = json.contains("\"optInADXPeriod\"") ? jsonInt(json, "optInADXPeriod") : 14;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        double[] b1 = new double[svN];
+        double[] b2 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[16] = svK;
+            c2.unstablePeriod[19] = svK;
+            c2.unstablePeriod[0] = svK;
+            RetCode rc;
+            try { OutRange _svr = c2.dmi(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInADXPeriod, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.dmiLookback(optInTimePeriod, optInADXPeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.dmiOpen(fz_h, fz_l, fz_c, optInTimePeriod, optInADXPeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashF64(svHash, b1, nb.value);
+            svHash = svHashF64(svHash, b2, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                double[] f1 = new double[svN];
+                java.util.Arrays.fill(f1, (double)-1.2345678901234e300);
+                double[] f2 = new double[svN];
+                java.util.Arrays.fill(f2, (double)-1.2345678901234e300);
+                Core.DmiStream _fh = c2.dmiOpenAndFill(fz_h, fz_l, fz_c, optInTimePeriod, optInADXPeriod, f0, f1, f2);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f1[i], b1[i], zsign)) fillOk = false;
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f2[i], b2[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f1[i] != (double)-1.2345678901234e300) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f2[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.dmiOpenAndFill(fz_h, fz_l, fz_c, optInTimePeriod, optInADXPeriod, fz_h, f1, f2); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+                try { c2.dmiOpenAndFill(fz_h, fz_l, fz_c, optInTimePeriod, optInADXPeriod, f0, f0, f2); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases output */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.DmiStream st;
+                try { st = c2.dmiOpen(java.util.Arrays.copyOf(fz_h, p), java.util.Arrays.copyOf(fz_l, p), java.util.Arrays.copyOf(fz_c, p), optInTimePeriod, optInADXPeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                Core.DmiOut v0 = new Core.DmiOut(); st.value(v0);
+                if (svXtierNe(v0.plusDI, b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                if (svXtierNe(v0.minusDI, b1[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":1,\"where\":\"open\""; }
+                if (svXtierNe(v0.adx, b2[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":2,\"where\":\"open\""; }
+                Core.DmiOut pk = new Core.DmiOut();
+                Core.DmiOut up = new Core.DmiOut();
+                Core.DmiOut vc = new Core.DmiOut();
+                Core.DmiOut rp = new Core.DmiOut();
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    try { st.peek(fz_h[t], fz_l[t], fz_c[t], pk); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_h[t - 1], fz_l[t - 1], fz_c[t - 1], rp); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        try { st.peek(fz_h[t], fz_l[t], fz_c[t], rp); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp.plusDI, pk.plusDI)) peekRepAll = false;
+                            if (svBne(rp.minusDI, pk.minusDI)) peekRepAll = false;
+                            if (svBne(rp.adx, pk.adx)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    st.update(fz_h[t], fz_l[t], fz_c[t], up);
+                    if (pkTook && svBne(pk.plusDI, up.plusDI)) peekAll = false;
+                    if (pkTook && svBne(pk.minusDI, up.minusDI)) peekAll = false;
+                    if (pkTook && svBne(pk.adx, up.adx)) peekAll = false;
+                    try { st.peek(fz_h[t - 1], fz_l[t - 1], fz_c[t - 1], pk); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    st.value(vc);
+                    if (svBne(vc.plusDI, up.plusDI)) allOk = false;
+                    if (svBne(vc.minusDI, up.minusDI)) allOk = false;
+                    if (svBne(vc.adx, up.adx)) allOk = false;
+                    if (svXtierNe(up.plusDI, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up.plusDI)) + "\""; }
+                    if (svXtierNe(up.minusDI, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":1,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b1[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up.minusDI)) + "\""; }
+                    if (svXtierNe(up.adx, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":2,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b2[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up.adx)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        double[] f1 = new double[svN];
+                        java.util.Arrays.fill(f1, (double)-1.2345678901234e300);
+                        double[] f2 = new double[svN];
+                        java.util.Arrays.fill(f2, (double)-1.2345678901234e300);
+                        Core.DmiStream sA = c2.dmiOpenAndFill(java.util.Arrays.copyOf(fz_h, p0), java.util.Arrays.copyOf(fz_l, p0), java.util.Arrays.copyOf(fz_c, p0), optInTimePeriod, optInADXPeriod, f0, f1, f2);
+                        int mid = (p0 + svN) / 2;
+                        Core.DmiOut uA = new Core.DmiOut();
+                        Core.DmiOut uB = new Core.DmiOut();
+                        for (int t = p0; t < mid; t++) {
+                            sA.update(fz_h[t], fz_l[t], fz_c[t], uA);
+                            if (svXtierNe(uA.plusDI, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svXtierNe(uA.minusDI, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svXtierNe(uA.adx, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.DmiStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        double[] fk1 = new double[svN];
+                        double[] fk2 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            sB.update(fz_h[t], fz_l[t], fz_c[t], uB);
+                            fk0[t] = uB.plusDI;
+                            if (svXtierNe(uB.plusDI, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            fk1[t] = uB.minusDI;
+                            if (svXtierNe(uB.minusDI, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            fk2[t] = uB.adx;
+                            if (svXtierNe(uB.adx, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            sA.update(fz_h[t], fz_l[t], fz_c[t], uA);
+                            if (svBne(uA.plusDI, fk0[t]) || svXtierNe(uA.plusDI, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svBne(uA.minusDI, fk1[t]) || svXtierNe(uA.minusDI, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svBne(uA.adx, fk2[t]) || svXtierNe(uA.adx, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.dmiOpen(java.util.Arrays.copyOf(fz_h, lb), java.util.Arrays.copyOf(fz_l, lb), java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, optInADXPeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    double[] f1 = new double[svN];
+                    java.util.Arrays.fill(f1, (double)-1.2345678901234e300);
+                    double[] f2 = new double[svN];
+                    java.util.Arrays.fill(f2, (double)-1.2345678901234e300);
+                    try { c2.dmiOpenAndFill(java.util.Arrays.copyOf(fz_h, lb), java.util.Arrays.copyOf(fz_l, lb), java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, optInADXPeriod, f0, f1, f2); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.DmiStream sD = c2.dmiOpen(fz_h, fz_l, fz_c, Integer.MIN_VALUE, Integer.MIN_VALUE);
+                Core.DmiStream sE = c2.dmiOpen(fz_h, fz_l, fz_c, 14, 14);
+                Core.DmiOut vD = new Core.DmiOut(); sD.value(vD);
+                Core.DmiOut vE = new Core.DmiOut(); sE.value(vE);
+                if (svBne(vD.plusDI, vE.plusDI)) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+                if (svBne(vD.minusDI, vE.minusDI)) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+                if (svBne(vD.adx, vE.adx)) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.dmi(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInADXPeriod, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.DmiStream stA = c2.dmiOpenInternal(java.util.Arrays.copyOf(fz_h, svN), java.util.Arrays.copyOf(fz_l, svN), java.util.Arrays.copyOf(fz_c, svN), Sidx, optInTimePeriod, optInADXPeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_DONCHIAN(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -363385,6 +365249,7 @@ public class TaCodegenServe {
         case "TA_DEMA": return sv_DEMA(json);
         case "TA_DISPARITY": return sv_DISPARITY(json);
         case "TA_DIV": return sv_DIV(json);
+        case "TA_DMI": return sv_DMI(json);
         case "TA_DONCHIAN": return sv_DONCHIAN(json);
         case "TA_DOSC": return sv_DOSC(json);
         case "TA_DPO": return sv_DPO(json);
@@ -378396,6 +380261,161 @@ public class TaCodegenServe {
                     if (r.ok && peek) {
                         boolean pc = true;
                         if (pc && Double.doubleToRawLongBits(pv) != Double.doubleToRawLongBits(uv)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uv); r.stream = Double.doubleToRawLongBits(pv); }
+                        if (pc) r.peekBars++;
+                        if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok && !peek) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideDmi(Core core, String json, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, int optInADXPeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyDmi(core, json, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyDmi(Core core, String json, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, int optInADXPeriod, RideResult r) {
+        try { r.lb = core.dmiLookback(optInTimePeriod, optInADXPeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inHigh.length < navail) navail = inHigh.length;
+        if (inLow.length < navail) navail = inLow.length;
+        if (inClose.length < navail) navail = inClose.length;
+        int m = lb >= 0 && jsonInt(json, "ride_whole") == 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inHigh, m) || !rideFinite(inLow, m) || !rideFinite(inClose, m) || false) { r.skip = 4; return; }
+        int at = jsonInt(json, "ride_open_at");
+        if (lb < 0 || at < lb + 1 || at > m) at = 0;
+        r.at = at > 0 ? at : lb + 1;
+        int adv = jsonInt(json, "ride_advance_at");
+        if (lb < 0 || adv < r.at || adv >= m) adv = 0;
+        boolean peek = jsonInt(json, "ride_peek") != 0;
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_DMI");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, at);
+        hash = rideMix(hash, adv);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInTimePeriod);
+        hash = rideMix(hash, optInADXPeriod);
+        hash = rideMixArr(hash, inHigh, m);
+        hash = rideMixArr(hash, inLow, m);
+        hash = rideMixArr(hash, inClose, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (!peek && rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; r.adv = adv; return;
+        }
+
+        double[] rb0 = new double[m];
+        double[] rb1 = new double[m];
+        double[] rb2 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.dmi(0, m - 1, java.util.Arrays.copyOf(inHigh, m), java.util.Arrays.copyOf(inLow, m), java.util.Arrays.copyOf(inClose, m), optInTimePeriod, optInADXPeriod, rb0, rb1, rb2); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.dmiOpen(java.util.Arrays.copyOf(inHigh, m), java.util.Arrays.copyOf(inLow, m), java.util.Arrays.copyOf(inClose, m), optInTimePeriod, optInADXPeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            double[] fb1 = new double[m];
+            double[] fb2 = new double[m];
+            try { core.dmiOpenAndFill(java.util.Arrays.copyOf(inHigh, m), java.util.Arrays.copyOf(inLow, m), java.util.Arrays.copyOf(inClose, m), optInTimePeriod, optInADXPeriod, fb0, fb1, fb2); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+        int oh = at > 0 ? at : lb + 1;
+        int fh = at > 0 ? at : m;
+
+        try {
+            boolean cmp;
+            Core.DmiStream st = core.dmiOpen(java.util.Arrays.copyOf(inHigh, oh), java.util.Arrays.copyOf(inLow, oh), java.util.Arrays.copyOf(inClose, oh), optInTimePeriod, optInADXPeriod);
+            Core.DmiOut uo = new Core.DmiOut(); st.value(uo);
+            cmp = true;
+            if (cmp && svXtierNe(rb0[oh - 1 - beg], uo.plusDI, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[oh - 1 - beg]); r.stream = Double.doubleToRawLongBits(uo.plusDI); }
+            if (cmp && svXtierNe(rb1[oh - 1 - beg], uo.minusDI, r.benign)) { cmp = false; r.out = 1; r.batch = Double.doubleToRawLongBits(rb1[oh - 1 - beg]); r.stream = Double.doubleToRawLongBits(uo.minusDI); }
+            if (cmp && svXtierNe(rb2[oh - 1 - beg], uo.adx, r.benign)) { cmp = false; r.out = 2; r.batch = Double.doubleToRawLongBits(rb2[oh - 1 - beg]); r.stream = Double.doubleToRawLongBits(uo.adx); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = oh - 1; }
+            Core.DmiOut po = new Core.DmiOut();
+            for (int t = oh; r.ok && t < m; t++) {
+                if (t == adv) { st.advance(); st.advance(); r.adv = t; }
+                if (peek) { try { st.peek(inHigh[t], inLow[t], inClose[t], po); } catch (RuntimeException _e) { r.ok = false; r.leg = 5; r.bar = t; break; } }
+                st.update(inHigh[t], inLow[t], inClose[t], uo);
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uo.plusDI, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uo.plusDI); }
+                if (cmp && svXtierNe(rb1[t - beg], uo.minusDI, r.benign)) { cmp = false; r.out = 1; r.batch = Double.doubleToRawLongBits(rb1[t - beg]); r.stream = Double.doubleToRawLongBits(uo.minusDI); }
+                if (cmp && svXtierNe(rb2[t - beg], uo.adx, r.benign)) { cmp = false; r.out = 2; r.batch = Double.doubleToRawLongBits(rb2[t - beg]); r.stream = Double.doubleToRawLongBits(uo.adx); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+                if (r.ok && peek) {
+                    boolean pc = true;
+                    if (pc && Double.doubleToRawLongBits(po.plusDI) != Double.doubleToRawLongBits(uo.plusDI)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uo.plusDI); r.stream = Double.doubleToRawLongBits(po.plusDI); }
+                    if (pc && Double.doubleToRawLongBits(po.minusDI) != Double.doubleToRawLongBits(uo.minusDI)) { pc = false; r.out = 1; r.batch = Double.doubleToRawLongBits(uo.minusDI); r.stream = Double.doubleToRawLongBits(po.minusDI); }
+                    if (pc && Double.doubleToRawLongBits(po.adx) != Double.doubleToRawLongBits(uo.adx)) { pc = false; r.out = 2; r.batch = Double.doubleToRawLongBits(uo.adx); r.stream = Double.doubleToRawLongBits(po.adx); }
+                    if (pc) r.peekBars++;
+                    if (!pc) { r.ok = false; r.leg = 5; r.bar = t; }
+                }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            double[] fb1 = new double[m];
+            double[] fb2 = new double[m];
+            try {
+                Core.DmiStream st2 = core.dmiOpenAndFill(java.util.Arrays.copyOf(inHigh, fh), java.util.Arrays.copyOf(inLow, fh), java.util.Arrays.copyOf(inClose, fh), optInTimePeriod, optInADXPeriod, fb0, fb1, fb2);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != fh - lb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < fh - lb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp && svXtierNe(rb1[k], fb1[k], r.benign)) { cmp = false; r.out = 1; r.batch = Double.doubleToRawLongBits(rb1[k]); r.stream = Double.doubleToRawLongBits(fb1[k]); }
+                        if (cmp && svXtierNe(rb2[k], fb2[k], r.benign)) { cmp = false; r.out = 2; r.batch = Double.doubleToRawLongBits(rb2[k]); r.stream = Double.doubleToRawLongBits(fb2[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+                Core.DmiOut uo = new Core.DmiOut();
+                Core.DmiOut po = new Core.DmiOut();
+                for (int t = fh; r.ok && t < m; t++) {
+                    boolean cmp;
+                    if (peek) { try { st2.peek(inHigh[t], inLow[t], inClose[t], po); } catch (RuntimeException _e) { r.ok = false; r.leg = 6; r.bar = t; break; } }
+                    st2.update(inHigh[t], inLow[t], inClose[t], uo);
+                    cmp = true;
+                    if (cmp && svXtierNe(rb0[t - beg], uo.plusDI, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uo.plusDI); }
+                    if (cmp && svXtierNe(rb1[t - beg], uo.minusDI, r.benign)) { cmp = false; r.out = 1; r.batch = Double.doubleToRawLongBits(rb1[t - beg]); r.stream = Double.doubleToRawLongBits(uo.minusDI); }
+                    if (cmp && svXtierNe(rb2[t - beg], uo.adx, r.benign)) { cmp = false; r.out = 2; r.batch = Double.doubleToRawLongBits(rb2[t - beg]); r.stream = Double.doubleToRawLongBits(uo.adx); }
+                    if (cmp) r.fillBars++;
+                    if (!cmp) { r.ok = false; r.leg = 2; r.bar = t; }
+                    if (r.ok && peek) {
+                        boolean pc = true;
+                        if (pc && Double.doubleToRawLongBits(po.plusDI) != Double.doubleToRawLongBits(uo.plusDI)) { pc = false; r.out = 0; r.batch = Double.doubleToRawLongBits(uo.plusDI); r.stream = Double.doubleToRawLongBits(po.plusDI); }
+                        if (pc && Double.doubleToRawLongBits(po.minusDI) != Double.doubleToRawLongBits(uo.minusDI)) { pc = false; r.out = 1; r.batch = Double.doubleToRawLongBits(uo.minusDI); r.stream = Double.doubleToRawLongBits(po.minusDI); }
+                        if (pc && Double.doubleToRawLongBits(po.adx) != Double.doubleToRawLongBits(uo.adx)) { pc = false; r.out = 2; r.batch = Double.doubleToRawLongBits(uo.adx); r.stream = Double.doubleToRawLongBits(po.adx); }
                         if (pc) r.peekBars++;
                         if (!pc) { r.ok = false; r.leg = 6; r.bar = t; }
                     }

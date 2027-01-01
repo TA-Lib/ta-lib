@@ -4669,6 +4669,56 @@ static TA_RetCode TA_DIV_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_DIV[] = { TA_VIN_REAL, TA_VIN_REAL };
 static const int TA_VOutIsInt_DIV[] = { 0 };
 
+static TA_RetCode TA_DMI_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DMI(
+               startIdx,
+               endIdx,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               (int)optIn[0] /* optInTimePeriod */,
+               (int)optIn[1] /* optInADXPeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outPlusDI */,
+               outReal[1] /* outMinusDI */,
+               outReal[2] /* outADX */
+               );
+}
+static TA_RetCode TA_DMI_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_DMI(
+               startIdx,
+               endIdx,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               (int)optIn[0] /* optInTimePeriod */,
+               (int)optIn[1] /* optInADXPeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outPlusDI */,
+               outReal[1] /* outMinusDI */,
+               outReal[2] /* outADX */
+               );
+}
+
+static const TA_VInputKind TA_VIn_DMI[] = { TA_VIN_HIGH, TA_VIN_LOW, TA_VIN_CLOSE };
+static const int TA_VOutIsInt_DMI[] = { 0, 0, 0 };
+static const TA_VOptSpec TA_VOpt_DMI[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 100000.0, 14.0 },
+   { "optInADXPeriod", TA_VOPT_INT, 2.0, 100000.0, 14.0 },
+};
+
 static TA_RetCode TA_DONCHIAN_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11327,6 +11377,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_DISPARITY, 2, TA_VOpt_DISPARITY, 1, TA_VOutIsInt_DISPARITY, 0 },
    { "DIV", TA_DIV_VFrameD, TA_DIV_VFrameS,
      2, TA_VIn_DIV, 0, NULL, 1, TA_VOutIsInt_DIV, 0 },
+   { "DMI", TA_DMI_VFrameD, TA_DMI_VFrameS,
+     3, TA_VIn_DMI, 2, TA_VOpt_DMI, 3, TA_VOutIsInt_DMI, 0 },
    { "DONCHIAN", TA_DONCHIAN_VFrameD, TA_DONCHIAN_VFrameS,
      2, TA_VIn_DONCHIAN, 1, TA_VOpt_DONCHIAN, 3, TA_VOutIsInt_DONCHIAN, 0 },
    { "DOSC", TA_DOSC_VFrameD, TA_DOSC_VFrameS,
@@ -11633,6 +11685,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 260
+#define TA_VARIANT_TABLE_SIZE 261
 
 #endif /* TA_VARIANT_FRAME_H */

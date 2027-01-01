@@ -1143,6 +1143,20 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
 		"{}", 0x00000000, lookbackDIV, displayShiftDIV, callDIV},
+	{"DMI", GroupMomentumIndicators, "Directional Movement System (ADX, +DI, -DI)", 0x02000000, -1,
+		[]InputInfo{
+			{InputPrice, "inPriceHLC", 0x0000070E},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period of +DI and -DI", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
+			{OptIntegerRange, "optInADXPeriod", "ADX Period", "Smoothing of the ADX (period length)", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outPlusDI", 0x00000501},
+			{OutputReal, "outMinusDI", 0x00000501},
+			{OutputReal, "outADX", 0x00000501},
+		},
+		"{\"outputs\":{\"outADX\":{\"levels\":[25]}}}", 0x00000000, lookbackDMI, displayShiftDMI, callDMI},
 	{"DONCHIAN", GroupOverlapStudies, "Donchian Channels", 0x03000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -4210,6 +4224,18 @@ func displayShiftDIV(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) 
 
 func callDIV(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.DIV(startIdx, endIdx, h.reals[0], h.reals[1], h.realOuts[0])
+}
+
+func lookbackDMI(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.DMILookback(h.intOpts[0], h.intOpts[1])
+}
+
+func displayShiftDMI(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.DMIDisplayShift(h.intOpts[0], h.intOpts[1], outputIdx)
+}
+
+func callDMI(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.DMI(startIdx, endIdx, h.prices[0][1], h.prices[0][2], h.prices[0][3], h.intOpts[0], h.intOpts[1], h.realOuts[0], h.realOuts[1], h.realOuts[2])
 }
 
 func lookbackDONCHIAN(c *talib.Core, h *ParamHolder) (int, error) {

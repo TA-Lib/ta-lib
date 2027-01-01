@@ -106,6 +106,7 @@ CVI                 Chaikin's Volatility
 DEMA                Double Exponential Moving Average
 DISPARITY           Disparity Index
 DIV                 Vector Arithmetic Div
+DMI                 Directional Movement System (ADX, +DI, -DI)
 DONCHIAN            Donchian Channels
 DOSC                Derivative Oscillator
 DPO                 Detrended Price Oscillator

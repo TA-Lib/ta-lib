@@ -119,6 +119,73 @@ DEF_FUNCTION( DIV,
              );
 /* DIV END */
 
+/* DMI BEGIN */
+static const TA_OptInputParameterInfo TA_DEF_UI_D_DMI_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_TimePeriod_Positive_Minimum2,
+   14,
+   "Time period of +DI and -DI",
+
+   NULL
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_DMI_ADXPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInADXPeriod",
+   0,
+
+   "ADX Period",
+   (const void *)&TA_DEF_TimePeriod_Positive_Minimum2,
+   14,
+   "Smoothing of the ADX (period length)",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_DMI_outPlusDI =
+                               { TA_Output_Real, "outPlusDI", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_DMI_outMinusDI =
+                               { TA_Output_Real, "outMinusDI", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_DMI_outADX =
+                               { TA_Output_Real, "outADX", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+
+static const TA_InputParameterInfo    *TA_DMI_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Price_HLC,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_DMI_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_DMI_outPlusDI,
+  &TA_DEF_UI_Output_Real_DMI_outMinusDI,
+  &TA_DEF_UI_Output_Real_DMI_outADX,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_DMI_OptInputs[] =
+{ &TA_DEF_UI_D_DMI_TimePeriod,
+  &TA_DEF_UI_D_DMI_ADXPeriod,
+  NULL
+};
+
+DEF_FUNCTION_EX( DMI,
+                 TA_GroupId_MomentumIndicators,
+                 "Directional Movement System (ADX, +DI, -DI)",
+                 TA_FUNC_FLG_STREAM,
+                 0,
+                 "{\"outputs\":{\"outADX\":{\"levels\":[25]}}}"
+               );
+/* DMI END */
+
 /* DONCHIAN BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_DONCHIAN_UpperBand =
                                { TA_Output_Real, "outRealUpperBand", TA_OUT_UPPER_LIMIT };
@@ -357,6 +424,7 @@ const TA_FuncDef *TA_DEF_TableD[] =
    ADD_TO_TABLE(DEMA),
    ADD_TO_TABLE(DISPARITY),
    ADD_TO_TABLE(DIV),
+   ADD_TO_TABLE(DMI),
    ADD_TO_TABLE(DONCHIAN),
    ADD_TO_TABLE(DOSC),
    ADD_TO_TABLE(DPO),

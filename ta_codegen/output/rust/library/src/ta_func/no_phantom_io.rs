@@ -10554,6 +10554,108 @@ fn legs_DIV(r: &mut Report) {
     r.legs_done("DIV", 2);
 }
 
+const V_DMI: &[(&str, i32, i32)] = &[
+    ("defaults", i32::MIN, i32::MIN),
+    ("minimums", 2i32, 2i32),
+];
+
+fn sub_DMI(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInTimePeriod, optInADXPeriod) in V_DMI {
+        let Ok(lb) = core.dmi_lookback(optInTimePeriod, optInADXPeriod) else { continue; };
+        r.control("DMI", label, run(|| {
+            let inHigh: Vec<f64> = Vec::with_capacity(1);
+            let inLow: Vec<f64> = Vec::with_capacity(1);
+            let inClose: Vec<f64> = Vec::with_capacity(1);
+            let mut outPlusDI: Vec<f64> = Vec::with_capacity(1);
+            let mut outMinusDI: Vec<f64> = Vec::with_capacity(1);
+            let mut outADX: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.dmi_impl(0, lb, &inHigh, &inLow, &inClose, optInTimePeriod, optInADXPeriod, &mut _b, &mut _n, &mut outPlusDI, &mut outMinusDI, &mut outADX);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("DMI", label); continue; }
+        r.quiet("DMI", label, lb, run(|| {
+            let inHigh: Vec<f64> = Vec::with_capacity(1);
+            let inLow: Vec<f64> = Vec::with_capacity(1);
+            let inClose: Vec<f64> = Vec::with_capacity(1);
+            let mut outPlusDI: Vec<f64> = Vec::with_capacity(1);
+            let mut outMinusDI: Vec<f64> = Vec::with_capacity(1);
+            let mut outADX: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.dmi_impl(0, lb - 1, &inHigh, &inLow, &inClose, optInTimePeriod, optInADXPeriod, &mut _b, &mut _n, &mut outPlusDI, &mut outMinusDI, &mut outADX);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_DMI(r: &mut Report) {
+    let core = Core::new();
+    let optInTimePeriod = i32::MIN;
+    let optInADXPeriod = i32::MIN;
+    let Ok(lb) = core.dmi_lookback(optInTimePeriod, optInADXPeriod) else { r.no_legs("DMI"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inHigh: Vec<f64> = series("high", endIdx + 1);
+        let inLow: Vec<f64> = series("low", endIdx + 1);
+        let inClose: Vec<f64> = series("close", endIdx + 1);
+        let mut outPlusDI: Vec<f64> = vec![Default::default(); 5];
+        let mut outMinusDI: Vec<f64> = vec![Default::default(); 5];
+        let mut outADX: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("DMI", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.dmi_impl(startIdx, endIdx, &inHigh, &inLow, &inClose, optInTimePeriod, optInADXPeriod, &mut _b, &mut _n, &mut outPlusDI, &mut outMinusDI, &mut outADX);
+            (rc, _n)
+        }));
+    }
+    {
+        let inHigh: Vec<f64> = Vec::with_capacity(1);
+        let inLow: Vec<f64> = series("low", endIdx + 1);
+        let inClose: Vec<f64> = series("close", endIdx + 1);
+        let mut outPlusDI: Vec<f64> = vec![Default::default(); 5];
+        let mut outMinusDI: Vec<f64> = vec![Default::default(); 5];
+        let mut outADX: Vec<f64> = vec![Default::default(); 5];
+        r.leg("DMI", "inHigh", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.dmi_impl(startIdx, endIdx, &inHigh, &inLow, &inClose, optInTimePeriod, optInADXPeriod, &mut _b, &mut _n, &mut outPlusDI, &mut outMinusDI, &mut outADX);
+            (rc, _n)
+        }));
+    }
+    {
+        let inHigh: Vec<f64> = series("high", endIdx + 1);
+        let inLow: Vec<f64> = Vec::with_capacity(1);
+        let inClose: Vec<f64> = series("close", endIdx + 1);
+        let mut outPlusDI: Vec<f64> = vec![Default::default(); 5];
+        let mut outMinusDI: Vec<f64> = vec![Default::default(); 5];
+        let mut outADX: Vec<f64> = vec![Default::default(); 5];
+        r.leg("DMI", "inLow", 1, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.dmi_impl(startIdx, endIdx, &inHigh, &inLow, &inClose, optInTimePeriod, optInADXPeriod, &mut _b, &mut _n, &mut outPlusDI, &mut outMinusDI, &mut outADX);
+            (rc, _n)
+        }));
+    }
+    {
+        let inHigh: Vec<f64> = series("high", endIdx + 1);
+        let inLow: Vec<f64> = series("low", endIdx + 1);
+        let inClose: Vec<f64> = Vec::with_capacity(1);
+        let mut outPlusDI: Vec<f64> = vec![Default::default(); 5];
+        let mut outMinusDI: Vec<f64> = vec![Default::default(); 5];
+        let mut outADX: Vec<f64> = vec![Default::default(); 5];
+        r.leg("DMI", "inClose", 2, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.dmi_impl(startIdx, endIdx, &inHigh, &inLow, &inClose, optInTimePeriod, optInADXPeriod, &mut _b, &mut _n, &mut outPlusDI, &mut outMinusDI, &mut outADX);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("DMI", 3);
+}
+
 const V_DONCHIAN: &[(&str, i32)] = &[
     ("defaults", i32::MIN),
     ("minimums", 2i32),
@@ -21714,6 +21816,7 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("DEMA", sub_DEMA, legs_DEMA),
     ("DISPARITY", sub_DISPARITY, legs_DISPARITY),
     ("DIV", sub_DIV, legs_DIV),
+    ("DMI", sub_DMI, legs_DMI),
     ("DONCHIAN", sub_DONCHIAN, legs_DONCHIAN),
     ("DOSC", sub_DOSC, legs_DOSC),
     ("DPO", sub_DPO, legs_DPO),
@@ -21904,7 +22007,7 @@ fn no_phantom_io() {
     // The corpus is the generator's, not a list kept by hand: a probe that
     // stopped being emitted is a shrinking sweep, which is the one way this
     // file can fail open.
-    assert_eq!(PROBES.len(), 260, "probe count");
+    assert_eq!(PROBES.len(), 261, "probe count");
     assert_eq!(
         PROBES.len(),
         crate::abstract_api::funcs().count(),

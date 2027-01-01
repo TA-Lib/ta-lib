@@ -1119,9 +1119,9 @@ impl Core {
     ///
     /// # See also
     ///
-    /// [`ADXR`](Core::adxr) · [`DX`](Core::dx) · [`PLUS_DI`](Core::plus_di) ·
-    /// [`MINUS_DI`](Core::minus_di) · [`PLUS_DM`](Core::plus_dm) · [`MINUS_DM`](Core::minus_dm)
-    /// · [`TRANGE`](Core::trange)
+    /// [`DMI`](Core::dmi) · [`ADXR`](Core::adxr) · [`DX`](Core::dx) · [`PLUS_DI`](Core::plus_di)
+    /// · [`MINUS_DI`](Core::minus_di) · [`PLUS_DM`](Core::plus_dm) ·
+    /// [`MINUS_DM`](Core::minus_dm) · [`TRANGE`](Core::trange)
     ///
     /// # References
     ///

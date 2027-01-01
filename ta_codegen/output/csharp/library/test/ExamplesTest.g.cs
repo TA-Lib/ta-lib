@@ -1897,6 +1897,28 @@ public static class ExamplesTest
         Check("DIV", NoNaN(outReal, r.Count));
     }
 
+    private static void Dmi()
+    {
+        var high = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+        var low = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) low[i] = 88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+        var close = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) close[i] = 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0;
+        var plusDi = new double[252];
+        var minusDi = new double[252];
+        var adx = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.Dmi(0, high.Length - 1, high, low, close, 14, 14, plusDi, minusDi, adx);
+        if (!Check("DMI", r.Count > 2)) return;
+        Console.WriteLine($"{r.Count} values from bar {r.BegIdx}:");
+        Console.WriteLine(FormattableString.Invariant($"plusDi = [{plusDi[0]:F4}, ..., {plusDi[r.Count - 1]:F4}]"));
+        Console.WriteLine(FormattableString.Invariant($"minusDi = [{minusDi[0]:F4}, ..., {minusDi[r.Count - 1]:F4}]"));
+        Console.WriteLine(FormattableString.Invariant($"adx = [{adx[0]:F4}, ..., {adx[r.Count - 1]:F4}]"));
+        Check("DMI", AllFinite(plusDi, r.Count));
+    }
+
     private static void Donchian()
     {
         var high = new double[252]; // your data, oldest first
@@ -4296,6 +4318,7 @@ public static class ExamplesTest
         Dema();
         Disparity();
         Div();
+        Dmi();
         Donchian();
         Dosc();
         Dpo();

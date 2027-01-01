@@ -9562,6 +9562,107 @@ TA_LIB_API TA_RetCode TA_DIV_Advance( TA_DIV_Stream *stream );
 TA_LIB_API TA_RetCode TA_DIV_Clone( const TA_DIV_Stream *stream, TA_DIV_Stream **clone );
 
 /*
+ * TA_DMI - Directional Movement System (ADX, +DI, -DI)
+ * 
+ * Input  = High, Low, Close
+ * Output = double, double, double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 2 to 100000)
+ *    Time period of +DI and -DI
+ * 
+ * optInADXPeriod:(From 2 to 100000)
+ *    Smoothing of the ADX (period length)
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_DMI( int    startIdx,
+                              int    endIdx,
+                                         const double inHigh[],
+                                         const double inLow[],
+                                         const double inClose[],
+                                         int           optInTimePeriod, /* From 2 to 100000 */
+                                         int           optInADXPeriod, /* From 2 to 100000 */
+                                         int          *outBegIdx,
+                                         int          *outNBElement,
+                                         double        outPlusDI[],
+                                         double        outMinusDI[],
+                                         double        outADX[] );
+
+TA_LIB_API TA_RetCode TA_S_DMI( int    startIdx,
+                                int    endIdx,
+                                           const float  inHigh[],
+                                           const float  inLow[],
+                                           const float  inClose[],
+                                           int           optInTimePeriod, /* From 2 to 100000 */
+                                           int           optInADXPeriod, /* From 2 to 100000 */
+                                           int          *outBegIdx,
+                                           int          *outNBElement,
+                                           double        outPlusDI[],
+                                           double        outMinusDI[],
+                                           double        outADX[] );
+
+TA_LIB_API int TA_DMI_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
+                                         int           optInADXPeriod );  /* From 2 to 100000 */
+TA_LIB_API int TA_DMI_DisplayShift( int optInTimePeriod, int optInADXPeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_DMI: incremental per-bar evaluation.
+ */
+typedef struct TA_DMI_Stream TA_DMI_Stream;
+
+TA_LIB_API TA_RetCode TA_DMI_Open( TA_DMI_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInTimePeriod, int optInADXPeriod, double *outPlusDI, double *outMinusDI, double *outADX );
+
+TA_LIB_API TA_RetCode TA_DMI_Update( TA_DMI_Stream *stream, double inHigh, double inLow, double inClose, double *outPlusDI, double *outMinusDI, double *outADX );
+
+TA_LIB_API TA_RetCode TA_DMI_Peek( const TA_DMI_Stream *stream, double inHigh, double inLow, double inClose, double *outPlusDI, double *outMinusDI, double *outADX );
+
+TA_LIB_API TA_RetCode TA_DMI_Close( TA_DMI_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_DMI( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_DMI_OpenAndFill( TA_DMI_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInTimePeriod, int optInADXPeriod, int *outBegIdx, int *outNBElement, double outPlusDI[], double outMinusDI[], double outADX[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_DMI_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_DMI_Value( const TA_DMI_Stream *stream, double *outPlusDI, double *outMinusDI, double *outADX );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_DMI reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_DMI_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_DMI_OutRange( const TA_DMI_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_DMI_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_DMI_Advance( TA_DMI_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_DMI_Clone( const TA_DMI_Stream *stream, TA_DMI_Stream **clone );
+
+/*
  * TA_DONCHIAN - Donchian Channels
  * 
  * Input  = High, Low

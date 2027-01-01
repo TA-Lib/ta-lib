@@ -32,7 +32,7 @@ Wilder's Minus Directional Indicator: the Wilder-smoothed downward directional m
 
 ## See Also
 
-PLUS_DI · MINUS_DM · DX · ADX · ADXR · TRANGE
+DMI · PLUS_DI · MINUS_DM · DX · ADX · ADXR · TRANGE
 
 ## References
 

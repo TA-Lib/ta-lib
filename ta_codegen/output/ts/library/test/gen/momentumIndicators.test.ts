@@ -14,15 +14,15 @@ import {
   chopOpen, chopOpenAndFill, choptr, choptrOpen, choptrOpenAndFill, cmo,
   cmoOpen, cmoOpenAndFill, cmou, cmouOpen, cmouOpenAndFill, coppock,
   coppockOpen, coppockOpenAndFill, crsi, crsiOpen, crsiOpenAndFill, cti,
-  ctiOpen, ctiOpenAndFill, disparity, disparityOpen, disparityOpenAndFill, dosc,
-  doscOpen, doscOpenAndFill, dpo, dpoOpen, dpoOpenAndFill, dx, dxOpen,
-  dxOpenAndFill, er, erOpen, erOpenAndFill, eri, eriOpen, eriOpenAndFill,
-  fisher, fisherOpen, fisherOpenAndFill, fosc, foscOpen, foscOpenAndFill,
-  fractal, fractalOpen, fractalOpenAndFill, gator, gatorOpen, gatorOpenAndFill,
-  ibs, ibsOpen, ibsOpenAndFill, imi, imiOpen, imiOpenAndFill, kdj, kdjOpen,
-  kdjOpenAndFill, kst, kstOpen, kstOpenAndFill, kstext, kstextOpen,
-  kstextOpenAndFill, lrsi, lrsiOpen, lrsiOpenAndFill, macd, macdOpen,
-  macdOpenAndFill, macdext, macdextOpen, macdextOpenAndFill, macdfix,
+  ctiOpen, ctiOpenAndFill, disparity, disparityOpen, disparityOpenAndFill, dmi,
+  dmiOpen, dmiOpenAndFill, dosc, doscOpen, doscOpenAndFill, dpo, dpoOpen,
+  dpoOpenAndFill, dx, dxOpen, dxOpenAndFill, er, erOpen, erOpenAndFill, eri,
+  eriOpen, eriOpenAndFill, fisher, fisherOpen, fisherOpenAndFill, fosc,
+  foscOpen, foscOpenAndFill, fractal, fractalOpen, fractalOpenAndFill, gator,
+  gatorOpen, gatorOpenAndFill, ibs, ibsOpen, ibsOpenAndFill, imi, imiOpen,
+  imiOpenAndFill, kdj, kdjOpen, kdjOpenAndFill, kst, kstOpen, kstOpenAndFill,
+  kstext, kstextOpen, kstextOpenAndFill, lrsi, lrsiOpen, lrsiOpenAndFill, macd,
+  macdOpen, macdOpenAndFill, macdext, macdextOpen, macdextOpenAndFill, macdfix,
   macdfixOpen, macdfixOpenAndFill, macdv, macdvOpen, macdvOpenAndFill, mfi,
   mfiOpen, mfiOpenAndFill, minusDi, minusDiOpen, minusDiOpenAndFill, minusDm,
   minusDmOpen, minusDmOpenAndFill, mom, momOpen, momOpenAndFill, plusDi,
@@ -1050,6 +1050,79 @@ test('DISPARITY: disparityOpenAndFill example', () => {
   assert.ok(values.length > 0);
   for (let k = 0; k < values.length; k++) {
     assert.ok(Object.is(values[k], batch.values[k]));
+  }
+});
+
+test('DMI: dmi example', () => {
+  const high = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+  const low = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) low[i] = 88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+  const close = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) close[i] = 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0;
+
+  const {
+    begIdx,
+    outPlusDi,
+    outMinusDi,
+    outAdx,
+  } = dmi({ high, low, close }, { timePeriod: 14, adxPeriod: 14 });
+  console.log(outPlusDi.length + ' values from bar ' + begIdx + ':');
+  console.log('outPlusDi = [' + outPlusDi[0]?.toFixed(4) + ', ..., ' + outPlusDi[outPlusDi.length - 1]?.toFixed(4) + ']');
+  console.log('outMinusDi = [' + outMinusDi[0]?.toFixed(4) + ', ..., ' + outMinusDi[outMinusDi.length - 1]?.toFixed(4) + ']');
+  console.log('outAdx = [' + outAdx[0]?.toFixed(4) + ', ..., ' + outAdx[outAdx.length - 1]?.toFixed(4) + ']');
+
+  const count = outPlusDi.length;
+  assert.ok(count > 2);
+  assert.equal(begIdx + count, high.length);
+  assert.equal(outMinusDi.length, count);
+  assert.equal(outAdx.length, count);
+  assert.ok(outPlusDi.every(Number.isFinite));
+});
+
+test('DMI: dmiOpen example', () => {
+  const high = Float64Array.from({ length: 252 }, (_, i) =>
+    92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+  const low = Float64Array.from({ length: 252 }, (_, i) =>
+    88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+  const close = Float64Array.from({ length: 252 }, (_, i) =>
+    88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0);
+  const stream = dmiOpen({ high, low, close }, { timePeriod: 14, adxPeriod: 14 });
+  const peeked = stream.peek(101.4, 99.1, 100.9); // a forming bar: commits nothing
+  const updated = stream.update(101.4, 99.1, 100.9); // the bar closes
+
+  assert.ok(Object.is(peeked.outPlusDi, updated.outPlusDi));
+  assert.ok(Object.is(peeked.outMinusDi, updated.outMinusDi));
+  assert.ok(Object.is(peeked.outAdx, updated.outAdx));
+  const range = stream.outRange();
+  assert.equal(range.begIdx + range.count, high.length + 1);
+});
+
+test('DMI: dmiOpenAndFill example', () => {
+  const high = Float64Array.from({ length: 252 }, (_, i) =>
+    92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+  const low = Float64Array.from({ length: 252 }, (_, i) =>
+    88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+  const close = Float64Array.from({ length: 252 }, (_, i) =>
+    88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0);
+  const {
+    stream,
+    begIdx,
+    outPlusDi,
+    outMinusDi,
+    outAdx,
+  } = dmiOpenAndFill({ high, low, close }, { timePeriod: 14, adxPeriod: 14 });
+  // outPlusDi[k] is the value at bar begIdx + k
+
+  const range = stream.outRange();
+  const batch = dmi({ high, low, close }, { timePeriod: 14, adxPeriod: 14 });
+  assert.deepEqual([begIdx, outPlusDi.length], [range.begIdx, range.count]);
+  assert.deepEqual([begIdx, outPlusDi.length], [batch.begIdx, batch.outPlusDi.length]);
+  assert.ok(outPlusDi.length > 0);
+  for (let k = 0; k < outPlusDi.length; k++) {
+    assert.ok(Object.is(outPlusDi[k], batch.outPlusDi[k]));
+    assert.ok(Object.is(outMinusDi[k], batch.outMinusDi[k]));
+    assert.ok(Object.is(outAdx[k], batch.outAdx[k]));
   }
 });
 

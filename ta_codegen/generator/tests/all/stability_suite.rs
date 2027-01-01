@@ -38,6 +38,7 @@ fn load() -> Vec<FuncDef> {
 /// DOSC takes RSI for its first stage and EMA for the two smoothings stacked on it.
 /// KC shares the ATR one with SUPERTREND -- which inherits it through `atr_lookback()` alone,
 /// with no call to `atr()` in the body at all.
+/// DMI has three: PLUS_DI, MINUS_DI and ADX.
 /// STC is the one row that also declares an id of its own.
 const INHERITED: &[(&str, &str)] = &[
     ("ADOSC", "EMA"),
@@ -48,6 +49,7 @@ const INHERITED: &[(&str, &str)] = &[
     ("CRSI", "RSI"),
     ("CVI", "EMA"),
     ("DEMA", "EMA"),
+    ("DMI", "ADX"),
     ("DOSC", "RSI"),
     ("EFI", "EMA"),
     ("ERI", "EMA"),
@@ -125,10 +127,11 @@ fn classification_matches_the_measured_library() {
     got.sort_unstable();
     assert_eq!(got, MATYPE_DEPENDENT, "set of MA-type-dependent functions changed");
 
-    // KC, MACDV and DOSC each inherit from TWO different ids, and both matter: ta_regtest's
+    // KC, MACDV and DOSC each inherit from TWO different ids, DMI from three, and all matter: ta_regtest's
     // UNSTABLE_MAP sweeps the set it is given and leaves the rest at zero, so a leg whose
     // id is missing there never warms while the convergence envelope tightens around it.
     // The INHERITED row above can name only one source, so assert each pair here.
+    assert_eq!(st["DMI"].inherited_from, ["ADX", "MINUS_DI", "PLUS_DI"]);
     {
         let dosc = &st["DOSC"].inherited_from;
         assert!(

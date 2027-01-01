@@ -30,11 +30,11 @@ Seed +DM14, -DM14, TR14 as sums of the first (period-1) one-period values, then 
 
 ## Aliases
 
-Directional Movement Index, DMI
+Directional Movement Index
 
 ## See Also
 
-ADX · ADXR · PLUS_DI · MINUS_DI · PLUS_DM · MINUS_DM · TRANGE
+DMI · ADX · ADXR · PLUS_DI · MINUS_DI · PLUS_DM · MINUS_DM · TRANGE
 
 ## References
 
