@@ -123,6 +123,7 @@ const ROWS: Entry[] = [
   { name: 'CVI', fn: 'cvi', pos: 'cviPositional', lookback: 'cviLookback', stem: 'cvi', args: (d) => [{ high: d.high, low: d.low }], legs: (d) => [d.high, d.low], outs: ['f'], bufs: ['outReal'], sentinels: [Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT], arm64: [500], other: [500] },
   { name: 'DISPARITY', fn: 'disparity', pos: 'disparityPositional', lookback: 'disparityLookback', stem: 'disparity', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'], bufs: ['outReal'], sentinels: [Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT], arm64: [125], other: [250] },
   { name: 'DIV', fn: 'div', pos: 'divPositional', lookback: 'divLookback', stem: 'div', args: (d) => [d.close, d.open], legs: (d) => [d.close, d.open], outs: ['f'], bufs: ['outReal'], sentinels: [], arm64: [1000] },
+  { name: 'DMI', fn: 'dmi', pos: 'dmiPositional', lookback: 'dmiLookback', stem: 'dmi', args: (d) => [{ high: d.high, low: d.low, close: d.close }], legs: (d) => [d.high, d.low, d.close], outs: ['f', 'f', 'f'], bufs: ['outPlusDi', 'outMinusDi', 'outAdx'], sentinels: [Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT], arm64: [60], other: [125] },
   { name: 'DONCHIAN', fn: 'donchian', pos: 'donchianPositional', lookback: 'donchianLookback', stem: 'donchian', args: (d) => [{ high: d.high, low: d.low }], legs: (d) => [d.high, d.low], outs: ['f', 'f', 'f'], bufs: ['outUpperBand', 'outMiddleBand', 'outLowerBand'], sentinels: [Core.INTEGER_DEFAULT], arm64: [60], other: [125] },
   { name: 'DOSC', fn: 'dosc', pos: 'doscPositional', lookback: 'doscLookback', stem: 'dosc', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'], bufs: ['outReal'], sentinels: [Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT], arm64: [30], other: [500] },
   { name: 'DPO', fn: 'dpo', pos: 'dpoPositional', lookback: 'dpoLookback', stem: 'dpo', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'], bufs: ['outReal'], sentinels: [Core.INTEGER_DEFAULT], arm64: [250], other: [500] },
@@ -232,7 +233,7 @@ const ROWS: Entry[] = [
   { name: 'ZSCORE', fn: 'zscore', pos: 'zscorePositional', lookback: 'zscoreLookback', stem: 'zscore', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'], bufs: ['outReal'], sentinels: [Core.INTEGER_DEFAULT], arm64: [250], other: [250] },
 ];
 const NO_ENTRY: Entry = { name: 'ADOSC', fn: 'adosc', pos: 'adoscPositional', lookback: 'adoscLookback', stem: 'adosc', args: (d) => [{ high: d.high, low: d.low, close: d.close, volume: d.volume }], legs: (d) => [d.high, d.low, d.close, d.volume], outs: ['f'], bufs: ['outReal'], sentinels: [Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT] };
-const TABLED_FLOOR = ARM64 ? 195 : 179;
+const TABLED_FLOOR = ARM64 ? 196 : 180;
 const UNTABLED_BARS = 100000;
 const RANGED_PAD = 3;
 const MAX_BARS = 200003;

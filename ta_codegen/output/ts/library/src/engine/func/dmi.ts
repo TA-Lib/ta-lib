@@ -8,26 +8,26 @@ import { dmiLookbackPositional, dmiOptionsOf } from '../../func/shared/dmi.ts';
 import type { DmiOptions, DmiResult } from '../../func/shared/dmi.ts';
 import { Core } from '../../runtime/core.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
+import { ARM64, engineCore, engineDown, engineFor, engineRoute, fellThrough, installCore, isInt32, optionalInt32, outputRoom, refused, routedSeries, seedsFromFirstBar, seriesBars, seriesLength, strictFallThrough, trapped, wasmFrame } from '../../runtime/wasm.ts';
 
 export * from '../../func/shared/dmi.ts';
 export * from '../../func/batch/dmi.ts';
 
+const WASM_FROM_BARS = ARM64 ? 60 : 125;
+
 /** @internal */
 export function dmi(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: DmiOptions): DmiResult {
-  if (engineRoute.mode !== 0) {
-    let routed: DmiResult | null;
-    try {
-      routed = dmiWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('DMI', dmiJs(prices, options));
-    }
+  let routed: DmiResult | null;
+  try {
+    routed = dmiWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('DMI', dmiJs(prices, options));
   }
   return dmiJs(prices, options);
 }
@@ -46,19 +46,17 @@ export function dmiPositional(
   outADX: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = dmiPositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, outPlusDI, outMinusDI, outADX, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('DMI', dmiPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, outPlusDI, outMinusDI, outADX, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = dmiPositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, outPlusDI, outMinusDI, outADX, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('DMI', dmiPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, outPlusDI, outMinusDI, outADX, core));
   }
   return dmiPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInADXPeriod, outPlusDI, outMinusDI, outADX, core);
 }
@@ -73,6 +71,9 @@ function dmiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -115,6 +116,9 @@ function dmiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outPlusDI !== undefined || outMinusDI !== undefined || outADX !== undefined) {
     return dmiBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, optInTimePeriod, optInADXPeriod, outPlusDI, outMinusDI, outADX, core);
   }
@@ -191,6 +195,9 @@ function dmiPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -217,6 +224,9 @@ function dmiPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = seedsFromFirstBar(core) ? 0 : (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outPlusDI, outMinusDI, outADX], [Float64Array, Float64Array, Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

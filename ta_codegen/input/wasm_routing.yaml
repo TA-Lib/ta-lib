@@ -96,6 +96,7 @@ batch:
   CTI: 500
   CVI: 500
   DISPARITY: 250
+  DMI: 125
   DONCHIAN: 125
   DOSC: 500
   DPO: 500
@@ -281,6 +282,7 @@ batch_arm64:
   CVI: 500
   DISPARITY: 125
   DIV: 1000
+  DMI: 60
   DONCHIAN: 60
   DOSC: 30
   DPO: 250
