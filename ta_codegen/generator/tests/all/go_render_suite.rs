@@ -122,8 +122,8 @@ fn a_go_split_open_internal_calls_its_sink_frame() {
 }
 
 /// A batch body's real picks are selects only in its outermost loops, the bars;
-/// a true range's raises and a true high or low stay branches there and in
-/// Update, not in Peek.
+/// a true range's raises and a true high or low stay branches there. In Update
+/// only a true range's do, in Peek none.
 #[test]
 fn go_batch_bodies_select_only_in_bar_loops() {
     let colour = regex::Regex::new(r"selF\([^,]*[Cc]lose[^,]* >= [^,]*[Oo]pen").unwrap();
@@ -167,7 +167,7 @@ fn go_batch_bodies_select_only_in_bar_loops() {
             (dmi, "func (sp *DMIStream) Update(", 0),
             (dmi, "func (sp *DMIStream) Peek(", 2),
             (wad, "func (c *Core) wadImpl(", 0),
-            (wad, "func (sp *WADStream) Update(", 0),
+            (wad, "func (sp *WADStream) Update(", 2),
             (wad, "func (sp *WADStream) Peek(", 2),
         ] {
             assert_eq!(extreme.find_iter(go_body(src, decl)).count(), picks, "{decl}: selects of a true high or low");

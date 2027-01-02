@@ -12,8 +12,11 @@
 //! A true range's raises (a local defined as a difference, raised to the
 //! absolute value of a difference) and a true high or low (this bar's high or
 //! low against the previous close) stay branches there: the own-bar term
-//! almost always wins. So do both in a stream Update, which sees consecutive
-//! bars, but not in a Peek, whose bar need not follow the handle's last one.
+//! almost always wins. So do a true range's raises, and the true high and low
+//! it is the difference of, in a stream Update, which sees consecutive bars, but
+//! not in a Peek, whose bar need not follow the handle's last one. Any other true
+//! high or low is a select in an Update: a step as short as WAD's costs less
+//! than the miss of one bar that gaps.
 //!
 //! An accumulation the rule admits selects its signed addend instead: `acc +
 //! selF2(c1, a, c2, -b, -0.0)`. No select is on the accumulator's chain,
@@ -145,6 +148,17 @@ impl FrameScan {
             self.previous_close(around, close, bar)
         };
         against(lhs, rhs) || against(rhs, lhs)
+    }
+
+    /// A pick into `target` is one end of a true range: the other end, a pick
+    /// too, is subtracted from it, or it from the other.
+    pub(super) fn range_end(&self, target: Option<&str>) -> bool {
+        let Some(target) = target else { return false };
+        let picked = |n: &str| self.all_defs.get(n).is_some_and(|d| d.iter().any(is_pick_value));
+        self.all_defs.values().flatten().any(|e| {
+            matches!(bare(e), Expr::BinOp(l, BinOp::Sub, r)
+                if matches!((bare(l), bare(r)), (Expr::Var(l), Expr::Var(r)) if (l == target && picked(r)) || (r == target && picked(l))))
+        })
     }
 
     /// The bar whose value of one of `series` `e` is, directly or through a name

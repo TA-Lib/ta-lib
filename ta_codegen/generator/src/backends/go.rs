@@ -1522,7 +1522,7 @@ impl<'a> Ctx<'a> {
         let scan = self.scan.borrow();
         let around = scan.around.get(&self.cur_stmt.get());
         if around.is_some_and(|a| {
-            a.guard(cond, t, f, target) || a.retest(cond, frame) || ((bar_loop || self.update_frame.get()) && (scan.true_extreme(a, cond, t, f) || a.true_range(cond, t, f, target)))
+            a.guard(cond, t, f, target) || a.retest(cond, frame) || ((bar_loop || self.update_frame.get()) && (a.true_range(cond, t, f, target) || ((bar_loop || scan.range_end(target)) && scan.true_extreme(a, cond, t, f))))
         }) {
             return false;
         }

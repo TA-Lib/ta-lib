@@ -202,13 +202,9 @@ func (sp *WADStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 	var fall float64
 	close_ = inClose
 	trueLow = inLow
-	if sp.prevClose < trueLow {
-		trueLow = sp.prevClose
-	}
+	trueLow = selF(sp.prevClose < trueLow, sp.prevClose, trueLow)
 	trueHigh = inHigh
-	if sp.prevClose > trueHigh {
-		trueHigh = sp.prevClose
-	}
+	trueHigh = selF(sp.prevClose > trueHigh, sp.prevClose, trueHigh)
 	rise = close_ - trueLow
 	fall = trueHigh - close_
 	sp.sum = sp.sum + selF2(close_ > sp.prevClose, rise, close_ < sp.prevClose, -fall, math.Float64frombits(1<<63))
