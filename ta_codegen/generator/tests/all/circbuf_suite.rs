@@ -50,8 +50,8 @@ fn rust_circbuf_batch_is_hybrid_and_stream_stays_vec() {
         // CIRCBUF ids come from the IR, not from the rendered text, so a
         // rendering bug cannot hide a function from this sweep. Per tier,
         // because the two tiers need not run the same algorithm: the six
-        // rolling-extremum functions carry the block scan's scratch in the
-        // batch body only, and SINWMA its window in the stream body only.
+        // rolling-extremum functions name their stream's rings apart from the
+        // batch scan's scratch, and SINWMA has a window in the stream body only.
         let prolog_ids = |body: &[ir::Statement]| -> Vec<String> {
             body.iter()
                 .filter_map(|s| match s {
@@ -63,7 +63,7 @@ fn rust_circbuf_batch_is_hybrid_and_stream_stays_vec() {
         let resolved = func.resolved_for(ir::Lang::Rust);
         let ids = prolog_ids(&resolved.body);
         let stream_ids = prolog_ids(resolved.stream_source());
-        if ids.is_empty() {
+        if ids.is_empty() && stream_ids.is_empty() {
             continue;
         }
         let out = generate_all(&func, &enums);
@@ -105,32 +105,34 @@ fn rust_circbuf_batch_is_hybrid_and_stream_stays_vec() {
                 "{name}: batch CIRCBUF `{id}` declares an owning Vec — that is the \
                  pre-#176 always-allocate shape"
             );
+        }
 
+        for id in &stream_ids {
             // --- stream: owning Vec, and none of the batch's borrowed shape.
-            if !stream.is_empty() && stream_ids.contains(id) {
-                assert!(
-                    !stream.contains(&format!("local_{id}")),
-                    "{name}: stream CIRCBUF `{id}` took the batch stack array — it is moved \
-                     into the state struct and would dangle"
-                );
-                assert!(
-                    !stream.contains(&format!("heap_{id}")),
-                    "{name}: stream CIRCBUF `{id}` took the batch heap name"
-                );
-                assert!(
-                    decl(&stream, id, ": Vec<"),
-                    "{name}: stream CIRCBUF `{id}` lost its owning Vec"
-                );
-                assert!(
-                    !decl(&stream, id, ": &mut ["),
-                    "{name}: stream CIRCBUF `{id}` borrows instead of owning"
-                );
-            }
+            assert!(
+                !stream.contains(&format!("local_{id}")),
+                "{name}: stream CIRCBUF `{id}` took the batch stack array — it is moved \
+                 into the state struct and would dangle"
+            );
+            assert!(
+                !stream.contains(&format!("heap_{id}")),
+                "{name}: stream CIRCBUF `{id}` took the batch heap name"
+            );
+            assert!(
+                decl(&stream, id, ": Vec<"),
+                "{name}: stream CIRCBUF `{id}` lost its owning Vec"
+            );
+            assert!(
+                !decl(&stream, id, ": &mut ["),
+                "{name}: stream CIRCBUF `{id}` borrows instead of owning"
+            );
         }
         if !stream_ids.is_empty() {
             stream_checked.push(name.clone());
         }
-        carriers.push((name, ids));
+        if !ids.is_empty() {
+            carriers.push((name, ids));
+        }
     }
 
     // Anti-vacuity: the carriers that exist today must all be swept. A filter or

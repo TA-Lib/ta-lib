@@ -25,10 +25,10 @@
  * family is immune outright (its scale factors are exact powers of two) and the
  * rest are strict sequential recurrences.
  *
- * WHY MORE THAN ONE SHAPE. The rolling min/max shared by MIN, MAX, MINMAX,
- * MIDPOINT, MIDPRICE, WILLR, STOCH and STOCHF caches the window extremum with
- * its index and rescans the whole window whenever that extremum falls out, so
- * its cost is input-dependent. What a corpus must vary is how often that rescan
+ * WHY MORE THAN ONE SHAPE. The rolling min/max in the streams of STOCH,
+ * STOCHF and others caches the window extremum with its index and rescans the
+ * whole window whenever that extremum falls out, so its cost is
+ * input-dependent. What a corpus must vary is how often that rescan
  * fires — how often the window extremum is its OLDEST bar. On a driftless walk
  * the rate decays as ~1/sqrt(period); on a trending leg it is set by the per-bar
  * drift/noise ratio and is nearly independent of the period. The two classes

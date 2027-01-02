@@ -183,7 +183,7 @@ fn a_java_peek_keeps_its_rescans_apart() {
             apart.insert(method.to_string());
         }
     }
-    // FISHER, PSO and SMI carry averages past the call.
+    // PSO and SMI carry averages past the call.
     let price = ["stoch", "stochf"];
     let index = ["aroon", "aroonosc", "minmaxindex"];
     let expected: BTreeSet<String> = ["mamaPeekHead", "maxPeekArmHighest", "minPeekArmLowest", "maxindexPeekArmHighestIdx", "minindexPeekArmLowestIdx"]
@@ -336,6 +336,19 @@ fn test_java_midprice_stream_uses_the_declared_alternate() {
             "`{marker}` reached the Java stream: it resolved to the block scan, not the alternate"
         );
     }
+}
+
+/// The comparison is the faster pick in a peek on x86-64, the built-in in a step.
+#[test]
+fn a_java_peek_compares_where_its_step_takes_the_built_ins() {
+    let s = java_stream_section("midprice");
+    let squeeze = |needle: &str| body_of(&s, needle).split_whitespace().collect::<Vec<_>>().join(" ");
+    let peek = squeeze("double peek( double inHigh, double inLow )");
+    assert!(peek.contains("if( tempHT > highest ) { highest = tempHT; } highest = highest + 0.0;"), "{peek}");
+    assert!(peek.contains("if( tempLT < lowest ) { lowest = tempLT; } lowest = lowest + 0.0;"), "{peek}");
+    let step = squeeze("void midpriceStepImpl(");
+    assert!(step.contains("highest = Math.max(tempHT, highest) + 0.0;"), "{step}");
+    assert!(step.contains("lowest = Math.min(tempLT, lowest) + 0.0;"), "{step}");
 }
 
 // ---------------------------------------------------------------------------

@@ -323,10 +323,12 @@ TypeScript, and AROON, AROONOSC and MINMAXINDEX in C and Rust. For all of these,
 `constant`, `mono-*` and
 `trend-chop-*` all cost the same through `ta_bench --language=c` (the batch
 call) and the shape sweep says nothing about them. The rescan — and everything
-above — is still what STOCH and STOCHF run, and still what the *streaming* tier
-of all of them runs, which is what `ta_bench --shape=... --mode=open` and
-`ta_bench_stream`'s `update_ns` measure. Reach for the shape sweep when the arm
-under test is one of those; for a block scan it is inert.
+above — is what the streams of STOCH, STOCHF, AROON, AROONOSC and MINMAXINDEX
+run. The streams of the others named here run it only in TypeScript, and in Java
+for MIN and MAX; elsewhere they keep block extremes too.
+`ta_bench --shape=... --mode=open` and `ta_bench_stream`'s `update_ns` measure a
+stream. Reach for the shape sweep when the arm under test runs the rescan; for a
+block scan it is inert.
 
 The Java batch arm is the one exception: it takes its keyed scan
 only when the scanned inputs are non-negative and NaN-free over the call's

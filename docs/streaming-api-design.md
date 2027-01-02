@@ -402,18 +402,22 @@ are what make a combine map streamable:
 
 Per update, by shape rather than by function: O(1) for per-bar maps, scalar
 recurrences and rolling sums; O(period) for window recomputers (the LINEARREG
-family, BETA, CORREL, AVGDEV, IMI, CCI, ULTOSC, the CDL candle averages); and for
-the window extrema, O(1) while the cached extremum sits away from the trailing
-edge and O(period) while it sits on it — **not** amortized O(1).
+family, BETA, CORREL, AVGDEV, IMI, CCI, ULTOSC, CHOP, CHOPTR, VHF, FRACTAL, the
+CDL candle averages).
 
-That last one is deliberate. The extrema streams run a cached-index automaton
-over a ring, rescans and all. It is batch's own wherever the source carries no
-`PRAGMA TA_ALT` giving the two tiers different bodies. A monotonic deque would be
-amortized O(1), and substituting one is still open. It has to name the bar the
-automaton names: the most recent of tied bars in the functions that output an
-index or compute from one ([rW4](https://ta-lib.org/spec/inputs-outputs/#rw4)).
-The value-output subset holds it only to
-[rH1](https://ta-lib.org/spec/streaming/#rh1).
+The other window extrema have two shapes:
+
+- A ring of block extremes: amortized O(1), with one O(period) update each
+  period. CE, CKSP and FRAMA; and MIN, MAX, MINMAX, MIDPOINT, MIDPRICE, WILLR,
+  DONCHIAN and FISHER, except in TypeScript, and for MIN and MAX in Java. They
+  output no index, so [rH1](https://ta-lib.org/spec/streaming/#rh1) is all that
+  binds them.
+- A cached-index automaton over a ring, for the rest (STOCH, STOCHF, PSO, SMI,
+  AROON, AROONOSC, MAXINDEX, MININDEX, MINMAXINDEX): O(1) while the cached
+  extremum sits away from the trailing edge and O(period) while it sits on it,
+  **not** amortized O(1). A replacement has to name the bar the automaton names:
+  the most recent of tied bars in the functions that output an index or compute
+  from one ([rW4](https://ta-lib.org/spec/inputs-outputs/#rw4)).
 
 One ring-order constraint survives from the same family: some batch code sums its
 circular buffer IN BUFFER ORDER, so the FP summation order depends on the ring's

@@ -1,8 +1,8 @@
 //! Java and Go streams that keep a window as a ring of block extremes: their
 //! picks as the language's own max and min, which take no branch on the price.
 //!
-//! The values are C's but for the sign of a zero: the built-ins rank -0.0 below
-//! +0.0, C's comparison ties them.
+//! The values are C's but for the sign of a zero, as long as every pick is of a
+//! finite value: the built-ins also keep a NaN, which C's comparison drops.
 
 use std::collections::HashSet;
 
