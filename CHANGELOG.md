@@ -80,7 +80,8 @@ TypeScript streams: `peek` is about 2x faster for 45 functions, most of them can
 VORTEX ~4x, SAR and SAREXT ~3x. (#779)
 
 npm package, streams in TypeScript: `update` is ~2x faster or more for EMA, ADX, BBANDS, MACD, KC and
-T3, ~1.5x to 3x for ATR and SUPERTREND, and ~1.3x for the median function.
+T3, ~1.5x to 3x for ATR and SUPERTREND, and ~1.3x for the median function. A further
+~2.5x to 3x for PLUS_DM, MINUS_DM, RSI and CMO, and ~2x for DX, ADX, PLUS_DI and MINUS_DI. (#789)
 
 ### Numerical Changes
 Values move in the last digits, from floating-point re-ordering (#692):
