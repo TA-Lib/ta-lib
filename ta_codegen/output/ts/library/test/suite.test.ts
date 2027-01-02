@@ -47,7 +47,7 @@ const TESTS: Record<string, number> = {
   'runtime.test.ts': 15,
   'scratchPool.test.ts': 1,
   'stream.test.ts': 11,
-  'streamContract.test.ts': 13,
+  'streamContract.test.ts': 14,
   'suite.test.ts': 2,
 };
 
