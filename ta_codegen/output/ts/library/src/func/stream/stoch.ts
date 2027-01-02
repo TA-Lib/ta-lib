@@ -113,11 +113,11 @@ export class StochStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return stochUpdateEvent(this, high, low, close, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new StochOut();
     }
     stochStepImpl(this, high, low, close, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -274,11 +274,11 @@ function stochUpdateEvent(sp: StochStream, high: number, low: number, close: num
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('STOCH update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
+  sp.left--;
   if (out === undefined) {
     out = new StochOut();
   }
   stochStepImpl(sp, high, low, close, out);
-  sp.left--;
   return out;
 }
 

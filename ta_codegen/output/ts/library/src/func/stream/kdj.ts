@@ -91,11 +91,11 @@ export class KdjStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return kdjUpdateEvent(this, high, low, close, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new KdjOut();
     }
     kdjStepImpl(this, high, low, close, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -207,11 +207,11 @@ function kdjUpdateEvent(sp: KdjStream, high: number, low: number, close: number,
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('KDJ update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
+  sp.left--;
   if (out === undefined) {
     out = new KdjOut();
   }
   kdjStepImpl(sp, high, low, close, out);
-  sp.left--;
   return out;
 }
 

@@ -102,11 +102,11 @@ export class KcStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return kcUpdateEvent(this, high, low, close, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new KcOut();
     }
     kcStepImpl(this, high, low, close, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -230,11 +230,11 @@ function kcUpdateEvent(sp: KcStream, high: number, low: number, close: number, o
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('KC update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
+  sp.left--;
   if (out === undefined) {
     out = new KcOut();
   }
   kcStepImpl(sp, high, low, close, out);
-  sp.left--;
   return out;
 }
 

@@ -100,11 +100,11 @@ export class MinmaxStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return minmaxUpdateEvent(this, real, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new MinmaxOut();
     }
     minmaxStepImpl(this, real, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -261,11 +261,11 @@ function minmaxUpdateEvent(sp: MinmaxStream, real: number, out?: MinmaxOut): Min
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('MINMAX update', 'real');
   }
+  sp.left--;
   if (out === undefined) {
     out = new MinmaxOut();
   }
   minmaxStepImpl(sp, real, out);
-  sp.left--;
   return out;
 }
 

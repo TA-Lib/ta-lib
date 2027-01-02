@@ -106,11 +106,11 @@ export class AroonStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return aroonUpdateEvent(this, high, low, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new AroonOut();
     }
     aroonStepImpl(this, high, low, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -266,11 +266,11 @@ function aroonUpdateEvent(sp: AroonStream, high: number, low: number, out?: Aroo
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('AROON update', !Number.isFinite(high) ? 'high' : 'low');
   }
+  sp.left--;
   if (out === undefined) {
     out = new AroonOut();
   }
   aroonStepImpl(sp, high, low, out);
-  sp.left--;
   return out;
 }
 

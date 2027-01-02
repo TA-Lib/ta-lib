@@ -94,11 +94,11 @@ export class HaStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(open) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return haUpdateEvent(this, open, high, low, close, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new HaOut();
     }
     haStepImpl(this, open, high, low, close, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -248,11 +248,11 @@ function haUpdateEvent(sp: HaStream, open: number, high: number, low: number, cl
   if (!Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('HA update', !Number.isFinite(open) ? 'open' : !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
+  sp.left--;
   if (out === undefined) {
     out = new HaOut();
   }
   haStepImpl(sp, open, high, low, close, out);
-  sp.left--;
   return out;
 }
 

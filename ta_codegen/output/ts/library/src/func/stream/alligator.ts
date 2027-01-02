@@ -105,11 +105,11 @@ export class AlligatorStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return alligatorUpdateEvent(this, high, low, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new AlligatorOut();
     }
     alligatorStepImpl(this, high, low, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -231,11 +231,11 @@ function alligatorUpdateEvent(sp: AlligatorStream, high: number, low: number, ou
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('ALLIGATOR update', !Number.isFinite(high) ? 'high' : 'low');
   }
+  sp.left--;
   if (out === undefined) {
     out = new AlligatorOut();
   }
   alligatorStepImpl(sp, high, low, out);
-  sp.left--;
   return out;
 }
 

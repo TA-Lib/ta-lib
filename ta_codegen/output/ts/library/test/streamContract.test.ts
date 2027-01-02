@@ -76,6 +76,24 @@ test('every streaming registry function has an opener, and the sweeps below cove
   }
 });
 
+test('an update whose sink refuses a write throws with the bar taken and counted', () => {
+  const data = series(43);
+  let seen = 0;
+  for (const s of SPECS) {
+    if (s.outClass === null) continue;
+    const h = s.open(...history(s, data, N - 1), ...dflt(s)) as Stream;
+    const twin = h.clone();
+    const bars = inputsOf(s).map((p) => data[p.name][N - 1]);
+    const want = read(s, twin, 'update', bars);
+    const sink = Object.freeze(new (L[s.outClass] as new () => object)());
+    assert.throws(() => h.update(...bars, sink), TypeError, `${s.fn}: a frozen sink`);
+    assert.deepEqual(h.outRange(), twin.outRange(), `${s.fn}: the bar is not counted`);
+    assert.ok(sameBits(read(s, h, 'value', []), want), `${s.fn}: the bar is not taken`);
+    seen++;
+  }
+  assert.ok(seen > 20, `${seen} streams of several outputs`);
+});
+
 test('an opener names its own function: one bar is too short for every function with a lookback', () => {
   const data = series(41);
   let own = 0;

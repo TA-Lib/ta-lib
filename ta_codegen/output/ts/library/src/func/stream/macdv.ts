@@ -118,11 +118,11 @@ export class MacdvStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return macdvUpdateEvent(this, high, low, close, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new MacdvOut();
     }
     macdvStepImpl(this, high, low, close, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -262,11 +262,11 @@ function macdvUpdateEvent(sp: MacdvStream, high: number, low: number, close: num
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('MACDV update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
+  sp.left--;
   if (out === undefined) {
     out = new MacdvOut();
   }
   macdvStepImpl(sp, high, low, close, out);
-  sp.left--;
   return out;
 }
 

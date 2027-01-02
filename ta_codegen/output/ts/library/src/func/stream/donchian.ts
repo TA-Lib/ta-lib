@@ -106,11 +106,11 @@ export class DonchianStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return donchianUpdateEvent(this, high, low, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new DonchianOut();
     }
     donchianStepImpl(this, high, low, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -266,11 +266,11 @@ function donchianUpdateEvent(sp: DonchianStream, high: number, low: number, out?
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('DONCHIAN update', !Number.isFinite(high) ? 'high' : 'low');
   }
+  sp.left--;
   if (out === undefined) {
     out = new DonchianOut();
   }
   donchianStepImpl(sp, high, low, out);
-  sp.left--;
   return out;
 }
 

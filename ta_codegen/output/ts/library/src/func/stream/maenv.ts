@@ -93,11 +93,11 @@ export class MaenvStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return maenvUpdateEvent(this, real, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new MaenvOut();
     }
     maenvStepImpl(this, real, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -207,11 +207,11 @@ function maenvUpdateEvent(sp: MaenvStream, real: number, out?: MaenvOut): MaenvO
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('MAENV update', 'real');
   }
+  sp.left--;
   if (out === undefined) {
     out = new MaenvOut();
   }
   maenvStepImpl(sp, real, out);
-  sp.left--;
   return out;
 }
 

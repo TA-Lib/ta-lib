@@ -180,11 +180,11 @@ export class MamaStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return mamaUpdateEvent(this, real, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new MamaOut();
     }
     mamaStepImpl(this, real, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -390,11 +390,11 @@ function mamaUpdateEvent(sp: MamaStream, real: number, out?: MamaOut): MamaOut {
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('MAMA update', 'real');
   }
+  sp.left--;
   if (out === undefined) {
     out = new MamaOut();
   }
   mamaStepImpl(sp, real, out);
-  sp.left--;
   return out;
 }
 

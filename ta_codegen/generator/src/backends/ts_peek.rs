@@ -1677,12 +1677,7 @@ fn shortened(text: &str, inlined: i32) -> String {
     let head = text.find("\n  peek(").expect("a peek") + 1;
     let from = head + text[head..].find("{\n").expect("peek's body") + 2;
     let to = from + text[from..].find("\n  }\n").expect("peek's end") + 1;
-    let mut reader = Reader { toks: tokens(&text[from..to]), at: 0 };
-    let count = reader.toks.len();
-    let mut list = Vec::new();
-    while reader.at < count {
-        reader.stmt(&mut list);
-    }
+    let list = statements(tokens(&text[from..to]));
     // One V8 inlines as it stands gains nothing from being shorter, and may lose.
     if size(&list) <= 2 * inlined {
         return text.to_string();
@@ -1750,12 +1745,7 @@ fn step_body(signature: &str, body: &str) -> Option<String> {
     if toks.iter().filter(|t| matches!(t.as_str(), "while" | "for" | "do")).count() > MANY_LOOPS {
         return None;
     }
-    let mut reader = Reader { toks, at: 0 };
-    let count = reader.toks.len();
-    let mut list = Vec::new();
-    while reader.at < count {
-        reader.stmt(&mut list);
-    }
+    let list = statements(toks);
     let (before, touched) = (size(&list), field_accesses(&list));
     let loops = list.iter().any(has_loop);
     let mut list = stored_once(without_early_exit(list), signature)?;
@@ -2222,8 +2212,9 @@ fn sink_filled(text: &str) -> Option<String> {
     let signature = text[at..open].replacen("): void {", &format!(", out: {class}): void {{"), 1);
 
     let mut edits = [
-        (from, end, format!("{}    {count};\n    return out;\n", made("this", "    "))),
-        (stepped, counted + tail.len(), format!("{}{}  return out;\n}}\n", made("sp", "  "), &text[after..counted])),
+        // Counted first: a sink that refuses a write throws from the step, which has moved by then.
+        (from, end, format!("    {count};\n{}    return out;\n", made("this", "    "))),
+        (stepped, counted + tail.len(), format!("{}{}  return out;\n}}\n", &text[after..counted], made("sp", "  "))),
         (at, close, format!("{signature}{body}")),
     ];
     edits.sort_by_key(|e| std::cmp::Reverse(e.0));
@@ -2727,8 +2718,8 @@ mod tests {
         };
         let step = "  const s = sp.s + inReal;\n  sp.s = s;\n  sp.cur_a = s;\n  sp.cur_b = s * 2.0;\n";
         let out = super::fold_step(&text(step, ""));
-        assert!(out.contains("    if (out === undefined) {\n      out = new XOut();\n    }\n    xStepImpl(this, real, out);\n    this.left = left - 1;\n    return out;\n"), "{out}");
-        assert!(out.contains("  xStepImpl(sp, real, out);\n  sp.left--;\n  return out;\n}"), "{out}");
+        assert!(out.contains("    this.left = left - 1;\n    if (out === undefined) {\n      out = new XOut();\n    }\n    xStepImpl(this, real, out);\n    return out;\n"), "{out}");
+        assert!(out.contains("  sp.left--;\n  if (out === undefined) {\n    out = new XOut();\n  }\n  xStepImpl(sp, real, out);\n  return out;\n}"), "{out}");
         assert!(out.contains("function xStepImpl(sp: X, inReal: number, out: XOut): void {") && out.contains("  sp.cur_b = cur_b;\n  out.a = s;\n  out.b = cur_b;\n}"), "{out}");
         for kept in [text(step, "\nfunction xOther(sp: X): void {\n  xStepImpl(sp, 1.0);\n}\n"), text("  sp.cur_a = inReal;\n  xOther(sp);\n  sp.cur_b = inReal;\n", ""), text("  const out = inReal;\n  sp.cur_a = out;\n  sp.cur_b = out;\n", ""), text(step, "").replace("  return out;\n}\n\nfunction xStep", "  sp.more = 1;\n  return out;\n}\n\nfunction xStep"), text("  for (let i = 0; i < 3; i++) {\n    sp.s += inReal;\n  }\n  sp.cur_a = inReal;\n  sp.cur_b = inReal;\n", "")] {
             assert_eq!(super::fold_step(&kept), kept);

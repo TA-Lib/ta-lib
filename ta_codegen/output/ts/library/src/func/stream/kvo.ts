@@ -112,11 +112,11 @@ export class KvoStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close) || !isNumber(volume)) {
       return kvoUpdateEvent(this, high, low, close, volume, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new KvoOut();
     }
     kvoStepImpl(this, high, low, close, volume, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -246,11 +246,11 @@ function kvoUpdateEvent(sp: KvoStream, high: number, low: number, close: number,
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close) || !Number.isFinite(volume)) {
     throw nonFiniteBar('KVO update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : !Number.isFinite(close) ? 'close' : 'volume');
   }
+  sp.left--;
   if (out === undefined) {
     out = new KvoOut();
   }
   kvoStepImpl(sp, high, low, close, volume, out);
-  sp.left--;
   return out;
 }
 

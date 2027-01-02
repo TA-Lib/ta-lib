@@ -104,11 +104,11 @@ export class BbandsStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return bbandsUpdateEvent(this, real, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new BbandsOut();
     }
     bbandsStepImpl(this, real, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -242,11 +242,11 @@ function bbandsUpdateEvent(sp: BbandsStream, real: number, out?: BbandsOut): Bba
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('BBANDS update', 'real');
   }
+  sp.left--;
   if (out === undefined) {
     out = new BbandsOut();
   }
   bbandsStepImpl(sp, real, out);
-  sp.left--;
   return out;
 }
 

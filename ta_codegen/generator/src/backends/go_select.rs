@@ -11,8 +11,8 @@
 //! carried value of a loop that writes none is a scan's or a seed's reduction.
 //! A true range's raises (a local defined as a difference, raised to the
 //! absolute value of a difference) and a true high or low (this bar's high or
-//! low against the previous close) stay branches there: the own-bar term
-//! almost always wins. So do a true range's raises, and the true high and low
+//! low against the previous close, where a pass computes one bar) stay branches
+//! there: the own-bar term almost always wins. So do a true range's raises, and the true high and low
 //! it is the difference of, in a stream Update, which sees consecutive bars, but
 //! not in a Peek, whose bar need not follow the handle's last one. Any other true
 //! high or low is a select in an Update: a step as short as WAD's costs less
@@ -154,7 +154,7 @@ impl FrameScan {
     /// too, is subtracted from it, or it from the other.
     pub(super) fn range_end(&self, target: Option<&str>) -> bool {
         let Some(target) = target else { return false };
-        let picked = |n: &str| self.all_defs.get(n).is_some_and(|d| d.iter().any(is_pick_value));
+        let picked = |n: &str| self.chains.contains_key(n);
         self.all_defs.values().flatten().any(|e| {
             matches!(bare(e), Expr::BinOp(l, BinOp::Sub, r)
                 if matches!((bare(l), bare(r)), (Expr::Var(l), Expr::Var(r)) if (l == target && picked(r)) || (r == target && picked(l))))
@@ -167,6 +167,7 @@ impl FrameScan {
         match bare(e) {
             Expr::ArrayAccess(arr, at) if series.contains(&arr.as_str()) => Some(Bar::At(bare(at))),
             Expr::Var(n) if series.contains(&n.as_str()) => Some(Bar::Now),
+            Expr::Var(n) if self.live_in.contains(n) => None,
             Expr::Var(n) => {
                 let mut bars = self.all_defs.get(n)?.iter().map(|d| match bare(d) {
                     Expr::Var(_) if !matches!(bare(d), Expr::Var(m) if series.contains(&m.as_str())) => None,
@@ -264,4 +265,73 @@ fn chains(block: &[Statement]) -> HashMap<String, usize> {
         }
     }
     acc
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scan;
+    use crate::backends::lockstep::{bin, int, var};
+    use crate::ir::{BinOp, Expr, Statement};
+
+    fn set(target: &str, value: Expr) -> Statement {
+        Statement::Assign { target: var(target), value, compound: false }
+    }
+
+    fn at(series: &str, index: Expr) -> Expr {
+        Expr::ArrayAccess(series.to_string(), Box::new(index))
+    }
+
+    fn pick(l: &str, op: BinOp, r: &str, t: &str, f: &str) -> Expr {
+        Expr::Ternary(Box::new(bin(var(l), op, var(r))), Box::new(var(t)), Box::new(var(f)))
+    }
+
+    /// Whether the scan of `body` takes its pick into `target` for a true high or
+    /// low, and for an end of a true range.
+    fn verdict(body: &[Statement], target: &str) -> (bool, bool) {
+        let s = scan(body);
+        let st = body.iter().find(|st| matches!(st, Statement::Assign { target: Expr::Var(v), value: Expr::Ternary(..), .. } if v == target)).unwrap();
+        let Statement::Assign { value: Expr::Ternary(c, t, f), .. } = st else { unreachable!() };
+        (s.true_extreme(&s.around[&super::addr(st)], c, t, f), s.range_end(Some(target)))
+    }
+
+    #[test]
+    fn a_true_high_is_this_bars_high_against_the_close_before_it() {
+        let i = || var("i");
+        let back = |n| bin(i(), BinOp::Sub, int(n));
+        let high = || set("hi", at("inHigh", i()));
+        let top = || set("top", pick("pc", BinOp::Greater, "hi", "pc", "hi"));
+        let close = || set("pc", at("inClose", i()));
+        let taken = |body: &[Statement]| verdict(body, "top").0;
+        assert!(taken(&[high(), top(), close()]));
+        assert!(taken(&[high(), set("top", pick("hi", BinOp::Less, "pc", "pc", "hi")), close()]), "the operands turned");
+        assert!(taken(&[set("price", at("inHigh", i())), set("hi", var("price")), set("price", at("inLow", i())), top(), close()]), "through a name");
+        assert!(taken(&[set("hi", var("inHigh")), top(), set("pc", var("inClose"))]), "a stream's bar");
+        assert!(taken(&[high(), set("pc", at("inClose", back(1))), top()]), "a close loaded one bar back");
+
+        for (why, body) in [
+            ("another series", vec![set("hi", at("inReal", i())), top(), close()]),
+            ("a pick of other values", vec![high(), set("top", pick("pc", BinOp::Greater, "hi", "pc", "x")), close()]),
+            ("another bar's close", vec![high(), top(), set("pc", at("inClose", back(1)))]),
+            ("a close loaded two bars back", vec![high(), set("pc", at("inClose", back(2))), top()]),
+            ("a close one back from another bar", vec![high(), set("pc", at("inClose", bin(var("j"), BinOp::Sub, int(1)))), top()]),
+            ("this bar's own close", vec![high(), close(), top()]),
+            ("a name that held two bars", vec![set("price", at("inHigh", i())), set("price", at("inHigh", back(3))), set("hi", var("price")), top(), close()]),
+            ("the high of the bar before", vec![set("hi", var("older")), top(), close(), set("older", at("inHigh", i()))]),
+            ("the close two bars back", vec![high(), top(), set("pc", var("older")), set("older", at("inClose", i()))]),
+        ] {
+            assert!(!taken(&body), "{why}");
+        }
+    }
+
+    #[test]
+    fn an_end_of_a_true_range_is_one_of_two_picks_apart() {
+        let ends = |low: Statement, apart: Expr| verdict(&[set("top", pick("pc", BinOp::Greater, "hi", "pc", "hi")), low, set("tr", apart)], "top").1;
+        let low = || set("bottom", pick("pc", BinOp::Less, "lo", "pc", "lo"));
+        let apart = |l: &str, r: &str| bin(var(l), BinOp::Sub, var(r));
+        assert!(ends(low(), apart("top", "bottom")) && ends(low(), apart("bottom", "top")));
+        let raised = Statement::If { condition: bin(var("pc"), BinOp::Less, var("bottom")), then_body: vec![set("bottom", var("pc"))], else_body: vec![], cond_comments: vec![] };
+        assert!(ends(raised, apart("top", "bottom")), "the other end as a raise");
+        assert!(!ends(low(), apart("top", "close")), "WAD's fall");
+        assert!(!ends(set("bottom", var("lo")), apart("top", "bottom")));
+    }
 }

@@ -100,11 +100,11 @@ export class ZigzagStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return zigzagUpdateEvent(this, high, low, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new ZigzagOut();
     }
     zigzagStepImpl(this, high, low, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -257,11 +257,11 @@ function zigzagUpdateEvent(sp: ZigzagStream, high: number, low: number, out?: Zi
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('ZIGZAG update', !Number.isFinite(high) ? 'high' : 'low');
   }
+  sp.left--;
   if (out === undefined) {
     out = new ZigzagOut();
   }
   zigzagStepImpl(sp, high, low, out);
-  sp.left--;
   return out;
 }
 

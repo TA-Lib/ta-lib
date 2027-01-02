@@ -115,11 +115,11 @@ export class SqzmomStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return sqzmomUpdateEvent(this, high, low, close, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new SqzmomOut();
     }
     sqzmomStepImpl(this, high, low, close, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -253,11 +253,11 @@ function sqzmomUpdateEvent(sp: SqzmomStream, high: number, low: number, close: n
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('SQZMOM update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
+  sp.left--;
   if (out === undefined) {
     out = new SqzmomOut();
   }
   sqzmomStepImpl(sp, high, low, close, out);
-  sp.left--;
   return out;
 }
 

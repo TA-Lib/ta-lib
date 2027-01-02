@@ -98,11 +98,11 @@ export class IchimokuStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low)) {
       return ichimokuUpdateEvent(this, high, low, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new IchimokuOut();
     }
     ichimokuStepImpl(this, high, low, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -222,11 +222,11 @@ function ichimokuUpdateEvent(sp: IchimokuStream, high: number, low: number, out?
   if (!Number.isFinite(high) || !Number.isFinite(low)) {
     throw nonFiniteBar('ICHIMOKU update', !Number.isFinite(high) ? 'high' : 'low');
   }
+  sp.left--;
   if (out === undefined) {
     out = new IchimokuOut();
   }
   ichimokuStepImpl(sp, high, low, out);
-  sp.left--;
   return out;
 }
 

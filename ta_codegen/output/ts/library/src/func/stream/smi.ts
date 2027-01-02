@@ -129,11 +129,11 @@ export class SmiStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !isNumber(high) || !isNumber(low) || !isNumber(close)) {
       return smiUpdateEvent(this, high, low, close, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new SmiOut();
     }
     smiStepImpl(this, high, low, close, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -305,11 +305,11 @@ function smiUpdateEvent(sp: SmiStream, high: number, low: number, close: number,
   if (!Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
     throw nonFiniteBar('SMI update', !Number.isFinite(high) ? 'high' : !Number.isFinite(low) ? 'low' : 'close');
   }
+  sp.left--;
   if (out === undefined) {
     out = new SmiOut();
   }
   smiStepImpl(sp, high, low, close, out);
-  sp.left--;
   return out;
 }
 

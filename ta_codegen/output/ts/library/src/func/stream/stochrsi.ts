@@ -92,11 +92,11 @@ export class StochrsiStream {
     if (left <= 0 || (out !== undefined && (typeof out !== 'object' || out === null)) || !finite(real)) {
       return stochrsiUpdateEvent(this, real, out);
     }
+    this.left = left - 1;
     if (out === undefined) {
       out = new StochrsiOut();
     }
     stochrsiStepImpl(this, real, out);
-    this.left = left - 1;
     return out;
   }
 
@@ -201,11 +201,11 @@ function stochrsiUpdateEvent(sp: StochrsiStream, real: number, out?: StochrsiOut
   if (!Number.isFinite(real)) {
     throw nonFiniteBar('STOCHRSI update', 'real');
   }
+  sp.left--;
   if (out === undefined) {
     out = new StochrsiOut();
   }
   stochrsiStepImpl(sp, real, out);
-  sp.left--;
   return out;
 }
 
